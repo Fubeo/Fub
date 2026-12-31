@@ -134,6 +134,32 @@ fn links_follow_an_extracted_heading() {
 }
 
 #[test]
+fn markdown_links_follow_an_extracted_heading() {
+    let part = "## Capo\n\n[qui](#capo), [resta](#altro)\n";
+    let source = format!("[su](#Capo)\n\n{part}\n## Altro\n");
+    let vault = Vault::new();
+    vault.put("terza.md", "[capo](madre.md#capo), [nota](madre.md)\n");
+    let (ws, _) = extracting_part(
+        &vault,
+        ("madre.md", &source, part),
+        serde_json::json!({"name": "Parti/figlia", "replace": "none"}),
+        InvokeMode::Apply,
+    );
+    assert_eq!(
+        source_of(&ws, "Parti/figlia.md"),
+        "## Capo\n\n[qui](#capo), [resta](../madre.md#altro)\n"
+    );
+    assert_eq!(
+        source_of(&ws, "madre.md"),
+        "[su](Parti/figlia.md#Capo)\n\n\n## Altro\n"
+    );
+    assert_eq!(
+        source_of(&ws, "terza.md"),
+        "[capo](Parti/figlia.md#capo), [nota](madre.md)\n"
+    );
+}
+
+#[test]
 fn a_namesake_in_another_folder_links_back_by_path() {
     let vault = Vault::new();
     let (ws, _) = extracting_part(

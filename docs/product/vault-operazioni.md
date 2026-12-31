@@ -63,10 +63,14 @@ note a un'altra, in coda o in testa. In tutti e due i casi:
 - le **note a piè di pagina** seguono il testo che le richiama. Se la nota di
   arrivo ha già quell'etichetta, chi entra ne riceve una libera; una
   definizione richiamata anche da ciò che resta è copiata, non tolta;
-- i **link wiki** verso un titolo o un blocco spostato, nella nota di partenza e
-  nelle altre, passano alla nota di arrivo;
+- i **link**, wiki e Markdown, verso un titolo o un blocco spostato, nella nota
+  di partenza e nelle altre, passano alla nota di arrivo;
 - la simulazione mostra il testo che poi si trova, e un annullamento solo
   riporta tutto com'era.
+
+«Sposta in…» porta i blocchi in un'altra nota con le stesse regole. Se la nota di
+arrivo è in un'altra cartella, i link e le immagini col percorso relativo che si
+spostano sono riscritti da lì.
 
 Unendo, le proprietà di una nota che entra non diventano testo: quelle che
 mancano passano fra le proprietà della nota di arrivo, scritte com'erano, e agli

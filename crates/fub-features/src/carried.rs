@@ -7,6 +7,7 @@
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::model::{canonical_anchor, heading_slug, DocId, DocumentModel, LinkTarget, Span};
+use fub_abi::rules::path::{percent_decode, percent_encode_path, relative_ref, split_fragment};
 use fub_abi::traits::{HostApi, IndexQuery, IndexResult, Page, ResolvedRef};
 
 /// Una nota letta per il piano: la revisione su cui si calcola, il testo e il
@@ -42,12 +43,8 @@ pub(crate) fn resolves_to(
     if page.trim().is_empty() {
         return Ok(from == doc);
     }
-    match host.query_index(IndexQuery::Resolve {
-        target: LinkTarget::wiki(page),
-        from: Some(from.clone()),
-    }) {
-        Ok(IndexResult::Resolved(Some(ResolvedRef { doc: found, .. }))) => Ok(found == *doc),
-        Ok(_) => Ok(false),
+    match reached(host, LinkTarget::wiki(page), from) {
+        Ok(found) => Ok(found.as_ref() == Some(doc)),
         // Un host che non sa risolvere: il nome della pagina basta, com'è
         // scritto o col percorso senza estensione.
         Err(PluginError::Unserved(_)) => Ok(page == doc.page_name()
@@ -56,6 +53,94 @@ pub(crate) fn resolves_to(
                 .rsplit_once('.')
                 .is_some_and(|(stem, _)| stem == page)),
         Err(error) => Err(error),
+    }
+}
+
+/// Il file a cui porta `target` scritto in `from`.
+fn reached(
+    host: &dyn HostApi,
+    target: LinkTarget,
+    from: &DocId,
+) -> Result<Option<DocId>, PluginError> {
+    let answer = host.query_index(IndexQuery::Resolve {
+        target,
+        from: Some(from.clone()),
+    })?;
+    Ok(match answer {
+        IndexResult::Resolved(Some(ResolvedRef { doc, .. })) => Some(doc),
+        _ => None,
+    })
+}
+
+/// Dove arriva ciò che si sposta.
+pub(crate) struct Arrival<'a> {
+    pub(crate) doc: &'a DocId,
+    /// La pagina con cui un `[[…]]` la nomina; vuota, la nota stessa.
+    pub(crate) page: &'a str,
+}
+
+/// Un link Markdown del vault, `[testo](pagina#frammento)`.
+struct Written<'a> {
+    /// I byte della pagina, senza il frammento.
+    page_span: Span,
+    page: &'a str,
+    heading: Option<String>,
+    block: Option<String>,
+}
+
+impl<'a> Written<'a> {
+    /// `None` se la destinazione non si ritrova tale e quale dopo `](` (link
+    /// per riferimento, escape): non si indovina dove sia.
+    fn of(source: &str, span: Span, raw: &'a str) -> Option<Self> {
+        let text = source.get(span.start..span.end)?;
+        // L'ultimo, perché il testo di un link può avere dentro un'immagine.
+        let at = text.rmatch_indices("](").find_map(|(open, _)| {
+            let rest = &text[open + 2..];
+            let from = rest.trim_start().trim_start_matches('<');
+            from.starts_with(raw)
+                .then(|| span.start + text.len() - from.len())
+        })?;
+        let (page, fragment) = split_fragment(raw);
+        let point = percent_decode(fragment.trim_start_matches('#'));
+        let point = point.trim();
+        let (heading, block) = match point.strip_prefix('^') {
+            _ if point.is_empty() => (None, None),
+            Some(id) => (None, Some(id.to_string())),
+            None => (Some(point.to_string()), None),
+        };
+        Some(Self {
+            page_span: Span::new(at, at + page.len()),
+            page,
+            heading,
+            block,
+        })
+    }
+
+    fn own_page(&self) -> bool {
+        self.page.trim().is_empty()
+    }
+
+    fn reached(&self, host: &dyn HostApi, from: &DocId) -> Result<Option<DocId>, PluginError> {
+        if self.own_page() {
+            return Ok(Some(from.clone()));
+        }
+        match reached(host, LinkTarget::Path(self.page.to_string()), from) {
+            // Un host che non sa risolvere: il link resta com'è.
+            Err(PluginError::Unserved(_)) => Ok(None),
+            answer => answer,
+        }
+    }
+
+    /// La pagina che da `from` porta a `to`, dalla radice del vault se il link
+    /// partiva da lì.
+    fn page_to(&self, from: &DocId, to: &DocId) -> String {
+        if from == to {
+            String::new()
+        } else if self.page.trim_start().starts_with('/') {
+            format!("/{}", percent_encode_path(to.as_str()))
+        } else {
+            relative_ref(from, to)
+        }
     }
 }
 
@@ -106,20 +191,38 @@ impl Names {
     }
 }
 
-/// Le modifiche che portano verso `reference` i link di `doc` che nominano ciò
+/// Le modifiche che portano verso `arrival` i link di `doc` che nominano ciò
 /// che si sposta da `from`, fuori da `skip` (ciò che si sposta, che si porta
-/// dietro i suoi). Si riscrive soltanto la pagina dentro `[[…]]`.
+/// dietro i suoi). Si riscrive soltanto la pagina, dentro `[[…]]` o `](…)`.
 pub(crate) fn retarget(
     host: &dyn HostApi,
     doc: &DocId,
     read: &Read,
     from: &DocId,
     names: &Names,
-    reference: &str,
+    arrival: &Arrival<'_>,
     skip: &[Span],
 ) -> Result<Vec<TextEdit>, PluginError> {
     let mut edits = Vec::new();
     for link in &read.model.links {
+        if skip
+            .iter()
+            .any(|moved| link.span.start >= moved.start && link.span.end <= moved.end)
+        {
+            continue;
+        }
+        if let LinkTarget::Path(raw) = &link.target {
+            let Some(written) = Written::of(&read.source, link.span, raw) else {
+                continue;
+            };
+            if names.named(written.heading.as_deref(), written.block.as_deref())
+                && written.reached(host, doc)?.as_ref() == Some(from)
+            {
+                let page = written.page_to(doc, arrival.doc);
+                edits.push(TextEdit::replace(written.page_span, page));
+            }
+            continue;
+        }
         let LinkTarget::Wiki {
             page,
             heading,
@@ -129,12 +232,6 @@ pub(crate) fn retarget(
             continue;
         };
         if !names.named(heading.as_deref(), block.as_deref()) {
-            continue;
-        }
-        if skip
-            .iter()
-            .any(|moved| link.span.start >= moved.start && link.span.end <= moved.end)
-        {
             continue;
         }
         if !resolves_to(host, page, doc, from)? {
@@ -153,7 +250,10 @@ pub(crate) fn retarget(
         let inner = &written[open..];
         let page_len = inner.find(['#', '|', ']']).unwrap_or(inner.len());
         let at = link.span.start + open;
-        edits.push(TextEdit::replace(Span::new(at, at + page_len), reference));
+        edits.push(TextEdit::replace(
+            Span::new(at, at + page_len),
+            arrival.page,
+        ));
     }
     Ok(edits)
 }
@@ -164,8 +264,9 @@ pub(crate) fn retarget(
 /// (`source_reference`), e chi nomina con la pagina della partenza ciò che si
 /// sposta col blocco (`[[Riunione#^id]]`) la pagina dell'arrivo, come fa
 /// [`retarget`] per i link fuori dal blocco. Un `[[#…]]` verso ciò che si
-/// sposta resta com'è: nell'arrivo nomina la stessa cosa. Si riscrive soltanto
-/// la pagina dentro `[[…]]`, e in `also` (byte della nota) ciò che chi chiama
+/// sposta resta com'è: nell'arrivo nomina la stessa cosa. I link Markdown
+/// seguono la stessa regola, e uno relativo verso un altro file si riscrive
+/// dalla cartella dell'arrivo. Si riscrive soltanto la pagina, e in `also` (byte della nota) ciò che chi chiama
 /// cambia nello stesso testo.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn carried_links(
@@ -175,16 +276,45 @@ pub(crate) fn carried_links(
     (start, end): (usize, usize),
     names: &Names,
     source_reference: &str,
-    target_reference: &str,
+    arrival: &Arrival<'_>,
     also: &[(Span, String)],
 ) -> Result<String, PluginError> {
-    let mut edits: Vec<(usize, usize, &str)> = also
+    let mut edits: Vec<(usize, usize, String)> = also
         .iter()
         .filter(|(span, _)| span.start >= start && span.end <= end)
-        .map(|(span, text)| (span.start - start, span.end - start, text.as_str()))
+        .map(|(span, text)| (span.start - start, span.end - start, text.clone()))
         .collect();
     for link in &read.model.links {
         if link.span.start < start || link.span.end > end {
+            continue;
+        }
+        if let LinkTarget::Path(raw) = &link.target {
+            let Some(written) = Written::of(&read.source, link.span, raw) else {
+                continue;
+            };
+            let Some(found) = written.reached(host, doc)? else {
+                continue;
+            };
+            let moves = names.named(written.heading.as_deref(), written.block.as_deref());
+            let to = if found == *doc && moves {
+                arrival.doc
+            } else {
+                &found
+            };
+            // `[x]()` non porta a niente, e un link dalla radice o dalla
+            // stessa cartella vale anche nell'arrivo.
+            let same_page = written.own_page() && to == arrival.doc;
+            let nowhere =
+                written.own_page() && written.heading.is_none() && written.block.is_none();
+            let still = !written.own_page()
+                && to == &found
+                && (written.page.trim_start().starts_with('/')
+                    || folder(doc) == folder(arrival.doc));
+            if !(same_page || nowhere || still) {
+                let span = written.page_span;
+                let page = written.page_to(arrival.doc, to);
+                edits.push((span.start - start, span.end - start, page));
+            }
             continue;
         }
         let LinkTarget::Wiki {
@@ -202,7 +332,7 @@ pub(crate) fn carried_links(
         let own_page = page.trim().is_empty();
         let reference = match (own_page, moves) {
             (true, false) => source_reference,
-            (false, true) if resolves_to(host, page, doc, doc)? => target_reference,
+            (false, true) if resolves_to(host, page, doc, doc)? => arrival.page,
             _ => continue,
         };
         let Some(written) = read.source.get(link.span.start..link.span.end) else {
@@ -218,14 +348,18 @@ pub(crate) fn carried_links(
         let inner = &written[open..];
         let page_len = inner.find(['#', '|', ']']).unwrap_or(inner.len());
         let at = link.span.start + open - start;
-        edits.push((at, at + page_len, reference));
+        edits.push((at, at + page_len, reference.to_string()));
     }
     let mut text = read.source[start..end].to_string();
-    edits.sort_by_key(|&(from, _, _)| std::cmp::Reverse(from));
+    edits.sort_by_key(|(from, _, _)| std::cmp::Reverse(*from));
     for (from, to, reference) in edits {
-        text.replace_range(from..to, reference);
+        text.replace_range(from..to, &reference);
     }
     Ok(text)
+}
+
+fn folder(doc: &DocId) -> Option<&str> {
+    doc.as_str().rsplit_once('/').map(|(folder, _)| folder)
 }
 
 pub(crate) fn request_of(revision: Revision, mut edits: Vec<TextEdit>) -> EditRequest {

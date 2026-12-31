@@ -34,15 +34,6 @@ pub(super) fn merge(
     if sources.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_NO_SOURCES)));
     }
-    // Una sorgente ripetuta in `from` si unisce una volta sola, mantenendo la
-    // prima occorrenza e l'ordine dato.
-    let mut unique: Vec<DocId> = Vec::with_capacity(sources.len());
-    for source in sources {
-        if !unique.contains(&source) {
-            unique.push(source);
-        }
-    }
-    let sources = unique;
     let into = crate::formats::document_with(&args, INTO, &*host, fub_abi::options::source::PROSE)?
         .or_else(|| host.active_context().and_then(|c| c.doc))
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_NO_DOC)))?;

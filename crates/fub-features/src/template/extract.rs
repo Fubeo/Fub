@@ -5,7 +5,9 @@ use super::*;
 use fub_abi::command::{AppliedStep, Reversal, WritePlan};
 use fub_abi::model::Span;
 
-use crate::carried::{backlinkers, carried_links, read, request_of, retarget, Names, Read};
+use crate::carried::{
+    backlinkers, carried_links, read, request_of, retarget, Arrival, Names, Read,
+};
 use crate::footnotes::{joined, Carried, Taken};
 
 /// Estrae la selezione in una nota nuova (P05.5): prima si crea e si verifica
@@ -231,7 +233,7 @@ impl Leaving {
                 &self.names,
                 &source,
                 // Ciò che si sposta sta nella stessa nota di chi lo nomina.
-                "",
+                &Arrival { doc: id, page: "" },
                 self.notes.renames(),
             )
         };
@@ -271,6 +273,10 @@ impl Leaving {
             let request = request_of(self.read.revision.clone(), edits);
             return Ok(vec![PlannedEdit::new(from.clone(), request)]);
         }
+        let arrival = Arrival {
+            doc: id,
+            page: reference,
+        };
         let mut moved = self.notes.leaving.clone();
         moved.push(self.span);
         edits.extend(retarget(
@@ -279,7 +285,7 @@ impl Leaving {
             &self.read,
             from,
             &self.names,
-            reference,
+            &arrival,
             &moved,
         )?);
         let request = request_of(self.read.revision.clone(), edits);
@@ -292,7 +298,7 @@ impl Leaving {
                 continue;
             }
             let other = read(host, &linking)?;
-            let edits = retarget(host, &linking, &other, from, &self.names, reference, &[])?;
+            let edits = retarget(host, &linking, &other, from, &self.names, &arrival, &[])?;
             if !edits.is_empty() {
                 out.push(PlannedEdit::new(linking, request_of(other.revision, edits)));
             }
