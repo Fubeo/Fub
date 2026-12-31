@@ -137,7 +137,7 @@ fn no_shading(shd: &[Attribute]) -> bool {
     match value(shd, "val") {
         Some("nil") => true,
         Some("clear") => {
-            value(shd, "fill").is_none_or(|fill| fill.eq_ignore_ascii_case("auto"))
+            value(shd, "fill").is_none_or(|fill| fill == "auto")
                 && !shd.iter().any(|attr| attr.name.starts_with("theme"))
         }
         _ => false,
@@ -299,8 +299,8 @@ pub(crate) fn plain(
                             let mut tag =
                                 format!("<{}", std::str::from_utf8(qname.into_inner()).ok()?);
                             for attr in &attributes {
-                                let value = attr.value.replace('"', "&quot;");
-                                tag += &format!(" {}=\"{value}\"", attr.qname);
+                                let quote = if attr.value.contains('"') { '\'' } else { '"' };
+                                tag += &format!(" {}={quote}{}{quote}", attr.qname, attr.value);
                             }
                             tag += if empty { "/>" } else { ">" };
                             done = Some((what, tag));

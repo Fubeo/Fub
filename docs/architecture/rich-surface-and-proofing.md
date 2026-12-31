@@ -101,9 +101,10 @@ Alcune differenze non sono perdite. Le elenca `NORMALIZATIONS` in
   una tabella come se avesse dopo il paragrafo vuoto del modello;
 - le forme che i programmi diversi da Word scrivono per esteso, prima di tutti
   Google Documenti, si tolgono prima del conteggio (`inventory/plain.rs`): lo
-  sfondo «nessuno», la corsa senza testo, il bordo `none`, la riga che «non» si
-  ripete, le colonne di prima di una revisione, le misure con la virgola. Uno
-  sfondo o una riga che lo stile accende, e il documento spegne, contano ancora.
+  sfondo «nessuno», il bordo `none`, la tabulazione senza riempimento, la riga
+  che «non» si ripete, le colonne di prima di una revisione, le misure con la
+  virgola. Uno sfondo o una riga che lo stile accende, e il documento spegne,
+  contano ancora.
 
 Una parte di WordprocessingML senza `+xml` nel tipo (le impostazioni della
 stampante) si copia. L'esempio `misura` del crate stampa il resoconto per un
