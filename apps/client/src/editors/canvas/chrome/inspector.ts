@@ -47,7 +47,7 @@ import { colorWell, type ColorWell } from "./color-well";
 import { heldDrafts, type Draft, type DraftView } from "./drafts";
 import { SIDE_CHOICES, tipsOf, withLabel, withSide, withTips, type EdgeTips } from "./edge-choices";
 import { editingPart } from "./editing-part";
-import { typedText } from "./typed-text";
+import { onOneLine, typedText } from "./typed-text";
 import { ensureCanvasIcons } from "./icons";
 
 export { SIDE_CHOICES, tipsOf, withLabel, withSide, withTips, type EdgeTips, type SideChoice } from "./edge-choices";
@@ -1835,7 +1835,7 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mou
       if (event.key !== "Escape" || composingKey(event) || !typing.dirty(label.value)) return;
       event.preventDefault();
       event.stopPropagation();
-      label.value = edit.doc()?.edges.find((each) => each.id === id)?.label ?? "";
+      label.value = onOneLine(edit.doc()?.edges.find((each) => each.id === id)?.label ?? "");
       typing.shows(id, true, label.value);
     });
 
@@ -1901,7 +1901,7 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mou
     const [only] = edges;
     if (parts === null || only === undefined || edges.length !== 1) return;
     const readOnly = edit.readOnly();
-    const text = only.label ?? "";
+    const text = onOneLine(only.label ?? "");
     const typed = typing.owner() === only.id && typing.differs(parts.label.value);
     if (!typed && parts.label.value !== text) parts.label.value = text;
     typing.shows(only.id, !readOnly, typed ? undefined : text);

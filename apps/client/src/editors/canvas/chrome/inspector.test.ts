@@ -732,6 +732,18 @@ describe("il testo scritto e non confermato (T59)", () => {
     expect(commits).toHaveLength(2);
   });
 
+  it("un'etichetta su più righe si legge su una e, se nessuno la scrive, resta com'è", () => {
+    const [first, ...others] = EDGES;
+    const { inspector, doc, commits, sel } = editing([card("a"), card("b")], [{ ...first!, label: "uno\ndue" }, ...others], { nodes: [], edges: ["e1"] });
+    const host = partOf(inspector, EDGE_PANEL_ID);
+    expect(labelIn(host)!.value).toBe("uno due");
+    labelIn(host)!.dispatchEvent(new Event("change"));
+    sel.edges = ["e2"];
+    inspector.selectionChanged();
+    expect(doc().edges[0]!.label).toBe("uno\ndue");
+    expect(commits).toHaveLength(0);
+  });
+
   it("un'etichetta non toccata, cambiata altrove o già confermata, non si riscrive", () => {
     const { inspector, doc, commits, port, sel } = editing([card("a"), card("b")], EDGES, { nodes: [], edges: ["e1"] });
     const host = partOf(inspector, EDGE_PANEL_ID);

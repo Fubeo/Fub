@@ -66,7 +66,7 @@ import {
 import { ensureCanvasIcons } from "./icons";
 import { TEXT_ALIGNS, TEXT_SIZES, type TextAlign, type TextSize } from "../text-style";
 import type { DragEmptyAction } from "../../../rules/canvas-settings";
-import { typedText } from "./typed-text";
+import { onOneLine, typedText } from "./typed-text";
 
 /// Che cosa mostra la riga.
 export type CanvasOptionsMode = "ink" | "select" | "lasso" | "cards" | "hand" | "text" | "connect" | "edge" | "writing";
@@ -336,8 +336,9 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
     if (edge !== null) {
       // Mentre ci si scrive il campo resta di chi scrive, finché il filo è lo stesso.
       const reread = !same || document.activeElement !== edgeLabel;
-      if (reread && edgeLabel.value !== edge.label) edgeLabel.value = edge.label;
-      typing.shows(edge.id, edge.editable, reread ? edge.label : undefined);
+      const shown = onOneLine(edge.label);
+      if (reread && edgeLabel.value !== shown) edgeLabel.value = shown;
+      typing.shows(edge.id, edge.editable, reread ? shown : undefined);
       edgeLabel.readOnly = !edge.editable;
     }
     // Per ultimo: la scrittura ridisegna la riga e rilegge il campo, che è già del filo nuovo.
@@ -347,11 +348,14 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
     const edge = ctx.edge?.() ?? null;
     if (!edge || edge.id !== typing.owner()) return;
     typing.shows(edge.id, edge.editable, edgeLabel.value);
-    if (edge.editable && edgeLabel.value !== edge.label) ctx.labelEdge?.(edge.id, edgeLabel.value);
+    if (edge.editable && edgeLabel.value !== onOneLine(edge.label)) ctx.labelEdge?.(edge.id, edgeLabel.value);
     // Scritto, rifiutato o in sola lettura, il campo dice l'etichetta del filo adesso.
     const now = ctx.edge?.() ?? null;
-    if (now && now.id === edge.id && edgeLabel.value !== now.label) edgeLabel.value = now.label;
-    if (now && now.id === edge.id) typing.shows(now.id, now.editable, now.label);
+    if (now && now.id === edge.id) {
+      const shown = onOneLine(now.label);
+      if (edgeLabel.value !== shown) edgeLabel.value = shown;
+      typing.shows(now.id, now.editable, shown);
+    }
   });
   const edgeLabelItem = item("edge-label", 3, edgeLabel);
   const edgeItem = item("edge", 1, group("group", "canvas.options.edge",
