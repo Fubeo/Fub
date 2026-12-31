@@ -14,7 +14,14 @@
 //! - Stato e Selezione sono il nome dell'opzione;
 //! - Persone è la lista dei nomi (l'email solo se il nome manca), «Creato da»
 //!   e «Modificato da» il nome solo;
-//! - File è la lista dei link `[nome](url)`: niente si scarica;
+//! - File è la lista dei link: un file caricato su Notion entra fra gli
+//!   allegati (`[[percorso]]`), uno esterno resta `[nome](url)`;
+//! - Selezione multipla è la lista delle opzioni;
+//! - una Relazione è la lista dei link alle note importate insieme; la pagina
+//!   che non è fra queste resta il suo indirizzo su Notion;
+//! - una proprietà che si chiama come una chiave dell'import (`title`,
+//!   `source_id`…) prende un numero: due chiavi uguali renderebbero illeggibile
+//!   tutto il front matter;
 //! - un rollup numero è un numero, un rollup lista è la lista dei suoi valori,
 //!   ognuno reso come la proprietà singola.
 //!
@@ -22,15 +29,85 @@
 //! rapporto la conta per proprietà, senza riportarne il valore: può portare
 //! nomi ed email delle persone.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use fub_abi::rules::path::resolution_key;
 use fub_abi::text::{Arg, Message};
+use fub_abi::PluginError;
 use serde_json::{Map, Value};
 
 use crate::common::{yaml_key, yaml_text};
 use crate::notes;
+use crate::notion::{plain_id, PageRef};
 use crate::notion_dates::{api_value, claim_end_key, NotionDate};
+
+/// Le chiavi che l'import scrive da sé nel front matter di una nota.
+const OWN_KEYS: &[&str] = &[
+    "title",
+    "source_id",
+    "source_file",
+    "source_payload_json",
+    "source_blocks_json",
+];
+
+/// La chiave di una proprietà, che non ripete quelle dell'import né, col
+/// numero che prende, un'altra proprietà.
+pub(crate) fn own_key(name: &str, names: &[String], own: &[&str]) -> String {
+    let taken = |key: &str| own.contains(&key) || names.iter().any(|n| n == key);
+    if !own.contains(&name) {
+        return name.to_owned();
+    }
+    let mut n = 2;
+    while taken(&format!("{name} {n}")) {
+        n += 1;
+    }
+    format!("{name} {n}")
+}
+
+/// Scarica il file di un indirizzo, col suo nome, e dà il link da scrivere;
+/// `None` se non si scarica.
+pub(crate) type PlaceFile<'a> = dyn FnMut(&str, &str) -> Result<Option<String>, PluginError> + 'a;
+
+/// Mette al loro posto i valori che nominano altro: un file caricato su Notion
+/// diventa ciò che `place` ne dice, una relazione i link alle note dell'import.
+/// Le voci sostituite diventano testi, che [`front_matter_lines`] scrive.
+pub(crate) fn link_values(
+    props: &mut Map<String, Value>,
+    pages: &HashMap<String, PageRef>,
+    place: &mut PlaceFile<'_>,
+) -> Result<(), PluginError> {
+    for prop in props.values_mut() {
+        if let Some(files) = prop.get_mut("files").and_then(Value::as_array_mut) {
+            for file in files {
+                let Some(url) = file.pointer("/file/url").and_then(Value::as_str) else {
+                    continue;
+                };
+                let name = file.get("name").and_then(Value::as_str).unwrap_or("");
+                if let Some(text) = place(url, name)? {
+                    *file = Value::String(text);
+                }
+            }
+        }
+        link_relation(prop, pages);
+        if let Some(items) = prop
+            .pointer_mut("/rollup/array")
+            .and_then(Value::as_array_mut)
+        {
+            items.iter_mut().for_each(|item| link_relation(item, pages));
+        }
+    }
+    Ok(())
+}
+
+fn link_relation(prop: &mut Value, pages: &HashMap<String, PageRef>) {
+    let targets = prop.get_mut("relation").and_then(Value::as_array_mut);
+    for target in targets.into_iter().flatten() {
+        let id = target.get("id").and_then(Value::as_str).map(plain_id);
+        if let Some(page) = id.and_then(|id| pages.get(&id)) {
+            *target = Value::String(page.link.clone());
+        }
+    }
+}
 
 /// Ciò che le proprietà di un database hanno da dire nel rapporto, raccolto
 /// riga per riga e detto una volta sola alla fine.
@@ -114,8 +191,14 @@ pub(crate) fn front_matter_lines(
 ) -> String {
     let names: Vec<String> = props.keys().cloned().collect();
     let mut seen: HashSet<String> = names.iter().map(|name| resolution_key(name)).collect();
+    seen.extend(OWN_KEYS.iter().map(|key| resolution_key(key)));
     let mut out = String::new();
-    for (key, prop) in props {
+    for (name, prop) in props {
+        // Il titolo che si chiama `title` è già scritto.
+        if name == "title" && prop.get("type").and_then(Value::as_str) == Some("title") {
+            continue;
+        }
+        let key = &own_key(name, &names, OWN_KEYS);
         match shape(prop) {
             Shaped::Date(date) => {
                 report.count_date(key);
@@ -262,11 +345,13 @@ fn shape(prop: &Value) -> Shaped<'_> {
             .and_then(Value::as_str)
             .map_or_else(unknown, |name| Shaped::Text(name.to_owned())),
         "multi_select" => inner.as_array().map_or_else(unknown, |options| {
-            let names: Vec<&str> = options
-                .iter()
-                .filter_map(|o| o.get("name").and_then(Value::as_str))
-                .collect();
-            Shaped::Text(names.join(", "))
+            Shaped::List(
+                options
+                    .iter()
+                    .filter_map(|o| o.get("name").and_then(Value::as_str))
+                    .map(|name| Shaped::Text(name.to_owned()))
+                    .collect(),
+            )
         }),
         "url" | "email" | "phone_number" => inner
             .as_str()
@@ -290,9 +375,10 @@ fn shape(prop: &Value) -> Shaped<'_> {
             .map_or_else(unknown, Shaped::List),
         "unique_id" => unique_id(inner).unwrap_or_else(unknown),
         "formula" | "rollup" => computed(typ, inner),
-        "relation" => inner.as_array().map_or_else(unknown, |pages| {
-            Shaped::Text(format!("{} relation(s)", pages.len()))
-        }),
+        "relation" => inner
+            .as_array()
+            .and_then(|pages| pages.iter().map(related).collect::<Option<Vec<_>>>())
+            .map_or_else(unknown, Shaped::List),
         _ => unknown(),
     }
 }
@@ -369,9 +455,26 @@ fn person(user: &Value) -> Option<Shaped<'_>> {
         .map(|name| Shaped::Text(name.to_owned()))
 }
 
+/// Una pagina di una relazione: il link che [`link_values`] le ha dato, o
+/// l'indirizzo su Notion di una che non è nell'import.
+fn related(page: &Value) -> Option<Shaped<'_>> {
+    if let Some(link) = page.as_str() {
+        return Some(Shaped::Text(link.to_owned()));
+    }
+    let id = page.get("id")?.as_str()?;
+    Some(Shaped::Text(format!(
+        "https://www.notion.so/{}",
+        plain_id(id)
+    )))
+}
+
 /// Un file come link `[nome](url)`: caricato su Notion (`file`, il link
 /// scade dopo un'ora) o esterno (`external`). Senza nome resta l'URL.
 fn file_link(file: &Value) -> Option<Shaped<'_>> {
+    // Già fra gli allegati del vault ([`link_values`]).
+    if let Some(link) = file.as_str() {
+        return Some(Shaped::Text(link.to_owned()));
+    }
     let typ = file.get("type")?.as_str()?;
     let url = file.get(typ)?.get("url")?.as_str()?;
     let name = file

@@ -105,7 +105,13 @@ Una pagina di Notion arriva con le forme che l'editor scrive da sé (vedi
   in Fub compare nel rapporto.
 
 Un database importato con il suo id dà una nota per riga, con le proprietà
-nel front matter. Le date diventano date ISO con la stessa regola dello ZIP:
+nel front matter e sotto il contenuto della pagina, sottopagine e file
+compresi; anche una riga importata da sola tiene le sue proprietà. Il
+contenuto di una riga che non si legge non ferma le altre: la nota ha le sole
+proprietà e il rapporto lo dice. Dopo cinque righe di fila senza risposta
+l'import si ferma, prima di aver scritto qualcosa. Oltre 100 000 blocchi in
+tutto, le righe che restano entrano con le sole proprietà e il rapporto le
+conta. Le date diventano date ISO con la stessa regola dello ZIP:
 le proprietà Date, le formule e i rollup che danno una data, la data di
 creazione e quella dell'ultima modifica.
 
@@ -136,14 +142,19 @@ Le altre proprietà prendono la forma più vicina fra quelle che la Base legge
 | un testo | il testo; con un `#` tra virgolette, così resta intero |
 | Persone | la lista dei nomi; l'email solo se il nome manca |
 | «Creato da», «Modificato da» | il nome, o l'email se il nome manca |
-| File | la lista dei link Markdown, col nome del file e il suo URL |
+| una Selezione multipla | la lista delle opzioni |
+| una Relazione | la lista dei link alle note importate insieme, `[[Ada]]`; di una pagina che non è nell'import, il suo indirizzo su Notion |
+| File | la lista dei file: uno caricato su Notion entra negli allegati, `[[attachments/conto.pdf]]`; uno esterno è un link Markdown col suo nome |
 | un rollup che mostra una lista | la lista dei suoi valori |
 | un id unico | `TASK-42`, o il solo numero senza prefisso |
 
 Numeri, caselle e testi seguono la stessa regola dello ZIP e di
-[ogni CSV](import-and-export.md#le-colonne-di-un-csv). I file non si
-scaricano: un file caricato su Notion ha un link che scade dopo un'ora, uno
-esterno tiene il suo URL. Nelle voci di un rollup una data è ISO come le
+[ogni CSV](import-and-export.md#le-colonne-di-un-csv). Una proprietà che si
+chiama come una chiave scritta dall'import (`title`, `source_id`…) prende un
+numero, `source_id 2`. Il link di un file caricato su Notion scade dopo
+un'ora: in un database molto grande qualche file può scadere prima di essere
+scaricato, e allora resta il suo URL con un avviso; lo stesso vale per i file
+dentro un rollup, che non si scaricano. Nelle voci di un rollup una data è ISO come le
 altre, ma un intervallo non ha una seconda proprietà dove andare e resta su
 una riga, `2026-10-02/2026-10-05`; anche qui una data che non si legge
 resta testo e il rapporto la conta. Le persone di più righe di un rollup
@@ -154,6 +165,22 @@ pulsante, un rollup che Notion non ha finito di calcolare, una persona di cui
 l'API dà solo l'id (l'integrazione non ha il permesso di leggere le persone).
 Il rapporto dice per ogni proprietà quante volte è successo e la forma, mai
 il valore: nomi ed email delle persone stanno nella nota e non nel rapporto.
+
+Una base Airtable dà una nota per record, `Tabella-Titolo.md`, col titolo
+preso dal campo principale della tabella. I campi diventano proprietà:
+
+| Airtable dà | Diventa |
+|---|---|
+| un collegamento ad altri record | la lista dei link alle loro note, se sono nello stesso import; altrimenti resta l'id e il rapporto li conta |
+| una selezione multipla o un altro elenco | una lista |
+| un allegato | il file negli allegati del vault, col link |
+| una persona | il nome, o l'email se il nome manca |
+| una data | la data ISO |
+| un codice a barre, un pulsante, un testo dell'AI | il testo, l'indirizzo, il testo |
+
+Il campo principale e i tipi vengono dallo schema della base, che il token
+legge col permesso `schema.bases:read`. Senza, le tabelle si scrivono per nome
+e il titolo viene dal campo `Name` o `Title`; il rapporto lo dice.
 
 Il connettore ha bisogno di un token. Lo si incolla una volta nel riquadro
 «Token» e si salva su questa macchina, nella cartella di configurazione,
