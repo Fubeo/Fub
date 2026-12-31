@@ -483,6 +483,18 @@ describe("Markdown clipboard paste", () => {
     }
   });
 
+  it("un `_` dentro una parola o un indirizzo non fa del testo semplice un Markdown", async () => {
+    const copied = (plain: string) => ({
+      getData: (type: string) => type === "text/html" ? "<p>Vedi <strong>qui</strong>.</p>" : type === "text/plain" ? plain : "",
+    }) as DataTransfer;
+    for (const plain of ["nome_di_file e altro_nome_qui", "https://esempio.it/una_pagina_lunga", "https://esempio.it/_a_/b"]) {
+      expect(await markdownFromClipboard(copied(plain)), plain).toContain("**qui**");
+    }
+    for (const plain of ["_già_ scritto", "(__forte__)", "è _corsivo_, sì"]) {
+      expect(await markdownFromClipboard(copied(plain)), plain).toBeNull();
+    }
+  });
+
   it("un testo copiato da una nota torna com'è, coi link interni e senza segni di troppo", async () => {
     const copied = (plain: string, marked: boolean) => ({
       getData: (type: string) =>

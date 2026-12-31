@@ -137,21 +137,31 @@ fn turned_off_the_history_stays_readable_and_the_switch_needs_no_reopening() {
             .any(|view| view.id == fub_features::versioning::HISTORY_VIEW),
         "the history view stays mounted"
     );
-    let restore = host.invoke_user_command(
-        None,
-        fub_features::versioning::VERSION_RESTORE,
-        serde_json::json!({ "doc": "Nota.md", "ts": recorded[1].ts }),
-        InvokeMode::Apply,
-    );
-    assert!(
-        matches!(restore, Err(PluginError::Unserved(_))),
-        "restoring would replace a note nobody photographs: {restore:?}"
-    );
+    // Il ripristino vale anche da spento: è lui a mettere in cronologia il
+    // testo che sostituisce, e l'annulla ci torna.
+    let on_disk = || std::fs::read_to_string(v.root.join("Nota.md")).unwrap();
+    let before = on_disk();
+    let restored = host
+        .invoke_user_command(
+            None,
+            fub_features::versioning::VERSION_RESTORE,
+            serde_json::json!({ "doc": "Nota.md", "ts": recorded[1].ts }),
+            InvokeMode::Apply,
+        )
+        .expect("restores with versioning off");
+    assert_ne!(on_disk(), before, "the old version is back");
     assert_eq!(
-        std::fs::read_to_string(v.root.join("Nota.md")).unwrap(),
-        "# Nota\n\ndue\n",
-        "the refused restore did not touch the note"
+        versions().len(),
+        recorded.len() + 1,
+        "the replaced text is a version"
     );
+    let undo = restored.undo.expect("undoable");
+    let fub_abi::command::UndoStep::Command { command, args } = &undo.steps[0] else {
+        panic!("the undo is a command");
+    };
+    host.invoke_user_command(None, command, args.clone(), InvokeMode::Apply)
+        .expect("undoes");
+    assert_eq!(on_disk(), before, "undo brings the replaced text back");
 
     host.set_setting_for_user(None, "versioning.enabled", SettingValue::Toggle(true))
         .expect("turned back on");

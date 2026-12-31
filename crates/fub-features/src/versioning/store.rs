@@ -676,6 +676,43 @@ impl VersionStore {
         Ok(Some(version))
     }
 
+    /// Mette al sicuro `bytes` come versione di `id` e rende l'istante che li
+    /// ridà. Lo chiama chi sta per sovrascriverli.
+    ///
+    /// È [`VersionStore::snapshot`] con una promessa in più: la versione c'è e
+    /// si rilegge uguale. Il dedup di `snapshot` si fida dell'impronta scritta
+    /// nell'indice, e un contenuto sparito dal disco da fuori passerebbe per
+    /// salvato: qui si rilegge, e se manca o non torna si riscrive.
+    pub(super) fn preserve(
+        &self,
+        id: &DocId,
+        bytes: &[u8],
+        host: &mut dyn HostApi,
+    ) -> Result<u64, PluginError> {
+        self.snapshot(id, bytes, host)?;
+        let inner = self.inner.lock().expect("mutex");
+        let head = inner
+            .docs
+            .get(id.as_str())
+            .and_then(DocVersions::head_ref)
+            .map(|version| version.ts)
+            .ok_or_else(|| {
+                PluginError::NotFound(Text::message(
+                    NO_VERSIONS,
+                    vec![Arg::text(DOC, id.as_str())],
+                ))
+            })?;
+        let (path, version) = inner.path(id, head)?;
+        if !matches!(host.data_read(&path), Ok(Some(kept)) if kept == bytes) {
+            // Rara e non impossibile: un'altra scrittura ha spostato la testa.
+            if version.size != bytes.len() as u64 || version.hash != Fnv1a::hash(bytes) {
+                return Err(changed_meanwhile(id));
+            }
+            host.data_write(&path, bytes)?;
+        }
+        Ok(head)
+    }
+
     /// Migra le versioni sul nuovo path: l'identità di un documento **è** il
     /// suo path, e un rename la sposta senza spezzare la storia.
     ///
@@ -1019,4 +1056,12 @@ pub(super) fn checked_note(note: &str) -> Result<String, PluginError> {
         )));
     }
     Ok(note.to_string())
+}
+
+/// Il testo della nota è cambiato mentre lo si metteva al sicuro.
+pub(super) fn changed_meanwhile(doc: &DocId) -> PluginError {
+    PluginError::Conflict(Text::message(
+        RESTORE_CHANGED,
+        vec![Arg::text(DOC, doc.as_str())],
+    ))
 }

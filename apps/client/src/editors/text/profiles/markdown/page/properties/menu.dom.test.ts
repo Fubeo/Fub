@@ -78,16 +78,6 @@ describe("il menu della proprietà", () => {
     expect(key.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("Togli non toglie un valore cambiato mentre il menu era aperto", () => {
-    const { view } = mount(NOTE);
-    keyButton(view, "luogo").click();
-    const remove = item("Togli dalla nota");
-    const from = NOTE.indexOf("Torino");
-    view.dispatch({ changes: { from, to: from + 6, insert: "Milano" } });
-    remove.click();
-    expect(text(view)).toBe(NOTE.replace("Torino", "Milano"));
-  });
-
   it("Rinomina, da tastiera: ↓ fino alla voce, Invio, il nome nuovo, Invio; un nome già preso lo dice", () => {
     const { view } = mount(NOTE);
     keyButton(view, "luogo").click();
@@ -271,6 +261,17 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe("---\nanno: 2026\n---\nTesto");
     undo(view);
     expect(text(view)).toBe("---\nluoghi:\n  - Torino\n  - Roma\nanno: 2026\n---\nTesto");
+  });
+
+  it("«Togli dalla nota» non toglie un valore cambiato mentre il menu era aperto, e lo dice", () => {
+    const { view, notices } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    const remove = item("Togli dalla nota");
+    const at = text(view).indexOf("Torino");
+    view.dispatch({ changes: { from: at, to: at + 6, insert: "Roma" } });
+    remove.click();
+    expect(text(view)).toBe(NOTE.replace("Torino", "Roma"));
+    expect(notices).toEqual(["«luogo» è cambiata mentre il menu era aperto: ora vale «Roma» e resta nella nota."]);
   });
 
   describe("l'avviso «Tolta» con «Annulla» (testata #21, prototipo 2814)", () => {

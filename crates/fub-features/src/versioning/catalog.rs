@@ -121,6 +121,17 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "{doc} supera {limit} MiB e il versioning non lo fotografa: \
                  ripristinarlo perderebbe il contenuto attuale.",
             )
+            .with(
+                RESTORE_CHANGED,
+                "{doc} è cambiata mentre la ripristinavo: non ho toccato niente. \
+                 Riprova.",
+            )
+            .with(
+                RESTORE_UNSAVED,
+                "Non ho ripristinato {doc}: il testo di adesso non si è potuto \
+                 salvare nella cronologia, e sarebbe andato perso. La nota è \
+                 rimasta com'era. Motivo: {reason}",
+            )
             .with(WHEN_TITLE, "Versione del {when}")
             .with(RESTORE_TITLE, "Ripristina una versione")
             .with(
@@ -309,6 +320,17 @@ pub fn catalog() -> Vec<StringCatalog> {
                 RESTORE_TOO_LARGE,
                 "{doc} exceeds {limit} MiB and versioning does not photograph it: \
                  restoring it would lose the current content.",
+            )
+            .with(
+                RESTORE_CHANGED,
+                "{doc} changed while it was being restored: nothing was touched. \
+                 Try again.",
+            )
+            .with(
+                RESTORE_UNSAVED,
+                "{doc} was not restored: its current text could not be saved in \
+                 the history, and would have been lost. The note is unchanged. \
+                 Reason: {reason}",
             )
             .with(WHEN_TITLE, "Version from {when}")
             .with(RESTORE_TITLE, "Restore a version")

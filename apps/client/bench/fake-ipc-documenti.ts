@@ -84,7 +84,7 @@ export const VERSIONING_SWITCH: readonly SettingEntry[] = HISTORY_EMPTY === "spe
   spec: {
     key: "versioning.enabled",
     label: "Versioning",
-    description: "Tiene uno storico delle modifiche di ogni nota, con ripristino. Spento, la storia già registrata resta leggibile e non ne nasce di nuova; per ripristinare una versione va riacceso.",
+    description: "Tiene uno storico delle modifiche di ogni nota, con ripristino. Spento, la storia già registrata resta leggibile e non ne nasce di nuova; se ripristini una versione, il testo che sostituisce si salva comunque.",
     group: "Vault",
     scope: "vault",
     kind: { kind: "toggle", default: true },

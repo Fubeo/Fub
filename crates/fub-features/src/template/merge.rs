@@ -13,9 +13,12 @@ pub(super) fn merge(
     mode: InvokeMode,
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
-    let sources = args
+    let mut sources = args
         .documents(FROM)
         .expect("l'host ha convalidato un parametro obbligatorio");
+    // La stessa nota nominata due volte entra una volta sola.
+    let mut seen = std::collections::BTreeSet::new();
+    sources.retain(|source| seen.insert(source.clone()));
     if sources.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_NO_SOURCES)));
     }

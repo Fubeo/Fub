@@ -33,8 +33,8 @@
 
 use fub_abi::error::PluginError;
 use fub_abi::model::{
-    custom_kind, parse_wikilink_inner, Block, DocId, DocumentModel, LinkTarget, PropertyScalar,
-    PropertyType, PropertyTypes, PropertyValue,
+    custom_kind, Block, DocId, DocumentModel, LinkTarget, PropertyScalar, PropertyType,
+    PropertyTypes, PropertyValue,
 };
 use fub_abi::query::{QueryExpr, QueryPredicate};
 use fub_abi::rules::path_policy::{check as check_name, Naming};
@@ -409,8 +409,9 @@ fn wanted_of_link(target: &LinkTarget) -> Option<String> {
 
 fn wanted_of_text(text: &str) -> Option<String> {
     let text = text.trim();
-    if let Some(inner) = text.strip_prefix("[[").and_then(|t| t.strip_suffix("]]")) {
-        return wanted_of_link(&parse_wikilink_inner(inner).target);
+    // Due link nella stessa stringa sono testo, non un link solo.
+    if let Some(target) = fub_abi::rules::properties::lone_wikilink(text) {
+        return wanted_of_link(&target);
     }
     non_empty(text)
 }
@@ -774,25 +775,11 @@ fn typed_rows(
 /// persona: la chiave nuda se YAML la legge così, il valore in JSON (che è
 /// YAML), e niente dopo i due punti per un valore vuoto.
 pub(crate) fn frontmatter_line(key: &str, value: &serde_json::Value) -> String {
-    let plain = key.chars().enumerate().all(|(index, c)| {
-        c == '_'
-            || c == '-'
-            || c == '.'
-            || c.is_alphanumeric() && (index > 0 || !c.is_ascii_digit())
-    }) && !key.is_empty()
-        && !matches!(
-            key.to_ascii_lowercase().as_str(),
-            "null" | "true" | "false" | "~"
-        );
-    let key = if plain {
-        key.to_string()
-    } else {
-        serde_json::to_string(key).unwrap_or_else(|_| format!("\"{key}\""))
-    };
+    let key = crate::frontmatter::written_key(key);
     if value.is_null() {
         format!("{key}:")
     } else {
-        format!("{key}: {value}")
+        format!("{key}: {}", crate::frontmatter::written_value(value))
     }
 }
 

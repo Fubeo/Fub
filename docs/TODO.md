@@ -70,7 +70,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
 - lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
-- lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; manca l'indirizzo di una voce annidata; formula incollata con più cursori
 - lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese

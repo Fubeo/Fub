@@ -83,9 +83,6 @@ pub fn versioning_settings() -> Vec<SettingSpec> {
 const V_GROUP: &str = "versioning.group";
 const V_ENABLED: &str = "versioning.enabled.label";
 const V_ENABLED_DESC: &str = "versioning.enabled.desc";
-/// Il rifiuto del ripristino a interruttore spento: il ripristino sostituisce
-/// la nota, e spento nessuno fotograferebbe ciò che sostituisce.
-pub const VERSIONING_OFF_RESTORE: &str = "versioning.off.restore";
 
 /// **Il catalogo che una feature ufficiale monta davvero**: il suo, più quello
 /// che l'host le aggiunge accanto.
@@ -146,12 +143,8 @@ pub fn versioning_settings_catalog() -> Vec<StringCatalog> {
                 V_ENABLED_DESC,
                 "Tiene uno storico delle modifiche di ogni nota, con ripristino. \
                  Spento, la storia già registrata resta leggibile e non ne nasce di \
-                 nuova; per ripristinare una versione va riacceso.",
-            )
-            .with(
-                VERSIONING_OFF_RESTORE,
-                "Le versioni sono spente: la storia si legge, ma per ripristinarne \
-                 una vanno riaccese.",
+                 nuova; se ripristini una versione, il testo che sostituisce si \
+                 salva comunque.",
             ),
         StringCatalog::new("en")
             .with(V_GROUP, "Vault")
@@ -160,12 +153,7 @@ pub fn versioning_settings_catalog() -> Vec<StringCatalog> {
                 V_ENABLED_DESC,
                 "Keeps a history of every note's changes, with restore. Turned off, \
                  the history already recorded stays readable and no new one is made; \
-                 restoring a version needs it back on.",
-            )
-            .with(
-                VERSIONING_OFF_RESTORE,
-                "Versioning is off: the history can be read, but restoring a version \
-                 needs it back on.",
+                 if you restore a version, the text it replaces is still saved.",
             ),
     ]
 }

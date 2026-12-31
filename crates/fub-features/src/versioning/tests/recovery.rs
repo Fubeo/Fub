@@ -295,7 +295,7 @@ fn binary_history_survives_rebuild_and_restores_exact_bytes() {
     host.denies_write(INDEX_FILE);
     let rebuilt = VersionStore::open(&mut host).unwrap();
     assert_eq!(rebuilt.list(&doc), versions);
-    VersioningCommands::default()
+    VersioningCommands::over(rebuilt)
         .invoke(
             VERSION_RESTORE,
             serde_json::json!({ DOC: doc.as_str(), TS: versions[1].ts }),
@@ -330,7 +330,7 @@ fn a_corrupt_snapshot_cannot_be_read_or_restored() {
         Err(PluginError::Internal(_))
     ));
     assert!(matches!(
-        VersioningCommands::default().invoke(
+        VersioningCommands::over(store.clone()).invoke(
             VERSION_RESTORE,
             serde_json::json!({ DOC: doc.as_str(), TS: version.ts }),
             InvokeMode::Apply,
@@ -439,7 +439,7 @@ fn a_restore_does_not_replace_what_it_cannot_photograph() {
     let grown = vec![b'x'; MAX_VERSION_BYTES as usize + 1];
     host.write_document_bytes(&doc, &grown, Some(base)).unwrap();
 
-    let refused = VersioningCommands::default().invoke(
+    let refused = VersioningCommands::over(store.clone()).invoke(
         VERSION_RESTORE,
         serde_json::json!({ DOC: doc.as_str(), TS: version.ts }),
         InvokeMode::Apply,
@@ -466,7 +466,7 @@ fn a_version_of_a_note_written_by_name_is_restored() {
         .snapshot(&doc, b"vecchio", &mut host)
         .unwrap()
         .unwrap();
-    VersioningCommands::default()
+    VersioningCommands::over(store.clone())
         .invoke(
             VERSION_RESTORE,
             serde_json::json!({ DOC: "bilancio", TS: version.ts }),
@@ -550,5 +550,63 @@ fn restore_on_branch_undo_returns_to_branch_head_not_latest_snapshot() {
     assert_eq!(
         args[TS], v2.ts,
         "Annulla torna alla testa di prima (v2), non all'ultima fotografia (v3)"
+    );
+}
+
+/// Il gancio non c'è: è il versioning spento. Il ripristino salva da sé il
+/// testo che sostituisce, e l'annulla ci torna.
+#[test]
+fn a_restore_without_the_hook_keeps_the_text_it_replaces() {
+    let doc = id("note.md");
+    let mut host = MemoryHost::new().with_document(doc.as_str(), "oggi, mai fotografato");
+    let store = VersionStore::open(&mut host).unwrap();
+    let old = store.snapshot(&doc, b"ieri", &mut host).unwrap().unwrap();
+    host.advance(1_000);
+
+    let cmds = VersioningCommands::over(store.clone());
+    let outcome = cmds
+        .invoke(
+            VERSION_RESTORE,
+            serde_json::json!({ DOC: doc.as_str(), TS: old.ts }),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    let read = |host: &MemoryHost| fub_abi::traits::VaultRead::read_document(host, &doc).unwrap();
+    assert_eq!(read(&host), "ieri");
+    assert_eq!(store.head(&doc), Some(old.ts));
+    assert_eq!(store.list(&doc).len(), 2, "il testo di oggi è una versione");
+
+    let undo = outcome.undo.expect("un annulla");
+    let fub_abi::command::UndoStep::Command { command, args } = &undo.steps[0] else {
+        panic!("l'annullamento è un comando");
+    };
+    cmds.invoke(command, args.clone(), InvokeMode::Apply, &mut host)
+        .unwrap();
+    assert_eq!(read(&host), "oggi, mai fotografato");
+}
+
+/// Se il testo di adesso non si riesce a salvare, il ripristino si rifiuta e
+/// la nota non cambia.
+#[test]
+fn a_restore_that_cannot_keep_the_text_writes_nothing() {
+    let doc = id("note.md");
+    let mut host = MemoryHost::new().with_document(doc.as_str(), "oggi");
+    let store = VersionStore::open(&mut host).unwrap();
+    let old = store.snapshot(&doc, b"ieri", &mut host).unwrap().unwrap();
+    host.denies_write(INDEX_FILE);
+    let refused = VersioningCommands::over(store).invoke(
+        VERSION_RESTORE,
+        serde_json::json!({ DOC: doc.as_str(), TS: old.ts }),
+        InvokeMode::Apply,
+        &mut host,
+    );
+    assert!(
+        matches!(refused, Err(PluginError::Unserved(_))),
+        "{refused:?}"
+    );
+    assert_eq!(
+        fub_abi::traits::VaultRead::read_document(&host, &doc).unwrap(),
+        "oggi"
     );
 }

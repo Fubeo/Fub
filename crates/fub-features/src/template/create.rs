@@ -227,14 +227,24 @@ pub(super) fn daily(
     // Un modello scelto che non c'è più non ferma la nota del giorno, ma si
     // dice: nata vuota in silenzio, sembrerebbe un modello vuoto. Quello di
     // serie può mancare, e non è un guasto.
+    let mut notify = Text::message(D_DAILY, vec![Arg::text(DATE, &date)]);
     let failed = match missing {
         None => strip_marks(host, &id),
-        Some(and) if chosen => vec![Failure::of(template, and)],
+        Some(and) if chosen => {
+            notify = Text::message(
+                D_DAILY_NO_TPL,
+                vec![
+                    Arg::text(DATE, &date),
+                    Arg::text(TEMPLATE, template.as_str()),
+                ],
+            );
+            vec![Failure::of(template, and)]
+        }
         Some(_) => Vec::new(),
     };
     link_daily_property(host, &id, &date);
     Ok(created(
-        Text::message(D_DAILY, vec![Arg::text(DATE, &date)]),
+        notify,
         Text::message(U_DAILY, vec![Arg::text(DATE, &date)]),
         id,
     )

@@ -196,6 +196,27 @@ virgolette, terminatori e corpo; rinominare o togliere una chiave da tutto il
 vault (`property.key.rename`, `property.key.delete`, `property.keys.migrate`)
 si vede in anteprima e si annulla. YAML non rappresentabile resta sorgente.
 
+- Prima di scrivere, il frontmatter cambiato si rilegge: se un'altra proprietà
+  ne uscirebbe diversa, o se quello che c'è non si legge, Fub rifiuta e la nota
+  resta com'è. Lo stesso vale per i tag rinominati e per le proprietà di un
+  modello. Confermare un campo senza cambiarlo non scrive niente.
+- Due `---` attaccati in testa sono un frontmatter vuoto, e la proprietà nuova
+  va lì dentro. Una frase o un elenco fra due `---` è testo della nota: la
+  proprietà va in un blocco nuovo sopra, e «Togli tutte» non toglie quel testo.
+- Ciò che si scrive in un campo resta tutto: `nota: importante`, `# titolo` o
+  `voto #1` sono testi, e nel file vanno fra virgolette. Numeri, sì/no, date ed
+  elenchi fra parentesi tengono il loro tipo; un campo vuoto, `null` e `~`
+  scrivono un valore vuoto.
+- Una proprietà che ha dentro altre voci non si sostituisce con un valore
+  semplice: si cambia nel sorgente.
+- Rinominare una proprietà in tutto il vault porta con sé tipo, opzioni e
+  bersaglio. Il registro cambia solo se è cambiata almeno una nota. «Annulla» rimette le note e toglie dal registro ciò che la
+  rinomina ha dato al nome nuovo, se nessuno l'ha cambiato; il resto del
+  registro non si tocca.
+
+Rinominare un file aggiorna anche i link scritti in una nota a piè di pagina che
+nessun richiamo usa.
+
 ## Importare ed esportare
 
 Importare note da altri programmi ed esportare il vault, o una sua cartella,

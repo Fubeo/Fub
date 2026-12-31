@@ -437,7 +437,7 @@ fn frontmatter_link_edits(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontmatter_links::frontmatter_block;
+    use crate::frontmatter::bounds;
 
     fn apply(source: &str, mut edits: Vec<(String, TextEdit)>) -> String {
         edits.sort_by_key(|(_, edit)| std::cmp::Reverse(edit.span.start));
@@ -462,7 +462,7 @@ mod tests {
     /// YAML letto come lo legge il provider Markdown, poi la regola unica
     /// `fub_abi::rules::properties::links`.
     fn counted_by_index(source: &str, page: &str) -> usize {
-        let block = frontmatter_block(source).expect("un frontmatter");
+        let (block, _) = bounds(source).expect("un frontmatter");
         let serde_json::Value::Object(map) =
             serde_yaml_ng::from_str::<serde_json::Value>(&source[block]).expect("YAML valido")
         else {

@@ -119,27 +119,19 @@ impl Vault {
         Vault { _dir: dir, root }
     }
 
-    fn open(&self) -> Workspace {
-        self.mount(false)
-    }
-
     /// Come lo monta l'host (`fub_host::mount`): i comandi costruiti sullo
-    /// store aperto, quindi anche `version.keep` e `version.clear`.
-    fn open_keeping(&self) -> Workspace {
-        self.mount(true)
-    }
-
-    fn mount(&self, keeping: bool) -> Workspace {
-        self.mount_on(keeping, ViewStates::in_memory())
+    /// store aperto.
+    fn open(&self) -> Workspace {
+        self.mount_on(ViewStates::in_memory())
     }
 
     /// Come lo monta l'app a un avvio: lo stato di vista è quello della
     /// macchina, che un avvio dopo rilegge dallo stesso file.
     fn open_on(&self, states: Arc<ViewStates>) -> Workspace {
-        self.mount_on(false, states)
+        self.mount_on(states)
     }
 
-    fn mount_on(&self, keeping: bool, states: Arc<ViewStates>) -> Workspace {
+    fn mount_on(&self, states: Arc<ViewStates>) -> Workspace {
         let mut registry = FormatRegistry::new();
         registry
             .register(MarkdownProvider::boxed())
@@ -156,11 +148,7 @@ impl Vault {
         let store = ws
             .with_host(VERSIONING_ID, VersionStore::open)
             .expect("store versioni");
-        let commands = if keeping {
-            VersioningCommands::over(store.clone())
-        } else {
-            VersioningCommands::default()
-        };
+        let commands = VersioningCommands::over(store.clone());
         ws.register_event_handler(VERSIONING_ID, Box::new(VersioningHandler::new(store)))
             .expect("handler registrato");
         // …e lo store **finisce qui**: la view non lo riceve. È la proprietà
@@ -191,11 +179,12 @@ impl Vault {
         let store = ws
             .with_host(VERSIONING_ID, VersionStore::open)
             .expect("store versioni");
+        let commands = VersioningCommands::over(store.clone());
         ws.register_event_handler(VERSIONING_ID, Box::new(VersioningHandler::new(store)))
             .expect("handler registrato");
         ws.register_view_provider(VERSIONING_ID, Box::new(HistoryView::default()))
             .expect("view registrata");
-        ws.register_command_provider(VERSIONING_ID, Box::new(VersioningCommands::default()))
+        ws.register_command_provider(VERSIONING_ID, Box::new(commands))
             .expect("comando registrato");
         ws.reindex().expect("reindex");
         ws
@@ -1097,7 +1086,7 @@ fn copying_a_version_hands_its_text_to_the_shell_without_writing() {
 fn a_kept_text_shows_its_note_and_a_restore_offers_undo() {
     const NOTE: &str = "Testo scartato nel conflitto del 18 novembre 2026";
     let vault = Vault::new();
-    let mut ws = vault.open_keeping();
+    let mut ws = vault.open();
     let doc = DocId::new("Uno.md");
     ws.write_document(&doc, "uno\n", WriteBase::Dictated)
         .expect("creata");
@@ -1185,7 +1174,7 @@ fn a_kept_text_shows_its_note_and_a_restore_offers_undo() {
 #[test]
 fn a_write_after_the_restore_withdraws_the_undo() {
     let vault = Vault::new();
-    let mut ws = vault.open_keeping();
+    let mut ws = vault.open();
     let doc = DocId::new("Uno.md");
     ws.write_document(&doc, "uno\n", WriteBase::Dictated)
         .expect("creata");
@@ -1246,7 +1235,7 @@ fn history_notices(events: &fub_kernel::Subscription) -> Vec<bool> {
 fn a_kept_text_invites_the_open_panel_to_redraw() {
     const NOTE: &str = "Testo scartato nel conflitto del 18 novembre 2026";
     let vault = Vault::new();
-    let mut ws = vault.open_keeping();
+    let mut ws = vault.open();
     let doc = DocId::new("Uno.md");
     ws.write_document(&doc, "disco\n", WriteBase::Dictated)
         .expect("creata");
@@ -1279,7 +1268,7 @@ fn a_kept_text_invites_the_open_panel_to_redraw() {
 #[test]
 fn an_external_change_invites_the_redraw_after_the_snapshot() {
     let vault = Vault::new();
-    let mut ws = vault.open_keeping();
+    let mut ws = vault.open();
     let doc = DocId::new("Uno.md");
     ws.write_document(&doc, "disco\n", WriteBase::Dictated)
         .expect("creata");
@@ -1308,7 +1297,7 @@ fn an_external_change_invites_the_redraw_after_the_snapshot() {
 #[test]
 fn clearing_the_history_invites_the_redraw() {
     let vault = Vault::new();
-    let mut ws = vault.open_keeping();
+    let mut ws = vault.open();
     let doc = DocId::new("Uno.md");
     ws.write_document(&doc, "disco\n", WriteBase::Dictated)
         .expect("creata");

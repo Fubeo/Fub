@@ -929,22 +929,12 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-features/src/properties.rs::encoded_key",
+            "crates/fub-features/src/frontmatter.rs::written_key",
             (
                 Family::AsciiCase,
-                "abbassa la chiave per riconoscere `null|true|false|~` prima di citarla in YAML: \
+                "abbassa la chiave per riconoscere `null|true|false` prima di citarla in YAML: \
                  sono parole riservate del formato, ASCII per specifica. Diverge da \
                  `is_dos_device` perché qui la regola decide la citazione, non la pulizia.",
-            ),
-        ),
-        (
-            "crates/fub-features/src/note_types.rs::frontmatter_line",
-            (
-                Family::AsciiCase,
-                "abbassa la chiave per riconoscere `null|true|false|~` prima di citarla in YAML, \
-                 come `properties.rs::encoded_key`: parole riservate del formato, ASCII per \
-                 specifica. Diverge da lei perché scrive una riga nuova di una nota che nasce da \
-                 un tipo, nel modulo condiviso che i modelli usano senza le proprietà.",
             ),
         ),
         (

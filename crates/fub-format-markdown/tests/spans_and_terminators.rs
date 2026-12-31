@@ -485,3 +485,46 @@ fn an_unclosed_embed_does_not_hide_the_next_line() {
     assert_eq!(doc.links.len(), 1);
     assert!(doc.links[0].embed);
 }
+
+/// Una nota che nessun richiamo usa ha i suoi link nel modello, una volta sola
+/// e coi byte giusti: senza, rinominare il file a cui portano li rompe.
+#[test]
+fn the_links_of_an_uncalled_footnote_are_in_the_model() {
+    let links = |source: &str| -> Vec<String> {
+        parse(source)
+            .links
+            .iter()
+            .map(|link| slice(source, link.span).to_string())
+            .collect()
+    };
+    let body = "# Titolo\n\nTesto[^usata] e [[Uno]].\n\n\
+        [^usata]: vedi [[Due]]\n\
+        [^mai]: vedi [[Tre|qui]] e [quattro](Quattro.md), non `[[Codice]]`\n\n    \
+        altro paragrafo con ![[Cinque.png]]\n\n\
+        [^sola]: [[Sei]]\n";
+    let wanted = [
+        "![[Cinque.png]]",
+        "[[Due]]",
+        "[[Sei]]",
+        "[[Tre|qui]]",
+        "[[Uno]]",
+        "[quattro](Quattro.md)",
+    ];
+    for source in [
+        body.to_string(),
+        format!("\u{feff}{body}"),
+        body.replace('\n', "\r\n"),
+        format!("---\ntitolo: x\n---\n{body}"),
+        body.trim_end().to_string(),
+    ] {
+        let mut found = links(&source);
+        found.sort();
+        assert_eq!(found, wanted, "{source:?}");
+    }
+    // Anche dopo una definizione di riferimento.
+    assert_eq!(
+        links("[^mai]: [rif]: url.md\n    poi [[Sei]]\n"),
+        ["[[Sei]]"]
+    );
+    assert!(links("```\n[^mai]: [[Codice]]\n```\n").is_empty());
+}

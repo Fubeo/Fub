@@ -13,13 +13,16 @@
 //! più righe con una forma che qui non si riconosce) è un fallimento dichiarato,
 //! non una rinomina a metà.
 
+use std::ops::Range;
+
+use crate::frontmatter::{bounds, entries, lex, reread};
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
     Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit, Undo,
 };
 use fub_abi::edit::{EditRequest, TextEdit};
 use fub_abi::error::PluginError;
-use fub_abi::model::{canonical_tag, Span};
+use fub_abi::model::{canonical_tag, Frontmatter, Span};
 use fub_abi::query::{QueryExpr, QueryPredicate};
 use fub_abi::rules::tag::{frontmatter_tags, is_sub_tag, scan_tags};
 use fub_abi::text::{Arg, Text};
@@ -141,18 +144,20 @@ fn rename_tag(
                 let written = source
                     .get(tag.span.start..tag.span.end)
                     .and_then(|text| text.strip_prefix('#'));
-                if let Some(next) = written.and_then(|w| renamed(w, &old_key, &new)) {
+                if let Some(next) =
+                    written.and_then(|w| renamed(w, &old_key, &new).filter(|next| next != w))
+                {
                     edits.push(TextEdit::replace(tag.span, format!("#{next}")));
                 }
             }
             let wanted = frontmatter_tags(&model.frontmatter)
                 .iter()
-                .filter(|name| renamed(name, &old_key, &new).is_some())
+                .filter(|name| renamed(name, &old_key, &new).is_some_and(|next| next != **name))
                 .count();
             if wanted > 0 {
                 crate::formats::require(host, &doc, fub_abi::options::syntax::FRONTMATTER)?;
                 let found = frontmatter_edits(&source, &old_key, &new);
-                if found.len() != wanted {
+                if found.len() != wanted || !only_the_tags_change(&source, &found, &old_key, &new) {
                     return Err(PluginError::Conflict(Text::message(
                         E_FRONTMATTER,
                         vec![Arg::text("doc", doc.as_str())],
@@ -217,111 +222,85 @@ fn rename_tag(
     Ok(outcome)
 }
 
-/// Le righe del frontmatter, come `(inizio, fine senza a capo)`, fra i due
-/// delimitatori `---`. `None` senza un frontmatter chiuso.
-fn frontmatter_lines(source: &str) -> Option<Vec<(usize, usize)>> {
-    let start = if source.starts_with('\u{FEFF}') {
-        '\u{FEFF}'.len_utf8()
-    } else {
-        0
-    };
-    let mut lines = Vec::new();
-    let mut at = start;
-    let mut first = true;
-    while at < source.len() {
-        let end = source[at..].find('\n').map_or(source.len(), |i| at + i);
-        let content = source[at..end]
-            .strip_suffix('\r')
-            .map_or(end, |s| at + s.len());
-        let text = &source[at..content];
-        if first {
-            if text.trim_end() != "---" {
-                return None;
-            }
-            first = false;
-        } else if text.trim_end() == "---" || text.trim_end() == "..." {
-            return Some(lines);
-        } else {
-            lines.push((at, content));
-        }
-        at = end + 1;
-    }
-    None
-}
-
 /// Gli edit che rinominano `old` (e i figli) nel valore di `tags`.
 fn frontmatter_edits(source: &str, old: &str, new: &str) -> Vec<TextEdit> {
-    let Some(lines) = frontmatter_lines(source) else {
+    let Some((block, _)) = bounds(source) else {
         return Vec::new();
     };
+    let Some(found) = entries(source, &block) else {
+        return Vec::new();
+    };
+    found
+        .iter()
+        .filter(|entry| entry.key.name.as_deref() == Some("tags"))
+        .flat_map(|entry| value_edits(source, entry.value..entry.end, old, new))
+        .collect()
+}
+
+/// I nomi da rinominare in un valore YAML, fuori dai commenti.
+///
+/// Dentro una stringa fra virgolette o in un blocco separano solo virgole e
+/// spazi, come in [`frontmatter_tags`]: lì una parentesi o un apostrofo sono
+/// testo. Fuori separano anche i segni degli elenchi.
+fn value_edits(source: &str, value: Range<usize>, old: &str, new: &str) -> Vec<TextEdit> {
+    let text = &source[value.clone()];
+    let lexed = lex(text);
     let mut edits = Vec::new();
-    let mut inside = false;
-    for (start, end) in lines {
-        let text = &source[start..end];
-        let top_level = !text.is_empty() && !text.starts_with([' ', '\t', '-', '#']);
-        let mut from = start;
-        if top_level {
-            let key = text
-                .split(':')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .trim_matches(['"', '\'']);
-            inside = text.contains(':') && key == "tags";
-            if !inside {
+    let mut names = |piece: Range<usize>, inside: bool| {
+        let separates =
+            |c: char| c == ',' || c.is_whitespace() || !inside && matches!(c, '[' | ']');
+        let mut at = piece.start;
+        for token in text[piece].split(separates) {
+            let name = token.trim_start_matches('#');
+            let start = value.start + at + (token.len() - name.len());
+            // Il separatore è lungo quanto il suo carattere.
+            at += token.len();
+            at += text[at..].chars().next().map_or(0, char::len_utf8);
+            if name.is_empty() || tag_name(name) != Some(name) {
                 continue;
             }
-            from = start + text.find(':').map_or(0, |i| i + 1);
-        } else if !inside {
-            continue;
+            if let Some(next) = renamed(name, old, new).filter(|next| next != name) {
+                edits.push(TextEdit::replace(
+                    Span::new(start, start + name.len()),
+                    next,
+                ));
+            }
         }
-        edits.extend(value_edits(source, from, end, old, new));
+    };
+    let mut skipped: Vec<(Range<usize>, bool)> = lexed
+        .strings
+        .into_iter()
+        .map(|(range, _)| (range, true))
+        .chain(lexed.comments.into_iter().map(|range| (range, false)))
+        .collect();
+    skipped.sort_by_key(|(range, _)| range.start);
+    let mut at = 0;
+    for (range, string) in skipped {
+        names(at..range.start, false);
+        at = range.end;
+        if string {
+            names(range, true);
+        }
     }
+    names(at..text.len(), false);
     edits
 }
 
-/// I nomi da rinominare in un pezzo di valore YAML, fino a un commento.
-fn value_edits(source: &str, from: usize, to: usize, old: &str, new: &str) -> Vec<TextEdit> {
-    let text = &source[from..to];
-    let mut edits = Vec::new();
-    let mut quote: Option<char> = None;
-    let mut token_start: Option<usize> = None;
-    let mut previous = ' ';
-    let flush = |start: Option<usize>, end: usize, edits: &mut Vec<TextEdit>| {
-        let Some(start) = start else { return };
-        let piece = &text[start..end];
-        let name = piece.trim_start_matches('#');
-        if tag_name(name) != Some(name) {
-            return;
-        }
-        if let Some(next) = renamed(name, old, new) {
-            let at = from + start + (piece.len() - name.len());
-            edits.push(TextEdit::replace(Span::new(at, from + end), next));
-        }
+/// Con gli `edits` il frontmatter si rilegge, ha i tag rinominati e ogni altra
+/// proprietà com'era.
+fn only_the_tags_change(source: &str, edits: &[TextEdit], old: &str, new: &str) -> bool {
+    let Ok((before, Some(after))) = reread(source, edits) else {
+        return false;
     };
-    for (index, c) in text.char_indices() {
-        // Fuori dalle virgolette, un `#` dopo uno spazio apre un commento YAML:
-        // `tags: #a` non ha tag, e non se ne inventa uno.
-        if quote.is_none() && c == '#' && previous.is_whitespace() {
-            break;
-        }
-        let separator = c.is_whitespace() || matches!(c, ',' | '[' | ']' | '"' | '\'');
-        if separator {
-            flush(token_start.take(), index, &mut edits);
-            if c == '"' || c == '\'' {
-                quote = match quote {
-                    Some(open) if open == c => None,
-                    None => Some(c),
-                    other => other,
-                };
-            }
-        } else if token_start.is_none() {
-            token_start = Some(index);
-        }
-        previous = c;
-    }
-    flush(token_start.take(), text.len(), &mut edits);
-    edits
+    let (mut before, mut after) = (Frontmatter(before), Frontmatter(after));
+    let wanted: Vec<String> = frontmatter_tags(&before)
+        .into_iter()
+        .map(|name| renamed(&name, old, new).unwrap_or(name))
+        .collect();
+    let same = wanted == frontmatter_tags(&after);
+    before.0.remove("tags");
+    after.0.remove("tags");
+    same && before == after
 }
 
 #[cfg(test)]

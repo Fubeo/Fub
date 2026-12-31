@@ -157,9 +157,10 @@ i byte del sidecar e di `.trash/` sono in
 Il versioning conserva snapshot del contenuto. L'impostazione del vault
 `versioning.enabled` (accesa di serie) decide se ne nascono di nuovi, e vale
 dalla scrittura successiva, senza riaprire il vault. Spenta, la storia già
-registrata resta leggibile e segue le note rinominate o cancellate, mentre
-`version.restore` rifiuta finché non si riaccende: nessuno fotograferebbe il
-contenuto che il ripristino sostituisce. `version.restore` cattura la revisione
+registrata resta leggibile e segue le note rinominate o cancellate. Il
+ripristino vale anche da spenta: `version.restore` mette da sé in cronologia il
+contenuto che sta per sostituire, e se non riesce a salvarlo si rifiuta e non
+scrive niente; l'annulla torna a quel contenuto. `version.restore` cattura la revisione
 del documento, quindi verifica che il riferimento alla versione esista e che il
 blob sia leggibile e integro (dimensione e impronta FNV-1a). La scrittura
 condizionata usa quella revisione come confronto e scambio (CAS). Per gli writer
