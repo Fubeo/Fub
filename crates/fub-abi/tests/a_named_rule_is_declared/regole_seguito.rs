@@ -816,6 +816,25 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
         ),
         // -- CasoAscii: importatori (estensioni e nomi di formato) -------------
         (
+            "crates/fub-format-markdown/src/callouts.rs::quoted",
+            (
+                Family::ContextualCase,
+                "abbassa il tipo di un riquadro (`[!Info]`) come fa la Lettura del client con \
+                 `toLowerCase`: sceglie icona e colore, non confronta nomi di note. Diverge da \
+                 `resolution_key` perché il tipo si mostra e si scrive in un attributo, non si \
+                 cerca nel vault.",
+            ),
+        ),
+        (
+            "crates/fub-format-markdown/src/callouts.rs::default_title",
+            (
+                Family::PerCharacterCase,
+                "alza la prima lettera del tipo per farne il titolo di un riquadro senza titolo: è \
+                 una parola da leggere. Diverge da `quoted`, qui sopra, perché non piega niente per \
+                 un confronto.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/archive.rs::route_entry",
             (
                 Family::AsciiCase,

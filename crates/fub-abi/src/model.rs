@@ -969,7 +969,9 @@ pub fn heading_slugs<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<String
 /// Un kind sconosciuto non è un errore: degrada a resa generica. Questo elenco
 /// non chiude l'insieme — dichiara quali significati sono **condivisi**.
 pub mod custom_kind {
-    /// Callout Obsidian / alert GitHub. `attrs: { type: string, title: string? }`.
+    /// Callout Obsidian / alert GitHub. `attrs: { type: string, title: string?,
+    /// fold?: string }`: `fold` è il segno del ripiegabile (`+` aperto, `-`
+    /// chiuso) attaccato al tipo; il titolo lo porta ancora in testa.
     pub const CALLOUT: &str = "callout";
     /// Blocco math. `attrs: { source: string, display: bool }`.
     pub const MATH: &str = "math";

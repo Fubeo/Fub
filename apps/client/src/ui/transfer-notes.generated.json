@@ -705,6 +705,10 @@
       "it": "«{name}» è incorporata oltre il quarto livello: resta il suo nome",
       "en": "`{name}` is embedded beyond the fourth level: its name stays"
     },
+    "transfer.export_html.formulas": {
+      "it": "{count} formule restano scritte in LaTeX: a disegnarle è soltanto Fub",
+      "en": "{count} formulas stay written in LaTeX: only Fub draws them"
+    },
     "transfer.export_html.image_too_big": {
       "it": "«{name}» è oltre il tetto delle immagini del file",
       "en": "`{name}` is over the image limit of the file"

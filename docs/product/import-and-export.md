@@ -306,7 +306,12 @@ un file non era stato salvato un avviso dice quale.
   l'opzione «Con i commenti» di «Esporta il vault…» (`{"comments": true}`),
   ogni discussione diventa un rimando numerato dopo il passo e una nota in
   fondo alla pagina, anche nelle note incorporate intere. Di un brano
-  incorporato i commenti non entrano, e il rapporto lo dice.
+  incorporato i commenti non entrano, e il rapporto lo dice. Un link a un
+  titolo o a un blocco della nota porta lì, uno a una nota esportata insieme
+  porta al suo file, ogni altro link interno resta testo; un richiamo e la
+  sua nota a piè di pagina portano l'uno all'altra. Riquadri, colonne,
+  evidenziati e la misura delle immagini si vedono come nella nota, e la
+  stampa apre i ripiegabili.
 - **PDF**: «PDF…» apre lo spazio [«Esporta in PDF»](pdf-export.md), con le
   pagine vere, diagrammi, formule e immagini. Il vecchio PDF di solo testo
   non c'è più: i suoi id (`importers.pdf.single`, `importers.pdf`) restano
@@ -317,7 +322,8 @@ un file non era stato salvato un avviso dice quale.
 Ciò che non entra lo dice il rapporto, con la nota a cui si riferisce: una
 parte che solo Fub disegna (un diagramma, una query, una vista), che
 nell'HTML resta un riquadro col suo nome; un'immagine remota, che resta un
-collegamento; un riferimento che non si risolve, un'immagine oltre il tetto,
+collegamento; le formule, che restano scritte in LaTeX; un riferimento che
+non si risolve, un'immagine oltre il tetto,
 una nota incorporata troppo in profondità o in un giro.
 
 ## Stampare una cartella di Excel
