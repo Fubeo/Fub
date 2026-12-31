@@ -150,6 +150,15 @@ describe("testo e numero, in riga", () => {
     expect(text(view)).toBe("---\nluogo: Torino\n---\nTesto");
   });
 
+  it("un testo fra virgolette con un a capo apre lo YAML: il campo di una riga lo butterebbe", () => {
+    const { view } = mount("---\nluogo: \"Torino\\nMilano\"\n---\nTesto");
+    valueOf(view, "luogo").click();
+    expect(view.dom.querySelector("input.cm-fub-prop-input")).toBeNull();
+    // Il cursore è sulla riga della voce, in fondo.
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).to);
+    expect(text(view)).toBe("---\nluogo: \"Torino\\nMilano\"\n---\nTesto");
+  });
+
   it("da tastiera: Esc torna al valore di prima e non scrive; l'uscita dal campo scrive", () => {
     const { view } = mount("---\nluogo: Torino\n---\nTesto");
     byKeyboard(view, "luogo");

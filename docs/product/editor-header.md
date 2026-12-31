@@ -191,8 +191,8 @@ cssclasses: [wide, sans]
   «Scrivi la mia») scrive. Con ancore o alias nel frontmatter «Metti in
   evidenza» apre lo YAML invece di spostare righe. Una voce che un editor non
   saprebbe riscrivere senza perdere niente (un commento, una mappa, anche
-  dentro un elenco, un testo su più righe) apre lo YAML sulla sua riga, come
-  prima: la testata cede il posto alle righe del frontmatter finché il cursore
+  dentro un elenco, un testo su più righe, anche scritto con `\n` fra
+  virgolette) apre lo YAML sulla sua riga, come prima: la testata cede il posto alle righe del frontmatter finché il cursore
   ci sta.
 - **Il menu della proprietà** si apre dal nome (o col menu contestuale, o
   Shift+F10, sul valore) e dice nome e tipo: «Rinomina» cambia la chiave in
