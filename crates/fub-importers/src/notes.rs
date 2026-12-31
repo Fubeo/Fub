@@ -242,6 +242,7 @@ const COMMON: &[Phrase] = &[
 /// frasi sue le dichiara accanto a chi le dice (`PHRASES` del suo modulo).
 const GROUPS: &[&[Phrase]] = &[
     COMMON,
+    crate::bundle::PHRASES,
     crate::connectors::PHRASES,
     crate::csv::PHRASES,
     crate::enex::PHRASES,
@@ -250,7 +251,6 @@ const GROUPS: &[&[Phrase]] = &[
     crate::json_import::PHRASES,
     crate::keep::PHRASES,
     crate::text::PHRASES,
-    crate::textpack::PHRASES,
     crate::tomboy::PHRASES,
     crate::xml_generic::PHRASES,
 ];

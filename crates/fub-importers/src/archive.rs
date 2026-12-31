@@ -100,7 +100,7 @@ enum Route {
 }
 
 /// Come finisce male una voce.
-enum EntryError {
+pub(crate) enum EntryError {
     /// La voce non si converte: si segna nel rapporto e si passa alla prossima.
     Entry(PluginError),
     /// La scrittura è riuscita e non la si può provare (la ricevuta non si
@@ -121,7 +121,7 @@ impl From<PluginError> for EntryError {
 
 impl EntryError {
     /// L'errore da segnare sulla voce, o `Err` se l'archivio deve fermarsi.
-    fn skippable(self) -> Result<PluginError, PluginError> {
+    pub(crate) fn skippable(self) -> Result<PluginError, PluginError> {
         match self {
             EntryError::Entry(error) => Ok(error),
             EntryError::Import(error) => Err(error),
@@ -209,6 +209,19 @@ impl ArchiveImport {
                 );
             }
         }
+        let bundled = if notion.is_none() {
+            let mut bundles = crate::bundle::Source {
+                archive: &archive,
+                name: archive_name,
+                prefix: entry_prefix,
+                total: &mut total,
+                early: &mut early,
+                pack: false,
+            };
+            crate::bundle::import(&mut bundles, request, host, report, &mut seen_names)?
+        } else {
+            HashSet::new()
+        };
         let mut over = false;
         let twins = crate::keep::html_twins(&names, |name| {
             // Oltre il tetto non si gonfia più niente: lo dice il giro
@@ -244,7 +257,7 @@ impl ArchiveImport {
             if entry.is_dir || entry.name.ends_with('/') {
                 continue;
             }
-            if is_noise(&entry.name) || twins.contains(&entry.name) {
+            if is_noise(&entry.name) || twins.contains(&entry.name) || bundled.contains(&index) {
                 continue;
             }
             // Traversal: any `..` / absolute / drive / empty component, or a
@@ -932,12 +945,12 @@ impl ArchiveImport {
 }
 
 /// Resource forks and folder caches never become documents.
-fn is_noise(name: &str) -> bool {
+pub(crate) fn is_noise(name: &str) -> bool {
     let base = name.rsplit('/').next().unwrap_or(name);
     base.starts_with("._") || base == ".DS_Store" || base == "Thumbs.db"
 }
 
-fn is_traversal(name: &str) -> bool {
+pub(crate) fn is_traversal(name: &str) -> bool {
     if name.is_empty() {
         return true;
     }
@@ -959,7 +972,7 @@ fn is_traversal(name: &str) -> bool {
     false
 }
 
-fn entry_label(archive: &str, entry: &str, prefix: Option<&str>) -> String {
+pub(crate) fn entry_label(archive: &str, entry: &str, prefix: Option<&str>) -> String {
     match prefix {
         Some(p) => format!("{p}:{archive}:{entry}"),
         None => format!("{archive}:{entry}"),

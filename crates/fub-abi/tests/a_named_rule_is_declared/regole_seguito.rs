@@ -1231,6 +1231,16 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
         ),
         // -- ConfineDiCartella: scope di cartella nei filtri ------------------
         (
+            "crates/fub-importers/src/bundle.rs::folders",
+            (
+                Family::FolderBoundary,
+                "toglie gli `/` che restano davanti al percorso di una voce ZIP dentro la cartella \
+                 del suo TextBundle, per distinguere `assets/…` dal resto: è un percorso interno \
+                 all'archivio, non un path del vault. Il nome con cui un allegato entra passa poi, \
+                 un pezzo alla volta, da `sanitize_component`.",
+            ),
+        ),
+        (
             "crates/fub-cli/src/local.rs::build_matching",
             (
                 Family::FolderBoundary,
