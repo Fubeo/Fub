@@ -22,16 +22,17 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 2 campi"
+      "fields missing from the HTML copy: 2 of 2"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 1 tabella, 2 campi"
+      "tables missing from the TXT copy: 1 of 1",
+      "fields missing from the TXT copy: 2 of 2"
     ],
     "latex": [
-      "la copia LaTeX non porta: 2 campi"
+      "fields missing from the LaTeX copy: 2 of 2"
     ],
     "rtf": [
-      "la copia RTF non porta: 2 campi"
+      "fields missing from the RTF copy: 2 of 2"
     ],
     "odt": [],
     "wordxml": []

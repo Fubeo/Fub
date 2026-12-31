@@ -15,24 +15,25 @@
   },
   "export": {
     "html": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "txt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 23 caratteri in grassetto, 7 caratteri in corsivo"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "bold characters missing from the TXT copy: 23 of 23",
+      "italic characters missing from the TXT copy: 7 of 7"
     ],
     "latex": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 1 parola su 16"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
+      "words missing from the LaTeX copy: 1 of 16"
     ],
     "rtf": {
       "error": "invalid arguments: nothing to export as RTF: no selected document is a word-processing document in another format"
     },
     "odt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ],
     "wordxml": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
     ]
   },
   "edits": {

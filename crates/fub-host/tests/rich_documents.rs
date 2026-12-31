@@ -698,6 +698,38 @@ fn l_anteprima_della_copia_dice_che_cosa_il_formato_non_porta() {
     assert_eq!(vault.on_disk(), before);
 }
 
+/// L'elenco di ciò che la copia non porta parla la lingua di chi guarda.
+#[test]
+fn l_anteprima_della_copia_parla_la_lingua_di_chi_guarda() {
+    let vault = Vault::with_docx(&["Primo paragrafo."]);
+    for (language, said, other) in [
+        ("it", "impaginazione", "page layout"),
+        ("en", "page layout", "impaginazione"),
+    ] {
+        vault.host.system_locale().publish(fub_abi::locale::Locale {
+            language: language.into(),
+            ..Default::default()
+        });
+        let outcome = vault
+            .host
+            .invoke_user_command(
+                None,
+                "rich.export-copy",
+                serde_json::json!({"doc": "Lettera.docx", "format": "html"}),
+                fub_abi::InvokeMode::DryRun,
+            )
+            .expect("the preview answers");
+        let fub_abi::command::CommandEffect::Plan(plan) = &outcome.effect else {
+            panic!("the preview is a plan: {outcome:?}");
+        };
+        let summary = plan.summary.to_string();
+        assert!(
+            summary.contains(said) && !summary.contains(other),
+            "{language}: {summary}"
+        );
+    }
+}
+
 /// Nel campo «Documento» si può scrivere il nome invece di sceglierlo
 /// dall'elenco: «lettera» è `Lettera.docx`, e la nota omonima non conta.
 #[test]

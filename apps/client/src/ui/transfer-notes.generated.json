@@ -549,6 +549,162 @@
       "it": "{links} collegamenti, {tags} tag, {headings} titoli",
       "en": "{links} link, {tags} tag, {headings} heading"
     },
+    "rich.export.at_the_end.comments.many": {
+      "it": "{n} commenti in fondo alla copia, come testo",
+      "en": "{n} comments at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.comments.one": {
+      "it": "{n} commento in fondo alla copia, come testo",
+      "en": "{n} comment at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.endnotes.many": {
+      "it": "{n} note di chiusura in fondo alla copia, come testo",
+      "en": "{n} endnotes at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.endnotes.one": {
+      "it": "{n} nota di chiusura in fondo alla copia, come testo",
+      "en": "{n} endnote at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.footnotes.many": {
+      "it": "{n} note a piè di pagina in fondo alla copia, come testo",
+      "en": "{n} footnotes at the end of the copy, as text"
+    },
+    "rich.export.at_the_end.footnotes.one": {
+      "it": "{n} nota a piè di pagina in fondo alla copia, come testo",
+      "en": "{n} footnote at the end of the copy, as text"
+    },
+    "rich.export.imported": {
+      "it": "di questo formato Fub legge solo una parte: ciò che non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "en": "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"
+    },
+    "rich.export.looks": {
+      "it": "impaginazione, caratteri, colori e stili dei paragrafi restano come il formato {format} sa dirli: il confronto non li misura",
+      "en": "page layout, fonts, colours and paragraph styles stay as the {format} format can express them: the comparison does not measure them"
+    },
+    "rich.export.missing.bold": {
+      "it": "caratteri in grassetto che mancano nella copia {format}: {n} su {total}",
+      "en": "bold characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.bookmarks": {
+      "it": "segnalibri che mancano nella copia {format}: {n} su {total}",
+      "en": "bookmarks missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.caps": {
+      "it": "caratteri in maiuscolo che mancano nella copia {format}: {n} su {total}",
+      "en": "all-caps characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.comments": {
+      "it": "commenti che mancano nella copia {format}: {n} su {total}",
+      "en": "comments missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.endnotes": {
+      "it": "note di chiusura che mancano nella copia {format}: {n} su {total}",
+      "en": "endnotes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.equations": {
+      "it": "equazioni che mancano nella copia {format}: {n} su {total}",
+      "en": "equations missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.fields": {
+      "it": "campi che mancano nella copia {format}: {n} su {total}",
+      "en": "fields missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.footnotes": {
+      "it": "note a piè di pagina che mancano nella copia {format}: {n} su {total}",
+      "en": "footnotes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.graphics": {
+      "it": "grafici e SmartArt che mancano nella copia {format}: {n} su {total}",
+      "en": "charts and SmartArt missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.headers_footers": {
+      "it": "intestazioni e piè di pagina che mancano nella copia {format}: {n} su {total}",
+      "en": "headers and footers missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.headings": {
+      "it": "titoli che mancano nella copia {format}: {n} su {total}",
+      "en": "headings missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.highlight": {
+      "it": "caratteri evidenziati che mancano nella copia {format}: {n} su {total}",
+      "en": "highlighted characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.images": {
+      "it": "immagini che mancano nella copia {format}: {n} su {total}",
+      "en": "images missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.italic": {
+      "it": "caratteri in corsivo che mancano nella copia {format}: {n} su {total}",
+      "en": "italic characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.links": {
+      "it": "link che mancano nella copia {format}: {n} su {total}",
+      "en": "links missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.list_items": {
+      "it": "voci d'elenco che mancano nella copia {format}: {n} su {total}",
+      "en": "list items missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.opaque": {
+      "it": "oggetti non interpretati che mancano nella copia {format}: {n} su {total}",
+      "en": "objects Fub does not interpret missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.revisions": {
+      "it": "revisioni tracciate che mancano nella copia {format}: {n} su {total}",
+      "en": "tracked changes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.shapes": {
+      "it": "forme e caselle di testo che mancano nella copia {format}: {n} su {total}",
+      "en": "shapes and text boxes missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.small_caps": {
+      "it": "caratteri in maiuscoletto che mancano nella copia {format}: {n} su {total}",
+      "en": "small-caps characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.strike": {
+      "it": "caratteri barrati che mancano nella copia {format}: {n} su {total}",
+      "en": "struck-through characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.subscript": {
+      "it": "caratteri in pedice che mancano nella copia {format}: {n} su {total}",
+      "en": "subscript characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.superscript": {
+      "it": "caratteri in apice che mancano nella copia {format}: {n} su {total}",
+      "en": "superscript characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.tables": {
+      "it": "tabelle che mancano nella copia {format}: {n} su {total}",
+      "en": "tables missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.underline": {
+      "it": "caratteri sottolineati che mancano nella copia {format}: {n} su {total}",
+      "en": "underlined characters missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.missing.words": {
+      "it": "parole che mancano nella copia {format}: {n} su {total}",
+      "en": "words missing from the {format} copy: {n} of {total}"
+    },
+    "rich.export.not_document": {
+      "it": "non è un documento di videoscrittura: resta fuori",
+      "en": "not a word-processing document: left out"
+    },
+    "rich.export.same_format": {
+      "it": "è già un documento {format}: la copia non si fa",
+      "en": "already in the {format} format: no copy is made"
+    },
+    "rich.export.unmeasured": {
+      "it": "la copia {format} non si rilegge ({reason}): non si sa dire cosa porta",
+      "en": "the {format} copy cannot be read back ({reason}): what it carries is unknown"
+    },
+    "rich.export.unread": {
+      "it": "non si è potuto leggere: {reason}",
+      "en": "could not be read: {reason}"
+    },
+    "rich.export.unwritten": {
+      "it": "la copia {format} non si scrive: {reason}",
+      "en": "the {format} copy cannot be written: {reason}"
+    },
     "transfer.archive.database_rows_left_out": {
       "it": "L'importazione si è fermata a {limit} note: {rows} righe di questo database restano soltanto nel suo CSV",
       "en": "stopped after {limit} notes; {rows} rows of this database stay only in its CSV"

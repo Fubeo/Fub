@@ -22,13 +22,14 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 revisione tracciata"
+      "tracked changes missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 19 caratteri in grassetto, 1 revisione tracciata"
+      "bold characters missing from the TXT copy: 19 of 19",
+      "tracked changes missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 1 revisione tracciata"
+      "tracked changes missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [],
     "odt": [],

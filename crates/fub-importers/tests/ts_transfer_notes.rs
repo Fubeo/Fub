@@ -5,7 +5,8 @@
 //! argomenti (`TransferNote::text`) e il client la compone nella lingua di
 //! chi guarda. Le frasi le scrive Rust accanto a chi le dice
 //! (`fub_importers::notes`, `fub_format_markdown::PHRASES`,
-//! `fub_format_xlsx::export::PHRASES`, `fub_features::draw::transfer_phrases`);
+//! `fub_format_xlsx::export::PHRASES`, `fub_format_rich::export::PHRASES`,
+//! `fub_features::draw::transfer_phrases`);
 //! il client ne riceve una copia generata, e questo test la tiene allineata:
 //! diventa rosso se il file non è quello che uscirebbe adesso.
 
@@ -37,6 +38,7 @@ fn genera() -> String {
         .copied()
         .chain(fub_format_markdown::PHRASES.iter().copied())
         .chain(fub_format_xlsx::export::PHRASES.iter().copied())
+        .chain(fub_format_rich::export::PHRASES.iter().copied())
         .chain(fub_features::draw::transfer_phrases().copied());
     for (chiave, italiano, inglese) in tutte {
         let prima = frasi.insert(chiave, (italiano, inglese));
