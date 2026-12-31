@@ -1171,7 +1171,7 @@ fn settings_import(
         let Some(entry) = declared.get(key) else {
             skipped.push(skipped_key(
                 key,
-                PluginError::BadArgs("nessuno la declare".into()),
+                PluginError::BadArgs("no setting has this key".into()),
             ));
             continue;
         };
@@ -1180,7 +1180,7 @@ fn settings_import(
             Err(_) => {
                 skipped.push(skipped_key(
                     key,
-                    PluginError::BadArgs("valore illeggibile".into()),
+                    PluginError::BadArgs("unreadable value".into()),
                 ));
                 continue;
             }
@@ -1221,14 +1221,12 @@ fn settings_import(
                 Arg::int(A_COUNT, applied as i64),
                 Arg::int(A_SKIPPED, skipped.len() as i64),
                 // Le ragioni per cui una chiave è saltata attraversano come
-                // **dato**, non come prosa da tradurre, e restano in italiano.
-                // Non è pigrizia: metà di quelle ragioni non sono di questo
-                // file — vengono da `SettingKind::rejects`, che sta nel
-                // **contratto** e scrive italiano cablato. Finché quel buco non
-                // ha un proprietario (nessun catalogo appartiene all'ABI),
-                // tradurre le due righe di qui lascerebbe una frase mezza in
-                // una lingua e mezza nell'altra, che è peggio di una
-                // dichiaratamente in una sola.
+                // **dato**, non come prosa da tradurre, e sono in inglese.
+                // Metà di quelle ragioni non sono di questo file — vengono da
+                // `SettingKind::rejects`, che sta nel **contratto** e scrive
+                // inglese cablato (nessun catalogo appartiene all'ABI). Tradurre
+                // le due righe di qui lascerebbe una frase mezza in una lingua e
+                // mezza nell'altra.
                 Arg::text(A_REASONS, why(&skipped)),
             ],
         )

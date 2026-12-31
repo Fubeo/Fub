@@ -172,7 +172,7 @@ impl SettingKind {
             }
             (SettingKind::List { .. }, SettingValue::List(_)) => None,
             (kind, value) => Some(format!(
-                "un'impostazione di specie `{}` non accetta un valore `{}`",
+                "a `{}` setting does not accept a `{}` value",
                 kind.name(),
                 value.name()
             )),
