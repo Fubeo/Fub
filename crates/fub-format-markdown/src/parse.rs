@@ -408,7 +408,7 @@ fn parse_collecting(
             frontmatter_end,
             ctx,
             &mut body,
-            &mut acc.links,
+            &mut acc,
             sites,
         );
         others.retain(|def| !known.contains(&def.span.start));
@@ -437,14 +437,15 @@ fn parse_collecting(
 /// `[^etichetta]:` con al più tre spazi di rientro. Entrano marcate
 /// `unreferenced`, in fondo come le altre definizioni, e la resa le salta come
 /// faceva comrak. Il loro testo non entra nella proiezione piatta: non c'era
-/// prima, e la ricerca resta quella di sempre. I loro link sì, in `links`:
-/// senza, rinominare il file a cui portano li lascerebbe rotti.
+/// prima, e la ricerca resta quella di sempre. I loro link e i loro tag sì:
+/// senza, rinominare il file a cui portano li lascerebbe rotti, e rinominare un
+/// tag lascerebbe qui il nome vecchio.
 fn recover_unreferenced_footnotes(
     source: &str,
     frontmatter_end: usize,
     ctx: &ParseContext,
     body: &mut Vec<Block>,
-    links: &mut Vec<(Link, Range<usize>)>,
+    acc: &mut Acc,
     sites: Option<&mut Vec<DefinitionSite>>,
 ) -> Vec<Definition> {
     if !source.contains("[^") {
@@ -529,20 +530,27 @@ fn recover_unreferenced_footnotes(
     }
     let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx, sites);
     for block in &mut body[first..] {
-        let Some((whole, content, written)) = read.remove(&block.span().start) else {
+        let Some(note) = read.remove(&block.span().start) else {
             continue;
         };
-        links.extend(written);
+        acc.links.extend(note.links);
+        acc.tags.extend(note.tags);
         if let Block::Custom { blocks, span, .. } = block {
-            *blocks = content;
-            *span = whole;
+            *blocks = note.blocks;
+            *span = note.span;
         }
     }
     others
 }
 
-/// Una nota letta: tutto il suo span, il contenuto e i link che ci sono scritti.
-type CitedNote = (Span, Vec<Block>, Vec<(Link, Range<usize>)>);
+/// Una nota letta: tutto il suo span, il contenuto, i link e i tag che ci sono
+/// scritti.
+struct CitedNote {
+    span: Span,
+    blocks: Vec<Block>,
+    links: Vec<(Link, Range<usize>)>,
+    tags: Vec<Tag>,
+}
 
 /// Le note lette, ognuna dal byte in cui comincia.
 type CitedNotes = HashMap<usize, CitedNote>;
@@ -592,20 +600,25 @@ fn footnotes_as_if_cited(
         let block = convert_block(node, &cited, &offsets, ctx, &mut acc, 1);
         if let Some(Block::Custom { blocks, span, .. }) = block.filter(|_| !acc.depth_error) {
             if span.end <= source.len() {
-                notes.push((span, blocks, acc.links));
+                notes.push(CitedNote {
+                    span,
+                    blocks,
+                    links: acc.links,
+                    tags: acc.tags,
+                });
             }
         }
     }
     // Le note non si accavallano: quella che può contenere una definizione è
     // l'ultima che comincia non dopo di lei. Chiederlo a ogni nota costava
     // note × definizioni.
-    notes.sort_unstable_by_key(|(span, ..)| span.start);
+    notes.sort_unstable_by_key(|note| note.span.start);
     let mut own: Vec<Vec<Definition>> = notes.iter().map(|_| Vec::new()).collect();
     let mut others = Vec::new();
     for def in defs {
-        let after = notes.partition_point(|(span, ..)| span.start <= def.span.start);
+        let after = notes.partition_point(|note| note.span.start <= def.span.start);
         match after.checked_sub(1) {
-            Some(at) if contains_span(notes[at].0, def.span) => own[at].push(def),
+            Some(at) if contains_span(notes[at].span, def.span) => own[at].push(def),
             _ if def.span.end <= source.len() => others.push(def),
             _ => {}
         }
@@ -613,9 +626,9 @@ fn footnotes_as_if_cited(
     let found = notes
         .into_iter()
         .zip(own)
-        .map(|((span, mut blocks, links), own)| {
-            insert_definitions(own, &mut blocks);
-            (span.start, (span, blocks, links))
+        .map(|(mut note, own)| {
+            insert_definitions(own, &mut note.blocks);
+            (note.span.start, note)
         })
         .collect();
     (found, others)

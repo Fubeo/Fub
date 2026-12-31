@@ -243,8 +243,8 @@ si vede in anteprima e si annulla. YAML non rappresentabile resta sorgente.
   rinomina ha dato al nome nuovo, se nessuno l'ha cambiato; il resto del
   registro non si tocca.
 
-Rinominare un file aggiorna anche i link scritti in una nota a piè di pagina che
-nessun richiamo usa.
+Rinominare un file o un tag aggiorna anche i link e i tag scritti in una nota a
+piè di pagina che nessun richiamo usa.
 
 ## Importare ed esportare
 

@@ -404,6 +404,24 @@ fn a_paragraph_above_a_table_ends_with_its_own_line() {
     }
 }
 
+/// I tag di una nota che nessuno richiama sono tag del documento, ognuno una
+/// volta e al suo posto: chi ne rinomina uno lo trova anche lì.
+#[test]
+fn an_unreferenced_footnote_gives_its_tags() {
+    for (name, source) in
+        four_forms("Testo #uno[^a]\n\n[^a]: nota #due\n\n[^b]: altra #tre\n\n    segue #quattro\n")
+    {
+        let doc = parse(&source);
+        let mut read: Vec<&str> = doc
+            .tags
+            .iter()
+            .map(|tag| slice(&source, tag.span))
+            .collect();
+        read.sort_unstable();
+        assert_eq!(read, ["#due", "#quattro", "#tre", "#uno"], "{name}");
+    }
+}
+
 /// Una nota che nessuno richiama tiene le righe che la continuano, lette come
 /// quelle di una nota richiamata.
 #[test]
