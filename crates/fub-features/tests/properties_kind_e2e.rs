@@ -333,3 +333,50 @@ fn a_renamed_key_brings_its_options_to_a_key_of_the_same_type() {
     );
     assert_eq!(types["options"]["hue"], types["options"]["tint"]);
 }
+
+/// Un testo o una data scritti senza virgolette restano senza; le prendono
+/// solo dove YAML, o un altro programma, leggerebbe altro.
+#[test]
+fn a_plain_value_stays_plain() {
+    for (before, value, after) in [
+        ("stato: aperto # nota", "\"chiuso\"", "stato: chiuso # nota"),
+        ("stato: aperto", "\"in corso\"", "stato: in corso"),
+        ("stato:", "\"chiuso\"", "stato: chiuso"),
+        ("stato: 2026-12-10", "\"2026-12-15\"", "stato: 2026-12-15"),
+        (
+            "stato: 2026-12-10T09:30",
+            "\"2026-12-15T09:30\"",
+            "stato: 2026-12-15T09:30",
+        ),
+        // Chi le aveva le tiene.
+        ("stato: \"aperto\"", "\"chiuso\"", "stato: \"chiuso\""),
+        // Un testo che non è una data, un numero o un sì/no, ma ci somiglia.
+        ("stato: aperto", "\"2026-12-15\"", "stato: \"2026-12-15\""),
+        ("stato: aperto", "\"007\"", "stato: \"007\""),
+        ("stato: aperto", "\"no\"", "stato: \"no\""),
+        // Ciò che YAML taglierebbe o leggerebbe come altro.
+        ("stato: aperto", "\"a: b\"", "stato: \"a: b\""),
+        ("stato: aperto", "\"a #b\"", "stato: \"a #b\""),
+        ("stato: aperto", "\"[[Nota]]\"", "stato: \"[[Nota]]\""),
+        ("stato: aperto", "\"\"", "stato: \"\""),
+        ("stato: aperto", "\" a\"", "stato: \" a\""),
+        ("stato: aperto", "\"a\\nb\"", "stato: \"a\\nb\""),
+    ] {
+        let vault = Vault::new();
+        vault.put("n.md", &format!("---\n{before}\naltro: x\n---\ncorpo\n"));
+        vault
+            .open()
+            .invoke_command(
+                NOTES_PROPERTY_SET,
+                serde_json::json!({ "doc": "n.md", "key": "stato", "value": value }),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect("scritta");
+        assert_eq!(
+            vault.read("n.md"),
+            format!("---\n{after}\naltro: x\n---\ncorpo\n"),
+            "{before} + {value}"
+        );
+    }
+}
