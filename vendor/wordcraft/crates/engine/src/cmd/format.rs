@@ -157,7 +157,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .key(super::non_mac("Mod+Alt+H")),
         CommandSpec::new("format.shading", "Character Shading", "Home › Font", |s, v| {
             let c = p::str(v, "color").and_then(Rgb::parse);
-            apply(s, &|x| x.shading = c)
+            apply(s, &|x| (x.shading, x.shading_theme) = (c, None))
         })
         .params(r#"{"color": "RRGGBB" | null}"#),
         CommandSpec::new("format.changeCase", "Change Case", "Home › Font", change_case)
@@ -540,7 +540,7 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
 fn color(s: &mut Session, v: &Value) -> CmdResult {
     let c = p::req_str(v, "color")?;
     let tc = TextColor::parse(c).ok_or_else(|| CmdError::Params("color must be RRGGBB or auto".into()))?;
-    apply(s, &|x| x.color = Some(tc))
+    apply(s, &|x| (x.color, x.color_theme) = (Some(tc), None))
 }
 
 /// `format.underlineColor`: the underline's own colour (`w:u w:color`), or `auto` to drop it so the
@@ -551,7 +551,7 @@ fn underline_color(s: &mut Session, v: &Value) -> CmdResult {
         TextColor::Auto => None,
         TextColor::Rgb(rgb) => Some(rgb),
     };
-    apply(s, &|x| x.underline_color = rgb)
+    apply(s, &|x| (x.underline_color, x.underline_color_theme) = (rgb, None))
 }
 
 /// Test the entire highlight target without the formatting-state query's run cap.

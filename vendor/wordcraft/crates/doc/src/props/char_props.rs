@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::color::{Rgb, TextColor};
+use super::color::{Rgb, TextColor, ThemeColor};
 use super::para_props::Border;
 use super::{Deserialize, Serialize};
 
@@ -397,6 +397,15 @@ pub struct CharProps {
     /// on, as Word does for a new link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub link_history: Option<LinkHistory>,
+    /// The theme colour `color` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color_theme: Option<ThemeColor>,
+    /// The theme colour `underline_color` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub underline_color_theme: Option<ThemeColor>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
 }
 
 /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
@@ -637,8 +646,9 @@ impl CharProps {
     }
 
     fn minus_text_style(&mut self, base: &CharProps) {
-        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme);
     }
 
     fn minus_run_visibility(&mut self, base: &CharProps) {
@@ -700,8 +710,9 @@ impl CharProps {
     }
 
     fn overlay_text_style(&mut self, patch: &CharProps) {
-        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
+            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme);
     }
 
     fn overlay_run_visibility(&mut self, patch: &CharProps) {

@@ -169,6 +169,11 @@ link restano com'erano quando cambi il testo. Il carattere smette di seguire il
 tema quando ne scegli un altro; il suggerimento segue il link anche verso un
 altro indirizzo e se ne va quando togli il link.
 
+Lo stesso vale per i colori del tema nel testo, nella sottolineatura e nello
+sfondo di testo, paragrafi, tabelle e celle: restano legati al tema finché non
+ne scegli un altro. Uno sfondo a motivo (righe, puntini) chiude ancora la parte
+che lo contiene.
+
 Un documento cifrato, vuoto o rotto non si apre: la pagina dice che cosa è
 successo e offre **Riprova**. Il limite è 256 MiB.
 

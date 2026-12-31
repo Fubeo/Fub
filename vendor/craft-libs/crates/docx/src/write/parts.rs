@@ -19,6 +19,8 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor, options: WriteOptions)
     }
     // Theme font slots are written while they name the run's font in this theme.
     let _theme_fonts = super::props::ThemeFontsGuard::set(&doc.settings.major_font, &doc.settings.minor_font);
+    // And the theme colours while they name the colour shown.
+    let _theme_colors = super::props::ThemeColorsGuard::set(&doc.settings.theme_colors);
     // A range field must be whole in the file: drop markers that lost their partner in editing.
     let balanced;
     let doc = if doc.has_unbalanced_field_ranges() {

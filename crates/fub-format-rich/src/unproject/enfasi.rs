@@ -122,7 +122,8 @@ pub(super) fn with_look(
         .and_then(projection::color_of)
         .unwrap_or(plain.color);
     if shown(&props).color != color {
-        props.color = None;
+        // Con il colore se ne va il suo posto nel tema, che Word legge prima.
+        (props.color, props.color_theme) = (None, None);
         if shown(&props).color != color {
             props.color = Some(color);
         }
