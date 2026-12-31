@@ -6,6 +6,7 @@ import { canvasWasm } from "./build/canvas-wasm.mjs";
 import { docxWasm } from "./build/docx-wasm.mjs";
 import { completoBoundaries, completoChunk, completoPreload } from "./build/completo-chunks.mjs";
 import { SKIN_GROUP_TARGET, skinGroups } from "./build/skin-split.mjs";
+import { WeightedSequencer } from "./build/test-parts.mjs";
 import { chunkCycles, newChunkCycles } from "./build/chunk-cycles.mjs";
 
 /// Le prove col modulo vero del motore dei documenti: vedi `test.exclude`.
@@ -773,6 +774,8 @@ export default defineConfig({
       "./build/canvas-wasm.global-setup.mjs",
       ...(WITH_DOCX_WASM ? ["./build/docx-wasm.global-setup.mjs"] : []),
     ],
+    // Le parti della CI pesano uguale: il perché sta nel file.
+    sequence: { sequencer: WeightedSequencer },
     // Le prove col motore vero dei documenti (`*.motore.test.ts`) chiedono di
     // compilare WordCraft, minuti la prima volta: girano solo con
     // `FUB_DOCX_WASM=1`, nella CI nel job degli invarianti dopo il controllo

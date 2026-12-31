@@ -262,15 +262,16 @@ fi
 # lettore dei registri della CI (telemetria.py prove-rosse) trova nel suo
 # registro la stessa prova: stesso nome, stesso giudizio. Le misure dei tempi
 # sono finite: il lucchetto delle misure tiene ferma la corsia leggera, che il
-# carico falserebbe.
+# carico falserebbe. Se quella ha un lavoro lungo si salta dopo dieci minuti:
+# aspettarlo terrebbe ferma anche la pesante, con l'app di main in coda.
 LISTA=$SIMD/da-riprodurre
 LETTORE=$FUB_CLONE/.claude/strumenti/telemetria.py
 RIPETI=$FUB_CLONE/.github/scripts/ripeti-rossi.sh
 # Un main senza il lettore (prima di prove-rosse) o senza il ripetitore salta
 # il passo.
 if grep -q . "$LISTA" 2>/dev/null && [ -x "$RIPETI" ] &&
-   python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1; then
-  flock -x 8
+   python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1 &&
+   { flock -w 600 -x 8 || { log "main ${testa:0:9}: corsia leggera occupata, i rossi a caso alla prossima notte"; false; }; }; then
   carico=()
   for c in 0 1 2 3; do taskset -c "$c" bash -c 'while :; do :; done' & carico+=($!); done
   LETTORE=$LETTORE PREFISSO="taskset -c 0-3" FINE=$(( $(date +%s) + 7200 )) "$RIPETI" "$LISTA" "$D" 20

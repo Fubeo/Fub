@@ -368,8 +368,8 @@ appena qualcuno inserisce un item nel mezzo.
 - I workspace di `vendor/` hanno un job per motore in parallelo, `motori in
   vendor (motore)` (in fila erano 34 minuti): su una PR solo se tocca
   `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`; su `main` sempre.
-- In tre job girano anche i test del client (`vitest --shard`, accanto a
-  `client`: tipi, tema, build e confini) e le varianti di feature.
+- Accanto a `client` (tipi, tema, build, confini) girano le varianti di feature e, in tre job di pari peso, i test
+  del client: se la PR non lo tocca, solo [quelli che leggono i file cambiati](../../.github/scripts/test-del-client-toccati.mjs).
 - La WebView vera gira in due job con la stessa app, compilata una volta da `l'app per la WebView vera`:
   R1 (la memoria, quindici giri) da sola, e gli altri scenari insieme. Non gira su una PR in bozza, né su
   una pronta che non tocca il codice nativo, le dipendenze o la build del client (`webview` di `cosa cambia`).
