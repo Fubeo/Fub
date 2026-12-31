@@ -13,6 +13,8 @@ use fub_abi::html::{attr, escape};
 use std::borrow::Cow;
 use std::fmt::Write;
 
+mod callouts;
+
 /// La nota per chi la legge: senza i commenti `%%…%%` ([`crate::hidden`]).
 /// Fuori dallo schermo anche gli indirizzi dei titoli non li dicono.
 pub fn render_html(model: &DocumentModel, opts: &RenderOptions) -> String {
@@ -396,6 +398,9 @@ fn render_block(block: &Block, opts: &RenderOptions, out: &mut String) {
             out.push_str("</code></pre>");
         }
         Block::Quote { blocks, .. } => {
+            if callouts::render_quoted(blocks, &html_attrs, opts, out) {
+                return;
+            }
             write!(out, "<blockquote{html_attrs}>").unwrap();
             render_blocks(blocks, opts, out);
             out.push_str("</blockquote>");
@@ -436,21 +441,7 @@ fn render_block(block: &Block, opts: &RenderOptions, out: &mut String) {
                 // comrak la toglieva, e il modello la porta solo perché sta
                 // nel file.
             } else if custom_kind == custom_kind::CALLOUT {
-                let ty = attrs.get("type").and_then(|v| v.as_str()).unwrap_or("note");
-                write!(
-                    out,
-                    "<div{html_attrs} class=\"callout\"{}>",
-                    attr("data-callout", ty)
-                )
-                .unwrap();
-                if let Some(title) = attrs.get("title").and_then(|v| v.as_str()) {
-                    if !title.is_empty() {
-                        write!(out, "<div class=\"callout-title\">{}</div>", escape(title))
-                            .unwrap();
-                    }
-                }
-                render_blocks(blocks, opts, out);
-                out.push_str("</div>");
+                callouts::render_known(attrs, blocks, &html_attrs, opts, out);
             } else if custom_kind == custom_kind::HTML && is_page_break(attrs) {
                 // L'interruzione di pagina messa a mano (D17): un commento
                 // `<!-- pagina -->` da solo sulla sua riga. Sulla carta è un

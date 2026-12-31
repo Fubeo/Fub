@@ -8,7 +8,7 @@ use fub_abi::text::{Arg, Text};
 use fub_abi::traits::ReadApi;
 use fub_abi::PluginError;
 use fub_format_canvas::{parse_canvas, CanvasNodeType};
-use fub_format_markdown::hidden;
+use fub_format_markdown::{callouts, hidden};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -303,6 +303,20 @@ fn item_into(
     blocks(rest, p, out, depth)
 }
 
+/// L'inizio di un riquadro col suo titolo, HTML già scritto; senza titolo si
+/// legge il tipo.
+fn open_callout(kind: &str, title: &str, out: &mut String) {
+    out.push_str("<blockquote class=\"callout\"");
+    out.push_str(&attr("data-callout", kind));
+    out.push_str("><p class=\"callout-title\"><strong>");
+    if title.trim().is_empty() {
+        out.push_str(&escape(&callouts::default_title(kind)));
+    } else {
+        out.push_str(title);
+    }
+    out.push_str("</strong></p>");
+}
+
 fn blocks(
     source: &[Block],
     p: Projection<'_>,
@@ -359,7 +373,30 @@ fn blocks(
                 }
                 out.push_str(if *ordered { "</ol>\n" } else { "</ul>\n" });
             }
+            // Un tipo che il parser non conosce (`[!info]`) e le colonne
+            // restano citazioni nel modello: si leggono come le legge la nota.
             Block::Quote { blocks: inner, .. } => {
+                if let Some(columns) = callouts::columns(inner) {
+                    out.push_str(&format!(
+                        "<div class=\"fub-columns\" data-columns=\"{}\">",
+                        columns.len()
+                    ));
+                    for column in &columns {
+                        out.push_str("<div class=\"fub-column\">");
+                        blocks(column, p, out, depth + 1)?;
+                        out.push_str("</div>");
+                    }
+                    out.push_str("</div>\n");
+                    continue;
+                }
+                if let Some(callout) = callouts::quoted(inner) {
+                    let mut title = String::new();
+                    inlines_into(&callout.title, p, &mut title, depth + 1)?;
+                    open_callout(&callout.kind, &title, out);
+                    blocks(&callout.body, p, out, depth + 1)?;
+                    out.push_str("</blockquote>\n");
+                    continue;
+                }
                 out.push_str("<blockquote>");
                 blocks(inner, p, out, depth + 1)?;
                 out.push_str("</blockquote>\n");
@@ -395,7 +432,8 @@ fn blocks(
             }
             // Un callout è una citazione col suo tipo e il suo titolo. Il sito
             // non ha un tema: il tipo resta un attributo per chi porta il
-            // proprio CSS, e il titolo si legge in grassetto.
+            // proprio CSS, e il titolo si legge in grassetto. Uno ripiegabile
+            // esce aperto.
             Block::Custom {
                 custom_kind: kind,
                 attrs,
@@ -406,18 +444,8 @@ fn blocks(
                     .get("type")
                     .and_then(|value| value.as_str())
                     .unwrap_or("note");
-                out.push_str("<blockquote class=\"callout\"");
-                out.push_str(&attr("data-callout", callout));
-                out.push('>');
-                if let Some(title) = attrs
-                    .get("title")
-                    .and_then(|value| value.as_str())
-                    .filter(|title| !title.is_empty())
-                {
-                    out.push_str("<p class=\"callout-title\"><strong>");
-                    out.push_str(&escape(title));
-                    out.push_str("</strong></p>");
-                }
+                let (_, title) = callouts::known(attrs);
+                open_callout(callout, &escape(title), out);
                 blocks(inner, p, out, depth + 1)?;
                 out.push_str("</blockquote>\n");
             }

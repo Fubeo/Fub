@@ -16,6 +16,8 @@
 //!   stampa porta in `<template class="comment-note">` inerti, escono dal
 //!   file; con l'opzione [`OPTION_COMMENTS`] diventano note a piè di pagina,
 //!   un rimando dopo il passo e i messaggi in fondo (vedi [`comment_notes`]).
+//! - i collegamenti, i richiami e gli `id` di ogni nota incorporata: vedi
+//!   [`addresses`].
 //!
 //! # Nessuna perdita silenziosa
 //!
@@ -44,8 +46,11 @@ use fub_abi::transfer::{
 };
 use fub_abi::PluginError;
 
+use self::addresses::Files;
 use crate::common::bad_args;
 use crate::notes;
+
+mod addresses;
 
 /// Una nota che non si rende in HTML: `{reason}` è il perché.
 const NOT_RENDERED: &str = "transfer.export_html.not_rendered";
@@ -62,6 +67,8 @@ const EMBED_TOO_DEEP: &str = "transfer.export_html.embed_too_deep";
 /// Un brano di una nota incorporata, in un file con i commenti: `{name}` è la
 /// nota, e i suoi commenti non entrano.
 const EMBED_COMMENTS: &str = "transfer.export_html.embed_comments";
+/// Le formule di una nota, che nel file restano scritte: `{count}` è il loro numero.
+const FORMULAS: &str = "transfer.export_html.formulas";
 /// Una nota che si incorpora in un giro: `{name}` è il suo nome.
 const EMBED_CYCLE: &str = "transfer.export_html.embed_cycle";
 
@@ -77,6 +84,11 @@ pub(crate) const PHRASES: &[notes::Phrase] = &[
         REMOTE_IMAGES,
         "{count} immagini remote restano un collegamento: il file non carica niente da fuori",
         "{count} remote images stay a link: the file loads nothing from outside",
+    ),
+    (
+        FORMULAS,
+        "{count} formule restano scritte in LaTeX: a disegnarle è soltanto Fub",
+        "{count} formulas stay written in LaTeX: only Fub draws them",
     ),
     (
         NOT_IN_VAULT,
@@ -121,24 +133,7 @@ const MAX_IMAGE: usize = 16 * 1024 * 1024;
 const MAX_IMAGES: usize = 64 * 1024 * 1024;
 
 /// Il foglio di stile del file: leggibile, chiaro e scuro, e stampabile.
-const STYLE: &str = "\
-:root{color-scheme:light dark;--fg:#1f1d1a;--bg:#fdfcf9;--muted:#6b665d;--rule:#d9d4ca;--code:#f2efe8}\
-@media (prefers-color-scheme:dark){:root{--fg:#e9e6df;--bg:#1b1a18;--muted:#a19b90;--rule:#3a3732;--code:#262421}}\
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 Georgia,'Iowan Old Style',serif}\
-article{max-width:42rem;margin:0 auto;padding:3rem 1.25rem}\
-h1,h2,h3,h4{line-height:1.25;font-family:system-ui,sans-serif}\
-a{color:inherit}a.wikilink,a.internal-path{text-decoration:underline dotted}\
-img{max-width:100%;height:auto}\
-pre,code{font:0.9em/1.5 ui-monospace,Menlo,monospace;background:var(--code)}\
-pre{padding:.75rem 1rem;overflow-x:auto}\
-blockquote,.embed{margin:1rem 0;padding:0 1rem;border-left:3px solid var(--rule)}\
-table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:.25rem .5rem}\
-.ui-slot{margin:1rem 0;padding:.5rem;border:1px dashed var(--rule);color:var(--muted);font:0.85em system-ui,sans-serif}\
-.ui-slot::before{content:attr(data-custom-kind)}\
-.comment-ref{font:0.75em system-ui,sans-serif}.comment-ref a{text-decoration:none}\
-.comment-notes{margin-top:3rem;border-top:1px solid var(--rule);font-size:0.9em}\
-.comment-notes p{margin:.25rem 0}.comment-author{font-weight:600}.comment-date{color:var(--muted)}\
-@media print{body{background:#fff;color:#000}article{padding:0}}";
+const STYLE: &str = include_str!("export_html/style.css");
 
 #[derive(Default)]
 pub struct HtmlExport;
@@ -182,7 +177,8 @@ impl ExportProvider for HtmlExport {
         let with_comments = request.flag(OPTION_COMMENTS, false);
         let mut report = ExportReport::default();
         let mut first_refused: Option<String> = None;
-        for (doc, name) in docs.iter().zip(html_names(&docs)) {
+        let names: BTreeMap<DocId, String> = docs.iter().cloned().zip(html_names(&docs)).collect();
+        for doc in &docs {
             let rendered = match host.query_index(IndexQuery::RenderPrint { doc: doc.clone() }) {
                 Ok(IndexResult::RenderPrint(rendered)) => rendered,
                 Ok(other) => {
@@ -199,8 +195,13 @@ impl ExportProvider for HtmlExport {
                     continue;
                 }
             };
-            let page = page(host, doc, rendered, with_comments, out.room(), &mut report);
-            let h = out.open_artifact(&name, "text/html")?;
+            let files = Files {
+                host,
+                page: doc,
+                names: &names,
+            };
+            let page = page(&files, rendered, with_comments, out.room(), &mut report);
+            let h = out.open_artifact(&names[doc], "text/html")?;
             out.write_artifact(h, page.as_bytes())?;
             report.artifacts.push(out.close_artifact(h)?);
         }
@@ -222,8 +223,7 @@ impl ExportProvider for HtmlExport {
 /// tetto (`room`), se la pagina non vi sta le immagini si ricontano con meno
 /// spazio: il testo della nota esce lo stesso.
 fn page(
-    host: &dyn ReadApi,
-    doc: &DocId,
+    files: &Files,
     rendered: RenderedDocument,
     with_comments: bool,
     room: Option<usize>,
@@ -231,10 +231,10 @@ fn page(
 ) -> String {
     let mut budget = room.unwrap_or(usize::MAX);
     loop {
-        let (page, embedded, lost) = page_within(host, doc, &rendered, with_comments, budget);
+        let (page, embedded, lost) = page_within(files, &rendered, with_comments, budget);
         let excess = page.len().saturating_sub(room.unwrap_or(usize::MAX));
         if excess == 0 || embedded == 0 {
-            lost.into_notes(doc, report);
+            lost.into_notes(files.page, report);
             return page;
         }
         // Meno di quanto è entrato stavolta: il giro finisce.
@@ -245,14 +245,15 @@ fn page(
 /// La pagina con al più `budget` byte di immagini, quanti ne ha usati e ciò
 /// che non vi è entrato.
 fn page_within(
-    host: &dyn ReadApi,
-    doc: &DocId,
+    files: &Files,
     rendered: &RenderedDocument,
     with_comments: bool,
     budget: usize,
 ) -> (String, usize, Lost) {
+    let doc = files.page;
     let mut inliner = Inliner {
-        host,
+        files,
+        notes: 0,
         with_comments,
         budget,
         embedded: 0,
@@ -260,8 +261,8 @@ fn page_within(
         lost: Lost::default(),
         visited: BTreeSet::from([doc.clone()]),
     };
-    inliner.parts(rendered);
-    let body = inliner.inline(&rendered.html, doc, 0);
+    inliner.count(rendered);
+    let body = inliner.inline(&files.place(&rendered.html, doc, 0), doc, 0);
     let body = comment_notes(&body, with_comments);
     let title = fub_abi::html::escape(file_stem(doc));
     let page = format!(
@@ -280,6 +281,7 @@ struct Lost {
     /// Le parti interattive, per `custom_kind`.
     parts: BTreeMap<String, usize>,
     remote: usize,
+    formulas: usize,
     unresolved: BTreeSet<String>,
     too_big: BTreeSet<String>,
     too_deep: BTreeSet<String>,
@@ -309,6 +311,12 @@ impl Lost {
                 vec![notes::count("count", self.remote)],
             )));
         }
+        if self.formulas > 0 {
+            report.log.push(about(notes::warning(
+                FORMULAS,
+                vec![notes::count("count", self.formulas)],
+            )));
+        }
         for (set, key) in [
             (&self.unresolved, NOT_IN_VAULT),
             (&self.too_big, IMAGE_TOO_BIG),
@@ -327,7 +335,9 @@ impl Lost {
 }
 
 struct Inliner<'a> {
-    host: &'a dyn ReadApi,
+    files: &'a Files<'a>,
+    /// Quante note incorporate ha già aperto la pagina: il numero dell'ultima.
+    notes: usize,
     with_comments: bool,
     /// Quanti byte di immagini può ancora portare la pagina, nella forma in cui
     /// vi stanno (base64), e quanti ne porta già.
@@ -341,7 +351,12 @@ struct Inliner<'a> {
 }
 
 impl Inliner<'_> {
-    fn parts(&mut self, rendered: &RenderedDocument) {
+    /// Le parti e le formule di una resa, che il file porta non disegnate.
+    fn count(&mut self, rendered: &RenderedDocument) {
+        self.lost.formulas += ["<span class=\"math-inline\"", " class=\"math-block\""]
+            .iter()
+            .map(|written| rendered.html.matches(written).count())
+            .sum::<usize>();
         for part in &rendered.parts {
             *self.lost.parts.entry(part.kind.clone()).or_default() += 1;
         }
@@ -368,10 +383,10 @@ impl Inliner<'_> {
     }
 
     fn replace(&mut self, slot: &Slot, from: &DocId, depth: usize) -> String {
-        let keep = || format!("<div class=\"embed\">{}</div>", slot.label);
         if let Some(url) = slot.attr("data-embed-url") {
             self.lost.remote += 1;
-            return format!("<a{}>{}</a>", fub_abi::html::attr("href", &url), slot.label);
+            let (label, _) = label_and_size(&slot.label, &url);
+            return format!("<a{}>{label}</a>", fub_abi::html::attr("href", &url));
         }
         let (target, name) = if let Some(path) = slot.attr("data-embed-path") {
             (LinkTarget::Path(path.clone()), path)
@@ -383,9 +398,11 @@ impl Inliner<'_> {
             };
             (target, page)
         } else {
-            return keep();
+            return format!("<div class=\"embed\">{}</div>", slot.label);
         };
-        let resolved = match self.host.query_index(IndexQuery::Resolve {
+        let (label, size) = label_and_size(&slot.label, file_stem(&DocId::new(name.as_str())));
+        let keep = || format!("<div class=\"embed\">{label}</div>");
+        let resolved = match self.files.host.query_index(IndexQuery::Resolve {
             target: target.clone(),
             from: Some(from.clone()),
         }) {
@@ -399,14 +416,14 @@ impl Inliner<'_> {
             fub_abi::rules::media::mime_of(&resolved).filter(|mime| mime.starts_with("image/"))
         {
             return self
-                .image(&resolved, mime, &slot.label)
+                .image(&resolved, mime, &label, &size)
                 .unwrap_or_else(keep);
         }
         self.note(&target, &resolved, depth).unwrap_or_else(keep)
     }
 
-    fn image(&mut self, id: &DocId, mime: &str, label: &str) -> Option<String> {
-        let bytes = match self.host.read_document_bytes(id) {
+    fn image(&mut self, id: &DocId, mime: &str, label: &str, size: &str) -> Option<String> {
+        let bytes = match self.files.host.read_document_bytes(id) {
             Ok(bytes) => bytes,
             Err(_) => {
                 self.lost.unresolved.insert(id.to_string());
@@ -424,7 +441,7 @@ impl Inliner<'_> {
         self.images += bytes.len();
         self.embedded += written;
         Some(format!(
-            "<img alt=\"{}\" src=\"data:{mime};base64,{}\">",
+            "<img alt=\"{}\"{size} src=\"data:{mime};base64,{}\">",
             text_of(label),
             base64(&bytes)
         ))
@@ -458,7 +475,7 @@ impl Inliner<'_> {
                 block,
             }
         };
-        let content = match self.host.query_index(query) {
+        let content = match self.files.host.query_index(query) {
             Ok(IndexResult::RenderEmbed(embed)) => embed.content,
             Ok(IndexResult::RenderPrint(rendered)) => rendered,
             _ => {
@@ -469,9 +486,11 @@ impl Inliner<'_> {
         if self.with_comments && part && self.has_comments(id) {
             self.lost.comments.insert(id.to_string());
         }
-        self.parts(&content);
+        self.count(&content);
         self.visited.insert(id.clone());
-        let inner = self.inline(&content.html, id, depth + 1);
+        self.notes += 1;
+        let placed = self.files.place(&content.html, id, self.notes);
+        let inner = self.inline(&placed, id, depth + 1);
         self.visited.remove(id);
         Some(format!("<div class=\"embed\">{inner}</div>"))
     }
@@ -479,7 +498,7 @@ impl Inliner<'_> {
     /// La nota ha dei commenti: lo dice la sua resa di stampa.
     fn has_comments(&self, id: &DocId) -> bool {
         matches!(
-            self.host.query_index(IndexQuery::RenderPrint { doc: id.clone() }),
+            self.files.host.query_index(IndexQuery::RenderPrint { doc: id.clone() }),
             Ok(IndexResult::RenderPrint(rendered)) if rendered.html.contains(COMMENT_OPEN)
         )
     }
@@ -644,6 +663,36 @@ fn attributes(mut tag: &str) -> Option<Vec<(String, String)>> {
 
 fn unescape(value: &str) -> String {
     fub_abi::html::unescape(value)
+}
+
+/// L'etichetta di un'immagine senza la misura che vi si scrive in fondo
+/// (`Il lago|200`, `200x100`), e la misura come attributi. Una misura sola non
+/// è un'etichetta: al suo posto va `name`.
+fn label_and_size(label: &str, name: &str) -> (String, String) {
+    let (alt, size) = match label.rsplit_once('|') {
+        Some((alt, size)) => (alt.trim(), size),
+        None => ("", label),
+    };
+    let number = |text: &str| {
+        (1..=5).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    let size = size.trim();
+    let (width, height) = match size.split_once('x') {
+        Some((width, height)) => (width, Some(height)),
+        None => (size, None),
+    };
+    if !number(width) || !height.is_none_or(number) {
+        return (label.to_owned(), String::new());
+    }
+    let alt = match alt {
+        "" => fub_abi::html::escape(name),
+        alt => alt.to_owned(),
+    };
+    let mut attrs = fub_abi::html::attr("width", width);
+    if let Some(height) = height {
+        attrs += &fub_abi::html::attr("height", height);
+    }
+    (alt, attrs)
 }
 
 /// Il testo di un frammento HTML, ancora con le sue entità: va bene così in

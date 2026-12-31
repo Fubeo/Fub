@@ -174,11 +174,12 @@ fn what_surrounds_a_comment_is_published_whole() {
     }
 }
 
-/// Un titolo di riquadro fatto di solo commento non lascia un titolo vuoto.
+/// Un titolo di riquadro fatto di solo commento non lascia un titolo vuoto: si
+/// legge il tipo, come in un riquadro senza titolo.
 #[test]
-fn a_title_made_of_a_comment_leaves_no_title() {
+fn a_title_made_of_a_comment_leaves_no_empty_title() {
     let page = clean("> [!note] %%segreto%%\n> prima", true);
-    assert!(!page.contains("callout-title"), "{page}");
+    assert!(page.contains("<strong>Note</strong>"), "{page}");
     let page = clean("## %%segreto **segreto**%%\n\nprima", true);
     assert!(!page.contains("id="), "{page}");
 }

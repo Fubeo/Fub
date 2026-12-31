@@ -14,6 +14,10 @@ fn export(files: &[(&str, &[u8])], doc: &str) -> ExportReport {
 }
 
 fn export_with(files: &[(&str, &[u8])], doc: &str, options: serde_json::Value) -> ExportReport {
+    export_all(files, &[doc], options)
+}
+
+fn export_all(files: &[(&str, &[u8])], docs: &[&str], options: serde_json::Value) -> ExportReport {
     let dir = tempfile::tempdir().unwrap();
     let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
     for (path, bytes) in files {
@@ -26,7 +30,7 @@ fn export_with(files: &[(&str, &[u8])], doc: &str, options: serde_json::Value) -
     host.wait_indexed(None).unwrap();
     let request = ExportRequest::new(
         "importers.html",
-        ExportSelection::Documents(vec![DocId::new(doc)]),
+        ExportSelection::Documents(docs.iter().map(|doc| DocId::new(*doc)).collect()),
     )
     .with_options(options);
     let report = host
@@ -232,4 +236,185 @@ fn comments_of_an_embedded_note_follow_the_choice() {
         clipped.log
     );
     assert!(export(files, "Brano.md").log.is_empty());
+}
+
+/// Il corpo della pagina senza gli attributi che dicono da dove viene.
+fn body(report: &ExportReport, n: usize) -> String {
+    let ArtifactContent::Bytes(bytes) = &report.artifacts[n].content else {
+        panic!("un artefatto a byte");
+    };
+    let html = String::from_utf8(bytes.clone()).unwrap();
+    let mut rest = html.split_once("<article>").unwrap().1;
+    let mut out = String::new();
+    while let Some(at) = rest.find(" data-fub-source-") {
+        out.push_str(&rest[..at]);
+        rest = rest[at..].splitn(3, '"').nth(2).unwrap();
+    }
+    out + rest
+}
+
+#[test]
+fn a_link_inside_the_note_jumps_to_its_place_and_one_outside_is_only_text() {
+    let report = export(
+        &[
+            (
+                "note/Nota.md",
+                "[[#Due]], [[#^qui]], [[Altra]], [md](../Altra.md#capo).\n\nUn blocco. ^qui\n\n## Due\n"
+                    .as_bytes(),
+            ),
+            ("Altra.md", b"# Capo\n"),
+        ],
+        "note/Nota.md",
+    );
+    let html = body(&report, 0);
+    let due = html.split("<h2 id=\"").nth(1).unwrap();
+    let due = &due[..due.find('"').unwrap()];
+    assert!(html.contains(&format!(" href=\"#{due}\">")), "{html}");
+    assert!(html.contains(" href=\"#qui\">"), "{html}");
+    assert!(html.contains("<p id=\"qui\">Un blocco."), "{html}");
+    assert!(
+        html.contains("<a class=\"wikilink\" data-wikilink-page=\"Altra\">Altra</a>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<a class=\"internal-path\" data-path=\"../Altra.md#capo\">md</a>"),
+        "{html}"
+    );
+    assert!(!html.contains("href=\"#\""), "{html}");
+}
+
+#[test]
+fn notes_exported_together_link_to_each_other_s_file() {
+    let report = export_all(
+        &[
+            (
+                "note/Prima nota.md",
+                "[[Altra#Capo due]] e [[Altra]]\n".as_bytes(),
+            ),
+            ("Altra.md", "# Capo due\n\n[[Prima nota]]\n".as_bytes()),
+        ],
+        &["note/Prima nota.md", "Altra.md"],
+        serde_json::Value::Null,
+    );
+    let first = body(&report, 1);
+    assert!(
+        first.contains(" href=\"../Altra.html#capo-due\">"),
+        "{first}"
+    );
+    assert!(first.contains(" href=\"../Altra.html\">"), "{first}");
+    let second = body(&report, 0);
+    assert!(
+        second.contains(" href=\"note/Prima%20nota.html\">"),
+        "{second}"
+    );
+}
+
+/// Due note con lo stesso titolo nello stesso file: ognuna porta al suo.
+#[test]
+fn an_embedded_note_keeps_its_own_addresses() {
+    let report = export(
+        &[
+            (
+                "Nota.md",
+                b"# Capo\n\n[[#Capo]] x[^1]\n\n![[Altra]]\n\n![[Altra]]\n\n[^1]: mia\n",
+            ),
+            (
+                "Altra.md",
+                b"# Capo\n\n[[#Capo]] y[^1] [[Nota]]\n\n[^1]: sua\n",
+            ),
+        ],
+        "Nota.md",
+    );
+    let html = body(&report, 0);
+    let mut ids: Vec<&str> = html
+        .split(" id=\"")
+        .skip(1)
+        .map(|rest| &rest[..rest.find('"').unwrap()])
+        .collect();
+    let all = ids.len();
+    for id in &ids {
+        assert!(html.contains(&format!(" href=\"#{id}\"")), "{id}: {html}");
+    }
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), all, "{html}");
+    assert_eq!(all, 9, "titolo, richiamo e nota, per tre volte: {html}");
+}
+
+#[test]
+fn a_footnote_and_its_references_lead_to_each_other() {
+    let report = export(
+        &[(
+            "Nota.md",
+            b"uno[^a], due[^a], ^[in riga]\n\n[^a]: La nota.\n",
+        )],
+        "Nota.md",
+    );
+    let html = body(&report, 0);
+    assert_eq!(
+        html.matches("<a href=\"#fub-fn-1\">a</a>").count(),
+        2,
+        "{html}"
+    );
+    assert_eq!(html.matches(" id=\"fub-fnref-1\"").count(), 1, "{html}");
+    assert!(
+        html.contains("><a class=\"footnote-label\" href=\"#fub-fnref-1\">a</a><p>La nota.</p>"),
+        "{html}"
+    );
+    assert!(html.contains(">in riga</sup>"), "{html}");
+}
+
+#[test]
+fn an_image_takes_the_size_written_after_its_text() {
+    let report = export(
+        &[
+            (
+                "Nota.md",
+                b"a ![Il lago|200x100](lago.png) ![[lago.png|120]] ![a|b](lago.png) ![r|90](https://e.it/x.png) ![[manca.png|50]]\n",
+            ),
+            ("lago.png", PNG),
+        ],
+        "Nota.md",
+    );
+    let html = body(&report, 0);
+    for shown in [
+        "<img alt=\"Il lago\" width=\"200\" height=\"100\" src=",
+        "<img alt=\"lago\" width=\"120\" src=",
+        "<img alt=\"a|b\" src=",
+        "<a href=\"https://e.it/x.png\">r</a>",
+        "<div class=\"embed\">manca</div>",
+    ] {
+        assert!(html.contains(shown), "{shown}: {html}");
+    }
+}
+
+#[test]
+fn callouts_and_columns_come_out_as_they_read_and_formulas_are_declared() {
+    let report = export(
+        &[(
+            "Nota.md",
+            b"> [!info]- Il **peso**\n> corpo\n\n> [!columns]\n> > [!column]\n> > uno\n>\n> > [!column]\n> > due\n\n$$\nx^2\n$$\n\ne $a$\n",
+        )],
+        "Nota.md",
+    );
+    let html = body(&report, 0);
+    assert!(!html.contains("[!"), "{html}");
+    assert!(
+        html.contains(
+            "<details class=\"callout\" data-callout=\"info\">\
+             <summary class=\"callout-title\">Il <strong>peso</strong></summary>"
+        ),
+        "{html}"
+    );
+    assert!(
+        html.contains("<div class=\"fub-columns\" data-columns=\"2\">"),
+        "{html}"
+    );
+    let said: Vec<String> = report
+        .log
+        .iter()
+        .map(|n| format!("{:?}", n.message))
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("2 formulas"), "{said:?}");
 }

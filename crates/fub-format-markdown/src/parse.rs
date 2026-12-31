@@ -822,6 +822,14 @@ fn convert_block<'a>(
                     attrs["source"] = written.into();
                 }
             }
+            // Il segno del ripiegabile, che il titolo da solo non distingue da un
+            // trattino scritto dopo lo spazio.
+            let line = source
+                .get(span.start..)
+                .and_then(|rest| rest.lines().next());
+            if let Some(fold) = line.and_then(crate::callouts::written_fold) {
+                attrs["fold"] = fold.sign().into();
+            }
             Some(custom(custom_kind::CALLOUT, attrs, blocks, span))
         }
         NodeValue::Table(t) => Some(convert_table(
