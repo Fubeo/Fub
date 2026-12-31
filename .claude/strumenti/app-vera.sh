@@ -77,6 +77,13 @@ cd apps/client || exit 1
 git ls-files --error-unmatch bench/webview/giro.mjs >/dev/null 2>&1 || cp /tmp/fub-giro.mjs bench/webview/giro.mjs 2>/dev/null
 echo "PRIMA ${PRIMA:0:9}: $(misura "$PRIMA")"
 echo "DOPO ${DOPO:0:9}: $(misura "$DOPO")"
+# I gesti con l'esito sul disco, solo sull'app del ramo; i rossi una volta
+# ancora. Un ramo nato prima del banco non ce l'ha.
+gesti() { "${M[@]}" timeout 900 "${XVFB[@]}" node bench/webview/gesti.mjs --app="$CACHE/$DOPO/fub" --out="$CACHE/$DOPO/$1" --commit="$DOPO" "$NATIVO" > "$CACHE/$DOPO/$1.log" 2>&1; }
+if [ -f bench/webview/gesti.mjs ]; then
+  g=gesti; gesti $g || { g=gesti-2; gesti $g; } || { grep -E '^(✗|errore della pagina)' "$CACHE/$DOPO/$g.log" || echo "✗ non sono arrivati in fondo"; } | sed 's/^/GESTI PEGGIORA /'
+  echo "GESTI $(grep '^gesti: ' "$CACHE/$DOPO/$g.log" || echo "nessun conto ($CACHE/$DOPO/$g.log)")"
+fi
 CONF=$CACHE/confronti/${DOPO:0:12}-su-${PRIMA:0:12}; rm -rf "$CONF"
 node bench/webview/giro.mjs --confronta="$CACHE/$PRIMA/giro" --con="$CACHE/$DOPO/giro" --out="$CONF" | sed 's/^/GIRO /'
 node - "$CACHE/$PRIMA/scenari/referto.json" "$CACHE/$DOPO/scenari/referto.json" <<'NODE' | sed 's/^/NUMERI /'
@@ -107,7 +114,7 @@ pr=$(cd "$FUB_REPO" && gh pr list --head "$b" --json number -q '.[0].number' 2>/
   conf=$(sed -n 's/^CARTELLA //p' <<<"$out")
   [ -n "$conf" ] && dal_cluster "$conf/*" "$d/" 2>/dev/null
   cambi=$(grep -c '^GIRO .*: ' <<<"$out")
-  peggio=$(grep -c '^NUMERI PEGGIORA' <<<"$out")
+  peggio=$(grep -cE '^(NUMERI|GESTI) PEGGIORA' <<<"$out")
   if [ $rc != 0 ] || ! grep -q '^CARTELLA' <<<"$out"; then
     { echo "$(date '+%m-%d %H:%M') prova nell'app vera di $b${pr:+ (#$pr)} non riuscita: command cat $d/esito.txt"
       grep -E '^(COSTRUZIONE|error)' <<<"$out" | head -n 4; echo "--"; } >> "$FUB_STATO/casella"
@@ -115,8 +122,8 @@ pr=$(cd "$FUB_REPO" && gh pr list --head "$b" --json number -q '.[0].number' 2>/
   fi
   printf '%s\n%s foto o tappe cambiate, %s numeri peggiori, %s\n' "$SEGNO" "$cambi" "$peggio" "$d" > "$R/$k"
   if [ "$cambi" -gt 0 ] || [ "$peggio" -gt 0 ]; then
-    { echo "$(date '+%m-%d %H:%M') app vera, $b${pr:+ (#$pr)}: $cambi cambi e $peggio numeri peggiori da guardare (le foto prima | dopo | differenza in $d)"
-      grep -E '^(GIRO|NUMERI)' <<<"$out" | cut -c1-200 | head -n 14; echo "--"; } >> "$FUB_STATO/casella"
+    { echo "$(date '+%m-%d %H:%M') app vera, $b${pr:+ (#$pr)}: $cambi cambi e $peggio numeri peggiori o gesti rossi da guardare (le foto prima | dopo | differenza in $d)"
+      grep -E '^(GESTI|GIRO|NUMERI)' <<<"$out" | cut -c1-200 | head -n 14; echo "--"; } >> "$FUB_STATO/casella"
   else
     echo "$(date '+%m-%d %H:%M') app vera, $b: nessun cambio, numeri $(grep '^NUMERI' <<<"$out" | sed 's/^NUMERI //' | tr '\n' ';')" >> "$FUB_STATO/eventi.log"
   fi

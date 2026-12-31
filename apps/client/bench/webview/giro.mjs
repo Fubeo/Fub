@@ -68,7 +68,7 @@ const STOP_MS = 5_000;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 /// Vero quando nessuna animazione o transizione è in corso: le righe
 /// dell'albero e i riquadri sono al loro posto.
-const STILL_SCRIPT = "return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity);";
+export const STILL_SCRIPT = "return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity);";
 
 /// Vero quando l'elemento è fermo e il suo centro lo colpisce: lo stesso
 /// riquadro della lettura precedente (le letture di `waitFor` distano 100 ms)
