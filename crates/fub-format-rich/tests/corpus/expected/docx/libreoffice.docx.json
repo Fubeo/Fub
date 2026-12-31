@@ -3,12 +3,12 @@
   "sha256": "3dba4d1e409c0f6df90cdfc321fea0714d6640633ad0bf1ec015eecc0a8aa40f",
   "open": {
     "readonly": null,
-    "projection": "e8106b3d5206ae6eaf251b4b792f12827bd63060208c572013870c4e35c7afd0",
+    "projection": "6465098ee7391d301cf731a6a173ceb715c411550dd6d1876e8241b6ce9497d0",
     "blocks": 8,
     "comments": 1
   },
   "preservation": [
-    "differenze all'apertura: 18",
+    "differenze all'apertura: 17",
     "  comments: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}annotationRef>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}description>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}language>: 1 → 0",
@@ -16,7 +16,6 @@
     "  core-properties: <{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}lastModifiedBy>: 1 → 0",
     "  core-properties: <{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}revision>: 1 → 0",
     "  comments: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}comment @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}initials=\"\": 1 → 0",
-    "  numbering: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hint=\"default\": 1 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}clrScheme @{}name=\"LibreOffice\": 1 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}pitchFamily=\"0\": 2 → 0",

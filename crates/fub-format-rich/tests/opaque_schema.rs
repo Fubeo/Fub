@@ -20,7 +20,8 @@
 //!   prima della 0.19.1, il 4 di prima della 0.21, il 5 di prima delle
 //!   estensioni tenute delle forme, il 6 di prima dei posti del tema e del
 //!   suggerimento dei link, il 7 di prima della cornice tenuta degli oggetti,
-//!   l'8 di prima dei colori del tema.
+//!   l'8 di prima dei colori del tema, il 9 di prima dei segni dello stile
+//!   di tabella.
 //! - `ogni_dato_opaco_del_corpus_si_rilegge`: ogni dato opaco di ogni
 //!   proiezione del corpus che si modifica passa il controllo di
 //!   contenimento, perché un salvataggio li decodifica tutti.

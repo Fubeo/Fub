@@ -219,6 +219,20 @@ fn le_normalizzazioni_saltano_soltanto_ciò_che_dichiarano() {
     assert_eq!(marked.normalized.get("w14:textId"), Some(&1));
     assert_eq!(marked.normalized.get("w:id"), Some(&2));
 
+    // I segni dello stile di tabella non contano, le opzioni della tabella sì.
+    let row = |look: &str, mark: &str| {
+        body_of(&format!(
+            r#"<w:tbl><w:tblPr><w:tblLook w:val="{look}"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr>{mark}<w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#
+        ))
+    };
+    let styled = row(
+        "04A0",
+        r#"<w:trPr><w:cnfStyle w:val="100000000000" w:firstRow="1"/></w:trPr>"#,
+    );
+    assert_eq!(styled.all, row("04A0", "").all);
+    assert_eq!(styled.normalized.get("w:cnfStyle"), Some(&1));
+    assert_ne!(styled.all, row("0480", "").all);
+
     // Ciò che non è dichiarato conta ancora: il contenuto di un elemento
     // saltato, un altro attributo dello stesso spazio dei nomi, il nome
     // del segnalibro, un id che non è un numero.

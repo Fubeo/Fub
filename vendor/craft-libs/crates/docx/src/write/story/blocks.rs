@@ -1,5 +1,14 @@
+use craft_wordmodel::props::{Cnf, TableLook};
+use craft_wordmodel::styles::PartSet;
+
 use super::toc::written_toc_span;
 use super::{Block, Blocks, CharProps, MAX_DEPTH, PartRels, Table, W, Writer, empty_change, tblpr, tcpr, trpr, twips};
+
+/// Table style marks as they hold where they are written: in a cell or row of the parts `here`,
+/// or outside any table (none).
+pub(super) fn place_cnf(cnf: &mut Option<Cnf>, here: Option<u16>) {
+    *cnf = cnf.zip(here).map(|(c, here)| c.at(here));
+}
 
 impl Writer<'_> {
     fn write_trailing_para(&mut self, w: &mut W, depth: usize) {
@@ -104,14 +113,32 @@ impl Writer<'_> {
         // Controls around rows and cells (repeating sections): opens and closes balanced
         // whatever editing left, the ones still open closed at the end.
         let mut open_rows = 0u32;
-        for r in rows {
+        let band = |st: Option<u32>| st.unwrap_or(1).max(1);
+        let style = t.props.style.as_deref().and_then(|id| self.styles().table_style(id));
+        let bands = style.map_or((1, 1), |s| (band(s.parts.band_size), band(s.parts.col_band_size)));
+        let nrows = rows.len();
+        for (ri, r) in rows.into_iter().enumerate() {
+            let mut g = r.first_grid();
             for c in &r.controls.open {
                 crate::write::sdt::open(w, c);
                 open_rows += 1;
             }
             w.open("w:tr", &[]);
             let chg = r.props.fmt_change.as_ref().map(|c| self.change_attrs(c.rev));
-            trpr(w, &r.props, chg.as_ref());
+            // A row's marks: the parts whole rows are in (any cell's; the columns' are not its).
+            let row_parts = PartSet::of_cell(
+                &TableLook { first_column: false, last_column: false, banded_columns: false, ..t.props.look },
+                bands,
+                (ri, nrows),
+                (0, 1, cols),
+            )
+            .cnf();
+            let mut rp = r.props.clone();
+            place_cnf(&mut rp.cnf, Some(row_parts));
+            if let Some(ch) = &mut rp.fmt_change {
+                place_cnf(&mut ch.old.cnf, Some(row_parts));
+            }
+            trpr(w, &rp, chg.as_ref());
             let mut open_cells = 0u32;
             for c in &r.cells {
                 for ctl in &c.controls.open {
@@ -120,8 +147,18 @@ impl Writer<'_> {
                 }
                 w.open("w:tc", &[]);
                 let chg = c.props.fmt_change.as_ref().map(|c| self.change_attrs(c.rev));
-                tcpr(w, &c.props, chg.as_ref());
+                let span = c.span();
+                let parts = PartSet::of_cell(&t.props.look, bands, (ri, nrows), (g, span, cols)).cnf();
+                g = g.saturating_add(span);
+                let mut cp = c.props.clone();
+                place_cnf(&mut cp.cnf, Some(parts));
+                if let Some(ch) = &mut cp.fmt_change {
+                    place_cnf(&mut ch.old.cnf, Some(parts));
+                }
+                tcpr(w, &cp, chg.as_ref());
+                let outer = self.cell_parts.replace(parts);
                 self.blocks(w, &c.blocks, rels, false, depth + 1);
+                self.cell_parts = outer;
                 w.close("w:tc");
                 let n = c.controls.close.min(open_cells);
                 for _ in 0..n {

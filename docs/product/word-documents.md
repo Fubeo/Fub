@@ -178,6 +178,10 @@ sfondo di testo, paragrafi, tabelle e celle: restano legati al tema finché non
 ne scegli un altro. Uno sfondo a motivo (righe, puntini) chiude ancora la parte
 che lo contiene.
 
+Anche una tabella con uno stile si modifica: i segni con cui Word ricorda la
+riga di testa, la prima colonna e le fasce colorate restano nel file, e si
+correggono da soli quando aggiungi, togli o sposti una riga.
+
 Un documento cifrato, vuoto o rotto non si apre: la pagina dice che cosa è
 successo e offre **Riprova**. Il limite è 256 MiB.
 

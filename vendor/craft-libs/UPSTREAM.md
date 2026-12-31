@@ -76,8 +76,9 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | `0012-lingua-del-documento-rtf.patch` | il lettore RTF tiene la lingua del documento (`\deflang`, l'id di lingua di Windows) come lingua predefinita, con la tabella delle lingue comuni nel modulo nuovo `rtf/src/doc/lang.rs`; uno sconosciuto o neutro lascia quella del modello. Lo scrittore scrive `\deflang` dalla lingua del documento invece di 1033 sempre (l'inglese se non la conosce) |
 | `0013-cornice-delle-immagini.patch` | la cornice di un'immagine o di una forma tiene ciò che il file ne diceva e il modello non legge (`Float::kept`, `wordmodel/src/para/frame.rs` nuovo): nome, blocchi, identificativi, distanze diverse da un lato all'altro, compressione, estensioni e, di un'immagine, bordo e forma |
 | `0014-colori-del-tema.patch` | un colore di testo, di sottolineatura o di sfondo tiene accanto il colore del tema da cui viene (`ThemeColor`, `wordmodel/src/props/color.rs`); lo scrittore DOCX lo riscrive finché il colore è ancora quello |
+| `0015-segni-dello-stile-di-tabella.patch` | un paragrafo, una riga e una cella tengono le parti dello stile di tabella che Word vi segna (`w:cnfStyle`, `Cnf` in `wordmodel/src/props/table_props.rs`), corrette dallo scrittore DOCX secondo il posto; un tratto tiene il suggerimento del carattere (`w:hint`, `FontHint`) |
 
-Le patch `0003`, `0004`, `0005`, `0009`, `0011`, `0012`, `0013` e `0014` vanno proposte all'upstream, come prima a
+Le patch `0003`, `0004`, `0005`, `0009`, `0011`, `0012`, `0013`, `0014` e `0015` vanno proposte all'upstream, come prima a
 WordCraft; la `0006`, la `0007`, la `0008` e la `0010` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
 nel `Cargo.toml` di questa cartella, che è di Fub.
 

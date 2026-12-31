@@ -58,6 +58,7 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor, options: WriteOptions)
         toc_begin_here: false,
         toc_end_here: false,
         inline_controls: Vec::new(),
+        cell_parts: None,
         used_media: Default::default(),
         boxes: craft_wordmodel::BoxBudget::default(),
         written_boxes: std::collections::HashSet::new(),

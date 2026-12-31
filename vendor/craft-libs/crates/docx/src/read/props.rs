@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use craft_wordmodel::para::cap_alt;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, NumRef,
-    ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps, TextAlignment, TextColor,
-    TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight, Kashida,
+    LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
+    TextAlignment, TextColor, TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
 };
 use craft_wordmodel::section::{
     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
@@ -292,6 +292,7 @@ impl PropCtx {
                     // named fonts) when it lays the text out, and dropping them changes its line
                     // breaks in a document with an East Asian language.
                     c.font_ea_theme = k.attr("w:eastAsiaTheme").and_then(ThemeFont::parse);
+                    c.font_hint = k.attr("w:hint").and_then(FontHint::parse);
                     c.font_cs_theme = k.attr("w:cstheme").and_then(ThemeFont::parse);
                     // The Latin slots too, when `font` came from them: saving writes them back while
                     // they still name `font`, so the text keeps following the theme in Word.
@@ -499,6 +500,7 @@ impl PropCtx {
                         }
                     }
                 }
+                "w:cnfStyle" => p.cnf = cnf(k),
                 "w:outlineLvl" => p.outline_level = k.attr("w:val").and_then(u32_of).map(|v| v.min(9) as u8),
                 "w:rPr" => mark = self.rpr(k),
                 _ => {}
@@ -699,6 +701,37 @@ pub fn look(e: &El) -> TableLook {
     l
 }
 
+/// `w:cnfStyle`, when it says one thing: `w:val`'s twelve digits, the twelve attributes, or both
+/// alike. Anything else is left out.
+fn cnf(k: &El) -> Option<Cnf> {
+    let val = match k.attr("w:val") {
+        Some(v) if v.len() == Cnf::ATTRS.len() && v.bytes().all(|b| matches!(b, b'0' | b'1')) => {
+            Some(v.bytes().enumerate().fold(0u16, |bits, (i, b)| bits | u16::from(b == b'1') << i))
+        }
+        Some(_) => return None,
+        None => None,
+    };
+    let given = Cnf::ATTRS.map(|a| k.attr(a));
+    let attrs = if given.iter().all(Option::is_none) {
+        None
+    } else {
+        let mut bits = 0u16;
+        for (i, a) in given.into_iter().enumerate() {
+            match a? {
+                "1" | "true" | "on" => bits |= 1 << i,
+                "0" | "false" | "off" => {}
+                _ => return None,
+            }
+        }
+        Some(bits)
+    };
+    let parts = val.or(attrs)?;
+    if attrs.is_some_and(|a| a != parts) {
+        return None;
+    }
+    Cnf::new(parts, val.is_some(), attrs.is_some())
+}
+
 pub fn trpr(e: &El) -> RowProps {
     let mut r = RowProps::default();
     for k in e.els() {
@@ -712,6 +745,7 @@ pub fn trpr(e: &El) -> RowProps {
                 };
             }
             "w:tblHeader" => r.header = on_off(k),
+            "w:cnfStyle" => r.cnf = cnf(k),
             "w:cantSplit" => r.cant_split = on_off(k),
             "w:gridBefore" => r.grid_before = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
@@ -747,6 +781,7 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
                 }
                 _ => {}
             },
+            "w:cnfStyle" => c.cnf = cnf(k),
             "w:gridSpan" => c.span = k.attr("w:val").and_then(u32_of).unwrap_or(1).clamp(1, 63),
             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },

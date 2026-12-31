@@ -54,6 +54,7 @@ use crate::inventory::{
     InventoryError, Key, DOCUMENT,
 };
 use crate::parallel;
+use crate::table_marks;
 
 mod allineati;
 pub(crate) use allineati::aligned_anchors;
@@ -880,12 +881,12 @@ fn shown_boxes(document: &Document, block: &Block) -> Vec<u32> {
 /// Lo stesso blocco nei due modelli, con le stesse caselle di testo.
 fn same_block(base: &Document, b: &Block, wanted: &Document, w: &Block) -> bool {
     // Il voluto riprende di solito il blocco della base, nello stesso `Arc`.
-    if !std::ptr::eq(b, w) && b != w {
+    if !std::ptr::eq(b, w) && !table_marks::same_block(b, w) {
         return false;
     }
     shown_boxes(base, b)
         .into_iter()
-        .all(|id| base.parts.get(&id) == wanted.parts.get(&id))
+        .all(|id| table_marks::same_part(base.parts.get(&id), wanted.parts.get(&id)))
 }
 
 /// Un blocco come elemento da allineare: uguale a un altro se è lo stesso

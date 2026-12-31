@@ -63,8 +63,11 @@ use crate::RichError;
 ///   identificativi, distanze, bordo e forma di un'immagine);
 /// - 9: accanto a un colore di carattere, paragrafo o cella c'è in più,
 ///   facoltativo, il colore del tema da cui viene (`colorTheme`,
-///   `underlineColorTheme`, `shadingTheme`).
-pub const OPAQUE_SCHEMA: u32 = 9;
+///   `underlineColorTheme`, `shadingTheme`);
+/// - 10: un paragrafo, una riga e una cella hanno in più, facoltative, le parti
+///   dello stile di tabella che Word vi segna (`cnf`), e un carattere il
+///   suggerimento su quale dei suoi tipi usare (`fontHint`).
+pub const OPAQUE_SCHEMA: u32 = 10;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -99,6 +102,9 @@ pub(crate) fn readable(schema: u32) -> bool {
         // L'8 è la forma del 9 senza i colori del tema, facoltativi: in un suo
         // dato mancano e il colore vale da solo.
         8 => true,
+        // Il 9 è la forma del 10 senza i segni dello stile di tabella e il
+        // suggerimento del carattere, facoltativi.
+        9 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }
