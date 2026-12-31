@@ -21,9 +21,9 @@
     ],
     "txt": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
-      "headings missing from the TXT copy: 1 of 1",
-      "tables missing from the TXT copy: 1 of 1",
-      "bold characters missing from the TXT copy: 12 of 12"
+      "headings that are no longer headings in the TXT copy: 1 of 1",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
+      "characters that lose bold in the TXT copy: 12 of 12"
     ],
     "latex": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"

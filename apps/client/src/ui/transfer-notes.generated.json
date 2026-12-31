@@ -582,16 +582,16 @@
       "en": "page layout, fonts, colours and paragraph styles stay as the {format} format can express them: the comparison does not measure them"
     },
     "rich.export.missing.bold": {
-      "it": "caratteri in grassetto che mancano nella copia {format}: {n} su {total}",
-      "en": "bold characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono il grassetto: {n} su {total}",
+      "en": "characters that lose bold in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.bookmarks": {
       "it": "segnalibri che mancano nella copia {format}: {n} su {total}",
       "en": "bookmarks missing from the {format} copy: {n} of {total}"
     },
     "rich.export.missing.caps": {
-      "it": "caratteri in maiuscolo che mancano nella copia {format}: {n} su {total}",
-      "en": "all-caps characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono il maiuscolo: {n} su {total}",
+      "en": "characters that lose all caps in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.comments": {
       "it": "commenti che mancano nella copia {format}: {n} su {total}",
@@ -622,28 +622,28 @@
       "en": "headers and footers missing from the {format} copy: {n} of {total}"
     },
     "rich.export.missing.headings": {
-      "it": "titoli che mancano nella copia {format}: {n} su {total}",
-      "en": "headings missing from the {format} copy: {n} of {total}"
+      "it": "titoli che nella copia {format} non sono più titoli: {n} su {total}",
+      "en": "headings that are no longer headings in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.highlight": {
-      "it": "caratteri evidenziati che mancano nella copia {format}: {n} su {total}",
-      "en": "highlighted characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono l'evidenziazione: {n} su {total}",
+      "en": "characters that lose highlighting in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.images": {
       "it": "immagini che mancano nella copia {format}: {n} su {total}",
       "en": "images missing from the {format} copy: {n} of {total}"
     },
     "rich.export.missing.italic": {
-      "it": "caratteri in corsivo che mancano nella copia {format}: {n} su {total}",
-      "en": "italic characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono il corsivo: {n} su {total}",
+      "en": "characters that lose italics in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.links": {
-      "it": "link che mancano nella copia {format}: {n} su {total}",
-      "en": "links missing from the {format} copy: {n} of {total}"
+      "it": "link che nella copia {format} non sono più link: {n} su {total}",
+      "en": "links that are no longer links in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.list_items": {
-      "it": "voci d'elenco che mancano nella copia {format}: {n} su {total}",
-      "en": "list items missing from the {format} copy: {n} of {total}"
+      "it": "voci d'elenco che nella copia {format} non sono più in un elenco: {n} su {total}",
+      "en": "list items that are no longer in a list in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.opaque": {
       "it": "oggetti non interpretati che mancano nella copia {format}: {n} su {total}",
@@ -658,28 +658,28 @@
       "en": "shapes and text boxes missing from the {format} copy: {n} of {total}"
     },
     "rich.export.missing.small_caps": {
-      "it": "caratteri in maiuscoletto che mancano nella copia {format}: {n} su {total}",
-      "en": "small-caps characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono il maiuscoletto: {n} su {total}",
+      "en": "characters that lose small caps in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.strike": {
-      "it": "caratteri barrati che mancano nella copia {format}: {n} su {total}",
-      "en": "struck-through characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono la barratura: {n} su {total}",
+      "en": "characters that lose strikethrough in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.subscript": {
-      "it": "caratteri in pedice che mancano nella copia {format}: {n} su {total}",
-      "en": "subscript characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono il pedice: {n} su {total}",
+      "en": "characters that lose subscript in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.superscript": {
-      "it": "caratteri in apice che mancano nella copia {format}: {n} su {total}",
-      "en": "superscript characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono l'apice: {n} su {total}",
+      "en": "characters that lose superscript in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.tables": {
-      "it": "tabelle che mancano nella copia {format}: {n} su {total}",
-      "en": "tables missing from the {format} copy: {n} of {total}"
+      "it": "tabelle che nella copia {format} non sono più tabelle: {n} su {total}",
+      "en": "tables that are no longer tables in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.underline": {
-      "it": "caratteri sottolineati che mancano nella copia {format}: {n} su {total}",
-      "en": "underlined characters missing from the {format} copy: {n} of {total}"
+      "it": "caratteri che nella copia {format} perdono la sottolineatura: {n} su {total}",
+      "en": "characters that lose underlining in the {format} copy: {n} of {total}"
     },
     "rich.export.missing.words": {
       "it": "parole che mancano nella copia {format}: {n} su {total}",

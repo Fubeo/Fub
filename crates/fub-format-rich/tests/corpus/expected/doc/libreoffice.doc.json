@@ -21,20 +21,20 @@
   "export": {
     "html": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
-      "headings missing from the HTML copy: 2 of 2"
+      "headings that are no longer headings in the HTML copy: 2 of 2"
     ],
     "txt": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
-      "headings missing from the TXT copy: 2 of 2",
-      "list items missing from the TXT copy: 2 of 2",
-      "tables missing from the TXT copy: 1 of 1",
-      "links missing from the TXT copy: 1 of 1",
-      "bold characters missing from the TXT copy: 9 of 9",
-      "italic characters missing from the TXT copy: 7 of 7"
+      "headings that are no longer headings in the TXT copy: 2 of 2",
+      "list items that are no longer in a list in the TXT copy: 2 of 2",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
+      "links that are no longer links in the TXT copy: 1 of 1",
+      "characters that lose bold in the TXT copy: 9 of 9",
+      "characters that lose italics in the TXT copy: 7 of 7"
     ],
     "latex": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
-      "headings missing from the LaTeX copy: 2 of 2"
+      "headings that are no longer headings in the LaTeX copy: 2 of 2"
     ],
     "rtf": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"

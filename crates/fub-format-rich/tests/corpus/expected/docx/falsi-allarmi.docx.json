@@ -25,7 +25,7 @@
       "fields missing from the HTML copy: 2 of 2"
     ],
     "txt": [
-      "tables missing from the TXT copy: 1 of 1",
+      "tables that are no longer tables in the TXT copy: 1 of 1",
       "fields missing from the TXT copy: 2 of 2"
     ],
     "latex": [

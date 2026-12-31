@@ -19,8 +19,8 @@
     ],
     "txt": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
-      "bold characters missing from the TXT copy: 23 of 23",
-      "italic characters missing from the TXT copy: 7 of 7"
+      "characters that lose bold in the TXT copy: 23 of 23",
+      "characters that lose italics in the TXT copy: 7 of 7"
     ],
     "latex": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
