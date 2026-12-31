@@ -70,7 +70,9 @@ chiesto da una persona chiude prima il tracciato (o il testo che si scrive)
 com'è, in un passo; una lettura di un pannello (`chiama` di
 `completo/esegui.ts`, `OpzioniComando.lettura` di `motore/sessione.ts`)
 invece aspetta che si chiuda: un pannello che si rifà dopo il clic non chiude
-il testo appena cominciato. Una lettura che serve a un comando appena chiesto
+il testo appena cominciato, e il motore, che butta ciò che è aperto anche per
+un comando che legge soltanto, la riceve dopo il `commit`: `gesti.ts` ferma i
+comandi (`fermaIComandi`) finché il tracciato è protetto, o chiuso. Una lettura che serve a un comando appena chiesto
 non può aspettare (`OpzioniComando.nonScrive`): chiude il tracciato come un
 comando, ma chi chiude Fub non la conta fra le modifiche. Con la
 Selezione diretta lo stato porta i punti scelti (`DrawingToolState.anchors`).

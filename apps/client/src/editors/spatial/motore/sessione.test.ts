@@ -6,7 +6,7 @@
 // la chiusura.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DrawingGesture, DrawingOutcome, DrawingSync, PluginError } from "../../../host/contract";
+import { DRAWING_COMMAND_FAMILY_PREPARE, type DrawingGesture, type DrawingOutcome, type DrawingSync, type PluginError } from "../../../host/contract";
 import { createFakeHost, type DrawingFake, type FakeHost } from "../../../host/fake";
 import { DocumentSessionCollection, type DocumentSessionApi } from "../../../state/document-session";
 import { apriSessione, TEMPO_LIMITE_MS, TRATTIENI_AL_PIU_MS, type ArgomentiRifiutati, type GestoMotore, type MotoreAssente, type SessioneMotore } from "./sessione";
@@ -269,6 +269,14 @@ describe("un trascinamento non si interrompe (`trattieni`)", () => {
     lascia();
     expect(await lettura).toEqual(esito("0"));
     expect(ordine(host)).toEqual(["drawingGesture", "drawingGesture", "drawingGesture", "drawingCommand"]);
+  });
+
+  it("la preparazione di una famiglia non aspetta: il gesto può aspettare lei", async () => {
+    const host = createFakeHost({ drawing: { comando: (request) => esito(request.revision) } });
+    const session = await apri(host);
+    session.trattieni();
+    const prepara = session.comando({ id: DRAWING_COMMAND_FAMILY_PREPARE, selection: [], value: { famiglia: "testo" } });
+    expect(await prepara).toEqual(esito("0"));
   });
 
   it("due trattenute: i comandi partono quando le lascia tutte, e lasciare due volte non conta", async () => {

@@ -1138,6 +1138,14 @@ export function installGestiMotore(ctx: EditorContext): void {
     sceltaMotore(verso);
   };
 
+  /// Ferma i comandi da subito: senza più il tracciato aperto da proteggere, una
+  /// lettura che lo aspettava passerebbe davanti alle richieste del gesto non
+  /// ancora in fila, e il motore lo butterebbe.
+  const fermaIComandi = (): Teardown => {
+    const sessione = porta?.adesso() ?? null;
+    return sessione === null || sessione === "apertura" ? () => {} : sessione.trattieni();
+  };
+
   /// Il rilascio di uno strumento a più clic: gli ultimi eventi come
   /// anteprima. Se il motore lavora ancora (`busy`), il tracciato resta
   /// aperto coi suoi segni; se ha finito da sé, si chiude subito.
@@ -1146,13 +1154,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     aperto = { primo: aperto?.primo ?? g, ultimo: g };
     // Un clic dopo il primo: il tracciato ha un lato, il testo le sue parole.
     if (tenuto !== null || (seguito && !scrive(g))) tieni();
+    const riparti = fermaIComandi();
     lasciaAperto();
     lasciaAperto = () => {};
     const ultimi = send(g, "preview", eventi);
-    // Il clic è finito: un comando dopo chiude il tracciato aperto, in un
-    // passo (`SessioneMotore.comando`), invece di farlo scartare.
-    void ultimi.finally(() => lasciaComandi(g));
-    const done = ultimi.then((esito) => {
+    const done = ultimi.then(async (esito) => {
       // Chiuso nel frattempo (Invio, Esc, lo strumento cambiato), o un
       // clic dopo che lo continua: niente da fare qui.
       if (ctx.disposed || aperto?.ultimo !== g) return;
@@ -1170,11 +1176,17 @@ export function installGestiMotore(ctx: EditorContext): void {
         if (esito.state.wants_text && scrive(g)) scrittura.apri(t("draw.engine.type.box"));
         showPreview(g, esito);
         aperto.segni = esito.preview?.overlays ?? [];
-        proteggiAperto(g);
+        await proteggiAperto(g);
         return;
       }
       chiudiAperto([]);
       seguiCambio(esito);
+    });
+    // Il clic è finito e il tracciato è protetto: un comando dopo lo chiude, in
+    // un passo (`SessioneMotore.comando`), invece di farlo scartare.
+    void done.finally(() => {
+      lasciaComandi(g);
+      riparti();
     });
     ultimo = done;
   };
@@ -1182,8 +1194,8 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// Il tracciato aperto all'ultimo clic `g` non si perde se il testo cambia
   /// sotto: il primo sync della sessione lo chiude prima di partire, in un
   /// passo come Invio (il `commit` senza tasti, come lo strumento cambiato).
-  const proteggiAperto = (g: MotoreGesture): void => {
-    void interni.get(g)!.avvio.then((started) => {
+  const proteggiAperto = (g: MotoreGesture): Promise<void> =>
+    interni.get(g)!.avvio.then((started) => {
       const a = aperto;
       if (started === null || ctx.disposed || a === null || a.ultimo !== g) return;
       lasciaAperto();
@@ -1209,7 +1221,6 @@ export function installGestiMotore(ctx: EditorContext): void {
         },
       });
     });
-  };
 
   /// L'esito del `commit` che ha chiuso il tracciato aperto `a`: un passo col
   /// nome e la selezione di partenza del primo clic.
@@ -1239,13 +1250,16 @@ export function installGestiMotore(ctx: EditorContext): void {
     const a = aperto;
     if (a === null) return false;
     aperto = null;
+    const riparti = fermaIComandi();
     lasciaAperto();
     lasciaAperto = () => {};
     // Ciò che si è scritto e aspetta il suo fotogramma parte col commit, prima
     // del tasto che chiude.
     const tutti = [...ingressi.splice(0), ...inputs];
     lasciaScrittura();
-    ultimo = inChiusura(a, send(a.ultimo, "commit", [], tutti).then((esito) => chiusoCon(a, esito)));
+    const commit = send(a.ultimo, "commit", [], tutti);
+    void commit.finally(riparti);
+    ultimo = inChiusura(a, commit.then((esito) => chiusoCon(a, esito)));
     return true;
   };
 

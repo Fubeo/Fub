@@ -5,7 +5,7 @@
 // (`watchPending`) e li fa scrivere (`commitPending`) a chi sta per fermarlo;
 // fermarlo prima li butterebbe, perché l'esito del motore arriva dopo.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DrawingGesture, DrawingOutcome, DrawingPointer } from "../../../host/contract";
+import { DRAWING_COMMAND_FAMILY_PREPARE, type DrawingGesture, type DrawingOutcome, type DrawingPointer } from "../../../host/contract";
 import { createFakeHost, type DrawingFake, type FakeHost } from "../../../host/fake";
 import { DocumentSessionCollection, type DetachSurface } from "../../../state/document-session";
 import type { RefusedText } from "../../../state/document-session-contract";
@@ -21,7 +21,7 @@ import type { EditorContext } from "../tools/editor/context";
 import { toScreen } from "../view";
 import { motoreDa, type MotoreAperto } from "./gesti";
 import { InViaggio } from "./in-viaggio";
-import { apriSessione } from "./sessione";
+import { apriSessione, type SessioneMotore } from "./sessione";
 
 // Il contesto dell'editor, preso al rilascio di un gesto: le prove lo usano per
 // ascoltare `clicStrumento`, che di serie non fa niente.
@@ -149,6 +149,66 @@ async function scrivi(testo: string): Promise<void> {
   casella.value = testo;
   casella.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: testo }));
 }
+
+// Il motore butta ciò che è aperto anche per un comando che legge soltanto: un
+// pannello che legge aspetta, e parte dopo il `commit`.
+describe("un pannello che legge non butta ciò che è aperto", () => {
+  const legge = (): void => {
+    void (motore.adesso() as SessioneMotore).comando({ id: "disegno.prefs.get", selection: [], value: {} }, { lettura: true });
+  };
+  /// Le fasi dei gesti e le letture, nell'ordine in cui il motore le ha avute.
+  const registra = (drawing: DrawingFake): string[] => {
+    const ordine: string[] = [];
+    const { gesto, comando } = drawing;
+    drawing.gesto = ((...args: Parameters<NonNullable<typeof gesto>>) => {
+      ordine.push(args[0].phase);
+      return gesto!(...args);
+    }) as typeof gesto;
+    drawing.comando = ((...args: Parameters<NonNullable<typeof comando>>) => {
+      if (args[0].id === "disegno.prefs.get") ordine.push("lettura");
+      return comando!(...args);
+    }) as typeof comando;
+    return ordine;
+  };
+
+  it.each([["type", true], ["pen", false]] as const)("«%s»: chiesta mentre è aperto, la lettura parte dopo il commit", async (strumento, testo) => {
+    const drawing = finto(testo);
+    const ordine = registra(drawing);
+    const { editor } = await apri(strumento, drawing);
+    await clic(editor, 40, 60);
+    if (testo) await scrivi("Ciao");
+    else await clic(editor, 140, 160);
+    legge();
+    await settle();
+    expect(ordine).not.toContain("lettura");
+    const registrato = sessions.recordHeld();
+    await settle();
+    expect(await registrato).toEqual([]);
+    expect(ordine.filter((each) => each !== "preview")).toEqual(["commit", "lettura"]);
+    expect(editor.engine.text).not.toBe(EMPTY);
+  });
+
+  it.each([["type", true], ["pen", false]] as const)("«%s»: chiesta durante il clic che lo apre, la lettura aspetta lo stesso", async (strumento, testo) => {
+    const drawing = finto(testo);
+    const ordine = registra(drawing);
+    const { editor } = await apri(strumento, drawing);
+    await puntatore(editor, "pointerdown", 40, 60);
+    await settle();
+    legge();
+    await puntatore(editor, "pointerup", 40, 60);
+    await settle();
+    expect(ordine).not.toContain("lettura");
+    if (testo) await scrivi("Ciao");
+    else await clic(editor, 140, 160);
+    await settle();
+    expect(ordine).not.toContain("lettura");
+    const registrato = sessions.recordHeld();
+    await settle();
+    expect(await registrato).toEqual([]);
+    expect(ordine.filter((each) => each !== "preview")).toEqual(["commit", "lettura"]);
+    expect(editor.engine.text).not.toBe(EMPTY);
+  });
+});
 
 describe("ciò che il disegno tiene aperto", () => {
   it("il testo battuto si dichiara, e si registra prima della sola lettura", async () => {
@@ -523,6 +583,21 @@ describe("ciò che un gesto non perde per strada", () => {
     editor.setEngineOption("pen", "spessore", 3);
     await settle();
     expect(comando.mock.calls.map(([richiesta]) => richiesta.value)).toContainEqual({ strumento: "pen", chiave: "spessore", valore: 3 });
+  });
+
+  it("un clic prima che la famiglia del testo sia pronta apre la casella appena arriva", async () => {
+    let parti = (): void => {};
+    const chiesta = new Promise<void>((resolve) => { parti = resolve; });
+    const { editor } = await apri("type", finto(true), async () => {
+      await chiesta;
+      const sessione = motore.adesso();
+      if (sessione === null || sessione === "apertura") return false;
+      return (await sessione.comando({ id: DRAWING_COMMAND_FAMILY_PREPARE, selection: [], value: { famiglia: "testo" } })) !== null;
+    });
+    await clic(editor, 40, 60);
+    parti();
+    await settle();
+    expect(host.querySelector("textarea.draw-scrittura")).not.toBeNull();
   });
 
   it("una forma del Semplice riprova dopo che la sua famiglia non è arrivata nel Completo", async () => {
