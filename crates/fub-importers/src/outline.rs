@@ -1089,18 +1089,18 @@ fn fenced(text: &str) -> String {
     let mut fence = false;
     for line in text.split('\n') {
         match &open {
-            Some((from, kind, language)) => {
-                if org_mark(line, "#+END_").is_some_and(|(end, _)| end == *kind) {
-                    let ticks = out[from + 1..]
-                        .iter()
-                        .map(|line| longest(line, b'`') + 1)
-                        .fold(3, usize::max);
-                    let mark = "`".repeat(ticks);
-                    out[*from] = format!("{mark}{language}");
-                    out.push(mark);
-                    open = None;
-                    continue;
-                }
+            Some((from, kind, language))
+                if org_mark(line, "#+END_").is_some_and(|(end, _)| end == *kind) =>
+            {
+                let ticks = out[from + 1..]
+                    .iter()
+                    .map(|line| longest(line, b'`') + 1)
+                    .fold(3, usize::max);
+                let mark = "`".repeat(ticks);
+                out[*from] = format!("{mark}{language}");
+                out.push(mark);
+                open = None;
+                continue;
             }
             None if line.trim_start().starts_with("```") => fence = !fence,
             None if !fence => {
@@ -1113,7 +1113,7 @@ fn fenced(text: &str) -> String {
                     Some((out.len(), kind, language))
                 });
             }
-            None => {}
+            _ => {}
         }
         out.push(line.to_string());
     }
