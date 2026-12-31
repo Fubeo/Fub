@@ -206,11 +206,10 @@ function readParameter(
 ): { value: unknown; empty: boolean } | null {
   switch (kind.kind) {
     case "bool": {
-      // Una casella non spuntata **è** il vuoto di un booleano: nella palette
-      // non c'è modo di dire «falso per scelta» diverso da «lasciata com'era»,
-      // e inventarne uno vorrebbe dire scrivere un default che non è nostro.
+      // Il vuoto è la casella mai toccata (`fieldFor`): spenta da chi compila è
+      // un «no», e si manda, perché per il comando assente può voler dire sì.
       const checked = raw === true || raw === "true";
-      return { value: checked, empty: !checked };
+      return { value: checked, empty: !checked && raw !== false };
     }
     case "number": {
       const text = String(raw ?? "").trim();
@@ -700,8 +699,7 @@ export async function openSlashPalette(
       if (!current()) return;
       const raw: Record<string, string | boolean> = {};
       for (const [name, field] of fields) {
-        raw[name] = field instanceof HTMLInputElement && field.type === "checkbox"
-          ? field.checked : field.value;
+        raw[name] = fieldValue(field);
       }
       void run(entry, { ...seed, ...argsFromForm({ ...spec, params: missing }, raw) });
     });
@@ -1178,10 +1176,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     e.preventDefault();
     const raw: Record<string, string | boolean> = {};
     for (const [name, field] of fields) {
-      raw[name] =
-        field instanceof HTMLInputElement && field.type === "checkbox"
-          ? field.checked
-          : field.value;
+      raw[name] = fieldValue(field);
     }
     for (const [name, field] of shaped) {
       const read = field.read();
@@ -1254,6 +1249,11 @@ function suggester(
   };
 }
 
+function fieldValue(field: ReturnType<typeof fieldFor>): string | boolean {
+  if (!(field instanceof HTMLInputElement) || field.type !== "checkbox") return field.value;
+  return field.indeterminate ? "" : field.checked;
+}
+
 function fieldFor(
   param: ParamSpec,
   datalistId: string,
@@ -1262,6 +1262,8 @@ function fieldFor(
     case "bool": {
       const input = document.createElement("input");
       input.type = "checkbox";
+      // Né sì né no finché non la si tocca: che cosa succede lo decide il comando.
+      input.indeterminate = !param.required;
       return input;
     }
     case "number": {
@@ -1284,7 +1286,7 @@ function fieldFor(
     case "documents": {
       const area = document.createElement("textarea");
       area.rows = 3;
-      area.placeholder = t("palette.docs_placeholder");
+      area.placeholder = t(param.required ? "palette.docs_required_placeholder" : "palette.docs_placeholder");
       return area;
     }
     case "numbers": {

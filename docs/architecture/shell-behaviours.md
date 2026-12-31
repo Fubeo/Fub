@@ -156,10 +156,10 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`needsPlan` in `apps/client/src/ui/palette.ts`). Il pulsante del modulo
   dice l'azione: «Crea» per i comandi che creano un file, una cartella o una
   nota (`createsSomething` in `ui/commands.ts`: il record `command-spec`
-  0.2.0 non porta un verbo), «Esegui» per gli altri (`confirmLabel`). Un comando con un modulo
-  proprio salta il modulo generico: «Nuova cartella» (`folder.create`) apre il
-  campo del nome nell'albero, dove la cartella nascerà, e Invio la crea in un
-  passo (una cartella vuota nuova non cambia niente che c'era).
+  0.2.0 non porta un verbo), «Esegui» per gli altri (`confirmLabel`). Una casella
+  facoltativa nasce né sì né no e decide il comando; spenta a mano vale «no».
+  Un comando con un modulo proprio salta il modulo generico: «Nuova cartella»
+  (`folder.create`) apre il campo del nome nell'albero, e Invio la crea in un passo.
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e

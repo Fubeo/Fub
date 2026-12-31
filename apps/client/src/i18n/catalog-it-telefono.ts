@@ -797,6 +797,7 @@ export const IT_TELEFONO = {
 "palette.apply": "Applica",
 "palette.required": "{title} *",
 "palette.docs_placeholder": "un id per riga; se resta vuoto, tutto il vault",
+"palette.docs_required_placeholder": "un id per riga",
 "palette.numbers_placeholder": "un numero per riga",
 "palette.reach.session": "questa sessione",
 "palette.reach.document": "una nota",

@@ -230,12 +230,13 @@ describe("gli argomenti che la palette costruisce", () => {
     // l'unico ramo che non la applicava.
     const args = argsFromForm(s, { find: "x", replace: "y" });
     expect(args).not.toHaveProperty("whole_word");
-    // E nemmeno quando la casella c'è ed è spenta: nella palette una casella
-    // non spuntata **è** il suo stato iniziale, e non c'è modo di dire «falso
-    // per scelta» che non sia già detto dal default del comando.
-    expect(argsFromForm(s, { find: "x", replace: "y", whole_word: false })).not.toHaveProperty(
-      "whole_word",
-    );
+    expect(argsFromForm(s, { find: "x", replace: "y", whole_word: "" })).not.toHaveProperty("whole_word");
+  });
+
+  it("una casella spenta da chi compila si manda a falso", () => {
+    // «Sposta le sorgenti nel cestino» vale sì quando manca: senza un «no»
+    // detto, chi la spegne se le vedrebbe cestinare lo stesso.
+    expect(argsFromForm(s, { find: "x", replace: "y", whole_word: false })).toMatchObject({ whole_word: false });
   });
 
   it("una casella obbligatoria si manda anche a falso", () => {
