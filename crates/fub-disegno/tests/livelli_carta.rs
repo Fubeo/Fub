@@ -220,3 +220,31 @@ fn il_livello_nuovo_sotto_resta_sopra_la_carta() {
     assert_eq!(livelli[0], "l1a2b3c4d", "{dopo}");
     assert_eq!(radice(&dopo)[0].0, "fub-paper");
 }
+
+/// Un livello nuovo nasce sopra quello corrente, che il client nomina, anche se è nascosto o
+/// bloccato; senza uno, o con uno che non c'è più, sopra tutti.
+#[test]
+fn il_livello_nuovo_nasce_sopra_quello_corrente() {
+    let nuovo = |testo: &str, valore: Value| {
+        let (mut d, _) = apri(testo);
+        let ops = comando(&mut d, "layer.new", &[], valore);
+        livelli(&passo(&mut d, testo, &ops))
+    };
+    for attributo in ["", r#" display="none""#, r#" fub:locked="true""#] {
+        let testo = DOPPIO.replacen(
+            r#"id="l1a2b3c4d""#,
+            &format!(r#"id="l1a2b3c4d"{attributo}"#),
+            1,
+        );
+        let dopo = nuovo(&testo, json!({ "layer": "l1a2b3c4d" }));
+        assert_eq!(dopo.len(), 3, "{attributo}");
+        assert_eq!(
+            [&dopo[0], &dopo[2]],
+            ["l1a2b3c4d", "l2b2b2b2b"],
+            "{attributo}"
+        );
+    }
+    for valore in [json!({}), json!({ "layer": "l9z9z9z9z" })] {
+        assert_eq!(nuovo(DOPPIO, valore)[..2], ["l1a2b3c4d", "l2b2b2b2b"]);
+    }
+}

@@ -249,9 +249,10 @@ export function installLayersGrid(ctx: EditorContext): void {
     if (!has("layers") || !editable()) return;
     cancelGesture();
     const name = freshLayerName(currentIndex().layers, (n) => t("draw.layer.default", { n }));
+    const above = currentLayer();
     layerWrite({
       label: "draw.action.layer_add",
-      request: { kind: "nuovo", nome: name },
+      request: { kind: "nuovo", nome: name, sopra: above?.id ?? null },
       native: () => {
         const arranged = addLayerOps(ctx.engine.model!, currentLayer(), name, newIds());
         return { arranged, key: arranged.keys[0] ?? null };

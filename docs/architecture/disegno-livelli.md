@@ -54,6 +54,9 @@ livello bloccato ferma il comando (`Locked`). Seleziona per colore
 (`select.color`) vuole `fill`, `stroke` o tutti e due, controllati in italiano
 prima del motore (`BadArgs`). Senza righe questi comandi non partono (`Empty`):
 il motore prenderebbe il suo livello corrente, che non è quello del client.
+Nuovo livello (`layer.new`) riceve quello corrente nel `value` (`layer`) e nasce
+subito sopra; senza, o se non c'è più, sopra tutti. Il client, se il livello
+corrente non ha un id, lo crea da sé.
 Nuovo sottolivello (`layer.newSublayer`, `parent`, `bottom`, `name`) mette un
 livello vuoto in cima al livello `parent` (in fondo con `bottom`), un
 sottolivello del formato (ADR 0251); senza `parent` il comando rifiuta `Empty`,
