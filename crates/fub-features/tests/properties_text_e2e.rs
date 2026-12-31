@@ -97,6 +97,40 @@ fn frontmatter(ws: &Workspace, rel: &str) -> Value {
     serde_json::to_value(ws.read_model(&DocId::new(rel)).unwrap().frontmatter.0).unwrap()
 }
 
+/// Un valore o una nota cambiati nel frattempo si rifiutano con una frase dei
+/// cataloghi, che nomina la proprietà o la nota.
+#[test]
+fn a_value_changed_meanwhile_is_refused_by_name() {
+    for command in [NOTES_PROPERTY_SET, NOTES_PROPERTY_REMOVE] {
+        for (field, stale, phrase) in [
+            (
+                "expected",
+                json!({ "kind": "absent" }).to_string(),
+                "Intanto la proprietà «voto» è cambiata: riprova.",
+            ),
+            (
+                "expected_revision",
+                "un'altra".to_string(),
+                "n.md è cambiata mentre sceglievi: riprova.",
+            ),
+        ] {
+            let source = "---\nvoto: 7\n---\ntesto\n";
+            let (vault, mut ws) = Vault::with(&[("n.md", source)]);
+            let mut args = json!({ "doc": "n.md", "key": "voto" });
+            args[field] = stale.into();
+            if command == NOTES_PROPERTY_SET {
+                args["value"] = "8".into();
+            }
+            let refused = run(&mut ws, command, args).unwrap_err();
+            assert!(
+                matches!(&refused, PluginError::Conflict(text) if format!("{text:?}").contains(phrase)),
+                "{command}, {field}: {refused:?}"
+            );
+            assert_eq!(vault.read("n.md"), source, "{command}, {field}");
+        }
+    }
+}
+
 /// Le forme in cui una persona scrive un frontmatter che un conteggio di righe
 /// legge male: la proprietà cambiata è sempre `voto`, le altre restano intere,
 /// anche nel testo.

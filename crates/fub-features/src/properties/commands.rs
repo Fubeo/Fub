@@ -236,6 +236,14 @@ fn expected_property(
     }
 }
 
+/// La nota non è più quella che chi chiama ha letto.
+fn note_changed(doc: &DocId) -> PluginError {
+    PluginError::Conflict(Text::message(
+        E_NOTE_CHANGED,
+        vec![Arg::text(DOC, doc.as_str())],
+    ))
+}
+
 fn check_expected(
     model: &DocumentModel,
     host: &dyn HostApi,
@@ -248,9 +256,10 @@ fn check_expected(
                 .frontmatter
                 .property_with_types(key, &date_formats(host), &property_types(host));
         if &current != expected {
-            return Err(PluginError::Conflict(Text::from(format!(
-                "la proprietà {key} è cambiata"
-            ))));
+            return Err(PluginError::Conflict(Text::message(
+                E_PROPERTY_CHANGED,
+                vec![Arg::text(KEY, key)],
+            )));
         }
     }
     Ok(())
@@ -443,9 +452,7 @@ fn remove(
     let key = key_from(args)?;
     if let Some(expected_revision) = expected_revision {
         if host.document_revision(&doc)?.0 != expected_revision {
-            return Err(PluginError::Conflict(Text::from(
-                "la revisione della nota è cambiata",
-            )));
+            return Err(note_changed(&doc));
         }
     }
     let model = host.read_model(&doc)?;
@@ -494,9 +501,7 @@ fn rewrite(
     // fails the EditRequest CAS instead of blessing stale model/source bytes.
     let revision = host.document_revision(doc)?;
     if expected_revision.is_some_and(|expected| revision.0 != expected) {
-        return Err(PluginError::Conflict(Text::from(
-            "la revisione della nota è cambiata",
-        )));
+        return Err(note_changed(doc));
     }
     let source = host.read_document(doc)?;
     let model = host.read_model(doc)?;

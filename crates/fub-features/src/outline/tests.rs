@@ -573,6 +573,48 @@ fn stale_and_non_sibling_section_moves_are_typed_and_do_not_write() {
     assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), before);
 }
 
+/// Ciò che il pannello rifiuta è una frase dei suoi cataloghi, in ogni lingua:
+/// chi sposta una sezione legge perché non si è spostata.
+#[test]
+fn refused_section_moves_speak_the_language_of_the_catalogs() {
+    use fub_abi::edit::WriteBase;
+    let key = |error: PluginError| match error.message() {
+        Text::Message(message) => message.key.clone(),
+        other => panic!("una frase fissa: {other:?}"),
+    };
+    let instance = ViewInstance::only(OUTLINE_VIEW);
+
+    let mut host = seeded_markdown("# Uno\n# Due\n");
+    let tree = OutlineView.render_view(&instance, &host).unwrap();
+    let action = action_named(&tree, MOVE_DOWN, 0).unwrap();
+    host.write_document(&DocId::new("nota.md"), "# Altro\n", WriteBase::Dictated)
+        .unwrap();
+    let stale = OutlineView
+        .on_action(&instance, action, &mut host)
+        .unwrap_err();
+    assert_eq!(key(stale), E_STALE);
+
+    let quoted = "> # Uno\n>\n> # Due\n";
+    let mut host = seeded_markdown(quoted);
+    let tree = OutlineView.render_view(&instance, &host).unwrap();
+    let action = action_named(&tree, MOVE_DOWN, 0).unwrap();
+    let nested = OutlineView
+        .on_action(&instance, action, &mut host)
+        .unwrap_err();
+    assert_eq!(key(nested), E_NESTED);
+    assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), quoted);
+
+    for catalog in catalog() {
+        for key in [E_STALE, E_NESTED] {
+            assert!(
+                catalog.entries.contains_key(key),
+                "{}: {key}",
+                catalog.locale
+            );
+        }
+    }
+}
+
 #[test]
 fn previously_drawn_reveal_rejects_changed_source_in_same_document() {
     use fub_abi::edit::WriteBase;
