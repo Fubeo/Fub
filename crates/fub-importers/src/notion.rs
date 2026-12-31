@@ -988,7 +988,7 @@ fn guard_start(line: &str) -> String {
 
 /// Un tratto di codice in riga: tanti apici inversi quanti ne servono perché
 /// quelli del testo non lo chiudano.
-fn code_span(code: &str) -> String {
+pub(crate) fn code_span(code: &str) -> String {
     let fence = "`".repeat(longest_run(code, '`') + 1);
     let pad = if code.starts_with('`') || code.ends_with('`') {
         " "
@@ -998,7 +998,7 @@ fn code_span(code: &str) -> String {
     format!("{fence}{pad}{code}{pad}{fence}")
 }
 
-fn longest_run(text: &str, mark: char) -> usize {
+pub(crate) fn longest_run(text: &str, mark: char) -> usize {
     let mut best = 0;
     let mut run = 0;
     for c in text.chars() {

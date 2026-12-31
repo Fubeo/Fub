@@ -242,6 +242,7 @@ const COMMON: &[Phrase] = &[
 /// frasi sue le dichiara accanto a chi le dice (`PHRASES` del suo modulo).
 const GROUPS: &[&[Phrase]] = &[
     COMMON,
+    crate::airtable::PHRASES,
     crate::bundle::PHRASES,
     crate::connectors::PHRASES,
     crate::csv::PHRASES,

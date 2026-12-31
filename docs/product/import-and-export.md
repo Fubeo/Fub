@@ -140,8 +140,12 @@ rapporto nomina i dati dell'intestazione che restano fuori.
 
 Una nota di Tomboy tiene gli elenchi dentro gli elenchi, i collegamenti al web
 e la data dell'ultima modifica. Un segno scritto a mano nel testo (`*`, `[x]`,
-`# `) resta un segno e non diventa formato. Gli stili che il Markdown non ha, come la
-grandezza del testo, restano testo e il rapporto li nomina.
+`# `) resta un segno e non diventa formato. Il testo a larghezza fissa diventa
+codice, in un blocco quando prende più righe. La prima riga che ripete il titolo
+non si riscrive: il titolo sta nelle proprietà e nel nome del file, anche quando
+ha una barra (`Uno/Due` diventa `Uno-Due`, e i collegamenti lo trovano). Gli stili
+che il Markdown non ha, come la grandezza del testo, restano testo e il rapporto
+li nomina.
 
 Da un file `.enex` di Evernote ogni nota tiene date, autore, indirizzo della
 pagina ed etichette. Un allegato sta dove il testo lo mostra: un'immagine si
