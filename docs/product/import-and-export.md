@@ -329,7 +329,9 @@ comando `xlsx.export-pdf` della palette, che sceglie anche fra tutti i fogli
 visibili e il foglio attivo del file. Come per una nota, prima si salva, e il
 PDF arriva al centro attività: è la cartella salvata, impaginata con le
 impostazioni di pagina di ogni foglio (carta, orientamento, margini,
-proporzioni, area di stampa, titoli, intestazione e piè di pagina).
+proporzioni, area di stampa, titoli, intestazione e piè di pagina). Se le aree
+di stampa sono più d'una, ognuna comincia da una pagina nuova; in «Imposta
+pagina» si scrivono separate da una virgola (`A1:B5,D1:E5`).
 
 Una formula che il file ha salvato senza valore (lo fa più di un programma)
 si stampa con il valore che le dà il motore di ricalcolo di Fub, nel formato

@@ -208,9 +208,8 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
             sp.cell = c;
         }
     }
-    if let Some(pa) = sh.print.print_area {
-        sh.print.print_area = map_range(pa);
-    }
+    let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(&map_range).collect();
+    sh.print.set_print_areas(areas);
     // PivotTables follow their report cells. A deleted anchor line collapses onto the line that
     // takes its place; a report deleted entirely has no last area until the next refresh.
     for pt in sh.pivots.iter_mut() {
@@ -1058,9 +1057,8 @@ pub(super) fn shift_cell_features(sh: &mut Sheet, e: &Edit) {
             sp.cell = c;
         }
     }
-    if let Some(pa) = sh.print.print_area {
-        sh.print.print_area = map_range(pa, e);
-    }
+    let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(|pa| map_range(pa, e)).collect();
+    sh.print.set_print_areas(areas);
 }
 
 /// Columns inserted inside a table become new table columns (with names no other column has);

@@ -763,7 +763,11 @@ pub struct PrintSettings {
     pub paper: String,
     /// Margins in inches: left, right, top, bottom, header, footer.
     pub margins: [f32; 6],
+    /// The print area; with several, the first one (the others are in `more_print_areas`).
     pub print_area: Option<RangeRef>,
+    /// The print areas after the first: each prints on pages of its own, like Excel.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_print_areas: Vec<RangeRef>,
     pub title_rows: Option<(u32, u32)>,
     pub title_cols: Option<(u32, u32)>,
     /// Percent scale, or fit to pages (wide, tall).
@@ -830,6 +834,16 @@ impl HfPage {
 }
 
 impl PrintSettings {
+    /// Every print area, in the order they print.
+    pub fn print_areas(&self) -> impl Iterator<Item = RangeRef> + '_ {
+        self.print_area.into_iter().chain(self.more_print_areas.iter().copied())
+    }
+    /// Replaces the print areas; none prints the whole used range.
+    pub fn set_print_areas(&mut self, areas: impl IntoIterator<Item = RangeRef>) {
+        let mut areas = areas.into_iter();
+        self.print_area = areas.next();
+        self.more_print_areas = areas.collect();
+    }
     /// The pair used by page `number` (1-based, as `&P` prints it); `first` is the sheet's first page.
     pub fn hf_page(&self, first: bool, number: usize) -> HfPage {
         if self.different_first && first {
@@ -874,6 +888,7 @@ impl Default for PrintSettings {
             paper: "Letter".into(),
             margins: [0.7, 0.7, 0.75, 0.75, 0.3, 0.3],
             print_area: None,
+            more_print_areas: vec![],
             title_rows: None,
             title_cols: None,
             scale: 100,
