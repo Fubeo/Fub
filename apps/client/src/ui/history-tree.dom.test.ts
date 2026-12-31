@@ -95,9 +95,6 @@ describe("ui/history-tree (Piano 4 T9)", () => {
     box.className = "box";
     const header = document.createElement("header");
     header.className = "box-h";
-    const badge = document.createElement("span");
-    badge.className = "box-n";
-    header.append(badge);
     const host = document.createElement("div");
     box.append(header, host);
     document.body.append(box);
@@ -117,8 +114,8 @@ describe("ui/history-tree (Piano 4 T9)", () => {
       notifyFn: notifyFn as unknown as typeof import("./notify").notify,
     });
 
-    // Il contatore del riquadro del margine riporta il numero di versioni
-    expect(badge.textContent).toBe("6");
+    // Il numero per il riquadro del margine conta anche le versioni piegate
+    expect(host.querySelector<HTMLElement>(".history-tree")?.dataset.count).toBe("6");
 
     // Piega presente; clic la apre mostrando tutte e 6 le righe
     const fold = host.querySelector<HTMLElement>(".history-row.is-folded");

@@ -209,11 +209,6 @@ export function resetHistoryTreeStateForTests(): void {
   undoRenderGen = 0;
 }
 
-function syncBoxCount(host: HTMLElement, count: number): void {
-  const badge = host.closest(".box")?.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
-  if (badge) badge.textContent = String(count);
-}
-
 export function renderHistoryTree(
   host: HTMLElement,
   payload: HistoryTreePayload,
@@ -294,6 +289,9 @@ export function renderHistoryTree(
 
   const list = docObj.createElement("div");
   list.className = "history-tree";
+  // Quante versioni, comprese quelle piegate: lo legge il numero accanto al
+  // nome del riquadro (`margin/count.ts`), che così sparisce con l'albero.
+  list.dataset.count = String(payload.versions.length);
 
   const isQuiet = (v: HistoryTreeRow, i: number): boolean =>
     layout.lane.get(v.ts) === 0 &&
@@ -460,14 +458,12 @@ export function renderHistoryTree(
 
   renderRows();
   host.replaceChildren(list);
-  syncBoxCount(host, payload.versions.length);
 
   // `ui/node.ts` monta il nuovo `.ui-custom` prima di inserirlo nel DOM con
-  // `replaceWith`: contatore nel riquadro e fuoco si riallineano al microtask.
+  // `replaceWith`: il fuoco si riallinea al microtask.
   let disposed = false;
   queueMicrotask(() => {
     if (disposed || !list.isConnected) return;
-    syncBoxCount(host, payload.versions.length);
     // Solo se il ridisegno l'ha perso davvero: chi è altrove ci resta.
     if (focusedTs && focusLost()) rowOf.get(focusedTs)?.focus();
   });
