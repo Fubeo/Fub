@@ -50,6 +50,7 @@ pub struct RunCtx {
     link: Option<String>,
     link_tooltip: Option<std::sync::Arc<str>>,
     link_history: Option<craft_wordmodel::props::LinkHistory>,
+    link_frame: Option<craft_wordmodel::props::LinkFrame>,
     ins: Option<u32>,
     del: Option<u32>,
 }
@@ -171,23 +172,36 @@ fn children_of_choice(ac: &El) -> Option<&El> {
     ac.children("mc:Choice").find(|c| ok(c)).or_else(|| ac.child("mc:Fallback")).or_else(|| ac.child("mc:Choice"))
 }
 
+/// The markers of a range allowed between blocks, rows and cells as well as in a paragraph.
+const MARKERS: [&str; 6] = ["w:bookmarkStart", "w:bookmarkEnd", "w:commentRangeStart", "w:commentRangeEnd", "w:permStart", "w:permEnd"];
+
 /// Gather `name` children (rows, cells), looking through content controls, custom XML and the
 /// selected alternate-content branch; each with the content controls that open before it and how
-/// many close after it. `pending` holds controls opened but not yet given to an element.
-fn collect<'a>(e: &'a El, name: &str, out: &mut Vec<(&'a El, ControlWrap)>, pending: &mut Vec<ContentControl>, depth: usize) {
+/// many close after it. `pending` holds controls opened but not yet given to an element. `marks`
+/// gets the markers found between them, each with how many elements come before it.
+fn collect<'a>(
+    e: &'a El,
+    name: &str,
+    out: &mut Vec<(&'a El, ControlWrap)>,
+    marks: &mut Vec<(usize, &'a El)>,
+    pending: &mut Vec<ContentControl>,
+    depth: usize,
+) {
     if depth > 8 {
         return;
     }
     for k in e.els() {
         if k.name == name {
             out.push((k, ControlWrap { open: std::mem::take(pending), close: 0 }));
+        } else if MARKERS.contains(&k.name.as_str()) {
+            marks.push((out.len(), k));
         } else if k.name == "w:sdt" {
             if let Some(c) = k.child("w:sdtContent") {
                 let mut ctl = super::sdt::sdt_pr(k.child("w:sdtPr"), true);
                 ctl.end_pr_xml = super::sdt::sdt_end_pr(k.child("w:sdtEndPr"));
                 let before = out.len();
                 pending.push(ctl);
-                collect(c, name, out, pending, depth + 1);
+                collect(c, name, out, marks, pending, depth + 1);
                 let grew = out.len() > before;
                 match out.last_mut() {
                     Some((_, w)) if grew => w.close = w.close.saturating_add(1),
@@ -198,11 +212,11 @@ fn collect<'a>(e: &'a El, name: &str, out: &mut Vec<(&'a El, ControlWrap)>, pend
                 }
             }
         } else if k.name == "w:customXml" {
-            collect(k, name, out, pending, depth + 1);
+            collect(k, name, out, marks, pending, depth + 1);
         } else if k.name == "mc:AlternateContent"
             && let Some(branch) = children_of_choice(k)
         {
-            collect(branch, name, out, pending, depth + 1);
+            collect(branch, name, out, marks, pending, depth + 1);
         }
     }
 }

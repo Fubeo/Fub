@@ -70,9 +70,9 @@ use count::{add, count_xml, each_element, Context};
 pub(crate) use count::{MARKERS, WRAPPERS};
 pub(crate) use links::as_links;
 pub(crate) use normalize::{
-    empty_properties, equal_differences, equivalent_attribute, open_differences, open_losses,
-    renumbered, side_element, simple_field, skipped_attribute, skipped_element, skipped_in_field,
-    Difference, NORMALIZATIONS, TRAILING_PARAGRAPH,
+    empty_properties, empty_run, equal_differences, equivalent_attribute, line_break,
+    open_differences, open_losses, renumbered, side_element, simple_field, skipped_attribute,
+    skipped_element, skipped_in_field, Difference, NORMALIZATIONS, TRAILING_PARAGRAPH,
 };
 pub(crate) use plain::{plain, Styles};
 

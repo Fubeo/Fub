@@ -21,4 +21,5 @@ mod odt;
 mod pacchetto;
 mod preservation;
 mod revisioni;
+mod segnalibri_e_a_capo;
 mod tabelle_con_stile;

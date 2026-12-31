@@ -150,6 +150,7 @@ fn every_char_prop_round_trips() {
         link: None,
         link_tooltip: None,
         link_history: None,
+        link_frame: None,
         ins: None,
         del: None,
         fmt_change: None,
@@ -1745,6 +1746,20 @@ fn compatibility_mode_omitted_round_trips_without_synthesizing() {
     let read_back2 = craft_docx::read(&saved_bytes2).unwrap();
     assert_eq!(read_back2.settings.compat_mode, None);
     assert!(read_back2.settings.do_not_expand_shift_return);
+}
+
+/// The window a link opens in is kept, and two links that differ only in it stay two.
+#[test]
+fn hyperlink_frame_round_trips() {
+    use craft_wordmodel::props::LinkFrame;
+    let link = |link_frame| CharProps { link: Some("https://example.com/".into()), link_frame, ..Default::default() };
+    let frames = [Some(LinkFrame::Blank), None, Some(LinkFrame::Top), Some(LinkFrame::Same), Some(LinkFrame::Parent)];
+    let runs: Vec<(&str, CharProps)> = frames.iter().map(|frame| ("one", link(*frame))).collect();
+    let again = rt(&doc_with(vec![para_runs(&runs)]));
+    let got = paras(&again)[0];
+    for (i, (_, want)) in runs.iter().enumerate() {
+        assert_eq!(got.props_of_char(i * 3), want, "run {i}");
+    }
 }
 
 /// #3305: a hyperlink keeps the `w:history` a .docx file gave it (on, off or none), and a link

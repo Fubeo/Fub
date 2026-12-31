@@ -184,6 +184,16 @@ correggono da soli quando aggiungi, togli o sposti una riga. Restano anche
 l'allineamento e lo spazio fra le celle che Word scrive riga per riga; la pagina
 non disegna quello spazio.
 
+I segnalibri e i commenti che cominciano o finiscono fra due righe o due celle,
+i segnalibri di colonne, gli a capo scritti in modi diversi e la finestra in cui
+si apre un link venuto da una pagina web (`_blank` e simili) restano nel file
+quando modifichi il testo accanto.
+
+Si modificano anche i documenti usciti da Google Documenti e i paragrafi con un
+link scritto come campo, come arrivano da Outlook: il link tiene destinazione,
+suggerimento e finestra. Se uno stile del file mette uno sfondo e il testo lo
+toglie, quel blocco resta chiuso.
+
 Un documento cifrato, vuoto o rotto non si apre: la pagina dice che cosa è
 successo e offre **Riprova**. Il limite è 256 MiB.
 

@@ -159,6 +159,7 @@ fn every_char_prop_round_trips() {
         // Only with a link: `link_tooltip_and_history_round_trip`.
         link_tooltip: None,
         link_history: None,
+        link_frame: None,
         ins: None,
         del: None,
         fmt_change: None,

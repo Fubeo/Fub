@@ -139,6 +139,7 @@ fn clear(s: &mut Session, v: &Value) -> CmdResult {
                     link: c.link.clone(),
                     link_tooltip: c.link_tooltip.clone(),
                     link_history: c.link_history,
+                    link_frame: c.link_frame,
                     ins: c.ins,
                     del: c.del,
                     lang: c.lang.clone(),

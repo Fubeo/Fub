@@ -3,8 +3,8 @@
 //!
 //! I programmi diversi da Word (Google Documenti prima di tutti, e le librerie
 //! che scrivono `.docx`) scrivono per esteso ciò che Word sottintende: uno
-//! sfondo «nessuno» su ogni corsa, una riga di tabella che «non» si ripete, una
-//! corsa senza testo in ogni paragrafo vuoto, misure con la virgola. Il codec
+//! sfondo «nessuno» su ogni corsa, una riga di tabella che «non» si ripete,
+//! misure con la virgola. Il codec
 //! non le riscrive, e contate com'erano chiudevano ogni blocco del file.
 //! [`plain`] le toglie, o le riscrive come le scrive il codec, prima che
 //! l'inventario e il flusso leggano la parte, nel file e nel salvataggio.
@@ -24,7 +24,6 @@ use super::rewrite::{Edits, Rewritten};
 use super::{class_of, ContentTypes, Zip, NS_W};
 
 pub(crate) const NO_SHADING: &str = "sfondo nessuno";
-pub(crate) const EMPTY_RUN: &str = "corsa vuota";
 pub(crate) const NO_BORDER: &str = "bordo none";
 pub(crate) const NO_LEADER: &str = "tabulazione senza riempimento";
 pub(crate) const ROW_OFF: &str = "riga senza opzioni";
@@ -231,8 +230,6 @@ struct Open {
     start: usize,
     /// Le riscritture fatte prima del suo inizio.
     edits: usize,
-    /// Contiene altro dalle proprietà e da una modifica alla griglia.
-    content: bool,
 }
 
 /// La parte senza le forme che non dicono niente, e quante volte ne ha tolta
@@ -293,7 +290,6 @@ pub(crate) fn plain(
                     ("tblGridChange", "tblGrid") if empty => {
                         done = Some((GRID_CHANGE, String::new()));
                     }
-                    ("r", "p") if empty => done = Some((EMPTY_RUN, String::new())),
                     ("", _) => {}
                     _ if element.attributes_raw().is_empty() => {}
                     _ => {
@@ -311,15 +307,11 @@ pub(crate) fn plain(
                         }
                     }
                 }
-                if let Some(open) = stack.last_mut() {
-                    open.content |= name != "rPr";
-                }
                 if !empty {
                     stack.push(Open {
                         name,
                         start,
                         edits: out.len(),
-                        content: false,
                     });
                 }
                 if let Some((what, text)) = done {
@@ -335,7 +327,6 @@ pub(crate) fn plain(
                         tables.pop();
                         continue;
                     }
-                    ("r", "p") if !open.content => EMPTY_RUN,
                     ("tblGridChange", "tblGrid") => GRID_CHANGE,
                     _ => continue,
                 };
@@ -344,14 +335,7 @@ pub(crate) fn plain(
                 *counts.entry(what).or_default() += 1;
             }
             Event::Eof => break,
-            // Una corsa con un commento o uno spazio fra i tag resta vuota.
-            Event::Text(text) if text.iter().all(u8::is_ascii_whitespace) => {}
-            Event::Comment(_) => {}
-            _ => {
-                if let Some(open) = stack.last_mut() {
-                    open.content = true;
-                }
-            }
+            _ => {}
         }
     }
     Some((out.apply(xml)?, counts))
@@ -458,22 +442,6 @@ mod tests {
         let header = "<w:style><w:trPr><w:tblHeader/></w:trPr></w:style>";
         assert_eq!(read(header), Some(Styles { row: true, ..none }));
         assert_eq!(read("<w:style></w:pPr>"), None);
-    }
-
-    #[test]
-    fn una_corsa_senza_testo_non_conta() {
-        let bold = "<w:rPr><w:b/></w:rPr>";
-        becomes(
-            &format!("<w:p><w:r>{bold}</w:r></w:p>"),
-            "<w:p></w:p>",
-            EMPTY_RUN,
-        );
-        for content in ["<w:t></w:t>", "<w:br/>", "<w:tab/>"] {
-            stays(
-                Styles::default(),
-                &format!("<w:p><w:r>{bold}{content}</w:r></w:p>"),
-            );
-        }
     }
 
     #[test]

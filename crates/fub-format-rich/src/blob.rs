@@ -66,8 +66,15 @@ use crate::RichError;
 ///   `underlineColorTheme`, `shadingTheme`);
 /// - 10: un paragrafo, una riga e una cella hanno in più, facoltative, le parti
 ///   dello stile di tabella che Word vi segna (`cnf`), e un carattere il
-///   suggerimento su quale dei suoi tipi usare (`fontHint`).
-pub const OPAQUE_SCHEMA: u32 = 11;
+///   suggerimento su quale dei suoi tipi usare (`fontHint`);
+/// - 11: accanto ai bordi di un carattere, di un paragrafo e di una tabella
+///   ci sono in più, facoltativi, i colori del tema da cui vengono
+///   (`borderTheme`, `bordersTheme`), e una tabella e una riga hanno lo spazio
+///   fra le celle (`cellSpacing`) e, la riga, il suo allineamento (`align`);
+/// - 12: un link ha in più, facoltativa, la finestra in cui si apre
+///   (`linkFrame`), e le impostazioni le colonne dei segnalibri
+///   (`bookmarkColumns`).
+pub const OPAQUE_SCHEMA: u32 = 12;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -109,6 +116,9 @@ pub(crate) fn readable(schema: u32) -> bool {
         // l'allineamento e lo spazio fra le celle di righe e tabelle,
         // facoltativi: in un suo dato mancano e valgono assenti.
         10 => true,
+        // L'11 è la forma del 12 senza la finestra di un link e le colonne dei
+        // segnalibri, facoltative: in un suo dato mancano e valgono assenti.
+        11 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

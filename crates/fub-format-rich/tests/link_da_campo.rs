@@ -59,7 +59,7 @@ fn cambia(start: &[u8], da: &str, a: &str) -> Vec<u8> {
 #[test]
 fn un_link_scritto_come_campo_resta_quando_cambia_il_suo_paragrafo() {
     let start = docx(&campo(
-        r#"HYPERLINK "https://example.org/a?b=1&amp;c=2" \o "Un aiuto""#,
+        r#"HYPERLINK "https://example.org/a?b=1&amp;c=2" \o "Un aiuto" \t "_blank""#,
         SITO,
     ));
     let out = cambia(&start, "Vedi ", "Guarda ");
@@ -68,6 +68,7 @@ fn un_link_scritto_come_campo_resta_quando_cambia_il_suo_paragrafo() {
     let link = xml.split("<w:hyperlink ").nth(1).expect("il link c'è");
     let (attributi, resto) = link.split_once('>').unwrap();
     assert!(attributi.contains(r#"w:tooltip="Un aiuto""#), "{xml}");
+    assert!(attributi.contains(r#"w:tgtFrame="_blank""#), "{xml}");
     assert!(resto
         .split("</w:hyperlink>")
         .next()

@@ -98,13 +98,10 @@ impl Reader<'_> {
         // contents entry (Word for the web writes them this way) stays a field of its own (#2174).
         if !nested_in_instr && let Some(field) = hyperlink_field(&f.instr) {
             let tip = field.tooltip.as_deref().and_then(crate::bounded_link_tooltip).map(std::sync::Arc::from);
-            let frame = None; // TMP1469
+            let frame = field.frame.as_deref().and_then(craft_wordmodel::props::LinkFrame::from_name);
             for (it, mut p) in f.buf {
                 if p.link.is_none() {
-                    {
-                        let _: Option<()> = frame;
-                        (p.link, p.link_tooltip) = (Some(field.target.clone()), tip.clone())
-                    };
+                    (p.link, p.link_tooltip, p.link_frame) = (Some(field.target.clone()), tip.clone(), frame);
                 }
                 match it {
                     Item::Text(t) => self.emit_text(sc, pb, &t, &p),
