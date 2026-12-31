@@ -287,6 +287,43 @@ describe("un gesto del vault di prima non sposta i file di quello nuovo", () => 
       .toEqual(["/vault", "/vault"]);
   });
 
+  for (const name of ["duplica", "incolla"] as const) {
+    const copies = (host: Awaited<ReturnType<typeof start>>) =>
+      host.calls.filter((call) => call.gate === "invokeCommand" && call.args[0] === "note.duplicate").length;
+    const gesture = async (): Promise<void> => {
+      const { copyEntries, duplicateEntry, pasteEntries } = await import("./explorer-entries");
+      if (name === "duplica") return duplicateEntry("Benvenuto.md");
+      copyEntries(["Benvenuto.md"]);
+      return pasteEntries("Guida");
+    };
+
+    it(`${name}: la copia nasce dopo che il testo è in salvo`, async () => {
+      const host = await start();
+      const sessions = await import("../state/document-session");
+      let saved = (): void => {};
+      vi.spyOn(sessions.documentSessions, "flushPendingSave")
+        .mockReturnValueOnce(new Promise((done) => { saved = () => done([]); }));
+      const going = gesture();
+      await quiet();
+      expect(copies(host)).toBe(0);
+      saved();
+      await going;
+      expect(copies(host)).toBe(1);
+    });
+
+    it(`${name}: un file che non si salva non si copia, un altro non lo ferma`, async () => {
+      const host = await start();
+      const sessions = await import("../state/document-session");
+      const flush = vi.spyOn(sessions.documentSessions, "flushPendingSave");
+      flush.mockResolvedValueOnce(["Benvenuto.md"]);
+      await gesture();
+      expect(copies(host)).toBe(0);
+      flush.mockResolvedValueOnce(["Altra.md"]);
+      await gesture();
+      expect(copies(host)).toBe(1);
+    });
+  }
+
   it("una nota nuova: il tipo è scelto dopo il cambio", async () => {
     const host = await start();
     const types = await import("../state/note-types");

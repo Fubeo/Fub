@@ -87,11 +87,18 @@ export function copyEntries(ids: string[]): void {
 /// Incolla nella cartella: ogni file è una copia dei suoi byte, col nome
 /// dell'originale se lì è libero. Uno che non riesce non ferma gli altri, e
 /// tutti vanno nel vault del gesto, anche se intanto la finestra ne apre un altro.
+/// La copia è dei byte sul disco: prima si mette in salvo il testo, e di un file
+/// che non si salva non nasce una copia rimasta indietro.
 export async function pasteEntries(folder: string): Promise<void> {
   const vault = openVaultRoot();
   const ids = copied.filter((entry) => entry.vault === vault).map((entry) => entry.id);
   if (ids.length === 0) return;
+  const unsaved = await flushPendingSave();
   for (const id of ids) {
+    if (unsaved.includes(id)) {
+      notify(t("document.unsaved_blocks", { doc: id }), "guasto");
+      continue;
+    }
     try {
       await duplicateNote(id, folder, vault);
     } catch (error) {
@@ -100,8 +107,16 @@ export async function pasteEntries(folder: string): Promise<void> {
   }
 }
 
-/// Duplica il file e apre la copia: il nome libero lo sceglie il kernel.
+/// Duplica il file e apre la copia: il nome libero lo sceglie il kernel. Come
+/// incollando, la copia nasce col testo che si vede.
 export async function duplicateEntry(id: string): Promise<void> {
+  const visit = vaultVisit();
+  const unsaved = await flushPendingSave();
+  if (!treeGestureHolds(visit)) return;
+  if (unsaved.includes(id)) {
+    notify(t("document.unsaved_blocks", { doc: id }), "guasto");
+    return;
+  }
   try {
     const copy = await duplicateNote(id);
     if (copy) await openDocument(copy);

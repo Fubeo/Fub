@@ -316,7 +316,9 @@ o su una sua voce, o «Incolla» nel menu della cartella, la scrive lì. Niente 
 scrive prima di incollare. La copia porta gli stessi byte (`note.duplicate` con
 `folder`): in un'altra cartella tiene il nome dell'originale se è libero, nella
 stessa diventa «Nota copia», e un nome preso non si sovrascrive. Le cartelle non
-si copiano.
+si copiano. Incollando, come con «Duplica», il testo appena scritto si salva
+prima, così la copia lo contiene; un file che non si riesce a salvare non si
+copia, e un avviso lo dice.
 
 Una nota lasciata in un documento diventa un collegamento, un file un rimando
 relativo al documento; più voci entrano nell'ordine dell'albero. Un
