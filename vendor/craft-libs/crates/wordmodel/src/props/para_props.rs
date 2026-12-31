@@ -1,5 +1,6 @@
 use super::char_props::{NumChange, PropChange};
 use super::color::{Rgb, ThemeColor};
+use super::table_props::Cnf;
 use super::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -588,6 +589,10 @@ pub struct ParaProps {
     /// The theme colour `shading` comes from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shading_theme: Option<ThemeColor>,
+    /// The table style's parts it is marked with in a cell (`w:cnfStyle`). Set only directly,
+    /// never by a style.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf: Option<Cnf>,
 }
 
 impl ParaProps {
@@ -628,8 +633,8 @@ impl ParaProps {
             }
         }
     }
-    /// Just the formatting: without the tracked changes.
+    /// Just the formatting: without the tracked changes and the marks its place in a table gives.
     pub fn formatting(&self) -> ParaProps {
-        ParaProps { num_change: None, fmt_change: None, ..self.clone() }
+        ParaProps { num_change: None, fmt_change: None, cnf: None, ..self.clone() }
     }
 }

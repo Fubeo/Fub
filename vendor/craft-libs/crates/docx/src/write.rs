@@ -157,6 +157,9 @@ pub(crate) struct Writer<'d> {
     toc_end_here: bool,
     /// Byte offsets of the content control markers the next paragraph writes inline.
     inline_controls: Vec<usize>,
+    /// The table style parts of the innermost cell being written ([`craft_wordmodel::props::Cnf`]'s
+    /// bits); `None` outside tables.
+    cell_parts: Option<u16>,
     /// Media keys actually referenced by a written drawing.
     used_media: std::collections::BTreeSet<String>,
     /// Bounds writing text boxes inside text boxes (as layout shows them).

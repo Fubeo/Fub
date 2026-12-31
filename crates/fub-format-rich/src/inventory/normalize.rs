@@ -208,6 +208,17 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
         },
     },
     Normalization {
+        what: "w:cnfStyle",
+        why: "in quali parti dello stile di tabella stanno una riga, una cella o \
+              un paragrafo: Word lo ricalcola dal loro posto e dalle opzioni \
+              della tabella (`w:tblLook`), che contano; il codec tiene i segni \
+              veri e corregge gli altri",
+        skip: Skip::Elements {
+            ns: NS_W,
+            names: &["cnfStyle"],
+        },
+    },
+    Normalization {
         what: "w:lastRenderedPageBreak",
         why: "dove cadeva una pagina nell'ultima impaginazione di Word: una \
               cache, che Word ricalcola",

@@ -483,6 +483,8 @@ fn close(a: &serde_json::Value, b: &serde_json::Value) -> bool {
 /// parti che nessuno nomina vengono dopo, nell'ordine dei loro id: se il codec
 /// ne perde una, i due documenti restano diversi.
 pub(crate) fn canonical(mut document: Document) -> Document {
+    // I segni dello stile di tabella: li ricalcola chi scrive.
+    crate::table_marks::forget(&mut document);
     let order = reference_order(&document);
     let ids: BTreeMap<u32, u32> = order
         .iter()

@@ -1,0 +1,715 @@
+Fub: un paragrafo, una riga e una cella tengono le parti dello stile di tabella che Word vi segna
+(`w:cnfStyle`, `Cnf`), nella forma del file (cifre, attributi o entrambi, se dicono la stessa cosa).
+Prima la riscrittura le perdeva. Lo scrittore le lascia finché sono vere per quel posto, le corregge
+quando una riga o una colonna si è spostata e le toglie fuori da una tabella. Un tratto tiene il
+suggerimento su quale dei suoi caratteri usare (`w:rFonts w:hint`, `FontHint`).
+
+diff --git a/crates/docx/src/read/props.rs b/crates/docx/src/read/props.rs
+--- a/crates/docx/src/read/props.rs
++++ b/crates/docx/src/read/props.rs
+@@ -4,9 +4,9 @@ use std::collections::HashMap;
+ 
+ use craft_wordmodel::para::cap_alt;
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, NumRef,
+-    ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps, TextAlignment, TextColor,
+-    TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
++    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight, Kashida,
++    LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
++    TextAlignment, TextColor, TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+ };
+ use craft_wordmodel::section::{
+     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
+@@ -292,6 +292,7 @@ impl PropCtx {
+                     // named fonts) when it lays the text out, and dropping them changes its line
+                     // breaks in a document with an East Asian language.
+                     c.font_ea_theme = k.attr("w:eastAsiaTheme").and_then(ThemeFont::parse);
++                    c.font_hint = k.attr("w:hint").and_then(FontHint::parse);
+                     c.font_cs_theme = k.attr("w:cstheme").and_then(ThemeFont::parse);
+                     // The Latin slots too, when `font` came from them: saving writes them back while
+                     // they still name `font`, so the text keeps following the theme in Word.
+@@ -499,6 +500,7 @@ impl PropCtx {
+                         }
+                     }
+                 }
++                "w:cnfStyle" => p.cnf = cnf(k),
+                 "w:outlineLvl" => p.outline_level = k.attr("w:val").and_then(u32_of).map(|v| v.min(9) as u8),
+                 "w:rPr" => mark = self.rpr(k),
+                 _ => {}
+@@ -699,6 +701,37 @@ pub fn look(e: &El) -> TableLook {
+     l
+ }
+ 
++/// `w:cnfStyle`, when it says one thing: `w:val`'s twelve digits, the twelve attributes, or both
++/// alike. Anything else is left out.
++fn cnf(k: &El) -> Option<Cnf> {
++    let val = match k.attr("w:val") {
++        Some(v) if v.len() == Cnf::ATTRS.len() && v.bytes().all(|b| matches!(b, b'0' | b'1')) => {
++            Some(v.bytes().enumerate().fold(0u16, |bits, (i, b)| bits | u16::from(b == b'1') << i))
++        }
++        Some(_) => return None,
++        None => None,
++    };
++    let given = Cnf::ATTRS.map(|a| k.attr(a));
++    let attrs = if given.iter().all(Option::is_none) {
++        None
++    } else {
++        let mut bits = 0u16;
++        for (i, a) in given.into_iter().enumerate() {
++            match a? {
++                "1" | "true" | "on" => bits |= 1 << i,
++                "0" | "false" | "off" => {}
++                _ => return None,
++            }
++        }
++        Some(bits)
++    };
++    let parts = val.or(attrs)?;
++    if attrs.is_some_and(|a| a != parts) {
++        return None;
++    }
++    Cnf::new(parts, val.is_some(), attrs.is_some())
++}
++
+ pub fn trpr(e: &El) -> RowProps {
+     let mut r = RowProps::default();
+     for k in e.els() {
+@@ -712,6 +745,7 @@ pub fn trpr(e: &El) -> RowProps {
+                 };
+             }
+             "w:tblHeader" => r.header = on_off(k),
++            "w:cnfStyle" => r.cnf = cnf(k),
+             "w:cantSplit" => r.cant_split = on_off(k),
+             "w:gridBefore" => r.grid_before = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
+             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
+@@ -747,6 +781,7 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
+                 }
+                 _ => {}
+             },
++            "w:cnfStyle" => c.cnf = cnf(k),
+             "w:gridSpan" => c.span = k.attr("w:val").and_then(u32_of).unwrap_or(1).clamp(1, 63),
+             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
+             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
+diff --git a/crates/docx/src/write.rs b/crates/docx/src/write.rs
+--- a/crates/docx/src/write.rs
++++ b/crates/docx/src/write.rs
+@@ -157,6 +157,9 @@ pub(crate) struct Writer<'d> {
+     toc_end_here: bool,
+     /// Byte offsets of the content control markers the next paragraph writes inline.
+     inline_controls: Vec<usize>,
++    /// The table style parts of the innermost cell being written ([`craft_wordmodel::props::Cnf`]'s
++    /// bits); `None` outside tables.
++    cell_parts: Option<u16>,
+     /// Media keys actually referenced by a written drawing.
+     used_media: std::collections::BTreeSet<String>,
+     /// Bounds writing text boxes inside text boxes (as layout shows them).
+diff --git a/crates/docx/src/write/parts.rs b/crates/docx/src/write/parts.rs
+--- a/crates/docx/src/write/parts.rs
++++ b/crates/docx/src/write/parts.rs
+@@ -58,6 +58,7 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor, options: WriteOptions)
+         toc_begin_here: false,
+         toc_end_here: false,
+         inline_controls: Vec::new(),
++        cell_parts: None,
+         used_media: Default::default(),
+         boxes: craft_wordmodel::BoxBudget::default(),
+         written_boxes: std::collections::HashSet::new(),
+diff --git a/crates/docx/src/write/props.rs b/crates/docx/src/write/props.rs
+--- a/crates/docx/src/write/props.rs
++++ b/crates/docx/src/write/props.rs
+@@ -1,7 +1,7 @@
+ //! Property writers, in ECMA-376 schema element order.
+ 
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, Rgb,
++    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, Rgb,
+     RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeColor, ThemeColorChange, ThemeFont, VAlign, VMerge, VertAlign,
+ };
+ 
+@@ -133,6 +133,9 @@ fn rfonts(w: &mut W, c: &CharProps) {
+     if let Some(t) = c.font_cs_theme {
+         fonts.push(("w:cstheme", t.as_str()));
+     }
++    if let Some(h) = c.font_hint {
++        fonts.push(("w:hint", h.as_str()));
++    }
+     if !fonts.is_empty() {
+         w.empty("w:rFonts", &fonts);
+     }
+@@ -410,6 +413,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
+     if let Some(l) = p.outline_level {
+         w.val("w:outlineLvl", &n(l.min(9) as i64));
+     }
++    cnf_style(w, p.cnf);
+ }
+ 
+ fn write_frame(w: &mut W, p: &ParaProps, framed: bool) {
+@@ -664,6 +668,21 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
+     }
+ }
+ 
++/// `w:cnfStyle`, in the forms the file had.
++fn cnf_style(w: &mut W, c: Option<Cnf>) {
++    let Some(c) = c else { return };
++    let digit = |i: usize| if c.parts() >> i & 1 == 1 { "1" } else { "0" };
++    let val: String = (0..Cnf::ATTRS.len()).map(digit).collect();
++    let mut a: Vec<(&str, &str)> = Vec::new();
++    if c.val() {
++        a.push(("w:val", &val));
++    }
++    if c.attrs() {
++        a.extend(Cnf::ATTRS.iter().enumerate().map(|(i, name)| (*name, digit(i))));
++    }
++    w.empty("w:cnfStyle", &a);
++}
++
+ /// `w:trPr` (when the row has any), with a tracked change last as for [`tblpr`].
+ pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
+     if let Some(x) = &r.exceptions {
+@@ -671,7 +690,7 @@ pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
+     }
+     let change = change.zip(r.fmt_change.as_ref());
+     let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some();
+-    if r.height.is_none() && !r.header && !r.cant_split && !gaps && change.is_none() {
++    if r.height.is_none() && !r.header && !r.cant_split && !gaps && r.cnf.is_none() && change.is_none() {
+         return;
+     }
+     w.open("w:trPr", &[]);
+@@ -710,6 +729,7 @@ fn tblprex(w: &mut W, t: &TableProps) {
+ }
+ 
+ fn trpr_inner(w: &mut W, r: &RowProps) {
++    cnf_style(w, r.cnf);
+     // The grid gaps go first, in the schema's order (as Word writes them).
+     if r.grid_before > 0 {
+         w.val("w:gridBefore", &n(r.grid_before.into()));
+@@ -749,6 +769,7 @@ pub fn tcpr(w: &mut W, c: &CellProps, change: Option<&ChangeAttrs>) {
+ }
+ 
+ fn tcpr_inner(w: &mut W, c: &CellProps) {
++    cnf_style(w, c.cnf);
+     match (c.width, c.width_pct) {
+         (Some(v), _) => w.empty("w:tcW", &[("w:w", &twips(v.max(0.0))), ("w:type", "dxa")]),
+         (None, Some(p)) => w.empty("w:tcW", &[("w:w", &n((p.clamp(0.0, 100.0) * 50.0).round() as i64)), ("w:type", "pct")]),
+diff --git a/crates/docx/src/write/story/blocks.rs b/crates/docx/src/write/story/blocks.rs
+--- a/crates/docx/src/write/story/blocks.rs
++++ b/crates/docx/src/write/story/blocks.rs
+@@ -1,6 +1,15 @@
++use craft_wordmodel::props::{Cnf, TableLook};
++use craft_wordmodel::styles::PartSet;
++
+ use super::toc::written_toc_span;
+ use super::{Block, Blocks, CharProps, MAX_DEPTH, PartRels, Table, W, Writer, empty_change, tblpr, tcpr, trpr, twips};
+ 
++/// Table style marks as they hold where they are written: in a cell or row of the parts `here`,
++/// or outside any table (none).
++pub(super) fn place_cnf(cnf: &mut Option<Cnf>, here: Option<u16>) {
++    *cnf = cnf.zip(here).map(|(c, here)| c.at(here));
++}
++
+ impl Writer<'_> {
+     fn write_trailing_para(&mut self, w: &mut W, depth: usize) {
+         // A header with no paragraph of its own before: the watermark goes in this one.
+@@ -104,14 +113,32 @@ impl Writer<'_> {
+         // Controls around rows and cells (repeating sections): opens and closes balanced
+         // whatever editing left, the ones still open closed at the end.
+         let mut open_rows = 0u32;
+-        for r in rows {
++        let band = |st: Option<u32>| st.unwrap_or(1).max(1);
++        let style = t.props.style.as_deref().and_then(|id| self.styles().table_style(id));
++        let bands = style.map_or((1, 1), |s| (band(s.parts.band_size), band(s.parts.col_band_size)));
++        let nrows = rows.len();
++        for (ri, r) in rows.into_iter().enumerate() {
++            let mut g = r.first_grid();
+             for c in &r.controls.open {
+                 crate::write::sdt::open(w, c);
+                 open_rows += 1;
+             }
+             w.open("w:tr", &[]);
+             let chg = r.props.fmt_change.as_ref().map(|c| self.change_attrs(c.rev));
+-            trpr(w, &r.props, chg.as_ref());
++            // A row's marks: the parts whole rows are in (any cell's; the columns' are not its).
++            let row_parts = PartSet::of_cell(
++                &TableLook { first_column: false, last_column: false, banded_columns: false, ..t.props.look },
++                bands,
++                (ri, nrows),
++                (0, 1, cols),
++            )
++            .cnf();
++            let mut rp = r.props.clone();
++            place_cnf(&mut rp.cnf, Some(row_parts));
++            if let Some(ch) = &mut rp.fmt_change {
++                place_cnf(&mut ch.old.cnf, Some(row_parts));
++            }
++            trpr(w, &rp, chg.as_ref());
+             let mut open_cells = 0u32;
+             for c in &r.cells {
+                 for ctl in &c.controls.open {
+@@ -120,8 +147,18 @@ impl Writer<'_> {
+                 }
+                 w.open("w:tc", &[]);
+                 let chg = c.props.fmt_change.as_ref().map(|c| self.change_attrs(c.rev));
+-                tcpr(w, &c.props, chg.as_ref());
++                let span = c.span();
++                let parts = PartSet::of_cell(&t.props.look, bands, (ri, nrows), (g, span, cols)).cnf();
++                g = g.saturating_add(span);
++                let mut cp = c.props.clone();
++                place_cnf(&mut cp.cnf, Some(parts));
++                if let Some(ch) = &mut cp.fmt_change {
++                    place_cnf(&mut ch.old.cnf, Some(parts));
++                }
++                tcpr(w, &cp, chg.as_ref());
++                let outer = self.cell_parts.replace(parts);
+                 self.blocks(w, &c.blocks, rels, false, depth + 1);
++                self.cell_parts = outer;
+                 w.close("w:tc");
+                 let n = c.controls.close.min(open_cells);
+                 for _ in 0..n {
+diff --git a/crates/docx/src/write/story/para.rs b/crates/docx/src/write/story/para.rs
+--- a/crates/docx/src/write/story/para.rs
++++ b/crates/docx/src/write/story/para.rs
+@@ -1,3 +1,4 @@
++use super::blocks::place_cnf;
+ use super::{
+     ChangeAttrs, CharProps, InlineObject, Paragraph, PartRels, Piece, PropChange, RevisionKind, W, Writer, empty_change, open_change, ppr_inner, rpr,
+     rpr_inner, rt,
+@@ -58,6 +59,10 @@ impl Writer<'_> {
+         if !framed {
+             pp.drop_cap = None;
+         }
++        place_cnf(&mut pp.cnf, self.cell_parts);
++        if let Some(ch) = &mut pp.fmt_change {
++            place_cnf(&mut ch.old.cnf, self.cell_parts);
++        }
+         let section = if top { p.section.as_deref() } else { None };
+         // A tracked paragraph mark: `w:ins` / `w:del` first in the mark's `w:rPr` (CT_ParaRPr).
+         let mark_revs: Vec<(u32, &str)> = [(p.mark.ins, "w:ins"), (p.mark.del, "w:del")]
+diff --git a/crates/docx/tests/it/main.rs b/crates/docx/tests/it/main.rs
+--- a/crates/docx/tests/it/main.rs
++++ b/crates/docx/tests/it/main.rs
+@@ -63,3 +63,4 @@ mod wps_fallback;
+ mod application_name;
+ mod matrix_save_size;
+ mod protection;
++mod table_style_marks;
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -166,6 +166,7 @@ fn every_char_prop_round_trips() {
+             change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
+             fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
+         }),
++        font_hint: Some(craft_wordmodel::props::FontHint::EastAsia),
+     };
+     let auto =
+         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
+@@ -292,6 +293,7 @@ fn every_para_prop_round_trips() {
+             change: None,
+             fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+         }),
++        cnf: None, // only in a table: see its own test
+     };
+     let variants = [
+         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
+diff --git a/crates/docx/tests/it/table_style_marks.rs b/crates/docx/tests/it/table_style_marks.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/docx/tests/it/table_style_marks.rs
+@@ -0,0 +1,149 @@
++//! The table style parts Word marks rows, cells and paragraphs with (`w:cnfStyle`, ECMA-376 Part 1
++//! §17.3.1.8, §17.4.7-8) and the font hint of a run (`w:rFonts w:hint`, §17.3.2.26): written back
++//! as read while they hold, corrected where an edit moved the text, dropped outside tables.
++//! Fixtures are hand-written from the spec.
++
++use std::io::{Read, Write};
++
++use craft_wordmodel::Block;
++
++const LOOK: &str = r#"<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>"#;
++
++fn docx(body: &str) -> Vec<u8> {
++    let root = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
++    let doc = format!(
++        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#
++    );
++    let mut zw = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
++    for (name, bytes) in [("_rels/.rels", root.as_bytes()), ("word/document.xml", doc.as_bytes())] {
++        zw.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
++        zw.write_all(bytes).unwrap();
++    }
++    zw.finish().unwrap().into_inner()
++}
++
++fn document_xml(bytes: &[u8]) -> String {
++    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
++    let mut s = String::new();
++    z.by_name("word/document.xml").unwrap().read_to_string(&mut s).unwrap();
++    s
++}
++
++/// The mark as Word writes it: the digits and the twelve attributes.
++fn mark(val: &str) -> String {
++    let names = [
++        "firstRow",
++        "lastRow",
++        "firstColumn",
++        "lastColumn",
++        "oddVBand",
++        "evenVBand",
++        "oddHBand",
++        "evenHBand",
++        "firstRowLastColumn",
++        "firstRowFirstColumn",
++        "lastRowLastColumn",
++        "lastRowFirstColumn",
++    ];
++    let attrs: String = names.iter().zip(val.chars()).map(|(n, d)| format!(r#" w:{n}="{d}""#)).collect();
++    format!(r#"<w:cnfStyle w:val="{val}"{attrs}/>"#)
++}
++
++/// A row of two cells, marked as Word marks it.
++fn row(tr: &str, first: &str, text: &str) -> String {
++    let (tr, first) = (mark(tr), mark(first));
++    format!(
++        r#"<w:tr><w:trPr>{tr}</w:trPr><w:tc><w:tcPr>{first}<w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>{text}1</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p><w:pPr>{tr}</w:pPr><w:r><w:t>{text}2</w:t></w:r></w:p></w:tc></w:tr>"#
++    )
++}
++
++const HEAD: &str = "100000000000";
++const ODD: &str = "000000100000";
++const EVEN: &str = "000000010000";
++
++fn table() -> String {
++    format!(
++        r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>{LOOK}</w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>{}{}{}</w:tbl><w:p/>"#,
++        row(HEAD, "001000000100", "H"),
++        row(ODD, "001000000000", "A"),
++        row(EVEN, "001000000000", "B"),
++    )
++}
++
++fn count(xml: &str, val: &str) -> usize {
++    xml.matches(&mark(val)).count()
++}
++
++#[test]
++fn marks_are_written_back_as_read() {
++    let d = craft_docx::read(&docx(&table())).unwrap();
++    let xml = document_xml(&craft_docx::write(&d).unwrap());
++    for (val, times) in [(HEAD, 2), (ODD, 2), (EVEN, 2), ("001000000100", 1), ("001000000000", 2)] {
++        assert_eq!(count(&xml, val), times, "{val}: {xml}");
++    }
++    assert_eq!(xml.matches("<w:cnfStyle").count(), 9, "{xml}");
++    assert!(xml.contains(&format!("<w:trPr>{}</w:trPr>", mark(HEAD))), "{xml}");
++    assert!(xml.contains(&format!("<w:tcPr>{}<w:tcW", mark("001000000100"))), "{xml}");
++}
++
++#[test]
++fn a_row_moved_to_another_band_is_marked_for_it() {
++    let mut d = craft_docx::read(&docx(&table())).unwrap();
++    let Some(Block::Table(t)) = d.body.first_mut().map(std::sync::Arc::make_mut) else { panic!("a table first") };
++    t.rows.remove(1);
++    let xml = document_xml(&craft_docx::write(&d).unwrap());
++    assert_eq!((count(&xml, HEAD), count(&xml, ODD), count(&xml, EVEN)), (2, 2, 0), "{xml}");
++    assert_eq!(count(&xml, "001000000000"), 1, "a mark that still holds stays: {xml}");
++
++    let mut d = craft_docx::read(&docx(&table())).unwrap();
++    let Some(Block::Table(t)) = d.body.first_mut().map(std::sync::Arc::make_mut) else { panic!("a table first") };
++    t.rows.remove(0);
++    let xml = document_xml(&craft_docx::write(&d).unwrap());
++    assert_eq!((count(&xml, HEAD), count(&xml, ODD), count(&xml, EVEN)), (2, 2, 0), "the new first row is the header: {xml}");
++}
++
++#[test]
++fn a_paragraph_out_of_the_table_has_no_mark() {
++    let mut d = craft_docx::read(&docx(&table())).unwrap();
++    let p = match d.body.first().map(|b| &**b) {
++        Some(Block::Table(t)) => t.rows[1].cells[1].blocks[0].clone(),
++        _ => panic!("a table first"),
++    };
++    d.body.insert(1, p);
++    let xml = document_xml(&craft_docx::write(&d).unwrap());
++    let (_, after) = xml.split_once("</w:tbl>").unwrap();
++    assert!(after.contains("A2") && !after.contains("cnfStyle"), "{after}");
++}
++
++#[test]
++fn each_form_is_kept_and_a_contradictory_one_is_not() {
++    let cell = |cnf: &str| {
++        format!(
++            r#"<w:tbl><w:tblPr>{LOOK}</w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p><w:pPr>{cnf}</w:pPr></w:p></w:tc></w:tr></w:tbl><w:p/>"#
++        )
++    };
++    let only_attrs = mark(HEAD).replace(&format!(r#" w:val="{HEAD}""#), "");
++    for kept in [format!(r#"<w:cnfStyle w:val="{HEAD}"/>"#), only_attrs, mark("000000000000")] {
++        let d = craft_docx::read(&docx(&cell(&kept))).unwrap();
++        let xml = document_xml(&craft_docx::write(&d).unwrap());
++        assert!(xml.contains(&kept), "{kept}: {xml}");
++    }
++    let wrong = mark(HEAD).replace(r#"w:firstRow="1""#, r#"w:firstRow="0""#);
++    for dropped in [wrong.as_str(), r#"<w:cnfStyle w:firstRow="1"/>"#, r#"<w:cnfStyle w:val="0012"/>"#, "<w:cnfStyle/>"] {
++        let d = craft_docx::read(&docx(&cell(dropped))).unwrap();
++        let xml = document_xml(&craft_docx::write(&d).unwrap());
++        assert!(!xml.contains("cnfStyle"), "{dropped}: {xml}");
++    }
++}
++
++#[test]
++fn a_font_hint_is_written_back_as_read() {
++    let run = |hint: &str| format!(r#"<w:p><w:r><w:rPr><w:rFonts w:hint="{hint}"/></w:rPr><w:t>x</w:t></w:r></w:p>"#);
++    let body = [run("eastAsia"), run("cs"), run("default"), run("sideways")].concat();
++    let d = craft_docx::read(&docx(&body)).unwrap();
++    let xml = document_xml(&craft_docx::write(&d).unwrap());
++    for hint in ["eastAsia", "cs", "default"] {
++        assert_eq!(xml.matches(&format!(r#"<w:rFonts w:hint="{hint}"/>"#)).count(), 1, "{hint}: {xml}");
++    }
++    assert_eq!(xml.matches("w:hint").count(), 3, "{xml}");
++}
+diff --git a/crates/wordmodel/src/props.rs b/crates/wordmodel/src/props.rs
+--- a/crates/wordmodel/src/props.rs
++++ b/crates/wordmodel/src/props.rs
+@@ -39,7 +39,7 @@ mod para_props;
+ mod table_props;
+ 
+ pub use char_props::{
+-    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, LinkHistory, NumChange, PropChange,
++    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, FontHint, Highlight, Ligatures, LinkHistory, NumChange, PropChange,
+     ThemeFont, Underline, VertAlign,
+ };
+ pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
+@@ -48,7 +48,7 @@ pub use para_props::{
+     TextAlignment, TextFrame,
+ };
+ pub use table_props::{
+-    CellPicture, CellProps, HeightRule, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection, TextVert, VAlign, VMerge,
++    CellPicture, CellProps, Cnf, HeightRule, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection, TextVert, VAlign, VMerge,
+     anchor_ooxml, valign_from_anchor,
+ };
+ 
+diff --git a/crates/wordmodel/src/props/char_props.rs b/crates/wordmodel/src/props/char_props.rs
+--- a/crates/wordmodel/src/props/char_props.rs
++++ b/crates/wordmodel/src/props/char_props.rs
+@@ -107,6 +107,34 @@ impl Ligatures {
+     }
+ }
+ 
++/// Which of a run's fonts sets the characters more than one script uses (`w:rFonts w:hint`,
++/// ST_Hint). Kept for the file: Word chooses by it.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub enum FontHint {
++    Default,
++    EastAsia,
++    Cs,
++}
++
++impl FontHint {
++    const ALL: [FontHint; 3] = [FontHint::Default, FontHint::EastAsia, FontHint::Cs];
++
++    /// The `w:hint` value.
++    pub fn as_str(self) -> &'static str {
++        match self {
++            FontHint::Default => "default",
++            FontHint::EastAsia => "eastAsia",
++            FontHint::Cs => "cs",
++        }
++    }
++
++    /// The hint named `s` (`None` for any other value).
++    pub fn parse(s: &str) -> Option<FontHint> {
++        FontHint::ALL.into_iter().find(|h| h.as_str() == s)
++    }
++}
++
+ /// A theme font slot (ST_Theme, ISO/IEC 29500-1 §17.18.96): which of the theme's major
+ /// (headings) or minor (body) fonts, for which script. One byte, where a string took 24 in every
+ /// `CharProps`.
+@@ -469,6 +497,9 @@ pub struct CharProps {
+     /// The theme colour `shading` comes from.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub shading_theme: Option<ThemeColor>,
++    /// Which of the fonts sets the characters more than one script uses.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub font_hint: Option<FontHint>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -642,7 +673,7 @@ impl CharProps {
+         // As for the Latin slots: a slot stays while its named font does.
+         let keep = (self.font_ea_theme, self.font_cs_theme);
+         let (ea, cs) = (self.font_ea.clone(), self.font_cs.clone());
+-        drop_same_fields!(self, base; cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
++        drop_same_fields!(self, base; font_hint, cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+         // A font equal to the base's stays when its slot differs, as for the Latin slots.
+         if self.font_ea.is_none() && keep.0 != base.font_ea_theme {
+             self.font_ea = ea;
+@@ -711,7 +742,7 @@ impl CharProps {
+         if patch.font_cs.is_some() && patch.font_cs_theme.is_none() {
+             self.font_cs_theme = None;
+         }
+-        overlay_fields!(self, patch; cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
++        overlay_fields!(self, patch; font_hint, cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+     }
+ 
+     fn overlay_document_marks(&mut self, patch: &CharProps) {
+diff --git a/crates/wordmodel/src/props/para_props.rs b/crates/wordmodel/src/props/para_props.rs
+--- a/crates/wordmodel/src/props/para_props.rs
++++ b/crates/wordmodel/src/props/para_props.rs
+@@ -1,5 +1,6 @@
+ use super::char_props::{NumChange, PropChange};
+ use super::color::{Rgb, ThemeColor};
++use super::table_props::Cnf;
+ use super::{Deserialize, Serialize};
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+@@ -588,6 +589,10 @@ pub struct ParaProps {
+     /// The theme colour `shading` comes from.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub shading_theme: Option<ThemeColor>,
++    /// The table style's parts it is marked with in a cell (`w:cnfStyle`). Set only directly,
++    /// never by a style.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cnf: Option<Cnf>,
+ }
+ 
+ impl ParaProps {
+@@ -628,8 +633,8 @@ impl ParaProps {
+             }
+         }
+     }
+-    /// Just the formatting: without the tracked changes.
++    /// Just the formatting: without the tracked changes and the marks its place in a table gives.
+     pub fn formatting(&self) -> ParaProps {
+-        ParaProps { num_change: None, fmt_change: None, ..self.clone() }
++        ParaProps { num_change: None, fmt_change: None, cnf: None, ..self.clone() }
+     }
+ }
+diff --git a/crates/wordmodel/src/props/table_props.rs b/crates/wordmodel/src/props/table_props.rs
+--- a/crates/wordmodel/src/props/table_props.rs
++++ b/crates/wordmodel/src/props/table_props.rs
+@@ -222,6 +222,74 @@ pub enum HeightRule {
+     Exact,
+ }
+ 
++/// The parts of a table style a row, a cell or a paragraph in a cell is marked with
++/// (`w:cnfStyle`, ECMA-376 §17.4.7-8 and §17.3.1.8). Word works them out again when it opens the
++/// file, other programs format the table by them. Kept for the file, never by a style; the DOCX
++/// writer corrects marks that no longer hold where the text is now. Two bytes, as every
++/// paragraph has room for one: the parts in the low twelve bits, then the forms the file has them
++/// in (at least one, so never zero).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(transparent)]
++pub struct Cnf(std::num::NonZeroU16);
++
++impl Cnf {
++    /// Each part's attribute, in the order of `w:val`'s digits.
++    pub const ATTRS: [&'static str; 12] = [
++        "w:firstRow",
++        "w:lastRow",
++        "w:firstColumn",
++        "w:lastColumn",
++        "w:oddVBand",
++        "w:evenVBand",
++        "w:oddHBand",
++        "w:evenHBand",
++        "w:firstRowLastColumn",
++        "w:firstRowFirstColumn",
++        "w:lastRowLastColumn",
++        "w:lastRowFirstColumn",
++    ];
++    const ROWS: u16 = 0b0000_1100_0011;
++    const COLUMNS: u16 = 0b0000_0011_1100;
++    const CORNERS: u16 = 0b1111_0000_0000;
++    const PARTS: u16 = 0b1111_1111_1111;
++    const VAL: u16 = 1 << 12;
++    const EACH: u16 = 1 << 13;
++
++    /// The parts, one bit each (bit `i` is `Cnf::ATTRS[i]`, the `i`th digit of `w:val`), which the
++    /// file has as `w:val`'s twelve digits (`val`), as one attribute each (`attrs`) or both.
++    /// `None` when it has neither.
++    pub fn new(parts: u16, val: bool, attrs: bool) -> Option<Cnf> {
++        let forms = if val { Self::VAL } else { 0 } | if attrs { Self::EACH } else { 0 };
++        (forms != 0).then(|| std::num::NonZeroU16::new(parts & Self::PARTS | forms).map(Cnf)).flatten()
++    }
++
++    /// The parts, one bit each.
++    pub fn parts(self) -> u16 {
++        self.0.get() & Self::PARTS
++    }
++
++    /// Whether the file has them as `w:val`'s twelve digits.
++    pub fn val(self) -> bool {
++        self.0.get() & Self::VAL != 0
++    }
++
++    /// Whether the file has them as one attribute each.
++    pub fn attrs(self) -> bool {
++        self.0.get() & Self::EACH != 0
++    }
++
++    /// These marks where the parts `here` are the true ones: as they are while each still holds,
++    /// else the true ones of the kinds (rows, columns, corners) it marked.
++    pub fn at(self, here: u16) -> Cnf {
++        let parts = self.parts();
++        if parts & !here == 0 {
++            return self;
++        }
++        let kinds = [Self::ROWS, Self::COLUMNS, Self::CORNERS].into_iter().filter(|k| parts & k != 0).fold(0, |all, k| all | k);
++        Cnf::new(here & kinds, self.val(), self.attrs()).unwrap_or(self)
++    }
++}
++
+ #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+ #[serde(default, rename_all = "camelCase")]
+ pub struct RowProps {
+@@ -251,6 +319,9 @@ pub struct RowProps {
+     /// Tracked formatting change (`w:trPrChange`).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub fmt_change: Option<Box<PropChange<RowProps>>>,
++    /// The table style's parts it is marked with (`w:cnfStyle`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cnf: Option<Cnf>,
+ }
+ 
+ fn is_zero(v: &u32) -> bool {
+@@ -310,6 +381,9 @@ pub struct CellProps {
+     /// The theme colour `shading` comes from.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub shading_theme: Option<ThemeColor>,
++    /// The table style's parts it is marked with (`w:cnfStyle`).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cnf: Option<Cnf>,
+ }
+ 
+ /// A cell's background picture: drawn at its own size where `align` puts it, tiled, or stretched
+diff --git a/crates/wordmodel/src/styles.rs b/crates/wordmodel/src/styles.rs
+--- a/crates/wordmodel/src/styles.rs
++++ b/crates/wordmodel/src/styles.rs
+@@ -236,6 +236,27 @@ impl PartSet {
+     pub fn contains(self, p: TablePart) -> bool {
+         self.0 & p.bit() != 0
+     }
++    /// The parts as a [`crate::props::Cnf`] has them (the whole table is none of them).
++    pub fn cnf(self) -> u16 {
++        [
++            TablePart::FirstRow,
++            TablePart::LastRow,
++            TablePart::FirstCol,
++            TablePart::LastCol,
++            TablePart::Band1Vert,
++            TablePart::Band2Vert,
++            TablePart::Band1Horz,
++            TablePart::Band2Horz,
++            TablePart::NeCell,
++            TablePart::NwCell,
++            TablePart::SeCell,
++            TablePart::SwCell,
++        ]
++        .into_iter()
++        .enumerate()
++        .filter(|(_, p)| self.contains(*p))
++        .fold(0, |bits, (i, _)| bits | 1 << i)
++    }
+     /// The parts, lowest precedence first.
+     pub fn iter(self) -> impl Iterator<Item = TablePart> {
+         TablePart::ALL.into_iter().filter(move |p| self.contains(*p))

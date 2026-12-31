@@ -175,6 +175,7 @@ fn every_char_prop_round_trips() {
             change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
             fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
         }),
+        font_hint: Some(wordcraft_doc::props::FontHint::EastAsia),
     };
     let auto =
         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
@@ -283,6 +284,7 @@ fn every_para_prop_round_trips() {
             change: None,
             fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
         }),
+        cnf: None, // only in a table: see its own test
     };
     let variants = [
         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },

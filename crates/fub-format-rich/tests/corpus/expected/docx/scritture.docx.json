@@ -3,17 +3,13 @@
   "sha256": "303073df7cdc6c96069068c306f379ec2a68e92d53209cc23d5228b35651aa39",
   "open": {
     "readonly": null,
-    "projection": "61fcf94c8b8968a8aafc36a8a231ff497a006848dfe11fb51b9734ec25c15070",
+    "projection": "788cac7b067cef55eb6d6458298fdbc89729592fb6c56071ed9c10852c9fc430",
     "blocks": 4,
     "comments": 0
   },
   "preservation": [
-    "differenze all'apertura: 4",
-    "  document: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts>: 1 → 0",
-    "  document: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hint=\"eastAsia\": 1 → 0",
-    "  block 0: document: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts>: 1 → 0",
-    "  block 0: document: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hint=\"eastAsia\": 1 → 0",
-    "blocchi chiusi: {0}; scrittura intera: false",
+    "differenze all'apertura: 0",
+    "blocchi chiusi: {}; scrittura intera: true",
     "normalizzazione «w:id»: 1 nel file, 1 nella prova a vuoto",
     "normalizzazione «statistiche di app.xml»: 0 nel file, 3 nella prova a vuoto"
   ],
@@ -49,14 +45,12 @@
       "reopened": "same"
     },
     "E4": {
-      "error": "locked",
-      "message": "rich document has closed parts: block None"
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
     },
     "E5": "n/a",
-    "E6": {
-      "error": "locked",
-      "message": "rich document has closed parts: block Some(0)"
-    },
+    "E6": "n/a",
     "E7": {
       "error": "fidelity",
       "message": "rich document would not read back as written"

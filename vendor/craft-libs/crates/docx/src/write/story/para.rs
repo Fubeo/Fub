@@ -1,3 +1,4 @@
+use super::blocks::place_cnf;
 use super::{
     ChangeAttrs, CharProps, InlineObject, Paragraph, PartRels, Piece, PropChange, RevisionKind, W, Writer, empty_change, open_change, ppr_inner, rpr,
     rpr_inner, rt,
@@ -57,6 +58,10 @@ impl Writer<'_> {
         let mut pp = p.props.clone();
         if !framed {
             pp.drop_cap = None;
+        }
+        place_cnf(&mut pp.cnf, self.cell_parts);
+        if let Some(ch) = &mut pp.fmt_change {
+            place_cnf(&mut ch.old.cnf, self.cell_parts);
         }
         let section = if top { p.section.as_deref() } else { None };
         // A tracked paragraph mark: `w:ins` / `w:del` first in the mark's `w:rPr` (CT_ParaRPr).

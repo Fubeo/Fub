@@ -85,7 +85,9 @@ modello del codec.
 Alcune differenze non sono perdite. Le elenca `NORMALIZATIONS` in
 `inventory/normalize.rs`, ciascuna con la sua ragione:
 
-- non si contano gli `w:rsid*`, `w:proofErr`, `w:lastRenderedPageBreak`, gli
+- non si contano gli `w:rsid*`, `w:proofErr`, `w:lastRenderedPageBreak`, i
+  `w:cnfStyle` (le parti dello stile di tabella, che Word ricalcola dal posto e
+  lo scrittore corregge: neanche il confronto fra due documenti li conta), gli
   `w14:paraId`/`w14:textId` e i loro rimandi nei commenti, le statistiche di
   `app.xml`, il numero (non la presenza) di `w:id` e degli `id` dei disegni,
   il numero dei nomi «Picture N», i contenitori di proprietà vuoti;

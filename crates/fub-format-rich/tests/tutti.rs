@@ -19,3 +19,4 @@ mod odt;
 mod pacchetto;
 mod preservation;
 mod revisioni;
+mod tabelle_con_stile;

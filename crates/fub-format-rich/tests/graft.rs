@@ -421,10 +421,23 @@ fn i_documenti_del_corpus_si_salvano_per_innesto() {
 #[test]
 fn una_tabella_nuova_in_un_documento_col_corpo_soltanto_si_innesta() {
     use fub_format_rich::projection::{Cell, Layout, Role, Row, Table};
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/docx");
-    let file = std::fs::read(dir.join("scritture.docx")).unwrap();
+    let styles = format!(
+        r#"<w:styles xmlns:w="{W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#
+    );
+    let closed = r#"<w:p><w:r><w:rPr><w:specVanish/></w:rPr><w:t>chiuso</w:t></w:r></w:p>"#;
+    let file = package(
+        "",
+        &format!("{closed}{}", para("Testo")),
+        &[Part {
+            name: "styles.xml",
+            content_type:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+            rel: "styles",
+            xml: styles,
+        }],
+    );
     let mut p = projection(&file);
-    assert!(p.body_only, "scritture.docx ha un blocco chiuso");
+    assert!(p.body_only, "un blocco chiuso vieta la scrittura intera");
     let empty = || Para {
         role: Role::Body,
         locked: false,
@@ -958,13 +971,12 @@ fn i_numeri_nuovi_non_ripetono_quelli_delle_altre_storie() {
     assert!(id > 50, "{}", rest[0]);
 }
 
-/// Un paragrafo che il codec non riscriverebbe uguale (il suggerimento
-/// dei caratteri dell'Asia orientale, `w:hint`, storytold/wordcraft#3541) resta chiuso: si
-/// salvano gli altri, e lui resta i byte del file.
+/// Un paragrafo che il codec non riscriverebbe uguale (il segno di
+/// paragrafo nascosto, `w:specVanish`) resta chiuso: si salvano gli altri, e
+/// lui resta i byte del file.
 #[test]
 fn un_blocco_chiuso_resta_i_byte_del_file() {
-    let closed =
-        r#"<w:p><w:r><w:rPr><w:rFonts w:hint="eastAsia"/></w:rPr><w:t>chiuso</w:t></w:r></w:p>"#;
+    let closed = r#"<w:p><w:r><w:rPr><w:specVanish/></w:rPr><w:t>chiuso</w:t></w:r></w:p>"#;
     let file = package(
         "",
         &format!("{closed}{}{}", para("Primo"), para("Secondo")),

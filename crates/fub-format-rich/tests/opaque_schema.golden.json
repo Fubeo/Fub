@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 9,
+  "opaque_schema": 10,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -1027,7 +1027,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] link_history : Option < LinkHistory >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] color_theme : Option < ThemeColor >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] underline_color_theme : Option < ThemeColor >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] font_hint : Option < FontHint >"
     ],
     "wordcraft-doc/props/char_props.rs::CharProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == CharProps :: default () }"
@@ -1055,6 +1056,12 @@
       "Comma",
       "Circle",
       "UnderDot"
+    ],
+    "wordcraft-doc/props/char_props.rs::FontHint": [
+      "# [serde (rename_all = \"camelCase\")] enum FontHint",
+      "Default",
+      "EastAsia",
+      "Cs"
     ],
     "wordcraft-doc/props/char_props.rs::Highlight": [
       "# [serde (rename_all = \"camelCase\")] enum Highlight",
@@ -1280,7 +1287,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] snap_to_grid : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] text_alignment : Option < TextAlignment >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] list_item : Option < u8 >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >"
     ],
     "wordcraft-doc/props/para_props.rs::ParaProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == ParaProps :: default () }"
@@ -1382,7 +1390,12 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CellProps > > >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] merge_change : Option < CellMergeChange >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] picture : Option < Box < CellPicture > >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >"
+    ],
+    "wordcraft-doc/props/table_props.rs::Cnf": [
+      "# [serde (transparent)] struct Cnf",
+      "std :: num :: NonZeroU16"
     ],
     "wordcraft-doc/props/table_props.rs::HeightRule": [
       "# [serde (rename_all = \"camelCase\")] enum HeightRule",
@@ -1412,7 +1425,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] w_before : Option < f32 >",
       "# [serde (skip_serializing_if = \"is_zero\")] grid_after : u32",
       "# [serde (skip_serializing_if = \"Option::is_none\")] w_after : Option < f32 >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < RowProps > > >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < RowProps > > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >"
     ],
     "wordcraft-doc/props/table_props.rs::TableFloat": [
       "# [serde (default , rename_all = \"camelCase\")] struct TableFloat",

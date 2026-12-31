@@ -406,6 +406,9 @@ pub struct CharProps {
     /// The theme colour `shading` comes from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shading_theme: Option<ThemeColor>,
+    /// Which of the fonts sets the characters more than one script uses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_hint: Option<FontHint>,
 }
 
 /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
@@ -494,6 +497,34 @@ impl CombineBrackets {
     /// The value for `s`, `None` for one the schema doesn't have.
     pub fn from_ooxml(s: &str) -> Option<CombineBrackets> {
         CombineBrackets::ALL.into_iter().find(|b| b.ooxml() == s)
+    }
+}
+
+/// Which of a run's fonts sets the characters more than one script uses (`w:rFonts w:hint`,
+/// ST_Hint). Kept for the file: Word chooses by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FontHint {
+    Default,
+    EastAsia,
+    Cs,
+}
+
+impl FontHint {
+    const ALL: [FontHint; 3] = [FontHint::Default, FontHint::EastAsia, FontHint::Cs];
+
+    /// The `w:hint` value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FontHint::Default => "default",
+            FontHint::EastAsia => "eastAsia",
+            FontHint::Cs => "cs",
+        }
+    }
+
+    /// The hint named `s` (`None` for any other value).
+    pub fn parse(s: &str) -> Option<FontHint> {
+        FontHint::ALL.into_iter().find(|h| h.as_str() == s)
     }
 }
 
@@ -659,7 +690,7 @@ impl CharProps {
         // As for the Latin slots: a slot stays while its named font does.
         let keep = (self.font_ea_theme, self.font_cs_theme);
         let (ea, cs) = (self.font_ea.clone(), self.font_cs.clone());
-        drop_same_fields!(self, base; cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+        drop_same_fields!(self, base; font_hint, cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
         // A font equal to the base's stays when its slot differs, as for the Latin slots.
         if self.font_ea.is_none() && keep.0 != base.font_ea_theme {
             self.font_ea = ea;
@@ -728,7 +759,7 @@ impl CharProps {
         if patch.font_cs.is_some() && patch.font_cs_theme.is_none() {
             self.font_cs_theme = None;
         }
-        overlay_fields!(self, patch; cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+        overlay_fields!(self, patch; font_hint, cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
     }
 
     fn overlay_document_marks(&mut self, patch: &CharProps) {

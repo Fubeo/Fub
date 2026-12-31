@@ -1,7 +1,7 @@
 //! Property writers, in ECMA-376 schema element order.
 
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, Rgb,
+    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, Rgb,
     RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeColor, ThemeColorChange, ThemeFont, VAlign, VMerge, VertAlign,
 };
 
@@ -132,6 +132,9 @@ fn rfonts(w: &mut W, c: &CharProps) {
     }
     if let Some(t) = c.font_cs_theme {
         fonts.push(("w:cstheme", t.as_str()));
+    }
+    if let Some(h) = c.font_hint {
+        fonts.push(("w:hint", h.as_str()));
     }
     if !fonts.is_empty() {
         w.empty("w:rFonts", &fonts);
@@ -410,6 +413,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
     if let Some(l) = p.outline_level {
         w.val("w:outlineLvl", &n(l.min(9) as i64));
     }
+    cnf_style(w, p.cnf);
 }
 
 fn write_frame(w: &mut W, p: &ParaProps, framed: bool) {
@@ -664,6 +668,21 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
     }
 }
 
+/// `w:cnfStyle`, in the forms the file had.
+fn cnf_style(w: &mut W, c: Option<Cnf>) {
+    let Some(c) = c else { return };
+    let digit = |i: usize| if c.parts() >> i & 1 == 1 { "1" } else { "0" };
+    let val: String = (0..Cnf::ATTRS.len()).map(digit).collect();
+    let mut a: Vec<(&str, &str)> = Vec::new();
+    if c.val() {
+        a.push(("w:val", &val));
+    }
+    if c.attrs() {
+        a.extend(Cnf::ATTRS.iter().enumerate().map(|(i, name)| (*name, digit(i))));
+    }
+    w.empty("w:cnfStyle", &a);
+}
+
 /// `w:trPr` (when the row has any), with a tracked change last as for [`tblpr`].
 pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
     if let Some(x) = &r.exceptions {
@@ -671,7 +690,7 @@ pub fn trpr(w: &mut W, r: &RowProps, change: Option<&ChangeAttrs>) {
     }
     let change = change.zip(r.fmt_change.as_ref());
     let gaps = r.grid_before > 0 || r.grid_after > 0 || r.w_before.is_some() || r.w_after.is_some();
-    if r.height.is_none() && !r.header && !r.cant_split && !gaps && change.is_none() {
+    if r.height.is_none() && !r.header && !r.cant_split && !gaps && r.cnf.is_none() && change.is_none() {
         return;
     }
     w.open("w:trPr", &[]);
@@ -710,6 +729,7 @@ fn tblprex(w: &mut W, t: &TableProps) {
 }
 
 fn trpr_inner(w: &mut W, r: &RowProps) {
+    cnf_style(w, r.cnf);
     // The grid gaps go first, in the schema's order (as Word writes them).
     if r.grid_before > 0 {
         w.val("w:gridBefore", &n(r.grid_before.into()));
@@ -749,6 +769,7 @@ pub fn tcpr(w: &mut W, c: &CellProps, change: Option<&ChangeAttrs>) {
 }
 
 fn tcpr_inner(w: &mut W, c: &CellProps) {
+    cnf_style(w, c.cnf);
     match (c.width, c.width_pct) {
         (Some(v), _) => w.empty("w:tcW", &[("w:w", &twips(v.max(0.0))), ("w:type", "dxa")]),
         (None, Some(p)) => w.empty("w:tcW", &[("w:w", &n((p.clamp(0.0, 100.0) * 50.0).round() as i64)), ("w:type", "pct")]),
