@@ -262,7 +262,11 @@ pagina, immagini, grafici, forme, equazioni, campi, segnalibri, revisioni e
 oggetti non interpretati. Ciò che manca o diminuisce è un avviso, con il
 numero; impaginazione, caratteri, colori e stili non si misurano, e un avviso
 lo dice, come per un documento letto da un importatore (`.rtf`, `.doc`, `.odt`).
-In HTML e nel testo semplice i commenti vanno, a scelta, in fondo. **Anteprima…**
+In HTML, nel testo semplice e in LaTeX le note a piè di pagina e di chiusura
+vanno in fondo come testo, con il numero al posto del rimando (`[1]` nel testo
+semplice), e un'informazione dice quante; una nota il cui rimando è nascosto o
+cancellato da una revisione resta fuori. In HTML e nel testo semplice i
+commenti vanno, a scelta, in fondo. **Anteprima…**
 dà gli avvisi. `.html`, `.txt`, `.tex` e `.xml` restano file di testo.
 
 ## Dove si trova

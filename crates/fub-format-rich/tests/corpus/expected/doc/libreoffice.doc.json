@@ -21,23 +21,21 @@
   "export": {
     "html": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia HTML non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina"
+      "la copia HTML non porta: 2 titoli"
     ],
     "txt": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 52 caratteri in grassetto, 7 caratteri in corsivo, 1 nota a piè di pagina"
+      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 9 caratteri in grassetto, 7 caratteri in corsivo"
     ],
     "latex": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina"
+      "la copia LaTeX non porta: 2 titoli"
     ],
     "rtf": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia RTF non porta: 43 caratteri in grassetto su 52"
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
     ],
     "odt": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia OpenDocument non porta: 43 caratteri in grassetto su 52"
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
     ],
     "wordxml": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"

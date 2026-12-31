@@ -17,16 +17,14 @@
   },
   "export": {
     "html": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia HTML non porta: 1 nota a piè di pagina"
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
     ],
     "txt": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 1 titolo, 1 tabella, 12 caratteri in grassetto, 1 nota a piè di pagina"
+      "la copia Testo semplice non porta: 1 titolo, 1 tabella, 12 caratteri in grassetto"
     ],
     "latex": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 1 nota a piè di pagina"
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
     ],
     "rtf": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
