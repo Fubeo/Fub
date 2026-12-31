@@ -96,8 +96,9 @@ cssclasses: [wide, sans]
   in Scrittura e in Lettura non si vede, in Sorgente sì, e il file non cambia.
   Un H1 diverso, o non in cima, resta un titolo del testo. Una selezione che
   ci entra (una ricerca) lo rivede; ciò che si scrive prima di lui scende
-  sotto, dove comincia il testo, e Backspace all'inizio del testo non lo
-  unisce al titolo. Rinominare dal titolo, quello della testata o quello del
+  sotto, dove comincia il testo, e così un'azione (un pulsante della barra, un
+  accordo, il lanciatore) data prima di lui o delle proprietà chiuse; Backspace
+  all'inizio del testo non lo unisce al titolo. Rinominare dal titolo, quello della testata o quello del
   foglio, riscrive anche l'H1 ripiegato col nome nuovo, nello stesso gesto e
   con un passo d'annullamento della nota, e solo nella nota rinominata (non
   nelle schede di una lavagna nello stesso riquadro); con un titolo che sposta

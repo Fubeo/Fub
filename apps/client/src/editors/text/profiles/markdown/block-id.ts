@@ -11,6 +11,7 @@ import { ChangeSet, EditorSelection, type EditorState, type Extension, type Line
 import type { Tree } from "@lezer/common";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 import { liveReveal } from "../../live-reveal";
+import { belowTitle } from "./blocks/header-guard";
 import { frontmatterRange } from "./render";
 import { containerMath, isMathContainer } from "./render-inline";
 import { ANCHOR_CHAR, LONE_ID_LINE } from "../../../core/section-anchor";
@@ -226,8 +227,11 @@ export function besideAddress<T extends Target>(command: (target: T) => boolean)
     const before = (id: Span) => (state.doc.lineAt(id.from).from === id.from ? Math.max(0, id.from - 1) : id.from);
     const { main } = state.selection;
     const alone = main.empty && state.selection.ranges.length === 1 ? after(main.head) : undefined;
-    if (alone && before(alone) < alone.from) {
-      const below = { changes: { from: alone.to, insert: state.lineBreak.repeat(2) }, selection: { anchor: alone.to + 2 }, userEvent: "input" };
+    const below = belowTitle(state)
+      ?? (alone && before(alone) < alone.from
+        ? { changes: { from: alone.to, insert: state.lineBreak.repeat(2) }, selection: { anchor: alone.to + 2 }, userEvent: "input" }
+        : null);
+    if (below?.changes) {
       let next: Transaction | null = null;
       command({ ...target, state: state.update({ ...below, filter: false }).state, dispatch: (tr: Transaction) => { next = tr; } });
       const { changes, newSelection: selection, effects } = (next ?? {}) as Partial<Transaction>;
@@ -244,8 +248,8 @@ export function besideAddress<T extends Target>(command: (target: T) => boolean)
       return range.anchor <= range.head ? EditorSelection.range(from, Math.max(from, to)) : EditorSelection.range(Math.max(from, to), from);
     });
     const selection = EditorSelection.create(ranges, state.selection.mainIndex);
-    if (selection.eq(state.selection)) return command(target);
-    const moved = state.update({ selection });
+    if (!below && selection.eq(state.selection)) return command(target);
+    const moved = state.update(below ?? { selection });
     target.dispatch(moved);
     // Una vista è già avanti; chi raccoglie la transazione parte da qui.
     return command(target.state === state ? { ...target, state: moved.state, dispatch: (tr: Transaction) => target.dispatch(tr) } : target);
