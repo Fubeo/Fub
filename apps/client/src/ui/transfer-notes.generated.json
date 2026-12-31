@@ -937,20 +937,24 @@
       "it": "Il file non è in UTF-8 e non dice in che codifica è: letto come {encoding}. Controlla le lettere accentate",
       "en": "The file is not UTF-8 and does not say its encoding: read as {encoding}. Check the accented letters"
     },
-    "transfer.textpack.asset_listed": {
-      "it": "Allegato conservato: {asset}",
-      "en": "asset preserved: {asset}"
-    },
     "transfer.textpack.asset_preserved": {
       "it": "Allegato «{name}» entrato identico, byte per byte (sha256:{sha})",
       "en": "asset `{name}` preserved byte-for-byte (sha256:{sha})"
     },
+    "transfer.textpack.bear_elsewhere": {
+      "it": "La nota ha link a note di Bear che non sono in questo file: aprono ancora Bear",
+      "en": "the note links to Bear notes that are not in this file: they still open Bear"
+    },
     "transfer.textpack.info_key_unmapped": {
-      "it": "La chiave «{key}» di info.json non ha un corrispondente: è riportata nel rapporto delle perdite",
-      "en": "info.json key `{key}` has no mapping: kept in the loss report"
+      "it": "La chiave «{key}» di info.json non ha un corrispondente: resta nella proprietà source_payload_json",
+      "en": "info.json key `{key}` has no mapping: kept in the source_payload_json property"
+    },
+    "transfer.textpack.left_out": {
+      "it": "«{name}» non fa parte di una nota ed è rimasto fuori",
+      "en": "`{name}` is not part of a note and was left out"
     },
     "transfer.textpack.version_1": {
-      "it": "Textbundle versione 1: importato in modo transitorio",
+      "it": "TextBundle versione 1: importato in modo transitorio",
       "en": "textbundle version 1: imported transitionally"
     },
     "transfer.tomboy.styles": {

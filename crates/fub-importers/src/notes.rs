@@ -243,6 +243,7 @@ const COMMON: &[Phrase] = &[
 const GROUPS: &[&[Phrase]] = &[
     COMMON,
     crate::airtable::PHRASES,
+    crate::bundle::PHRASES,
     crate::connectors::PHRASES,
     crate::csv::PHRASES,
     crate::enex::PHRASES,
@@ -252,7 +253,6 @@ const GROUPS: &[&[Phrase]] = &[
     crate::keep::PHRASES,
     crate::outline::PHRASES,
     crate::text::PHRASES,
-    crate::textpack::PHRASES,
     crate::tomboy::PHRASES,
     crate::xml_generic::PHRASES,
 ];

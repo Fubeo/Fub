@@ -177,6 +177,15 @@ In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già 
 vault, porta con sé i collegamenti della nota, anche scritti con gli spazi
 codificati o con un titolo.
 
+La copia di sicurezza di Bear (`.bear2bk`, o il suo ZIP) dà una nota per nota,
+col nome che ha in Bear, le date e i segni «in evidenza», «archiviata» e
+«cestinata» nelle proprietà. I suoi allegati vanno in `assets/<nota>/`. Il
+sottolineato, i tag con gli spazi, la larghezza delle immagini e i collegamenti ad
+altre note, anche a un capitolo, diventano quelli di Fub; un collegamento a una
+nota che non è nel file apre ancora Bear, e il rapporto lo dice. Lo stesso vale
+per un TextBundle o un TextPack con più note. Un allegato che non può entrare è
+nominato nel rapporto e la nota entra lo stesso.
+
 I nomi delle voci di uno ZIP si leggono dal campo Unicode della voce, quando c'è
 ed è di quel nome; altrimenti come UTF-8 e, se non lo sono, con la pagina codici
 850 di Windows, così «Attività» resta «Attività».

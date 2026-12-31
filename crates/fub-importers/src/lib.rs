@@ -45,6 +45,7 @@
 pub mod airtable;
 pub mod apple;
 pub mod archive;
+mod bundle;
 pub mod clipper;
 pub mod command_strings;
 pub mod common;

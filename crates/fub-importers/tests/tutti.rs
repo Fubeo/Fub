@@ -3,6 +3,7 @@
 //! che per file. I file che toccano lo stato del processo restano
 //! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
 
+mod bear_e_textbundle;
 mod codifiche;
 mod comandi_in_italiano;
 mod import_senza_perdite;
