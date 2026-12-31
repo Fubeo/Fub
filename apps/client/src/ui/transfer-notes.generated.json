@@ -623,43 +623,27 @@
     },
     "transfer.csv.key_dropped_kept": {
       "it": "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: resta nella colonna source_json",
-      "en": "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); preserved in source_json column"
+      "en": "property `{property}` does not fit in a plain CSV cell in {count} note(s): it stays in the source_json column"
     },
     "transfer.csv.key_dropped_omitted": {
       "it": "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: è omessa",
-      "en": "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); omitted"
+      "en": "property `{property}` does not fit in a plain CSV cell in {count} note(s): left out"
     },
-    "transfer.csv.summary_forced_char_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: true"
+    "transfer.csv.summary_forced_char": {
+      "it": "Righe: {rows}, separatore: «{delimiter}» (scelto)",
+      "en": "{rows} rows, separator: `{delimiter}` (chosen)"
     },
-    "transfer.csv.summary_forced_char_not_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: false"
+    "transfer.csv.summary_forced_tab": {
+      "it": "Righe: {rows}, separatore: tabulazione (scelto)",
+      "en": "{rows} rows, separator: tab (chosen)"
     },
-    "transfer.csv.summary_forced_tab_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `tab` (forced), convertible_to_base: true"
+    "transfer.csv.summary_sniffed_char": {
+      "it": "Righe: {rows}, separatore: «{delimiter}» (rilevato)",
+      "en": "{rows} rows, separator: `{delimiter}` (detected)"
     },
-    "transfer.csv.summary_forced_tab_not_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `tab` (forced), convertible_to_base: false"
-    },
-    "transfer.csv.summary_sniffed_char_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: true"
-    },
-    "transfer.csv.summary_sniffed_char_not_convertible": {
-      "it": "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: false"
-    },
-    "transfer.csv.summary_sniffed_tab_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: sì",
-      "en": "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: true"
-    },
-    "transfer.csv.summary_sniffed_tab_not_convertible": {
-      "it": "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: no",
-      "en": "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: false"
+    "transfer.csv.summary_sniffed_tab": {
+      "it": "Righe: {rows}, separatore: tabulazione (rilevato)",
+      "en": "{rows} rows, separator: tab (detected)"
     },
     "transfer.csv.with_meta_off": {
       "it": "«with_meta=false» omette la colonna reversibile «source_json»: si esportano solo il corpo e le proprietà scalari",
@@ -786,8 +770,8 @@
       "en": "no specific mapping: structure preserved as source text"
     },
     "transfer.json.keep_reminders": {
-      "it": "Promemoria e assegnatari non ricostruibili: dichiarati",
-      "en": "reminders/assignees not reconstructible: declared"
+      "it": "Promemoria e assegnatari non entrano: Fub non sa ricostruirli",
+      "en": "reminders and assignees do not come in: Fub cannot rebuild them"
     },
     "transfer.json.key_as_text": {
       "it": "«{key}» resta come testo (non traducibile)",
