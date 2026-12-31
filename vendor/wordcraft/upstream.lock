@@ -123,6 +123,10 @@ sha256 = "sha256:172246e3af383b650c2d1357ad3f25169565e7ab656d33189ac5bda515127c5
 path = "patches/0029-segnalibri-e-finestra-dei-link.patch"
 sha256 = "sha256:c53c9dcf3d0baeda66fea031108e56d8893f28333a579b423e43b30f1bb106f7"
 
+[[patch]]
+path = "patches/0030-lettura-dei-campi-link.patch"
+sha256 = "sha256:7e298105f6cb00e1ccf9640721aca5c43feb811147f86715f49b320c56479be6"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -339,6 +343,7 @@ upstream = "sha256:5581f48ad2c73d6d0fa8655384bd600a8e78a78fda1f8514454d3fda237c5
 [[file]]
 path = "crates/doc/src/link.rs"
 upstream = "sha256:73ce5ba891800949cd1d4a52fcae74c841743e7f46bc2a13497f7d8966a8603a"
+result = "sha256:b0997d8edf3a554130ec153926bf36bb4041e451c5e580113b5c58512c3510a1"
 
 [[file]]
 path = "crates/doc/src/locale_number.rs"
