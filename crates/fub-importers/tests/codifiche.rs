@@ -129,7 +129,8 @@ fn takeout_di_keep_da_una_nota_sola_con_la_sua_immagine() {
         ("Takeout/Keep/Gita 1_2.html".to_string(), page.clone()),
         ("Takeout/Keep/Gita 1_2.json".to_string(), note.into()),
         ("Takeout/Keep/18a.jpg".to_string(), b"jpg".to_vec()),
-        ("Takeout/pagina.html".to_string(), page),
+        ("Takeout/pagina.html".to_string(), page.clone()),
+        ("Takeout/archive_browser.html".to_string(), page),
     ]);
     let (report, text) = import("takeout.zip", zip).unwrap();
     let docs: Vec<_> = report.documents.iter().map(|d| d.doc.as_str()).collect();

@@ -675,7 +675,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       showPlan(t("import.plan", { name: label }), merged);
       const count = tally(merged.documents);
       fields.hidden = true;
-      submit.textContent = t("import.commit", { count: count.created + count.replaced });
+      submit.textContent = plural(count.created + count.replaced, "import.commit.one", "import.commit");
       submit.disabled = count.created + count.replaced === 0;
       status.textContent = "";
       busy = false;

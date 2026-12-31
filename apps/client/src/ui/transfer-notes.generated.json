@@ -558,8 +558,8 @@
       "en": "entry `{entry}` escapes the archive root: skipped"
     },
     "transfer.archive.keep_html_twins": {
-      "it": "Google Keep scrive ogni nota due volte: lasciate fuori {count} copie HTML, le note entrano dal loro JSON",
-      "en": "Google Keep writes every note twice: left out {count} HTML copies, the notes come from their JSON"
+      "it": "Google Takeout scrive ogni nota di Keep due volte e aggiunge un indice: le note entrano dal loro JSON, le pagine HTML lasciate fuori sono {count}",
+      "en": "Google Takeout writes every Keep note twice and adds an index: the notes come from their JSON, HTML pages left out: {count}"
     },
     "transfer.asset_kept": {
       "it": "File entrato identico, byte per byte (sha256:{sha})",
@@ -718,8 +718,8 @@
       "en": "`{name}` is embedded beyond the fourth level: its name stays"
     },
     "transfer.export_html.formulas": {
-      "it": "{count} formule restano scritte in LaTeX: a disegnarle è soltanto Fub",
-      "en": "{count} formulas stay written in LaTeX: only Fub draws them"
+      "it": "Formule che restano scritte in LaTeX, perché le disegna soltanto Fub: {count}",
+      "en": "formulas that stay written in LaTeX, because only Fub draws them: {count}"
     },
     "transfer.export_html.image_too_big": {
       "it": "«{name}» è oltre il tetto delle immagini del file",

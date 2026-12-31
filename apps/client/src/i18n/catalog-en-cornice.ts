@@ -273,6 +273,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "import.losses": "What does not make it: {count}",
 "import.info": "Good to know: {count}",
 "import.commit": "Import {count} notes",
+"import.commit.one": "Import one note",
 "import.done_title": "Import done",
 "import.done": "Notes imported: {count}.",
 "import.rollback": "Undo the import",

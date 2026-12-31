@@ -87,8 +87,8 @@ pub(crate) const PHRASES: &[notes::Phrase] = &[
     ),
     (
         FORMULAS,
-        "{count} formule restano scritte in LaTeX: a disegnarle è soltanto Fub",
-        "{count} formulas stay written in LaTeX: only Fub draws them",
+        "Formule che restano scritte in LaTeX, perché le disegna soltanto Fub: {count}",
+        "formulas that stay written in LaTeX, because only Fub draws them: {count}",
     ),
     (
         NOT_IN_VAULT,

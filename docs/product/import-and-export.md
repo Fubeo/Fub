@@ -156,7 +156,8 @@ cifrato, e il rapporto lo dice.
 
 Da Google Keep conviene importare lo zip intero di Google Takeout: le immagini
 entrano nella nota che le ha. Ogni nota vi sta due volte, in JSON e in HTML, e
-Fub ne fa una sola dal JSON, con date, etichette, elenchi e link. Il testo di
+Fub ne fa una sola dal JSON, con date, etichette, elenchi e link; l'indice
+dell'archivio resta fuori. Il testo di
 Keep non ha formato, quindi i suoi segni restano segni. Una nota senza titolo
 prende il nome dalle sue prime parole, o dal giorno in cui è nata.
 

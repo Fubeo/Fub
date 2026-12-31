@@ -88,7 +88,7 @@ describe("la finestra «Esporta»", () => {
     ui.switches[1]!.checked = false;
     ui.target.value = "/fuori/Export";
     fake.invokeCommand.mockResolvedValue({
-      notify: "Export scritto in «/fuori/Export»: 2 file, 1 avvisi su ciò che non è passato.",
+      notify: "Export scritto in «/fuori/Export». File: 2. Avvisi su ciò che non è passato: 1.",
       effect: {
         kind: "custom",
         ns: "fub.vault.exported",
@@ -113,7 +113,7 @@ describe("la finestra «Esporta»", () => {
       "apply",
     );
     const result = document.querySelector(".vault-export-result")!;
-    expect(result.textContent).toContain("2 file");
+    expect(result.textContent).toContain("File: 2.");
     expect(result.textContent).toContain("Diario/Oggi.md: allegato mancante");
   });
 
