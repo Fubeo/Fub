@@ -395,7 +395,7 @@ appena qualcuno inserisce un item nel mezzo.
 
 Quando la CI di una PR `foto/<area>` cade **soltanto** sul banco visivo,
 [`baseline.yml`](../../.github/workflows/baseline.yml) committa sul ramo, come
-`github-actions[bot]`, le foto del runner nuove e cambiate (mai cancellazioni),
+`github-actions[bot]`, le foto nuove, cambiate o diverse sotto la soglia (mai cancellazioni),
 poi rilancia `npm-supply-chain.yml` e `ci.yml` con `riuso_di=<corsa>` (senza,
 se il ramo è partito prima di questo input). Non agisce su un fork, sul ramo
 predefinito, se il ramo è andato avanti o se la PR ha l'etichetta
