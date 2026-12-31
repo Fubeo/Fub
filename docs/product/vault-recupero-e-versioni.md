@@ -75,9 +75,11 @@ posto che ricorda da dove veniva. Se non si scrive, la nota torna dov'era e la
 cancellazione fallisce con l'errore. Una nota della radice si cestina lo stesso,
 perché il nome basta a riportarla.
 
-Se il posto d'origine è occupato, il pannello chiede con che nome ripristinare,
-e la domanda resta aperta finché il nome scelto non va bene. «Svuota il cestino»
-vale solo per le voci che c'erano quando lo si è chiesto: se intanto il cestino
+Se il posto d'origine è occupato, il pannello chiede con che nome ripristinare:
+la nota torna nella sua cartella col nome scritto, o altrove se si scrive un
+path dalla radice del vault (`Archivio/Nota`, o `/Nota` per la radice). La
+domanda resta aperta finché il nome scelto non va bene. «Svuota il cestino» vale
+solo per le voci che c'erano quando lo si è chiesto: se intanto il cestino
 cambia, la domanda si chiude e non torna da sé.
 
 Finché una nota sta nel cestino, i suoi dati per-documento restano, ma non sotto

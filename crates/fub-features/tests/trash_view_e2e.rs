@@ -416,6 +416,49 @@ fn a_name_without_extension_opens_the_note_that_came_back() {
     assert!(vault.root.join("Uno di prima.md").exists());
 }
 
+/// La domanda è sul nome: chi lo riscrive ritrova la nota nella sua cartella, e
+/// solo un path la manda altrove.
+#[test]
+fn a_new_name_keeps_the_note_in_its_folder() {
+    for (written, back) in [
+        ("Altra", "Diario/2026/Altra.md"),
+        ("Diario/Altra", "Diario/Altra.md"),
+        ("/Altra", "Altra.md"),
+    ] {
+        let vault = Vault::new();
+        let mut ws = vault.open();
+        std::fs::create_dir_all(vault.root.join("Diario/2026")).unwrap();
+        let first = "Diario/2026/Uno.md";
+        vault.put(first, "primo\n");
+        ws.reindex().expect("reindex");
+        ws.delete_document(&fub_abi::model::DocId::new(first))
+            .expect("cestinata");
+        vault.put(first, "un'altra cosa\n");
+        ws.reindex().expect("reindex");
+        let action = restores(&ws.render_view(&instance()).unwrap());
+        let asked = ws
+            .view_action(
+                &instance(),
+                UiAction::new(action.action.0).with_payload(action.payload),
+            )
+            .expect("la domanda");
+        let ViewUpdate::Replace { root } = asked else {
+            panic!("una domanda si disegna: {asked:?}");
+        };
+        assert_eq!(field(&root).as_deref(), Some("Uno 1.md"));
+
+        let update = answer(&mut ws, written);
+        assert!(
+            matches!(&update, ViewUpdate::Navigate { doc_id } if doc_id == back),
+            "«{written}»: {update:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(vault.root.join(back)).unwrap(),
+            "primo\n"
+        );
+    }
+}
+
 #[test]
 fn a_taken_or_blank_name_keeps_the_question_open() {
     let vault = Vault::new();
