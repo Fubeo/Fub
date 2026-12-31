@@ -34,6 +34,7 @@ vi.mock("../state/document-controller-open", () => ({
 
 vi.mock("../state/document-session", () => ({
   documentSessions: {
+    flush: vi.fn(async () => false),
     isDeletionPending: vi.fn(() => false),
     beginDeletion: vi.fn(() => true),
     cancelDeletion: vi.fn(),
@@ -136,6 +137,48 @@ describe("cestinare una nota", () => {
     await trashWithConfirm("vittima.md");
     expect(closeDocument).not.toHaveBeenCalled();
   });
+
+  // Nel cestino finisce il file: le parole ancora nel buffer devono arrivarci
+  // prima che la sessione smetta di salvare, o «Annulla» non le riporta.
+  it("salva le ultime battute prima di cominciare la cancellazione", async () => {
+    const order: string[] = [];
+    vi.mocked(documentSessions.flush).mockImplementationOnce(async (id) => { order.push(`salva ${id}`); return false; });
+    vi.mocked(documentSessions.beginDeletion).mockImplementationOnce((id) => { order.push(`comincia ${id}`); return true; });
+    vi.mocked(trashNote).mockImplementationOnce(async (id) => { order.push(`cestina ${id}`); return null; });
+    await trashWithConfirm("vittima.md");
+    expect(order).toEqual(["salva vittima.md", "comincia vittima.md", "cestina vittima.md"]);
+  });
+
+  it("se il testo non si salva non cestina, e lo dice", async () => {
+    vi.mocked(documentSessions.flush).mockResolvedValueOnce(true);
+    await trashWithConfirm("vittima.md");
+    expect(documentSessions.beginDeletion).not.toHaveBeenCalled();
+    expect(trashNote).not.toHaveBeenCalled();
+    expect(closeDocument).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith(t("document.unsaved_blocks", { doc: "vittima" }), "guasto");
+  });
+
+  it("un secondo gesto mentre la nota si salva non ne apre un altro", async () => {
+    let saved!: (dirty: boolean) => void;
+    vi.mocked(documentSessions.flush).mockImplementationOnce(() => new Promise((resolve) => { saved = resolve; }));
+    const first = trashWithConfirm("vittima.md");
+    await trashWithConfirm("vittima.md");
+    saved(false);
+    await first;
+    expect(trashNote).toHaveBeenCalledOnce();
+  });
+
+  it("se il vault cambia mentre la nota si salva, non cestina", async () => {
+    vi.mocked(documentSessions.flush).mockImplementationOnce(async () => {
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      return false;
+    });
+    await trashWithConfirm("vittima.md");
+    expect(documentSessions.beginDeletion).not.toHaveBeenCalled();
+    expect(trashNote).not.toHaveBeenCalled();
+  });
+
   it("ignora un secondo gesto mentre la conferma è pendente", async () => {
     vi.mocked(documentSessions.isDeletionPending).mockReturnValue(true);
 
@@ -222,6 +265,17 @@ describe("cestinare più note insieme", () => {
     expect(await trashManyWithConfirm(["a.md", "b.md"])).toBe(1);
     expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("a.md");
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("salva prima tutte le note; quella che non si salva resta, e la nomina", async () => {
+    vi.mocked(documentSessions.flush).mockImplementation(async (id) => id === "b.md");
+    try {
+      expect(await trashManyWithConfirm(["a.md", "b.md", "c.md"])).toBe(2);
+    } finally {
+      vi.mocked(documentSessions.flush).mockResolvedValue(false);
+    }
+    expect(vi.mocked(trashNote).mock.calls.map(([id]) => id)).toEqual(["a.md", "c.md"]);
+    expect(notify).toHaveBeenCalledWith(t("document.unsaved_blocks", { doc: "b" }), "guasto");
   });
 
   it("salta le note già in cancellazione", async () => {

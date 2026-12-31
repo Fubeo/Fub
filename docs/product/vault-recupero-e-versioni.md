@@ -64,6 +64,12 @@ note che non si possono spostare: ne basta una perché non si muova nessuna.
 La cancellazione sposta la voce nel cestino del vault. Un sidecar può ricordare
 la posizione originale e consentire il ripristino.
 
+Cestinando una nota aperta dall'albero o dai menu, le ultime parole scritte si
+salvano prima: nel cestino va la nota com'è a schermo, e «Annulla» la riporta
+intera. Se non si riescono a salvare (il disco rifiuta, il file è cambiato da
+fuori) la nota resta dov'è e un avviso lo dice; tra più note scelte insieme
+restano solo quelle.
+
 Il sidecar è un aiuto, non l'unica copia della nota. Se manca o non è
 compatibile, il comportamento di degrado deve preservare il contenuto e usare
 una destinazione sicura. Un sidecar presente che il disco non sa leggere non
