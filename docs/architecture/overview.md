@@ -107,6 +107,7 @@ flowchart TD
     importers -.-> markdown
     importers -.-> features
     importers -.-> sdk
+    importers -.-> rich
     svg -.-> sdk
     rich -.-> sdk
     rich -.-> testkit
