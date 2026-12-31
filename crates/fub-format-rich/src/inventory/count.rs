@@ -126,6 +126,9 @@ struct Paragraph {
     text: String,
     instructions: String,
     runs: BTreeSet<Key>,
+    /// Il run aperto che ha ancora solo le sue proprietà: la sua profondità e
+    /// le chiavi, che contano al primo contenuto.
+    empty_run: Option<(usize, BTreeSet<Key>)>,
 }
 
 fn put(parsed: &mut Parsed, pending: &mut Counts, target: Target, key: Key) {
@@ -302,6 +305,14 @@ pub(super) fn count_xml(
                 if run_props == Some(stack.len()) {
                     run_props = None;
                 }
+                if let Some(paragraph) = paragraphs.last_mut() {
+                    if (paragraph.empty_run.as_ref()).is_some_and(|(at, _)| *at == stack.len()) {
+                        paragraph.empty_run = None;
+                        if let Some(what) = empty_run() {
+                            *parsed.normalized.entry(what).or_default() += 1;
+                        }
+                    }
+                }
                 while block_levels
                     .last()
                     .is_some_and(|level| *level > stack.len())
@@ -346,7 +357,7 @@ pub(super) fn count_xml(
             if let Some((what, left)) = stack
                 .last()
                 .filter(|parent| w && &*parent.ns == NS_W)
-                .and_then(|parent| side_element(&parent.name, &name))
+                .and_then(|parent| side_element(&parent.name, &name).or_else(|| line_break(&name)))
             {
                 *parsed.normalized.entry(what).or_default() += 1;
                 name = names.get(left);
@@ -442,6 +453,7 @@ pub(super) fn count_xml(
                     text: String::new(),
                     instructions: String::new(),
                     runs: BTreeSet::new(),
+                    empty_run: None,
                 });
             }
             // Un figlio di `w:body`: document (0) → body (1) → blocco (2).
@@ -505,12 +517,32 @@ pub(super) fn count_xml(
             }
             let run_shape = paragraphs.last().is_some()
                 && ((w && RUN_SHAPE.contains(&&*name)) || run_props.is_some());
+            if let Some(paragraph) = paragraphs.last_mut() {
+                if w && &*name == "r" && paragraph.empty_run.is_none() {
+                    if let Some(what) = empty_run() {
+                        if empty {
+                            *parsed.normalized.entry(what).or_default() += 1;
+                            buf.clear();
+                            continue;
+                        }
+                        paragraph.empty_run = Some((level, BTreeSet::new()));
+                    }
+                } else if run_props.is_none() {
+                    // Un contenuto: il run conta, con le sue proprietà.
+                    if let Some((_, keys)) = paragraph.empty_run.take() {
+                        paragraph.runs.extend(keys);
+                    }
+                }
+            }
             let mut emit = |parsed: &mut Parsed, pending: &mut Counts, key: Key| match paragraphs
                 .last_mut()
                 .filter(|_| run_shape)
             {
                 Some(paragraph) => {
-                    paragraph.runs.insert(key);
+                    match &mut paragraph.empty_run {
+                        Some((_, keys)) => keys.insert(key),
+                        None => paragraph.runs.insert(key),
+                    };
                 }
                 None => put(parsed, pending, target, key),
             };

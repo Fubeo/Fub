@@ -332,3 +332,42 @@ fn corpus() {
         }
     }
 }
+
+#[test]
+fn un_segno_fra_righe_o_celle_conta_nella_cella_accanto() {
+    let cella = |dentro: &str| format!("<w:tc><w:p>{dentro}</w:p></w:tc>");
+    let testo = |t: &str| format!("<w:r><w:t>{t}</w:t></w:r>");
+    let (inizio, fine) = (
+        r#"<w:bookmarkStart w:id="3" w:name="qui"/>"#,
+        r#"<w:bookmarkEnd w:id="3"/>"#,
+    );
+    let fuori = blocks(&format!(
+        "<w:tbl><w:tr>{}</w:tr>{inizio}<w:tr>{}{fine}{}</w:tr></w:tbl>",
+        cella(&testo("a")),
+        cella(&testo("b")),
+        cella(&testo("c")),
+    ));
+    let dentro = blocks(&format!(
+        "<w:tbl><w:tr>{}</w:tr><w:tr>{}{}</w:tr></w:tbl>",
+        cella(&testo("a")),
+        cella(&format!("{inizio}{}{fine}", testo("b"))),
+        cella(&testo("c")),
+    ));
+    assert_eq!(fuori, dentro);
+    // Passato a un'altra cella, si vede.
+    let altrove = blocks(&format!(
+        "<w:tbl><w:tr>{}</w:tr><w:tr>{}{}</w:tr></w:tbl>",
+        cella(&testo("a")),
+        cella(&testo("b")),
+        cella(&format!("{inizio}{}{fine}", testo("c"))),
+    ));
+    assert_ne!(fuori, altrove);
+    // E sparito pure.
+    let senza = blocks(&format!(
+        "<w:tbl><w:tr>{}</w:tr><w:tr>{}{}</w:tr></w:tbl>",
+        cella(&testo("a")),
+        cella(&testo("b")),
+        cella(&testo("c")),
+    ));
+    assert_ne!(fuori, senza);
+}

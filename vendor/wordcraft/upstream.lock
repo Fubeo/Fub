@@ -119,6 +119,10 @@ sha256 = "sha256:b168291b6d1319666806c77e9cb27b838697120961aa77a2b6370d4c722bb18
 path = "patches/0028-colori-del-tema-nei-bordi.patch"
 sha256 = "sha256:172246e3af383b650c2d1357ad3f25169565e7ab656d33189ac5bda515127c52"
 
+[[patch]]
+path = "patches/0029-segnalibri-e-finestra-dei-link.patch"
+sha256 = "sha256:c53c9dcf3d0baeda66fea031108e56d8893f28333a579b423e43b30f1bb106f7"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -410,12 +414,12 @@ upstream = "sha256:b3cd4bef6abcea2b679a576b36bd952081671594f46586cdf0723db6074ab
 [[file]]
 path = "crates/doc/src/props.rs"
 upstream = "sha256:8c546730437a08e99ee479a1012429d4faef09659bf063effd4a8e5f18ea0244"
-result = "sha256:2821db3f3809865b3ff14331f27c038ed126c9e12f1049ae09eef0ea8abf43af"
+result = "sha256:ade047466d70a63b068a3dc60ac52811ae9746c5cc1eee081d9d07eee7b17427"
 
 [[file]]
 path = "crates/doc/src/props/char_props.rs"
 upstream = "sha256:822c7c1bcb2902bb290e015db3f96e3438fc8eac588fd20f820c7e51a5aa9803"
-result = "sha256:06a59c897168f9769f2f7c1a87a4624410eb579014c05109831f3f760b769574"
+result = "sha256:f2371e9b0b07ccb0834405741f04909addc360175b19f20fa6391fcc0d2bc521"
 
 [[file]]
 path = "crates/doc/src/props/color.rs"
@@ -447,6 +451,7 @@ upstream = "sha256:e948bc1acfb2e78a839a2da46de542e1ff69c351ea31af8f7fb2558512d70
 [[file]]
 path = "crates/doc/src/settings.rs"
 upstream = "sha256:10db225227cca021bb1c5abb3fd6d135455774f8aaf096241a6692a33d9bb0e1"
+result = "sha256:ed585438a7ed51e4e4fe1f623a05bcf23693a8003dbe6996618b56d46736e53f"
 
 [[file]]
 path = "crates/doc/src/shrink.rs"
@@ -681,7 +686,7 @@ upstream = "sha256:ff1c6f4bb4b27a26d95ed208f550e798731f6369159a946496726dc559fc5
 [[file]]
 path = "crates/docx/tests/it/roundtrip.rs"
 upstream = "sha256:cf353a4a11b544af0055bf19e194b5b03ba5819a4db983be484bfb49fc406f5b"
-result = "sha256:aa6b29e9c019c8f386a3385037cfa027af78a3dbe030399ec4f01f1a837dfa2a"
+result = "sha256:36411390fe79a0b22a4c62d92f560db65a3da63b10a78fb41c36e9dd3153e1ac"
 
 [[file]]
 path = "crates/docx/tests/it/row_property_exceptions.rs"
@@ -901,7 +906,7 @@ upstream = "sha256:202fdc80d9e5053a733aed09f58a8d6f0e4b34a185c86f0c84eb5740e3c7c
 [[file]]
 path = "crates/engine/src/cmd/fmt_revisions.rs"
 upstream = "sha256:a4bcbf3603e1dfdcc44c1bd69495ec886fcda77724b867ef93edcbfd75c1bc77"
-result = "sha256:56d83b9b57de1d8bd39039b30c7283b7a58f93b6f1f5e5c1c54fe2c64f7ad6c8"
+result = "sha256:021af14650bcd505d062841595dfa9e414eec8d9074122f07fe6e70c608ce44b"
 
 [[file]]
 path = "crates/engine/src/cmd/font.rs"
@@ -961,7 +966,7 @@ result = "sha256:bf6b391959a19498776cc3cdab3551b881ad0614e1ae178f5df251262140973
 [[file]]
 path = "crates/engine/src/cmd/inspector.rs"
 upstream = "sha256:5fb7277112cfcaa2a68ea4c4a21e83ab334e8860e6d8bfa8e0835080f034eb21"
-result = "sha256:d5d2fb1aa3debeb093ed8a7e87d8bec0f360a02487329d94eccd27411f012996"
+result = "sha256:eecb94ae35eec8eb764ad20620067a73c4f1b9316b6a89440590f0adc84e2e81"
 
 [[file]]
 path = "crates/engine/src/cmd/lists.rs"
@@ -1093,7 +1098,7 @@ upstream = "sha256:c0e8dc1760789ff2b3f8cc57d8271360c7619655ca5fdbfab1fd9461b96d3
 [[file]]
 path = "crates/engine/src/cmd/paste.rs"
 upstream = "sha256:b380bf0555765dea21f63012dc072586ef4371b23be1c30131a1e7205296e355"
-result = "sha256:7e5d740b8f536fb332b83c354a23a3f856814feb45506d845bd8f403b333f9de"
+result = "sha256:90b35c8b3124d4d62e4bcdea05d5df0bcc25268eecf9698f003c67ecaef0b0a5"
 
 [[file]]
 path = "crates/engine/src/cmd/paste_cells.rs"

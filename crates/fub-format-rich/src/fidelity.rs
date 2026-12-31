@@ -9,7 +9,7 @@
 //! differenze, e ciascuna con la propria prova: tutto il resto deve essere
 //! uguale campo per campo.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use wordcraft_doc::graphic::{Embedded, GraphicItem, GraphicKind};
@@ -166,6 +166,22 @@ pub(crate) fn forget_invented(document: &Document, read: &mut Document) {
         read.settings
             .roman_fonts
             .clone_from(&document.settings.roman_fonts);
+    }
+    // Le colonne di un segnalibro stanno nelle impostazioni, per nome: quelle
+    // di un segnalibro tolto dal testo restano nel documento, non nel file.
+    if document.settings.bookmark_columns != read.settings.bookmark_columns {
+        let mut present = HashSet::new();
+        read.objects_in_reading_order(&mut |object| {
+            if let InlineObject::BookmarkStart { name } = object {
+                present.insert(name.clone());
+            }
+        });
+        for (name, columns) in &document.settings.bookmark_columns {
+            if !present.contains(name) {
+                let columns = *columns;
+                (read.settings.bookmark_columns).insert(name.clone(), columns);
+            }
+        }
     }
     // Un commento fatto qui, o un file che non li ha, non dice l'id durevole
     // di Word (`w16cid:durableId`) né la data UTC: il codec li assegna

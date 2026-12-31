@@ -66,9 +66,9 @@ mod normalize;
 use count::{add, count_xml, each_element, Context};
 pub(crate) use count::{MARKERS, WRAPPERS};
 pub(crate) use normalize::{
-    empty_properties, equal_differences, equivalent_attribute, open_differences, open_losses,
-    renumbered, side_element, simple_field, skipped_attribute, skipped_element, Difference,
-    NORMALIZATIONS, TRAILING_PARAGRAPH,
+    empty_properties, empty_run, equal_differences, equivalent_attribute, line_break,
+    open_differences, open_losses, renumbered, side_element, simple_field, skipped_attribute,
+    skipped_element, Difference, NORMALIZATIONS, TRAILING_PARAGRAPH,
 };
 
 /// I limiti della lettura, indipendenti da quelli del codec.

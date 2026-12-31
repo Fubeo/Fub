@@ -78,8 +78,9 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | `0014-colori-del-tema.patch` | un colore di testo, di sottolineatura o di sfondo tiene accanto il colore del tema da cui viene (`ThemeColor`, `wordmodel/src/props/color.rs`); lo scrittore DOCX lo riscrive finché il colore è ancora quello |
 | `0015-segni-dello-stile-di-tabella.patch` | un paragrafo, una riga e una cella tengono le parti dello stile di tabella che Word vi segna (`w:cnfStyle`, `Cnf` in `wordmodel/src/props/table_props.rs`), corrette dallo scrittore DOCX secondo il posto; un tratto tiene il suggerimento del carattere (`w:hint`, `FontHint`) |
 | `0016-colori-del-tema-nei-bordi.patch` | ogni lato di un bordo di testo, paragrafo, tabella o cella tiene accanto il colore del tema da cui viene (`BordersTheme`, `wordmodel/src/props/para_props.rs`); una riga tiene il suo allineamento (`w:trPr/w:jc`) e, come la tabella, lo spazio fra le celle (`w:tblCellSpacing`) |
+| `0017-segnalibri-fra-le-righe-e-finestra-dei-link.patch` | un segnalibro, un commento o un permesso che comincia o finisce fra due righe o due celle resta, nel paragrafo della cella accanto; un segnalibro di colonne tiene `w:colFirst` e `w:colLast` (`Settings::bookmark_columns`); un link tiene la finestra in cui si apre (`w:tgtFrame`, `LinkFrame` in `wordmodel/src/props/char_props.rs`) |
 
-Le patch `0003`, `0004`, `0005`, `0009`, `0011`, `0012`, `0013`, `0014`, `0015` e `0016` vanno proposte all'upstream, come prima a
+Le patch `0003`, `0004`, `0005`, `0009`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016` e `0017` vanno proposte all'upstream, come prima a
 WordCraft; la `0006`, la `0007`, la `0008` e la `0010` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
 nel `Cargo.toml` di questa cartella, che è di Fub.
 

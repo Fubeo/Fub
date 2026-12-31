@@ -39,8 +39,8 @@ mod para_props;
 mod table_props;
 
 pub use char_props::{
-    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, FontHint, Highlight, Ligatures, LinkHistory, NumChange, PropChange,
-    ThemeFont, Underline, VertAlign,
+    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, FontHint, Highlight, Ligatures, LinkFrame, LinkHistory, NumChange,
+    PropChange, ThemeFont, Underline, VertAlign,
 };
 pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
 pub use para_props::{

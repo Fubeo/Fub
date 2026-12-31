@@ -72,6 +72,11 @@ pub(crate) enum Skip {
     /// Il `w:val` vero (`true`, `1`, `on`) di questi interruttori di
     /// WordprocessingML (`CT_OnOff`): conta come la sua assenza.
     ImplicitTrue { elements: &'static [&'static str] },
+    /// L'interruzione di riga nelle sue forme: `w:cr`, e `w:br` col suo tipo
+    /// predefinito scritto (`textWrapping`), contano come `w:br` da solo.
+    LineBreak,
+    /// Un run di WordprocessingML senza contenuto, con o senza proprietà.
+    EmptyRun,
     /// Lo sporgente nullo (`w:hanging="0"`) di `w:ind`: conta come la prima
     /// riga nulla (`w:firstLine="0"`).
     ZeroHanging,
@@ -188,6 +193,22 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
         skip: Skip::ZeroHanging,
     },
     Normalization {
+        what: "run vuoti",
+        why: "un run senza contenuto (`<w:r><w:rPr><w:b/></w:rPr></w:r>`), che \
+              Word lascia nei rimandi e nei paragrafi vuoti: non c'è un \
+              carattere a cui dare la forma, e il codec non lo scrive. Con un \
+              testo, un campo o un oggetto il run conta, con le sue proprietà",
+        skip: Skip::EmptyRun,
+    },
+    Normalization {
+        what: "a capo",
+        why: "un'interruzione di riga scritta come ritorno (`w:cr`) o col tipo \
+              che vale quando manca (`<w:br w:type=\"textWrapping\"/>`): per \
+              ECMA-376 dicono tutte `<w:br/>`, che scrive il codec. \
+              Un'interruzione di pagina o di colonna conta, e un `w:clear` anche",
+        skip: Skip::LineBreak,
+    },
+    Normalization {
         what: "w:fldSimple",
         why: "un campo scritto nella forma semplice: il codec lo riscrive nella \
               forma complessa (inizio, istruzione, separatore, risultato, fine), \
@@ -300,6 +321,22 @@ pub(crate) fn side_element(parent: &str, name: &str) -> Option<(&'static str, &'
         Skip::Sides { boxes, .. } if boxes.contains(&parent) && matches!(name, "start" | "end") => {
             side(name).map(|left| (n.what, left))
         }
+        _ => None,
+    })
+}
+
+/// Un run senza contenuto non conta: la normalizzazione che lo dice.
+pub(crate) fn empty_run() -> Option<&'static str> {
+    NORMALIZATIONS
+        .iter()
+        .find_map(|n| matches!(n.skip, Skip::EmptyRun).then_some(n.what))
+}
+
+/// Il nome con cui conta un elemento di WordprocessingML che dice un'interruzione
+/// di riga in un altro modo, con la normalizzazione.
+pub(crate) fn line_break(name: &str) -> Option<(&'static str, &'static str)> {
+    NORMALIZATIONS.iter().find_map(|n| match n.skip {
+        Skip::LineBreak if name == "cr" => Some((n.what, "br")),
         _ => None,
     })
 }
@@ -438,6 +475,9 @@ pub(crate) fn equivalent_attribute(
                 && elements.contains(&element)
                 && matches!(value.trim(), "true" | "1" | "on") =>
         {
+            Some((n.what, None))
+        }
+        Skip::LineBreak if element == "br" && name == "type" && value.trim() == "textWrapping" => {
             Some((n.what, None))
         }
         Skip::ZeroHanging

@@ -11,7 +11,12 @@ impl Writer<'_> {
             InlineObject::ControlStart { .. } | InlineObject::ControlEnd => {}
             InlineObject::BookmarkStart { name } => {
                 let id = self.bookmark_id(name);
-                w.empty("w:bookmarkStart", &[("w:id", &id), ("w:name", name)]);
+                let columns = self.doc.settings.bookmark_columns.get(name).map(|(first, last)| (first.to_string(), last.to_string()));
+                let mut a = vec![("w:id", id.as_str()), ("w:name", name.as_str())];
+                if let Some((first, last)) = &columns {
+                    a.extend([("w:colFirst", first.as_str()), ("w:colLast", last.as_str())]);
+                }
+                w.empty("w:bookmarkStart", &a);
             }
             InlineObject::BookmarkEnd { name } => {
                 let id = self.bookmark_id(name);

@@ -167,7 +167,7 @@ impl Flavor {
     }
 }
 
-/// Bound the tooltip at both file boundaries. A whole link can have many formatted runs.
+/// Bound the tooltip, and the name of the frame a link opens in, at both file boundaries. A whole link can have many formatted runs.
 fn bounded_link_tooltip(text: &str) -> Option<&str> {
     const MAX_BYTES: usize = 4096;
     text.get(..text.floor_char_boundary(MAX_BYTES)).filter(|tip| !tip.is_empty())

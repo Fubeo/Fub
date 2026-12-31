@@ -2956,6 +2956,40 @@ fn bookmark_around_final_table_keeps_its_end() {
     assert_eq!(again.bookmarks().len(), 1);
 }
 
+/// Markers between rows and between cells stand in the paragraphs beside them: an end closes in the
+/// cell before it, a start opens the next paragraph. The columns of a bookmark are kept.
+#[test]
+fn markers_between_rows_and_cells_are_kept() {
+    let cell = |inside: &str| format!("<w:tc><w:tcPr/><w:p>{inside}</w:p></w:tc>");
+    let run = |t: &str| format!("<w:r><w:t>{t}</w:t></w:r>");
+    let start = |id: u32, columns: &str| format!(r#"<w:bookmarkStart w:id="{id}" w:name="m{id}"{columns}/>"#);
+    let end = |id: u32| format!(r#"<w:bookmarkEnd w:id="{id}"/>"#);
+    let rows = [
+        format!("<w:tr>{}{}{}{}</w:tr>", cell(&run("a")), start(1, ""), cell(&run("b")), end(1)),
+        start(2, r#" w:colFirst="0" w:colLast="1""#),
+        format!("<w:tr>{}{}</w:tr>", cell(&run("c")), cell(&run("d"))),
+        end(2),
+        start(3, ""),
+        end(3),
+    ]
+    .concat();
+    let body = format!(r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/></w:tblGrid>{rows}</w:tbl><w:p/><w:sectPr/>"#);
+    let marks = |d: &Document| -> Vec<Vec<InlineObject>> {
+        let Block::Table(t) = &*d.body[0] else { panic!("{:?}", d.body[0]) };
+        t.rows.iter().flat_map(|r| &r.cells).map(|c| c.blocks[0].as_para().unwrap().objects.clone()).collect()
+    };
+    let s = |n: &str| InlineObject::BookmarkStart { name: n.into() };
+    let e = |n: &str| InlineObject::BookmarkEnd { name: n.into() };
+    let want = vec![vec![], vec![s("m1"), e("m1")], vec![s("m2")], vec![e("m2"), s("m3"), e("m3")]];
+    let d = read_body(&body);
+    assert_eq!(marks(&d), want);
+    assert_eq!(d.settings.bookmark_columns.get("m2"), Some(&(0, 1)));
+    assert_eq!(d.settings.bookmark_columns.len(), 1);
+    let again = craft_docx::read(&craft_docx::write(&d).unwrap()).unwrap();
+    assert_eq!(marks(&again), want);
+    assert_eq!(again.settings.bookmark_columns, d.settings.bookmark_columns);
+}
+
 /// #465: a field whose cached result is an embedded picture (`INCLUDEPICTURE`, simple, complex or
 /// locked) keeps the picture through reading and saving; the linked file is never read.
 #[test]
