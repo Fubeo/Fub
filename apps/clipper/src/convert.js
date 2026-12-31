@@ -32,6 +32,14 @@
   // (`1234567890.` non è una voce di elenco). Gemella di `MAX_LIST_START` in
   // `html.rs`.
   var MAX_LIST_START = 999999999;
+  // Tetto di colonne o righe che una cella dice di occupare, e delle celle
+  // vuote che una conversione può aggiungere per `colspan` e `rowspan` (come
+  // MAX_SPAN e MAX_FILL in Rust).
+  var MAX_SPAN = 1000;
+  var MAX_FILL = 50000;
+  // La barra che toglie a un inizio di riga il suo senso di blocco: un pezzo a
+  // sé, che nelle celle di una tabella cade. Gemella di `LINE_ESCAPE`.
+  var LINE_ESCAPE = "\\";
 
   function templateVars() {
     return ["source_url", "title", "clipped_at", "excerpt"];
@@ -74,7 +82,10 @@
   // la barra davanti alla `&` il Markdown lo leggerebbe `<b>`. Gemella di
   // `esc_text` in html.rs.
   function escText(s) {
-    return String(s).replace(/\\/g, "\\\\").replace(/&(?=(?:#[xX][0-9a-fA-F]{1,30}|#[0-9]{1,31}|[a-zA-Z][a-zA-Z0-9]{0,31});)/g, "\\&").replace(/\*/g, "\\*").replace(/_/g, "\\_").replace(/`/g, "\\`").replace(/[[\]]/g, "\\$&").replace(/</g, "&lt;");
+    return String(s).replace(/\\/g, "\\\\").replace(/&(?=(?:#[xX][0-9a-fA-F]{1,30}|#[0-9]{1,31}|[a-zA-Z][a-zA-Z0-9]{0,31});)/g, "\\&").replace(/\*/g, "\\*").replace(/_/g, "\\_").replace(/`/g, "\\`").replace(/[[\]]/g, "\\$&").replace(/</g, "&lt;")
+      // Evidenziato, barrato e commento, e le formule: come li scioglie chi
+      // scrive il Markdown di Fub.
+      .replace(/([=~%])(?=\1)/g, "\\$1").replace(/\$(?=\S)/g, "\\$$");
   }
 
   var DROPPED_TAGS = {
@@ -264,7 +275,10 @@
       }
       var name = tag.slice(ns, i).toLowerCase();
       while (i < len && isAsciiSpace(tag.charCodeAt(i))) i++;
-      if (i >= len || tag.charCodeAt(i) !== 61) continue;
+      if (i >= len || tag.charCodeAt(i) !== 61) {
+        if (!(name in attrs)) attrs[name] = "";
+        continue;
+      }
       i++;
       while (i < len && isAsciiSpace(tag.charCodeAt(i))) i++;
       if (i >= len) break;
@@ -314,6 +328,15 @@
     while (start < end && s.charCodeAt(start) <= 32) start++;
     while (end > start && s.charCodeAt(end - 1) <= 32) end--;
     return s.slice(start, end).replace(/[\t\n\r]/g, "");
+  }
+
+  // Un indirizzo come destinazione: gli spazi e i segni che la chiuderebbero
+  // diventano la loro codifica percentuale, come nella barra del browser.
+  // Gemella di `link_address` in html.rs.
+  function linkAddress(raw) {
+    return browserHref(raw).replace(/[ "<>]/g, function (c) {
+      return { " ": "%20", '"': "%22", "<": "%3C", ">": "%3E" }[c];
+    });
   }
 
   // Scioglie i riferimenti a carattere in un solo passaggio da sinistra a
@@ -399,14 +422,212 @@
   }
 
   // Il testo di una cella su una riga sola: gli a capo diventano `<br />`, come
-  // li scrive l'editor delle tabelle, e le barre non dividono la cella.
+  // li scrive l'editor delle tabelle, e le barre non dividono la cella. Una
+  // cella non apre blocchi: la barra che proteggeva l'inizio della riga cade.
   // Gemella di `cell_text` in `crates/fub-importers/src/html/blocks.rs`.
-  function cellText(raw) {
-    return raw.split("\n")
+  function cellText(pieces) {
+    return pieces.filter(function (piece) { return piece !== LINE_ESCAPE; })
+      .join("").split("\n")
       .map(function (line) { return line.trim(); })
       .filter(function (line) { return line !== ""; })
       .join("<br />")
       .replace(/\|/g, "\\|");
+  }
+
+  // Il punto o la parentesi che dopo delle cifre fa una voce numerata. Gemella
+  // di `ends_number` in `html/inline.rs`.
+  function endsNumber(text) {
+    return /^[.)]( |$)/.test(text);
+  }
+
+  // Dove va la barra se una riga che comincia così aprirebbe un blocco: titolo,
+  // citazione, elenco, definizione, tabella, riga orizzontale. Altrimenti -1.
+  // Gemella di `block_mark` in `html/inline.rs`.
+  function blockMark(text) {
+    // Due o più `=` o `~` hanno già la loro barra.
+    if (/^(#{1,6}( |$)|[>|]|[-+:]( |$)|[-:][-:| ]*$|=$)/.test(text)) return 0;
+    var digits = /^[0-9]{1,9}(?=[.)]( |$))/.exec(text);
+    return digits ? digits[0].length : -1;
+  }
+
+  // Le righe della nota: toglie spazi e tab in fondo, lascia al più una riga
+  // vuota di seguito e nessuna ai bordi, e apre ogni riga col rientro dei suoi
+  // contenitori. I blocchi di codice entrano come sono, fra due righe vuote.
+  // Gemella di `Lines` in `html/blocks.rs`.
+  function lineWriter() {
+    var parts = [];
+    var prefix = "";
+    var line = "";
+    var linePrefix = "";
+    // Il rientro comune a tutto ciò che è passato dopo l'ultima riga: la riga
+    // vuota porta le sue citazioni, così due vicine non diventano una sola.
+    var gap = "";
+    var blank = false;
+    // Il rientro di una riga vuota: solo le citazioni, senza gli spazi.
+    var blankPrefix = function (of) {
+      var end = of.lastIndexOf(">");
+      return end === -1 ? "" : of.slice(0, end + 1) + " ";
+    };
+    var write = function (written) {
+      if (parts.length) {
+        parts.push("\n");
+        if (blank) parts.push(blankPrefix(gap), "\n");
+      }
+      blank = false;
+      parts.push(linePrefix, written);
+      gap = linePrefix;
+    };
+    var end = function () {
+      var stop = line.length;
+      while (stop > 0 && (line.charCodeAt(stop - 1) === 32 || line.charCodeAt(stop - 1) === 9)) stop--;
+      var written = line.slice(0, stop);
+      line = "";
+      if (written === "") blank = true;
+      else write(written);
+    };
+    return {
+      setPrefix: function (next) {
+        var same = 0;
+        while (same < gap.length && same < next.length && gap.charCodeAt(same) === next.charCodeAt(same)) same++;
+        gap = gap.slice(0, same);
+        prefix = next;
+      },
+      push: function (piece) {
+        piece.split("\n").forEach(function (part, index) {
+          if (index > 0) end();
+          if (line === "") linePrefix = prefix;
+          line += part;
+        });
+      },
+      pushCode: function (code) {
+        code.split("\n").forEach(function (part, index) {
+          if (index === 0) {
+            // Sulla riga del segno, se la voce comincia col codice.
+            if (line === "") {
+              blank = true;
+              linePrefix = prefix;
+            }
+            var first = line + part;
+            line = "";
+            write(first);
+            linePrefix = prefix;
+          } else if (part === "") {
+            parts.push("\n", blankPrefix(prefix));
+          } else {
+            write(part);
+          }
+        });
+        blank = true;
+      },
+      finish: function () {
+        end();
+        return parts.join("");
+      }
+    };
+  }
+
+  // Ciò che la pagina dice con attributi e classi, e non col nome del tag:
+  // enfasi per stile, linguaggio del codice, formule. Gemelle delle funzioni
+  // omonime in `crates/fub-importers/src/html/style.rs`.
+  var MARKERS = ["**", "_", "~~", "=="];
+  var STYLED = {
+    b: 0, strong: 0, i: 1, em: 1, s: 2, strike: 2, del: 2, mark: 3, span: -1, font: -1
+  };
+
+  // I segni che un elemento apre: quelli del suo tag e quelli del suo stile. Un
+  // `<b>` che lo stile riporta al peso normale, come l'involucro di Google
+  // Documenti, non è grassetto.
+  function emphasis(slot, attrs) {
+    var on = [slot === 0, slot === 1, slot === 2, slot === 3];
+    (attrs.style || "").split(";").forEach(function (rule) {
+      var colon = rule.indexOf(":");
+      if (colon === -1) return;
+      var value = rule.slice(colon + 1).trim();
+      switch (rule.slice(0, colon).trim()) {
+        case "font-weight":
+          if (value === "bold" || value === "bolder") on[0] = true;
+          else if (value === "normal" || value === "lighter") on[0] = false;
+          else if (/^[0-9]{1,9}$/.test(value)) on[0] = Number(value) >= 600;
+          break;
+        case "font-style":
+          if (value === "italic" || value === "oblique") on[1] = true;
+          else if (value === "normal") on[1] = false;
+          break;
+        case "text-decoration": case "text-decoration-line":
+          if (value.indexOf("line-through") !== -1) on[2] = true;
+          break;
+      }
+    });
+    return on;
+  }
+
+  function classes(attrs) {
+    return (attrs["class"] || "").split(/[ \t\n\f\r]+/);
+  }
+
+  // Il linguaggio di un blocco di codice, dalla classe `language-…` o `lang-…`.
+  function codeLanguage(attrs) {
+    var names = classes(attrs);
+    for (var i = 0; i < names.length; i++) {
+      var found = /^lang(?:uage)?-([A-Za-z0-9+#_.-]{1,32})$/.exec(names[i]);
+      if (found && found[1] !== "none") return found[1];
+    }
+    return "";
+  }
+
+  // Quante colonne o righe occupa una cella: almeno una.
+  function span(value) {
+    var trimmed = (value || "").trim();
+    return /^[0-9]{1,15}$/.test(trimmed) ? Math.min(Math.max(Number(trimmed), 1), MAX_SPAN) : 1;
+  }
+
+  // Dove finiscono le formule e i loro disegni di KaTeX, dal posto del tag che
+  // li apre: in un solo passaggio, qualunque sia l'annidamento.
+  function formulaEnds(tokens) {
+    var ends = Object.create(null);
+    var openTags = { math: [], span: [] };
+    for (var at = 0; at < tokens.length; at++) {
+      if (!tokens[at].tag) continue;
+      var raw = tokens[at].raw;
+      var name = tagName(raw);
+      if (name !== "math" && name !== "span") continue;
+      if (raw.charAt(1) !== "/") {
+        openTags[name].push(at);
+      } else if (openTags[name].length) {
+        var start = openTags[name].pop();
+        if (name === "math" || tokens[start].raw.indexOf("katex-html") !== -1) ends[start] = at;
+      }
+    }
+    return ends;
+  }
+
+  // Una formula come la scrive Fub, dal TeX che la pagina tiene accanto al
+  // disegno: l'annotazione di KaTeX o l'`alttext` di Wikipedia e arXiv.
+  function formula(tokens, from, end, attrs) {
+    var tex = attrs.alttext;
+    for (var at = from; at + 1 < end; at++) {
+      if (tokens[at].tag && !tokens[at + 1].tag && tagName(tokens[at].raw) === "annotation" &&
+          (parseAttrs(tokens[at].raw).encoding || "").indexOf("tex") !== -1) {
+        tex = tokens[at + 1].raw;
+        break;
+      }
+    }
+    tex = decodeEntities(tex, TEXT_ENTITIES).trim().replace(/\s+/g, " ");
+    if (tex === "" || tex.indexOf("$") !== -1) return null;
+    var fence = attrs.display === "block" ? "$$" : "$";
+    return fence + tex + fence;
+  }
+
+  // Un apice o un pedice di un pezzo solo, come `m²`: `^2^` e `~2~`. Uno più
+  // ricco, come il rimando di un'enciclopedia, resta il suo contenuto.
+  function raised(tokens, at, name) {
+    var inner = tokens[at + 1];
+    var end = tokens[at + 2];
+    if (!inner || inner.tag || !end || !end.tag) return null;
+    var decoded = decodeEntities(inner.raw, TEXT_ENTITIES);
+    if (!/^[A-Za-z0-9+-]{1,16}$/.test(decoded) || end.raw.charAt(1) !== "/" || tagName(end.raw) !== name) return null;
+    var mark = name === "sup" ? "^" : "~";
+    return mark + decoded + mark;
   }
 
   // Converte il sottoinsieme HTML comune in Markdown (gemella di
@@ -423,13 +644,25 @@
     notes = notes || [];
     var out = [];
     var codeBlocks = [];
-    var quotes = []; // {at, depth}: cambi di livello delle citazioni
-    var quoteDepth = 0;
+    var marks = []; // {at, prefix}: cambi di ciò che apre ogni riga
+    var prefix = ""; // `> ` per le citazioni, spazi per le voci
+    // Contenitori aperti, {start, list}: `start` è la lunghezza del rientro
+    // fuori; `list`, per gli elenchi, {next, base, width, term}.
+    var frames = [];
+    var lists = []; // posti in `frames` degli elenchi
+    var quotes = []; // e delle citazioni
+    var heading = -1; // lunghezza di `out` dopo i `#` del titolo aperto
+    var afterList = -1; // lunghezza di `out` alla fine di un elenco
+    var fill = MAX_FILL;
     var freshItem = -1; // lunghezza di `out` subito dopo il segno di una voce
     var loneBox = false; // la voce fresca è una casella sola: finisce col suo blocco
-    var tables = []; // {start, rows, cell, layout}
+    var tables = []; // {start, rows, cell, layout, frames, prefix, marks}
     var pendingSpace = false;
-    var markerDepth = [0, 0, 0, 0];
+    var markerDepth = [0, 0, 0, 0, 0];
+    // La chiusura del link aperto, che si comporta come un segno di enfasi: si
+    // chiude a fine blocco e si riapre nel blocco dopo.
+    var linkEnd = "";
+    var digitsEnd = -1; // lunghezza di `out` dopo una riga di sole cifre
     var pending = [];
     var opened = [];
     var closers = 0;
@@ -439,8 +672,12 @@
     var lastCodeText = "";
     var lastCodePiece = "";
     var lastCodeEnd = 0;
-    var listStack = []; // {type:'ul'|'ol', n:number}
-    var linkStack = [];
+    // Per ogni tag che porta enfasi, i segni aperti dai suoi elementi.
+    var styled = Object.create(null);
+    var preLanguage = "";
+    var resume = 0; // i pezzi prima di questo posto sono già letti
+    var formulaSeen = false; // dopo una formula, il suo doppione si salta
+    var noFormula = 0; // una formula senza TeX, già guardata, finisce qui
     var preDepth = 0;
     var preText = [];
     var skipName = null;
@@ -473,7 +710,140 @@
     };
     // Il primo blocco di una voce di elenco resta sulla riga del segno, e un
     // blocco vuoto non stacca la sua voce.
-    var openBlock = function () { if (out.length !== freshItem) blank(); };
+    var openBlock = function () {
+      if (heading === out.length) return;
+      heading = -1;
+      if (out.length !== freshItem) blank();
+    };
+    // Prima del testo: staccato dall'elenco appena finito.
+    var beforeText = function () {
+      if (afterList === out.length) blank();
+      afterList = -1;
+    };
+    var openHeading = function (level) {
+      heading = -1;
+      notACell();
+      openBlock();
+      out.push("#".repeat(level) + " ");
+      heading = out.length;
+    };
+    // Un titolo rimasto vuoto non lascia i suoi `#`.
+    var closeHeading = function () {
+      if (heading === out.length) out.pop();
+      else out.push("\n\n");
+      heading = -1;
+    };
+    // Da qui le righe cominciano con `prefix`.
+    var markPrefix = function () {
+      var last = marks.length ? marks[marks.length - 1].prefix : "";
+      if (last !== prefix) marks.push({ at: out.length, prefix: prefix });
+    };
+    // Chiude i contenitori dal posto `keep` in poi.
+    var cut = function (keep) {
+      if (frames.length > keep) frames.length = keep;
+      while (lists.length && lists[lists.length - 1] >= keep) lists.pop();
+      while (quotes.length && quotes[quotes.length - 1] >= keep) quotes.pop();
+    };
+    // Il posto più interno, se la cella aperta può chiuderlo; altrimenti -1.
+    var place = function (places) {
+      var floor = tables.length ? tables[tables.length - 1].frames : 0;
+      var at = places.length ? places[places.length - 1] : -1;
+      return at >= floor ? at : -1;
+    };
+    // Torna davanti ai segni dell'elenco più interno, chiudendo la voce.
+    var backToList = function () {
+      var at = place(lists);
+      if (at === -1) return null;
+      cut(at + 1);
+      var list = frames[at].list;
+      prefix = prefix.slice(0, list.base);
+      markPrefix();
+      return list;
+    };
+    // Dopo il segno di una voce: il suo seguito rientra quanto il segno, fino
+    // al tetto di livelli.
+    var indent = function (list, width) {
+      list.width = lists.length <= MAX_LIST_INDENT ? width : 0;
+      prefix += " ".repeat(list.width);
+      markPrefix();
+    };
+    // Apre un elenco. Uno scritto fra due voci, e non dentro una, sta sotto la
+    // voce che lo precede.
+    var openList = function (start) {
+      openBlock();
+      var outer = prefix.length;
+      var at = place(lists);
+      if (at !== -1 && prefix.length === frames[at].list.base) prefix += " ".repeat(frames[at].list.width);
+      lists.push(frames.length);
+      frames.push({ start: outer, list: { next: start, base: prefix.length, width: 0, term: -1 } });
+      markPrefix();
+    };
+    var closeList = function () {
+      var at = place(lists);
+      if (at !== -1) {
+        prefix = prefix.slice(0, frames[at].start);
+        cut(at);
+        markPrefix();
+      }
+      closeItem();
+      out.push("\n");
+      afterList = out.length;
+    };
+    // Apre una voce; vero se il suo elenco è oltre il tetto di livelli.
+    var openItem = function () {
+      heading = -1;
+      var list = backToList();
+      if (!list) {
+        item("\n- ");
+        return false;
+      }
+      var marker = "- ";
+      if (list.next !== null) {
+        marker = list.next + ". ";
+        list.next = Math.min(list.next + 1, MAX_LIST_START);
+      }
+      item("\n" + marker);
+      indent(list, marker.length);
+      return lists.length > MAX_LIST_INDENT + 1;
+    };
+    var openTerm = function () {
+      var list = backToList();
+      openBlock();
+      if (list) list.term = out.length;
+    };
+    // Una definizione comincia con `: ` se ha un termine prima di sé.
+    var openDefinition = function () {
+      var list = backToList();
+      openBlock();
+      if (list && list.term !== -1 && out.length > list.term) {
+        item(": ");
+        indent(list, 2);
+      }
+    };
+    var openQuote = function () {
+      heading = -1;
+      notACell();
+      openBlock();
+      var start = prefix.length;
+      quotes.push(frames.length);
+      frames.push({ start: start, list: null });
+      if (quotes.length <= MAX_QUOTE_DEPTH) {
+        if (out.length === freshItem) {
+          out.push("> ");
+          freshItem = out.length;
+        }
+        prefix += "> ";
+      }
+      markPrefix();
+    };
+    var closeQuote = function () {
+      standalone();
+      var at = place(quotes);
+      if (at === -1) return;
+      prefix = prefix.slice(0, frames[at].start);
+      cut(at);
+      markPrefix();
+    };
     var closeBlock = function () {
       if (out.length === freshItem && !loneBox) return;
       closeItem();
@@ -501,23 +871,28 @@
       if (tables.length) tables[tables.length - 1].layout = true;
     };
     // Un blocco che non sta sulla riga di una voce né in una cella.
-    var standalone = function () { blank(); notACell(); };
+    var standalone = function () { heading = -1; blank(); notACell(); };
     // Chiude la cella aperta, se c'è. Prima va chiamata `block`, che chiude
     // l'enfasi dentro la cella.
     var closeCell = function () {
       var table = tables[tables.length - 1];
       if (table && table.cell !== -1) {
         if (!table.rows.length) table.rows.push([]);
-        table.rows[table.rows.length - 1].push([table.cell, out.length]);
+        table.rows[table.rows.length - 1].push([table.cell, out.length, table.across, table.down]);
         table.cell = -1;
+        cut(table.frames);
+        prefix = prefix.slice(0, table.prefix);
+        markPrefix();
       }
-      blank();
+      openBlock();
     };
     // Chiude la tabella più interna: con almeno due celle e senza blocchi che
     // una cella non porta diventa una tabella Markdown con la prima riga per
     // testata, larga quanto la riga più lunga (le celle in più di una riga
     // sparirebbero). Il testo fuori dalle celle, come la didascalia, va prima.
-    // Le altre restano un seguito di paragrafi.
+    // Le altre restano un seguito di paragrafi. Il Markdown non unisce le
+    // celle: una che occupa più colonne o più righe lascia vuoti gli altri suoi
+    // posti, così le vicine restano sotto la loro testata.
     var closeTable = function () {
       closeCell();
       var table = tables.pop();
@@ -529,17 +904,37 @@
       var rows = [];
       var width = 0;
       var at = table.start;
+      // Per colonna, le righe ancora occupate da una cella cominciata sopra.
+      var busy = [];
       for (var ri = 0; ri < table.rows.length; ri++) {
         var cells = [];
         var filled = false;
+        if (busy.length > fill) busy = [];
+        fill -= busy.length;
         for (var ci = 0; ci < table.rows[ri].length; ci++) {
           var range = table.rows[ri][ci];
           outside += out.slice(at, range[0]).join("");
-          var cell = cellText(out.slice(range[0], range[1]).join(""));
+          while (busy[cells.length] > 0) {
+            busy[cells.length]--;
+            cells.push("");
+          }
+          var column = cells.length;
+          var cell = cellText(out.slice(range[0], range[1]));
           if (cell !== "") filled = true;
           cells.push(cell);
           at = range[1];
+          if (range[2] - 1 <= fill) {
+            fill -= range[2] - 1;
+            while (cells.length < column + range[2]) cells.push("");
+          }
+          if (range[3] > 1 && cells.length <= fill) {
+            fill -= cells.length;
+            while (busy.length < cells.length) busy.push(0);
+            for (var bc = column; bc < cells.length; bc++) busy[bc] = range[3];
+          }
+          for (var uc = column; uc < cells.length && uc < busy.length; uc++) busy[uc] = Math.max(busy[uc] - 1, 0);
         }
+        for (var rc = cells.length; rc < busy.length; rc++) busy[rc] = Math.max(busy[rc] - 1, 0);
         if (filled) {
           rows.push(cells);
           width = Math.max(width, cells.length);
@@ -547,8 +942,10 @@
       }
       outside = cleanStretch(outside + out.slice(at).join(""));
       out.length = table.start;
+      if (marks.length > table.marks) marks.length = table.marks;
       closers = 0;
       closersEnd = -1;
+      digitsEnd = -1;
       lastCodeEnd = -1;
       freshItem = -1;
       if (outside !== "") out.push(outside, "\n\n");
@@ -563,6 +960,8 @@
     // suo indice in `codeBlocks` così la pulizia finale lo lascia intatto.
     var closePre = function () {
       block();
+      var language = preLanguage;
+      preLanguage = "";
       var body = preText.join("");
       preText = [];
       if (body.indexOf("\r") !== -1) {
@@ -587,7 +986,7 @@
       }
       var fence = "`".repeat(fenceLen);
       codeBlocks.push(out.length);
-      out.push(fence + "\n" + body + "\n" + fence);
+      out.push(fence + language + "\n" + body + "\n" + fence);
       out.push("\n\n");
     };
     // Stato degli spazi, dei segni di enfasi pendenti e del codice in linea
@@ -597,6 +996,7 @@
       if (marker === "_") return 1;
       if (marker === "~~") return 2;
       if (marker === "==") return 3;
+      if (marker === "[") return 4;
       throw new Error("segno di enfasi sconosciuto: " + marker);
     };
     // Scrive le chiusure di `markers` in ordine inverso prima di eventuali a
@@ -607,15 +1007,15 @@
       if (markers.length === 0) return;
       var at = out.length;
       while (at > 0 && out[at - 1] === "  \n") at--;
-      var marks = [];
-      for (var i = markers.length - 1; i >= 0; i--) marks.push(markers[i]);
+      var ends = [];
+      for (var i = markers.length - 1; i >= 0; i--) ends.push(markers[i] === "[" ? linkEnd : markers[i]);
       if (at === out.length) {
         if (out.length === closersEnd) closers += markers.length;
         else closers = markers.length;
-        for (var j = 0; j < marks.length; j++) out.push(marks[j]);
+        for (var j = 0; j < ends.length; j++) out.push(ends[j]);
         closersEnd = out.length;
       } else {
-        Array.prototype.splice.apply(out, [at, 0].concat(marks));
+        Array.prototype.splice.apply(out, [at, 0].concat(ends));
         closers = 0;
       }
     };
@@ -694,7 +1094,21 @@
       if (/^\s*$/.test(decoded)) { pendingSpace = true; return; }
       if (/^\s/.test(decoded)) pendingSpace = true;
       flush();
-      out.push(escText(decoded.trim().replace(/\s+/g, " ")));
+      var flat = decoded.trim().replace(/\s+/g, " ");
+      // I pezzi di testo non finiscono con uno spazio: lo fanno solo i segni di
+      // una voce o di una citazione, e i `#` di un titolo.
+      var last = out.length ? out[out.length - 1] : "\n";
+      var lineStart = /\n$/.test(last) || (last.length > 1 && / $/.test(last) && last.charAt(0) !== "#");
+      var escapeAt = -1;
+      if (lineStart) escapeAt = blockMark(flat);
+      else if (out.length === digitsEnd && endsNumber(flat)) escapeAt = 0;
+      if (escapeAt !== -1) {
+        if (escapeAt > 0) out.push(flat.slice(0, escapeAt));
+        out.push(LINE_ESCAPE, escText(flat.slice(escapeAt)));
+      } else {
+        out.push(escText(flat));
+        if (lineStart && /^[0-9]+$/.test(flat)) digitsEnd = out.length;
+      }
       pendingSpace = /\s$/.test(decoded);
     };
     var open = function (marker) {
@@ -705,7 +1119,16 @@
       if (markerDepth[slot] === 1) pending.push(marker);
     };
     var close = function (marker) {
-      if (codeDepth > 0) return;
+      if (codeDepth === 0) shut(marker);
+    };
+    // Apre un link; quello ancora aperto finisce qui, come nel browser.
+    var openLink = function (dest) {
+      closeLink();
+      linkEnd = "](" + mdUrl(dest) + ")";
+      open("[");
+    };
+    var closeLink = function () { shut("["); };
+    var shut = function (marker) {
       var slot = markerSlot(marker);
       if (markerDepth[slot] === 0) return;
       markerDepth[slot]--;
@@ -738,13 +1161,18 @@
       pendingSpace = false;
     };
 
+    var ends = formulaEnds(tokens);
     for (var ti = 0; ti < tokens.length; ti++) {
+      if (ti < resume) continue;
       var token = tokens[ti];
       if (!token.tag) {
         if (skipName === null) {
           var decoded = decodeEntities(token.raw, TEXT_ENTITIES);
           if (preDepth > 0) preText.push(decoded.replace(/\u00a0/g, " "));
-          else text(decoded);
+          else {
+            if (/\S/.test(decoded)) beforeText();
+            text(decoded);
+          }
         }
         continue;
       }
@@ -781,6 +1209,8 @@
         if (name === "pre") {
           if (!closing) preDepth++;
           else if (--preDepth === 0) closePre();
+        } else if (name === "code" && !closing) {
+          if (preLanguage === "" && preText.join("").trim() === "") preLanguage = codeLanguage(attrs);
         } else if (name === "br") {
           preText.push("\n");
         } else if (closing && (name === "div" || name === "p" || name === "li" || name === "tr")) {
@@ -797,25 +1227,50 @@
       var href = browserHref(attrs.href || attrs.src || "");
       if (/^javascript:/i.test(href)) {
         notes.push({ level: "warn", message: "dropped javascript: URL", entry: name });
-        if (name === "a" && codeDepth === 0) { if (!closing) linkStack.push(null); else linkStack.pop(); }
+        if (name === "a" && codeDepth === 0) closeLink();
         continue;
       }
 
+      if (Object.prototype.hasOwnProperty.call(STYLED, name)) {
+        if (!styled[name]) styled[name] = [];
+        if (!closing) {
+          if (formulaSeen && ends[ti] !== undefined && classes(attrs).indexOf("katex-html") !== -1) {
+            resume = ends[ti] + 1;
+            continue;
+          }
+          var on = emphasis(STYLED[name], attrs);
+          for (var mi = 0; mi < 4; mi++) if (on[mi]) open(MARKERS[mi]);
+          styled[name].push(on);
+        } else if (styled[name].length) {
+          var was = styled[name].pop();
+          for (var mj = 3; mj >= 0; mj--) if (was[mj]) close(MARKERS[mj]);
+        }
+        continue;
+      }
       switch (name) {
         case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": {
           block();
-          notACell();
-          if (!closing) { openBlock(); out.push("#".repeat(Number(name.charAt(1))) + " "); }
-          else out.push("\n\n");
+          if (!closing) openHeading(Number(name.charAt(1)));
+          else closeHeading();
           break;
         }
         case "p": case "div": case "section": case "article": case "header": case "footer": case "main":
+          if (heading !== -1) {
+            // Un titolo sta su una riga: i suoi pezzi si staccano con uno
+            // spazio.
+            emitCode();
+            pendingSpace = true;
+            break;
+          }
           block();
           if (!closing) openBlock(); else closeBlock();
           break;
         case "br":
           if (codeDepth > 0) {
             text(" ");
+          } else if (heading !== -1) {
+            emitCode();
+            pendingSpace = true;
           } else {
             emitCode();
             if (out.length > 0 && out[out.length - 1] === "  \n") block();
@@ -824,61 +1279,68 @@
           }
           break;
         case "hr": block(); standalone(); out.push("---\n\n"); break;
-        case "strong": case "b": if (!closing) open("**"); else close("**"); break;
-        case "em": case "i": if (!closing) open("_"); else close("_"); break;
-        case "s": case "strike": case "del": if (!closing) open("~~"); else close("~~"); break;
         case "code":
           if (!closing) codeDepth++;
           else if (codeDepth > 0) codeDepth--;
           break;
         case "pre":
           block();
-          if (!closing) { standalone(); preText = []; preDepth = 1; }
+          if (!closing) { notACell(); openBlock(); preLanguage = codeLanguage(attrs); preText = []; preDepth = 1; }
           break;
         case "blockquote":
           block();
-          standalone();
-          if (!closing) quotes.push({ at: out.length, depth: ++quoteDepth });
-          else if (quoteDepth > 0) quotes.push({ at: out.length, depth: --quoteDepth });
+          if (!closing) openQuote(); else closeQuote();
           break;
         case "a":
-          if (codeDepth === 0) {
-            if (!closing) {
-              // Un link con destinazione non usabile non apre nemmeno la `[`:
-              // il testo resta testo semplice (senza quadre che una definizione
-              // `[etichetta]: …` farebbe tornare link) e lo stack tiene un
-              // segnaposto così `</a>` chiude il link giusto.
-              var dest = browserHref(attrs.href || "");
-              if (isHttpImg(dest)) {
-                inline("[");
-                linkStack.push(dest);
-              } else if (dest) {
-                if (safeDestination(dest)) {
-                  inline("[");
-                  linkStack.push(dest);
-                } else {
-                  linkStack.push(null);
-                  notes.push({ level: "info", message: "kept non-http link as text", entry: "a" });
-                }
-              } else {
-                linkStack.push(null);
-              }
+          if (closing) closeLink();
+          else if (codeDepth === 0) {
+            // Un link con destinazione non usabile non apre nemmeno la `[`: il
+            // testo resta testo semplice, senza quadre che una definizione
+            // `[etichetta]: …` farebbe tornare link.
+            var dest = linkAddress(attrs.href);
+            if (isHttpImg(dest) || (dest && safeDestination(dest))) {
+              openLink(dest);
             } else {
-              var link = linkStack.pop();
-              if (link != null) {
-                emitCode();
-                out.push("](" + mdUrl(link) + ")");
-              }
+              closeLink();
+              if (dest) notes.push({ level: "info", message: "kept non-http link as text", entry: "a" });
             }
           }
           break;
+        case "sup": case "sub": {
+          var small = !closing && codeDepth === 0 ? raised(tokens, ti, name) : null;
+          if (small !== null) {
+            beforeText();
+            inline(small);
+            resume = ti + 3;
+          }
+          break;
+        }
+        case "math":
+          if (!closing && codeDepth === 0 && ti >= noFormula && ends[ti] !== undefined) {
+            noFormula = ends[ti];
+            var tex = formula(tokens, ti, ends[ti], attrs);
+            if (tex !== null) {
+              beforeText();
+              inline(tex);
+              resume = ends[ti] + 1;
+              formulaSeen = true;
+            }
+          }
+          break;
+        case "input":
+          if (!closing && out.length === freshItem && /^checkbox$/i.test(attrs.type || "")) {
+            checkbox(attrs.checked !== undefined);
+          }
+          break;
         case "img": {
+          if (formulaSeen && (attrs["class"] || "").indexOf("mwe-math-fallback") !== -1) break;
           if (codeDepth > 0) {
             if (!closing && attrs.alt) text(attrText(attrs.alt));
           } else {
-            var src = browserHref(attrs.src || "");
-            var decodedSrc = attrText(src);
+            var src = linkAddress(attrs.src);
+            var decodedSrc = linkAddress(attrText(src));
             var alt = attrText(attrs.alt || "").replace(/[ \t\n\f\r]+/g, " ").replace(/^ | $/g, "") || "image";
+            if (src) beforeText();
             if (isHttpImg(decodedSrc)) {
               pushAsset(decodedSrc, "img");
               inline("![" + escText(Array.from(alt).slice(0, 120).join("")) + "](" + mdUrl(src) + ")");
@@ -889,42 +1351,35 @@
           }
           break;
         }
-        case "ul":
-          block();
-          if (!closing) { openBlock(); listStack.push({ type: "ul", n: 0 }); }
-          else { listStack.pop(); out.push("\n"); }
-          break;
-        case "ol":
+        case "ul": case "ol": case "dl":
           block();
           if (!closing) {
-            openBlock();
-            var start = typeof attrs.start === "string" && /^[0-9]+$/.test(attrs.start) ? Number(attrs.start) : 1;
-            if (!Number.isSafeInteger(start) || start > MAX_LIST_START) start = 1;
-            listStack.push({ type: "ol", n: start });
-          } else { listStack.pop(); out.push("\n"); }
+            var start = null;
+            if (name === "ol") {
+              start = /^[0-9]+$/.test(attrs.start || "") ? Number(attrs.start) : 1;
+              if (!Number.isSafeInteger(start) || start > MAX_LIST_START) start = 1;
+            }
+            openList(start);
+          } else closeList();
           break;
         case "li":
           block();
           if (!closing) {
-            var depth = Math.max(listStack.length - 1, 0);
-            if (depth > MAX_LIST_INDENT && !flattened) {
+            if (openItem() && !flattened) {
               flattened = true;
               notes.push({ level: "warn", message: "list nesting deeper than " + MAX_LIST_INDENT + " levels kept at that level", entry: "li" });
             }
-            var indent = "  ".repeat(Math.min(depth, MAX_LIST_INDENT));
-            var top = listStack[listStack.length - 1];
-            var marker = "- ";
-            if (top && top.type === "ol") {
-              marker = top.n + ". ";
-              top.n = Math.min(top.n + 1, MAX_LIST_START);
-            }
-            item("\n" + indent + marker);
             // Le liste di cose da fare di Evernote dopo la 10.
             var checked = /--en-checked:\s*(true)?/.exec(attrs.style || "");
             if (checked) checkbox(checked[1] !== undefined);
-          } else closeItem();
+          } else { backToList(); closeItem(); }
           break;
-        case "mark": if (!closing) open("=="); else close("=="); break; // highlights survive as ==text==
+        case "dt": case "dd":
+          block();
+          if (closing) { closeBlock(); backToList(); closeItem(); }
+          else if (name === "dt") openTerm();
+          else openDefinition();
+          break;
         case "en-todo":
           if (!closing && codeDepth === 0) {
             emitCode();
@@ -934,7 +1389,15 @@
         case "table":
           block();
           if (closing) closeTable();
-          else { standalone(); tables.push({ start: out.length, rows: [], cell: -1, layout: false }); }
+          else {
+            heading = -1;
+            notACell();
+            openBlock();
+            tables.push({
+              start: out.length, rows: [], cell: -1, across: 1, down: 1, layout: false,
+              frames: frames.length, prefix: prefix.length, marks: marks.length
+            });
+          }
           break;
         case "tr":
           block();
@@ -944,7 +1407,12 @@
         case "th": case "td":
           block();
           closeCell();
-          if (!closing && tables.length) tables[tables.length - 1].cell = out.length;
+          if (!closing && tables.length) {
+            var table = tables[tables.length - 1];
+            table.cell = out.length;
+            table.across = span(attrs.colspan);
+            table.down = span(attrs.rowspan);
+          }
           break;
         default:
           // unknown/presentational tags degrade to nothing; text flows through
@@ -954,35 +1422,19 @@
     if (preDepth > 0) { preDepth = 0; closePre(); }
     block();
     while (tables.length) closeTable();
-    // Pulisce solo i tratti fra i blocchi di codice, che entrano così come
-    // sono, e mette i segni di citazione sulle righe del solo testo citato. La
-    // riga vuota fra due tratti porta il livello più basso visto in mezzo, così
-    // due citazioni vicine non diventano una sola.
-    var parts = [];
-    var depth = 0;
-    var gap = 0;
-    var join = function (part) {
-      if (part === "") return;
-      if (parts.length) parts.push("\n" + "> ".repeat(gap) + "\n");
-      var prefix = "> ".repeat(depth);
-      parts.push(prefix === "" ? part : prefix + part.split("\n").join("\n" + prefix));
-      gap = depth;
-    };
-    var from = 0;
-    var qi = 0;
-    for (var bi = 0; bi <= codeBlocks.length; bi++) {
-      var idx = bi < codeBlocks.length ? codeBlocks[bi] : out.length;
-      for (; qi < quotes.length && quotes[qi].at <= idx; qi++) {
-        join(cleanStretch(out.slice(from, quotes[qi].at).join("")));
-        depth = Math.min(quotes[qi].depth, MAX_QUOTE_DEPTH);
-        gap = Math.min(gap, depth);
-        from = quotes[qi].at;
+    var writer = lineWriter();
+    var nextMark = 0;
+    var nextCode = 0;
+    for (var pi = 0; pi < out.length; pi++) {
+      while (nextMark < marks.length && marks[nextMark].at <= pi) writer.setPrefix(marks[nextMark++].prefix);
+      if (codeBlocks[nextCode] === pi) {
+        nextCode++;
+        writer.pushCode(out[pi]);
+      } else {
+        writer.push(out[pi]);
       }
-      join(cleanStretch(out.slice(from, idx).join("")));
-      if (idx < out.length) join(out[idx]);
-      from = idx + 1;
     }
-    return parts.join("");
+    return writer.finish();
   }
 
   function clipHtml(html, opts) {

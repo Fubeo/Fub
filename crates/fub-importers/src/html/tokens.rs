@@ -40,6 +40,7 @@ pub(super) fn parse_attrs(tag: &str) -> Vec<(String, String)> {
             i += 1;
         }
         if i >= b.len() || b[i] != b'=' {
+            attrs.push((name, String::new()));
             continue;
         }
         i += 1;
