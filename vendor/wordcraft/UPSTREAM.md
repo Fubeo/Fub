@@ -203,6 +203,10 @@ Le patch di `patches/`, una per ragione:
   tengono i posti del tema (`asciiTheme`, `hAnsiTheme`, `cstheme`), il
   suggerimento e la cronologia di un link, che il modello comune di craft-libs
   aveva già e la conversione perdeva. Va proposta all'upstream.
+- `0025-cornice-delle-immagini`: `Float::kept`, come nel modello di craft-libs
+  (la sua patch `0013`), tiene ciò che il file diceva della cornice di un
+  oggetto; i comandi delle immagini tolgono ciò che non vale più. Va proposta
+  all'upstream con quella.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

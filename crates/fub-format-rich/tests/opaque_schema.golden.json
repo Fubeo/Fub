@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 7,
+  "opaque_schema": 8,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -747,7 +747,8 @@
       "# [serde (skip_serializing_if = \"is_zero_u32\")] page : u32",
       "# [serde (skip_serializing_if = \"Option::is_none\")] rel_w : Option < RelSize >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] rel_h : Option < RelSize >",
-      "# [serde (skip_serializing_if = \"is_false\")] bare_turn : bool"
+      "# [serde (skip_serializing_if = \"is_false\")] bare_turn : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] kept : Option < std :: sync :: Arc < super :: KeptFrame > >"
     ],
     "wordcraft-doc/para/float.rs::FloatAlign": [
       "# [serde (rename_all = \"camelCase\")] enum FloatAlign",
@@ -801,6 +802,25 @@
     ],
     "wordcraft-doc/para/float.rs::fn is_zero_u32": [
       "fn is_zero_u32 (v : & u32) -> bool { * v == 0 }"
+    ],
+    "wordcraft-doc/para/frame.rs::KeptFrame": [
+      "# [serde (default , rename_all = \"camelCase\")] struct KeptFrame",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] name : Option < String >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] picture_name : Option < String >",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] anchor_id : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] edit_id : String",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] locked : bool",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] no_overlap : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] dist : Option < [f32 ; 4] >",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] frame_locks : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] picture_locks : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] own_size : String",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] extensions : Vec < KeptExtension >",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] picture_extensions : Vec < KeptExtension >",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] blip_extensions : Vec < KeptExtension >",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] compression : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] geometry : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] outline : String"
     ],
     "wordcraft-doc/para/inline_kinds.rs::NoteKind": [
       "# [serde (rename_all = \"camelCase\")] enum NoteKind",

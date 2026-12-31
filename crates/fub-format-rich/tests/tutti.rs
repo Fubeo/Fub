@@ -9,6 +9,7 @@ mod common;
 mod corpus_banco;
 mod export;
 mod fuzz;
+mod immagini_di_word;
 mod importers;
 mod innesto_storie;
 mod link_e_tema;

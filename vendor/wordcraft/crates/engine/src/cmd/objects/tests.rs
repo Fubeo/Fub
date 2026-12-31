@@ -1,4 +1,5 @@
 use super::*;
+use wordcraft_doc::para::KeptFrame;
 use wordcraft_doc::picfx::PicFx;
 
 fn png(w: u32, h: u32) -> Vec<u8> {
@@ -648,6 +649,45 @@ fn picture_pipeline() {
     s.run("select.collapse", &json!({"end": true})).unwrap();
     s.run("text.insert", &json!({"text": "x"})).unwrap();
     assert!(s.run("picture.crop", &json!({"left": 0.1})).is_err());
+}
+
+/// What the file said of a picture's frame follows the picture: another image drops what described
+/// the old one, a border or style made here takes the place of the file's outline, and everything
+/// else stays. Added in Fub's vendored copy.
+#[test]
+fn a_picture_command_drops_only_what_the_file_said_of_the_old_picture() {
+    let old = super::super::insert::base64_encode(&png(20, 10));
+    let new = super::super::insert::base64_encode(&png(30, 10));
+    let kept = KeptFrame {
+        name: Some("Il mare".into()),
+        picture_name: Some("mare.jpg".into()),
+        compression: "print".into(),
+        outline: "<a:ln/>".into(),
+        locked: true,
+        ..Default::default()
+    };
+    let after = |id: &str, params: Value| {
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("insert.picture", &json!({"data": old})).unwrap();
+        with_obj(&mut s, |o| {
+            if let InlineObject::Image { float, .. } = o {
+                float.kept = Some(std::sync::Arc::new(kept.clone()));
+            }
+        })
+        .unwrap();
+        s.run(id, &params).unwrap();
+        let (_, o) = selected(&s).unwrap();
+        let InlineObject::Image { float, .. } = o else { panic!("not a picture") };
+        float.kept.as_deref().cloned().unwrap_or_default()
+    };
+    let no_image = KeptFrame { picture_name: None, compression: String::new(), ..kept.clone() };
+    let neither = KeptFrame { outline: String::new(), ..no_image.clone() };
+    assert_eq!(after("picture.size", json!({"width": 50})), kept);
+    assert_eq!(after("picture.change", json!({"data": new})), no_image);
+    assert_eq!(after("picture.color", json!({"mode": "grayscale"})), no_image);
+    assert_eq!(after("picture.border", json!({"width": 3})), neither);
+    // The same image: only its outline goes.
+    assert_eq!(after("picture.reset", json!({})), KeptFrame { outline: String::new(), ..kept.clone() });
 }
 
 /// A `sharpen` too small to be a normal blur width must not reach the blur, which asserts on it.

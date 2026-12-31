@@ -182,8 +182,9 @@ pub fn specs() -> Vec<CommandSpec> {
                 })?;
             let key = s.doc.add_media(bytes.clone(), crate::cmd::insert::image_ext(&bytes));
             with_obj(s, |o| {
-                if let InlineObject::Image { media, w, h, crop, .. } = o {
+                if let InlineObject::Image { media, w, h, crop, float, .. } = o {
                     *media = key.clone();
+                    float.edit_kept(|k| k.forget_image());
                     // The replacement keeps the picture's width and takes its own aspect ratio, so a
                     // picture of another shape isn't stretched into the old frame. The old crop
                     // described the old picture, so it is dropped.
