@@ -63,9 +63,22 @@ esac
 [ $# -ge 2 ] && [ $# -le 3 ] || { echo "uso: area.sh --aggiungi \"<testo>\" [sezione]"; exit 2; }
 t=$(tr -s '[:space:]' ' ' <<<"$2" | sed 's/^ //; s/ $//')
 [ -n "$t" ] || { echo "testo vuoto"; exit 2; }
+# Un'opzione sbagliata (--help) non è un lavoro da fare.
+case $t in -*) echo "il testo comincia con «-»: uso: area.sh --aggiungi \"<testo>\" [sezione]"; exit 2 ;; esac
 sez=${3:-In coda}
 b=docs/todo
 wt=$(worktree_di "$b")
+# Il ramo rimasto da un'altra volta, senza PR né coda, porta righe che main ha
+# già tolto: una riga nuova sopra quelle le rimetterebbe nell'elenco.
+if [ ! -f "$FUB_STATO/coda/${b//\//_}.conf" ]; then
+  aperte=$(gh pr list --head "$b" --state open --json number -q length) || { echo "GitHub non risponde: niente aggiunto"; exit 1; }
+  if [ "$aperte" = 0 ] && git fetch -q origin main "+refs/heads/$b:refs/remotes/origin/$b" 2> /dev/null &&
+    ! git diff --quiet "origin/main...origin/$b"; then
+    echo "$b è su GitHub senza PR né coda, con queste righe in più: se servono ancora «fub coda $b», se no «fub pulisci»; poi rifai"
+    git --no-pager diff "origin/main...origin/$b" -- "$TODO" | grep '^+- ' | cut -c1-160
+    exit 1
+  fi
+fi
 if [ -z "$wt" ]; then
   if git ls-remote --exit-code -q origin "refs/heads/$b" > /dev/null; then "$FUB_DIR/nuovo.sh" --apri "$b" todo > /dev/null
   else FORZA=1 "$FUB_DIR/nuovo.sh" "$b" todo > /dev/null; fi || exit 1
