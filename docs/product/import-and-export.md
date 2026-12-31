@@ -173,6 +173,9 @@ Il testo di un file (note, CSV, HTML, XML, JSON) si legge come UTF-8; se non lo
 «CSV» semplice di Excel, si legge come Windows-1252, e l'anteprima avvisa di
 controllare gli accenti. Un file che non è testo si rifiuta.
 
+Una pagina web salvata diventa una nota; il titolo della sua linguetta
+(`<title>`) è la proprietà `title`, non una riga di testo.
+
 ### Da Notion e da Airtable
 
 Lo ZIP dell'export di Notion si riconosce da solo e diventa un vault ordinato;

@@ -99,8 +99,8 @@ pub(super) enum Token<'a> {
     Text(&'a str),
 }
 
-const DROPPED_TAGS: [&str; 7] = [
-    "script", "style", "noscript", "template", "iframe", "object", "embed",
+pub(super) const DROPPED_TAGS: [&str; 8] = [
+    "script", "style", "noscript", "template", "iframe", "object", "embed", "title",
 ];
 
 pub(super) fn dropped_index(name: &str) -> Option<usize> {
@@ -283,4 +283,30 @@ pub(super) fn tokenize(html: &str) -> Vec<Token<'_>> {
         }
     }
     out
+}
+
+/// Il titolo che la pagina dichiara in `<title>`: nel testo non si vede, quindi
+/// sta nelle proprietà. Quello dentro un `<svg>` è di un'icona.
+pub(super) fn page_title(html: &str) -> Option<String> {
+    let mut title: Option<String> = None;
+    for token in tokenize(html) {
+        match token {
+            Token::Tag(tag) => match (tag_name(tag).as_str(), &title) {
+                ("title", None) if !tag.starts_with("</") => title = Some(String::new()),
+                ("title", Some(title)) => {
+                    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                    return (!title.is_empty()).then_some(title);
+                }
+                ("body" | "svg", _) => return None,
+                _ => {}
+            },
+            Token::Text(text) => {
+                if let Some(title) = &mut title {
+                    title.push_str(&super::entities::decode_entities(text));
+                }
+            }
+        }
+    }
+    // Un `<title>` mai chiuso non è un titolo: è il resto della pagina.
+    None
 }

@@ -70,6 +70,30 @@ fn una_pagina_dice_la_sua_codifica() {
 }
 
 #[test]
+fn il_titolo_di_una_pagina_sta_nelle_proprieta() {
+    let page =
+        "<html><head><title>Gatti &amp;\n cani</title></head><body><h1>Capo</h1></body></html>";
+    let (report, text) = import("salvata.html", page.into()).unwrap();
+    assert!(text.contains("title: Gatti & cani\n"), "{text}");
+    assert_eq!(text.matches("Gatti").count(), 1, "{text}");
+    assert!(text.trim_end().ends_with("---\n\n# Capo"), "{text}");
+    assert_eq!(keys(&report), []);
+
+    // Il titolo di un'icona non è quello della pagina: resta il nome del file.
+    let icon = "<p>uno <svg><title>icona</title></svg>due</p>";
+    let (_, text) = import("salvata.html", icon.into()).unwrap();
+    assert!(text.contains("title: salvata\n"), "{text}");
+    assert!(!text.contains("icona"), "{text}");
+
+    // Mai chiuso: il testo resta testo.
+    let (_, text) = import("salvata.html", "<title>uno<p>due</p>".into()).unwrap();
+    assert!(
+        text.contains("title: salvata\n") && text.contains("due"),
+        "{text}"
+    );
+}
+
+#[test]
 fn il_segno_iniziale_non_entra_nella_nota() {
     let (report, text) = import("nota.txt", "\u{feff}# Titolo\n".into()).unwrap();
     assert!(text.contains("\n# Titolo"), "{text}");
