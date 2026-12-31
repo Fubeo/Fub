@@ -14,6 +14,7 @@ use fub_abi::{DocId, DocumentFormat, FormatProvider, InvokeMode, PluginError};
 use fub_format_rich::export::{Inventory, Item, RichCommands, RichExport, Target};
 use fub_format_rich::{Codec, RichProvider};
 use fub_sdk::testing::MemoryHost;
+use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::{para_block, CharProps, Comment, Document, InlineObject, PartKind};
 
 fn docx(document: &Document) -> Vec<u8> {
@@ -191,7 +192,6 @@ fn plain_text_says_what_it_does_not_carry() {
         "1 tabella",
         "1 link",
         "1 immagine",
-        "1 nota a piè di pagina",
         "caratteri in grassetto",
     ] {
         assert!(lost.contains(item), "{item} not in: {lost}");
@@ -203,6 +203,193 @@ fn plain_text_says_what_it_does_not_carry() {
         .log
         .iter()
         .all(|note| note.entry.as_deref() == Some("Lettera.docx")));
+}
+
+fn copy_text(report: &ExportReport) -> String {
+    String::from_utf8(report.artifacts[0].as_bytes().unwrap().to_vec()).unwrap()
+}
+
+/// Due note a piè di pagina (la prima con il segno che Word mette nella nota,
+/// la seconda richiamata da una tabella) e una di chiusura.
+fn with_notes() -> Document {
+    let mut document = sample();
+    document.parts.clear();
+    document.body = vec![
+        para_block(text("Prima frase", CharProps::default())),
+        para_block(text("Seconda frase", CharProps::default())),
+    ];
+    let refer = |paragraph: &mut wordcraft_doc::Paragraph, kind, id| {
+        let end = paragraph.len();
+        paragraph
+            .insert_object(
+                end,
+                InlineObject::NoteRef {
+                    kind,
+                    id,
+                    custom: String::new(),
+                },
+                &CharProps::default(),
+            )
+            .unwrap();
+    };
+    let first = document.add_part(PartKind::Footnote, Vec::new());
+    let mut own = wordcraft_doc::Paragraph::new();
+    refer(&mut own, NoteKind::Footnote, first);
+    let end = own.len();
+    own.insert_text(end, " Nota del corpo.", &CharProps::default())
+        .unwrap();
+    document.parts.get_mut(&first).unwrap().blocks = vec![
+        para_block(own),
+        para_block(text("Secondo capoverso.", CharProps::default())),
+    ];
+    let cell = document.add_part(
+        PartKind::Footnote,
+        vec![para_block(text("Nota della cella.", CharProps::default()))],
+    );
+    let last = document.add_part(
+        PartKind::Endnote,
+        vec![para_block(text("Nota di chiusura.", CharProps::default()))],
+    );
+    for (block, kind, id) in [(0, NoteKind::Footnote, first), (1, NoteKind::Endnote, last)] {
+        let wordcraft_doc::Block::Para(para) = std::sync::Arc::make_mut(&mut document.body[block])
+        else {
+            panic!("not a paragraph");
+        };
+        refer(para, kind, id);
+    }
+    let mut table = wordcraft_doc::Table::new(1, 1, 200.0);
+    let mut inside = text("Cella", CharProps::default());
+    refer(&mut inside, NoteKind::Footnote, cell);
+    table.rows[0].cells[0].blocks = vec![para_block(inside)];
+    document
+        .body
+        .insert(1, std::sync::Arc::new(wordcraft_doc::Block::Table(table)));
+    document
+}
+
+#[test]
+fn notes_are_printed_at_the_end_where_the_format_has_none() {
+    let host = bench().with_binary_document("Lettera.docx", &docx(&with_notes()));
+    for (target, expected) in [
+        (
+            Target::Html,
+            &[
+                "Prima frase<sup>1</sup>",
+                "Cella<sup>2</sup>",
+                "Seconda frase<sup>i</sup>",
+                "<sup>1</sup> Nota del corpo.",
+                "Secondo capoverso.",
+                "<sup>2</sup> Nota della cella.",
+                "<sup>i</sup> Nota di chiusura.",
+            ][..],
+        ),
+        (
+            Target::Txt,
+            &[
+                "Prima frase[1]",
+                "Cella[2]",
+                "Seconda frase[i]",
+                "[1] Nota del corpo.",
+                "Secondo capoverso.",
+                "[2] Nota della cella.",
+                "[i] Nota di chiusura.",
+            ],
+        ),
+        (
+            Target::Latex,
+            &[
+                "Prima frase\\textsuperscript{1}",
+                "Seconda frase\\textsuperscript{i}",
+                "\\textsuperscript{1} Nota del corpo.",
+                "\\textsuperscript{2} Nota della cella.",
+                "\\textsuperscript{i} Nota di chiusura.",
+            ],
+        ),
+    ] {
+        let report = export(&host, target, &["Lettera.docx"]).unwrap();
+        let copy = copy_text(&report);
+        if target == Target::Html {
+            assert!(copy.contains("<title>Lettera</title>"), "{copy}");
+        }
+        let mut from = 0;
+        for piece in expected {
+            let at = copy[from..]
+                .find(piece)
+                .unwrap_or_else(|| panic!("{piece} not in order in: {copy}"));
+            from += at + piece.len();
+        }
+        let lost = lost(&report);
+        assert!(
+            !lost.contains("nota") && !lost.contains("note") && !lost.contains("parol"),
+            "{target:?}: {lost}"
+        );
+        for said in [
+            "2 note a piè di pagina in fondo",
+            "1 nota di chiusura in fondo",
+        ] {
+            assert!(
+                report
+                    .log
+                    .iter()
+                    .any(|note| note.level == NoteLevel::Info && note.message.starts_with(said)),
+                "{said}: {:?}",
+                report.log
+            );
+        }
+    }
+}
+
+#[test]
+fn a_note_whose_mark_is_deleted_stays_out_and_is_said() {
+    let mut document = with_notes();
+    document.revisions.push(wordcraft_doc::Revision {
+        kind: wordcraft_doc::RevisionKind::Delete,
+        author: "Ada".into(),
+        ..Default::default()
+    });
+    let wordcraft_doc::Block::Para(para) = std::sync::Arc::make_mut(&mut document.body[0]) else {
+        panic!("not a paragraph");
+    };
+    let end = para.len();
+    para.format(end - '\u{FFFC}'.len_utf8(), end, &|props| {
+        props.del = Some(0);
+    })
+    .unwrap();
+    let host = bench().with_binary_document("Lettera.docx", &docx(&document));
+    let report = export(&host, Target::Txt, &["Lettera.docx"]).unwrap();
+    let copy = copy_text(&report);
+    assert!(!copy.contains("Nota del corpo."), "{copy}");
+    assert!(copy.contains("Cella[1]"), "{copy}");
+    assert!(
+        lost(&report).contains("1 nota a piè di pagina"),
+        "{:?}",
+        report.log
+    );
+}
+
+#[test]
+fn a_heading_and_a_highlight_that_arrive_are_not_called_lost() {
+    let mut document = sample();
+    document.body.push(para_block(text(
+        "Evidenziato",
+        CharProps {
+            highlight: Some(wordcraft_doc::props::Highlight::Yellow),
+            ..Default::default()
+        },
+    )));
+    let host = bench().with_binary_document("Lettera.docx", &docx(&document));
+    for target in [Target::Html, Target::Rtf, Target::Odt] {
+        let report = export(&host, target, &["Lettera.docx"]).unwrap();
+        let lost = lost(&report);
+        assert!(
+            !lost.contains("evidenziat") && !lost.contains("grassetto"),
+            "{target:?}: {lost}"
+        );
+    }
+    let latex = export(&host, Target::Latex, &["Lettera.docx"]).unwrap();
+    assert!(!lost(&latex).contains("grassetto"), "{}", lost(&latex));
+    // LaTeX l'evidenziatore lo perde davvero.
+    assert!(lost(&latex).contains("evidenziat"), "{}", lost(&latex));
 }
 
 #[test]

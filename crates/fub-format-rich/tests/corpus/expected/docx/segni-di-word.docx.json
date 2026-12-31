@@ -31,13 +31,13 @@
       "la copia HTML non porta: 1 segnalibro su 2"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 1 titolo, 11 caratteri in grassetto, 2 segnalibri"
+      "la copia Testo semplice non porta: 1 titolo, 2 segnalibri"
     ],
     "latex": [
-      "la copia LaTeX non porta: 11 caratteri in grassetto, 1 segnalibro su 2"
+      "la copia LaTeX non porta: 1 segnalibro su 2"
     ],
     "rtf": [
-      "la copia RTF non porta: 11 caratteri in grassetto, 1 segnalibro su 2"
+      "la copia RTF non porta: 1 segnalibro su 2"
     ],
     "odt": [
       "la copia OpenDocument non porta: 1 segnalibro su 2"

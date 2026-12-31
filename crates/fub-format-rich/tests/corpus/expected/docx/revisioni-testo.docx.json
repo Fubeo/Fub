@@ -29,14 +29,12 @@
       "la copia HTML non porta: 3 parole su 16, 4 revisioni tracciate"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 3 parole su 16, 1 titolo, 17 caratteri in grassetto, 4 revisioni tracciate"
+      "la copia Testo semplice non porta: 3 parole su 16, 1 titolo, 4 revisioni tracciate"
     ],
     "latex": [
-      "la copia LaTeX non porta: 3 parole su 16, 17 caratteri in grassetto, 4 revisioni tracciate"
+      "la copia LaTeX non porta: 3 parole su 16, 4 revisioni tracciate"
     ],
-    "rtf": [
-      "la copia RTF non porta: 17 caratteri in grassetto"
-    ],
+    "rtf": [],
     "odt": [],
     "wordxml": []
   },

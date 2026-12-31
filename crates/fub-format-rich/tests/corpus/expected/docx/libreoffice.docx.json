@@ -49,17 +49,15 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "la copia HTML non porta: 2 titoli, 1 commento"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 52 caratteri in grassetto, 7 caratteri in corsivo, 1 nota a piè di pagina, 1 commento"
+      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 9 caratteri in grassetto, 7 caratteri in corsivo, 1 commento"
     ],
     "latex": [
-      "la copia LaTeX non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "la copia LaTeX non porta: 2 titoli, 1 commento"
     ],
-    "rtf": [
-      "la copia RTF non porta: 43 caratteri in grassetto su 52"
-    ],
+    "rtf": [],
     "odt": [
       "la copia OpenDocument non porta: 1 commento"
     ],

@@ -29,16 +29,16 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "la copia HTML non porta: 1 intestazione o piè di pagina, 1 campo"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 intestazione o piè di pagina, 1 campo"
     ],
     "latex": [
-      "la copia LaTeX non porta: 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "la copia LaTeX non porta: 1 intestazione o piè di pagina, 1 campo"
     ],
     "rtf": [
-      "la copia RTF non porta: 15 caratteri in grassetto su 37, 1 intestazione o piè di pagina, 1 campo"
+      "la copia RTF non porta: 1 intestazione o piè di pagina, 1 campo"
     ],
     "odt": [],
     "wordxml": []

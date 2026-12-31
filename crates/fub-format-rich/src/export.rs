@@ -23,6 +23,8 @@
 //! importatore ([`Codec::lossless`] falso) parte già da meno del file: anche
 //! questo lo dice il rapporto.
 
+mod printed_notes;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -38,8 +40,9 @@ use fub_abi::transfer::{
     ExportTarget, TransferNote,
 };
 use fub_abi::PluginError;
+use printed_notes::{Mark as NoteMark, Printed};
 use wordcraft_doc::para::{InlineObject, NoteKind};
-use wordcraft_doc::{Block, Document, PartKind};
+use wordcraft_doc::{Block, CharProps, Document, PartKind};
 use wordcraft_formats::ExportOptions;
 
 use crate::projection::{self, Mark, Role};
@@ -151,6 +154,16 @@ impl Target {
     /// che la prevedono. Gli altri formati li tengono a modo loro o no.
     fn prints_comments(self) -> bool {
         matches!(self, Target::Html | Target::Txt)
+    }
+
+    /// Le note in fondo come testo: gli esportatori che lasciano cadere il
+    /// rimando e le parole della nota. Gli altri formati hanno note vere.
+    fn printed_notes(self, document: &Document) -> Option<Printed> {
+        match self {
+            Target::Html | Target::Latex => printed_notes::print(document, NoteMark::Raised),
+            Target::Txt => printed_notes::print(document, NoteMark::Bracketed),
+            Target::Rtf | Target::Odt | Target::WordXml => None,
+        }
     }
 
     fn write(self, document: &Document, comments: bool) -> Result<Vec<u8>, String> {
@@ -306,12 +319,42 @@ fn copy_of<H: VaultRead + ?Sized>(
         .read_document_bytes(doc)
         .and_then(|bytes| codec.read(&bytes).map_err(|error| read_error(doc, error)))
         .map_err(|error| TransferNote::warning(error.to_string()).about(entry.clone()))?;
+    // Il documento che si scrive: con le note in fondo, dove il formato non ne ha.
+    let (mut document, notes) = match target.printed_notes(&document) {
+        Some(printed) => (
+            printed.document,
+            [
+                (Item::Footnotes, printed.footnotes),
+                (Item::Endnotes, printed.endnotes),
+            ],
+        ),
+        None => (document, [(Item::Footnotes, 0), (Item::Endnotes, 0)]),
+    };
+    if target == Target::Html && document.core.title.trim().is_empty() {
+        // Il browser mostra il titolo nella scheda: senza, mostra l'indirizzo.
+        document.core.title = doc.page_name().to_string();
+    }
     let bytes = target.write(&document, comments).map_err(|error| {
         TransferNote::warning(format!("la copia {} non si scrive: {error}", target.name()))
             .about(entry.clone())
     })?;
-    let losses = losses(&document, codec, target, comments, &bytes, &entry);
+    let mut losses = losses(&document, codec, target, comments, &bytes, &entry);
+    losses.extend(
+        notes
+            .into_iter()
+            .filter(|(_, printed)| *printed > 0)
+            .map(|(item, printed)| at_the_end(item, printed, &entry)),
+    );
     Ok(WrittenCopy { bytes, losses })
+}
+
+/// Ciò che la copia porta come testo, dopo la fine del documento.
+fn at_the_end(item: Item, n: usize, entry: &str) -> TransferNote {
+    TransferNote::info(format!(
+        "{} in fondo alla copia, come testo",
+        item.counted(n)
+    ))
+    .about(entry)
 }
 
 /// Gli avvisi su ciò che la copia non porta.
@@ -357,13 +400,7 @@ fn losses(
             continue;
         }
         if item == Item::Comments && printed {
-            notes.push(
-                TransferNote::info(format!(
-                    "{} in fondo alla copia, come testo",
-                    item.counted(had)
-                ))
-                .about(entry),
-            );
+            notes.push(at_the_end(item, had, entry));
             continue;
         }
         missing.push(match has {
@@ -548,6 +585,14 @@ impl Inventory {
                             Role::Body | Role::Quote => {}
                         }
                         let style = paragraph.props.style.as_deref();
+                        // Il grassetto che un titolo prende dal suo stile è
+                        // l'aspetto del titolo, e viaggia con il titolo.
+                        let of_heading = match projection::role(document, &paragraph.props) {
+                            Role::Heading { .. } => {
+                                projection::marks(&document.styles, style, &CharProps::default())
+                            }
+                            _ => Vec::new(),
+                        };
                         let mut link: Option<&str> = None;
                         for (range, props) in paragraph.run_ranges() {
                             let text = paragraph.text.get(range).unwrap_or_default();
@@ -556,7 +601,16 @@ impl Inventory {
                                 .filter(|c| !c.is_whitespace() && *c != wordcraft_doc::para::OBJ)
                                 .count();
                             let here = props.link.as_deref();
-                            for mark in projection::marks(&document.styles, style, props) {
+                            let mut marks = projection::marks(&document.styles, style, props);
+                            marks.retain(|mark| !of_heading.contains(mark));
+                            // Molti formati hanno un solo colore dietro il
+                            // testo: l'evidenziatore vi diventa uno sfondo.
+                            if !marks.contains(&Mark::H)
+                                && document.styles.resolve_char(style, props).shading.is_some()
+                            {
+                                marks.push(Mark::H);
+                            }
+                            for mark in marks {
                                 // Il sottolineato di un link è il suo aspetto,
                                 // e viaggia con il link.
                                 if mark == Mark::U && here.is_some() {
