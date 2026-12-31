@@ -213,6 +213,11 @@ Le patch di `patches/`, una per ragione:
 - `0027-segni-dello-stile-di-tabella`: `Cnf` e `FontHint`, come nel modello di
   craft-libs (la sua patch `0015`); il confronto fra versioni e le revisioni
   non li contano come formato. Va proposta all'upstream con quella.
+- `0028-colori-del-tema-nei-bordi`: `BordersTheme`, l'allineamento di una riga e
+  lo spazio fra le celle, come nel modello di craft-libs (la sua patch `0016`); i
+  comandi dei bordi tolgono il legame dei soli lati che cambiano, e allineare la
+  tabella allinea anche le righe che hanno un allineamento proprio. Va proposta
+  all'upstream con quella.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

@@ -1,6 +1,6 @@
 use super::char_props::PropChange;
 use super::color::{Rgb, ThemeColor};
-use super::para_props::{Align, Borders};
+use super::para_props::{Align, Borders, BordersTheme};
 use super::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -167,6 +167,12 @@ pub struct TableProps {
     /// The theme colour `shading` comes from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shading_theme: Option<ThemeColor>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
+    /// Space between the cells, points (`w:tblCellSpacing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 /// Where a floating table sits; the text after it wraps around it.
@@ -322,6 +328,12 @@ pub struct RowProps {
     /// The table style's parts it is marked with (`w:cnfStyle`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cnf: Option<Cnf>,
+    /// The row's own alignment (`w:jc`): Word writes the table's on every row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
+    /// Space between the cells, points (`w:tblCellSpacing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 fn is_zero(v: &u32) -> bool {
@@ -387,6 +399,9 @@ pub struct CellProps {
     /// The table style's parts it is marked with (`w:cnfStyle`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cnf: Option<Cnf>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
 }
 
 /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the
@@ -460,7 +475,21 @@ pub enum PictureRepeat {
     Stretch,
 }
 
+impl TableProps {
+    /// Sets the borders; each side's theme colour stays while its colour does.
+    pub fn set_borders(&mut self, borders: Option<Borders>) {
+        self.borders_theme = BordersTheme::kept(self.borders_theme.take(), self.borders.as_ref(), borders.as_ref());
+        self.borders = borders;
+    }
+}
+
 impl CellProps {
+    /// Sets the borders; each side's theme colour stays while its colour does.
+    pub fn set_borders(&mut self, borders: Option<Borders>) {
+        self.borders_theme = BordersTheme::kept(self.borders_theme.take(), self.borders.as_ref(), borders.as_ref());
+        self.borders = borders;
+    }
+
     /// Resolve top, left, bottom and right margins against the current table defaults.
     /// A complete override takes precedence over per-side overrides.
     pub fn resolved_margins(&self, defaults: [f32; 4]) -> [f32; 4] {

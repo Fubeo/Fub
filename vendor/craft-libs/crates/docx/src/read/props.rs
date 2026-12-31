@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use craft_wordmodel::para::cap_alt;
 use craft_wordmodel::props::{
-    Align, Border, BorderStyle, Borders, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight, Kashida,
-    LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
+    Align, Border, BorderStyle, Borders, BordersTheme, CellProps, CharProps, Cnf, CombineBrackets, EastAsianLayout, FontHint, HeightRule, Highlight,
+    Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps,
     TextAlignment, TextColor, TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
 };
 use craft_wordmodel::section::{
@@ -345,7 +345,10 @@ impl PropCtx {
                     c.underline_color_theme = link.and_then(|(_, t)| t);
                     c.underline_color = link.map(|(c, _)| c).or_else(|| k.attr("w:color").and_then(Rgb::parse));
                 }
-                "w:bdr" => c.border = Some(self.border(k)),
+                "w:bdr" => {
+                    let (b, link) = self.border(k);
+                    (c.border, c.border_theme) = (Some(b), link);
+                }
                 "w:shd" => (c.shading, c.shading_theme) = self.shd(k),
                 "w:vertAlign" => {
                     c.vert_align = k.attr("w:val").map(|v| match v {
@@ -411,7 +414,7 @@ impl PropCtx {
                         p.drop_cap_distance =
                             tw(k, "w:hSpace").filter(|d| d.is_finite() && *d > 0.0).map(|d| d.min(craft_wordmodel::resolve::MAX_DROP_CAP_DISTANCE));
                     } else {
-                        p.frame = Some(text_frame(k));
+                        p.frame = Some(Box::new(text_frame(k)));
                     }
                 }
                 "w:numPr" => {
@@ -434,7 +437,10 @@ impl PropCtx {
                         }
                     }
                 }
-                "w:pBdr" => p.borders = Some(self.borders(k)),
+                "w:pBdr" => {
+                    let (b, links) = self.borders(k);
+                    (p.borders, p.borders_theme) = (Some(b), links);
+                }
                 "w:shd" => (p.shading, p.shading_theme) = self.shd(k),
                 "w:tabs" => {
                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
@@ -561,21 +567,22 @@ impl PropCtx {
     /// One border (`CT_Border`); its theme colour supersedes `w:color`, as for text. One without
     /// `w:sz` is width 0, as `w:sz="0"`: Word draws both at its thinnest line and gives them no
     /// room, for paragraph, character and page borders (storytold/wordcraft#5065).
-    pub fn border(&self, e: &El) -> Border {
+    pub fn border(&self, e: &El) -> (Border, Option<ThemeColor>) {
         self.border_or(e, 0.0)
     }
 
     /// One border, `missing` points wide when it gives no `w:sz`.
-    fn border_or(&self, e: &El, missing: f32) -> Border {
+    fn border_or(&self, e: &El, missing: f32) -> (Border, Option<ThemeColor>) {
         let style = BorderStyle::from_ooxml(e.attr("w:val").unwrap_or("single"));
         let width = e.attr("w:sz").and_then(|v| measure(v, 8.0)).unwrap_or(missing).clamp(0.0, 12.0);
-        let color = self.theme_color(e, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| e.attr("w:color").and_then(Rgb::parse));
+        let link = self.theme_link(e, "w:themeColor", "w:themeTint", "w:themeShade", "w:color");
+        let color = link.map(|(c, _)| c).or_else(|| e.attr("w:color").and_then(Rgb::parse));
         let space = e.attr("w:space").and_then(|v| measure(v, 1.0)).unwrap_or(0.0).clamp(0.0, 31.0);
-        Border { style, width, color, space }
+        (Border { style, width, color, space }, link.and_then(|(_, t)| t))
     }
 
     /// `w:pBdr`, `w:pgBorders`.
-    pub fn borders(&self, e: &El) -> Borders {
+    pub fn borders(&self, e: &El) -> (Borders, Option<Box<BordersTheme>>) {
         self.borders_or(e, 0.0)
     }
 
@@ -583,24 +590,26 @@ impl PropCtx {
     /// too, as `w:sz="0"`: Word gives neither any room, where `w:sz="1"` takes an eighth of a
     /// point (storytold/wordcraft#5764). Read as half a point, every row below a pandoc table's
     /// header rule moved down half a point.
-    pub fn table_borders(&self, e: &El) -> Borders {
+    pub fn table_borders(&self, e: &El) -> (Borders, Option<Box<BordersTheme>>) {
         self.borders_or(e, 0.0)
     }
 
-    fn borders_or(&self, e: &El, missing: f32) -> Borders {
-        let mut b = Borders::default();
+    fn borders_or(&self, e: &El, missing: f32) -> (Borders, Option<Box<BordersTheme>>) {
+        let (mut b, mut t) = (Borders::default(), BordersTheme::default());
         for k in e.els() {
-            match k.local() {
-                "top" => b.top = Some(self.border_or(k, missing)),
-                "left" | "start" => b.left = Some(self.border_or(k, missing)),
-                "bottom" => b.bottom = Some(self.border_or(k, missing)),
-                "right" | "end" => b.right = Some(self.border_or(k, missing)),
-                "between" | "insideH" => b.between = Some(self.border_or(k, missing)),
-                "insideV" => b.inside_v = Some(self.border_or(k, missing)),
-                _ => {}
-            }
+            let (side, link) = match k.local() {
+                "top" => (&mut b.top, &mut t.top),
+                "left" | "start" => (&mut b.left, &mut t.left),
+                "bottom" => (&mut b.bottom, &mut t.bottom),
+                "right" | "end" => (&mut b.right, &mut t.right),
+                "between" | "insideH" => (&mut b.between, &mut t.between),
+                "insideV" => (&mut b.inside_v, &mut t.inside_v),
+                _ => continue,
+            };
+            let (line, theme) = self.border_or(k, missing);
+            (*side, *link) = (Some(line), theme);
         }
-        b
+        (b, t.boxed())
     }
 }
 
@@ -646,7 +655,11 @@ impl PropCtx {
                 }
                 "w:jc" => t.align = k.attr("w:val").map(align),
                 "w:tblInd" => t.indent = tw(k, "w:w"),
-                "w:tblBorders" => t.borders = Some(self.table_borders(k)),
+                "w:tblBorders" => {
+                    let (b, links) = self.table_borders(k);
+                    (t.borders, t.borders_theme) = (Some(b), links);
+                }
+                "w:tblCellSpacing" => t.cell_spacing = gap_width(k),
                 "w:shd" => (t.shading, t.shading_theme) = self.shd(k),
                 "w:tblLayout" => t.fixed = k.attr("w:type") == Some("fixed"),
                 "w:bidiVisual" => t.bidi_visual = on_off(k),
@@ -751,13 +764,15 @@ pub fn trpr(e: &El) -> RowProps {
             "w:gridAfter" => r.grid_after = k.attr("w:val").and_then(u32_of).unwrap_or(0).min(63),
             "w:wBefore" => r.w_before = gap_width(k),
             "w:wAfter" => r.w_after = gap_width(k),
+            "w:jc" => r.align = k.attr("w:val").map(align),
+            "w:tblCellSpacing" => r.cell_spacing = gap_width(k),
             _ => {}
         }
     }
     r
 }
 
-/// `w:wBefore`/`w:wAfter` in points: only a width in twips (`dxa`) is kept.
+/// `w:wBefore`/`w:wAfter`/`w:tblCellSpacing` in points: only a width in twips (`dxa`) is kept.
 fn gap_width(k: &El) -> Option<f32> {
     match k.attr("w:type") {
         None | Some("dxa") => tw(k, "w:w").filter(|v| *v >= 0.0).map(|v| v.min(crate::units::MAX_LEN_PT)),
@@ -785,7 +800,10 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
             "w:gridSpan" => c.span = k.attr("w:val").and_then(u32_of).unwrap_or(1).clamp(1, 63),
             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
-            "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
+            "w:tcBorders" => {
+                let (b, links) = pc.table_borders(k);
+                (c.borders, c.borders_theme) = (Some(b), links);
+            }
             "w:shd" => (c.shading, c.shading_theme) = pc.shd(k),
             "w:noWrap" => c.no_wrap = on_off(k),
             "w:hideMark" => c.hide_mark = on_off(k),
@@ -946,7 +964,7 @@ pub fn sectpr(pc: &PropCtx, e: &El) -> (SectionProps, Vec<HfRef>) {
                     _ => PageVAlign::Top,
                 }
             }
-            "w:pgBorders" => s.page_borders = Some(pc.borders(k)),
+            "w:pgBorders" => s.page_borders = Some(pc.borders(k).0),
             "w:docGrid" => {
                 let mut g = DocGrid::default();
                 if let Some(t) = k.attr("w:type").and_then(DocGridType::from_ooxml) {
