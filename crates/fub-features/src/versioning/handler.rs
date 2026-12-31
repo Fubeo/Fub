@@ -167,6 +167,20 @@ impl VersioningHandler {
         }
     }
 
+    /// La fotografia di una nota appena cambiata.
+    ///
+    /// L'evento è un fatto in coda: quando arriva, la nota può essere già stata
+    /// rinominata o cestinata. Non è un guasto, e il fatto che la sposta è in
+    /// coda dietro questo e porta la storia con sé; i byte di adesso li prende
+    /// la scrittura seguente ([`Self::photograph_before_write`]).
+    fn photograph_change(&self, host: &mut dyn HostApi, id: &DocId) -> Result<(), PluginError> {
+        match host.read_document_bytes(id) {
+            Ok(source) => self.store.snapshot(id, &source, host).map(|_| ()),
+            Err(PluginError::NotFound(_)) => Ok(()),
+            Err(and) => Err(and),
+        }
+    }
+
     /// Una nota che non c'è più: se l'ha presa il cestino, la sua storia le va
     /// dietro (vedi «Una nota cestinata non ha più il suo path» in testa).
     fn bury(&self, id: &DocId, host: &mut dyn HostApi) -> Result<(), PluginError> {
@@ -286,16 +300,12 @@ impl EventHandler for VersioningHandler {
 
     fn handle(&mut self, notice: &Notice, host: &mut dyn HostApi) -> Result<(), PluginError> {
         match &notice.event {
-            Event::DocumentChanged { id, .. } => {
-                let source = host.read_document_bytes(id)?;
-                self.store.snapshot(id, &source, host)?;
-            }
+            Event::DocumentChanged { id, .. } => self.photograph_change(host, id)?,
             Event::EntryChanged { id, kind } => {
                 if over_the_cap(id, Some(*kind), host)? {
                     return Ok(());
                 }
-                let source = host.read_document_bytes(id)?;
-                self.store.snapshot(id, &source, host)?;
+                self.photograph_change(host, id)?;
             }
             Event::DocumentRenamed { from, to } | Event::EntryRenamed { from, to, .. } => {
                 self.store.rename(from, to, host)?;

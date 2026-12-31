@@ -86,6 +86,11 @@ describe("un guasto del kernel (§20.2)", () => {
     );
   });
 
+  it("di una nota che non c'è più dice questo, non il suo percorso", () => {
+    const gone = { ...failure("warning", "Progetti/Nota.md"), error: { kind: "not_found", message: "Progetti/Nota.md" } } as const;
+    expect(failureNotice(gone).text).toBe("Non esiste più: Nota");
+  });
+
   it("non nomina nessuno quando il guasto è del vault intero", () => {
     // Il caso che vale il presidio: `subject` è opzionale, e comporre la frase
     // con un soggetto assente darebbe «null: disco pieno».
