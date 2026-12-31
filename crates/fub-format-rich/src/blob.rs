@@ -53,8 +53,12 @@ use crate::RichError;
 /// - 6: una forma ha in più, facoltative, le estensioni delle sue proprietà
 ///   che il modello non legge (`extensions`: URI e markup com'erano), fra cui
 ///   quella in cui Fub tiene la penna e i campioni dei suoi tratti (ADR 0255,
-///   punto 6).
-pub const OPAQUE_SCHEMA: u32 = 6;
+///   punto 6);
+/// - 7: le proprietà del carattere hanno in più, tutti facoltativi, i posti del
+///   tema da cui viene il carattere (`fontAsciiTheme`, `fontHansiTheme`,
+///   `fontCsTheme`) e, di un link, il suggerimento (`linkTooltip`) e la
+///   cronologia (`linkHistory`).
+pub const OPAQUE_SCHEMA: u32 = 7;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -79,6 +83,10 @@ pub(crate) fn readable(schema: u32) -> bool {
         // Il 5 è la forma del 6 senza le `extensions` di una forma,
         // facoltative: in un suo dato mancano e valgono nessuna.
         5 => true,
+        // Il 6 è la forma del 7 senza i posti del tema e senza il suggerimento
+        // e la cronologia di un link, facoltativi: in un suo dato mancano e
+        // valgono assenti.
+        6 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

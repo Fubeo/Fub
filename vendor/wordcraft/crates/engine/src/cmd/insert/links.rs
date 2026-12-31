@@ -57,7 +57,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
     if s.sel.is_collapsed() {
         let text = p::str(v, "text").unwrap_or(&label).to_string();
         let mut props = s.typing_props();
-        props.link = Some(url.clone());
+        props.set_link(Some(url.clone()));
         props.style = style;
         let at = s.sel.focus.clone();
         let end = s.doc.insert_text(&at, &text, &props)?;
@@ -69,7 +69,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
         let end = s.sel.focus.clone();
         let start = Pos { off: end.off.saturating_sub(text.len()), ..end.clone() };
         s.doc.format_range(&start, &end, &|c| {
-            c.link = Some(url.clone());
+            c.set_link(Some(url.clone()));
             c.style = style.clone();
         })?;
         s.sel = Selection::caret(end);
@@ -80,7 +80,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
         let kept = p::str(v, "text").is_some_and(|t| !t.is_empty() && one_line_selection(s) != Some(t) && s.selected_text() != t);
         let (a, b) = s.sel.ordered();
         s.doc.format_range(&a, &b, &|c| {
-            c.link = Some(url.clone());
+            c.set_link(Some(url.clone()));
             c.style = style.clone();
         })?;
         if kept {
