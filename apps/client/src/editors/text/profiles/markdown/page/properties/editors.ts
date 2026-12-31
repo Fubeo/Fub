@@ -151,6 +151,12 @@ export function toggleCheckbox(entry: PropertyEntry, host: PropertyRowHost): voi
 /// o l'uscita scrivono, Esc torna al valore di prima. Un numero che non è un
 /// numero non si scrive: il valore resta, e la testata lo dice.
 export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" | "url", value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime, caret: number | null = null): void {
+  // Un testo con gli a capo (`"una\ndue"`) non sta in un campo di una riga, che
+  // li butterebbe: si apre lo YAML sulla sua riga, come per un blocco `|`.
+  if (/[\r\n]/.test(entry.value)) {
+    host.open(entry.from);
+    return;
+  }
   const state = session(entry, host);
   const box = document.createElement("div");
   box.className = "cm-fub-page-prop-value";
