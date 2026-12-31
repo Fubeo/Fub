@@ -47,7 +47,8 @@
 //   il colore attivo mentre la scelta cambia): i punti dopo arriverebbero
 //   senza la pressione, e niente si sposterebbe. Chi trascina lo dice con
 //   `trattieni`; i comandi chiesti intanto partono quando lo lascia, dopo
-//   il `commit`. Un trascinamento che non finisce mai (un rilascio perso)
+//   il `commit`, tranne la preparazione di una famiglia, che il gesto può
+//   aspettare e il motore non sente. Un trascinamento che non finisce mai (un rilascio perso)
 //   li lascia partire dopo `TRATTIENI_AL_PIU_MS`.
 // - **Chiusa è chiusa.** Dopo `chiudi()` non parte più niente, e l'esito di
 //   una richiesta già in volo si scarta (`null`).
@@ -165,7 +166,8 @@ export interface SessioneMotore {
   /// nuovo prende il posto di quello di prima; il ritorno lo toglie.
   tieniAperto(aperto: TracciatoAperto): Teardown;
   /// Un trascinamento in corso nel motore: i comandi chiesti finché non lo
-  /// si lascia (il ritorno, una volta) partono dopo, nell'ordine.
+  /// si lascia (il ritorno, una volta) partono dopo, nell'ordine; la
+  /// preparazione di una famiglia parte subito.
   trattieni(): Teardown;
   /// Il motore si è spento altrove: il tracciato aperto, se c'è, si chiude
   /// come al sync (un passo, l'esito a chi l'ha aperto), poi `chiudi()`.
@@ -372,8 +374,10 @@ class Sessione implements SessioneMotore {
   }
 
   #comando(request: ComandoMotore, opzioni?: OpzioniComando): Promise<RispostaMotore> {
-    // Un trascinamento in corso: il comando parte quando è finito.
-    if (this.#trattenuti > 0) return this.#lasciati.then(() => this.#comando(request, opzioni));
+    // Un trascinamento in corso: il comando parte quando è finito. Non la
+    // preparazione di una famiglia: il gesto può aspettare proprio lei, e il
+    // motore non lo scarta.
+    if (this.#trattenuti > 0 && request.id !== DRAWING_COMMAND_FAMILY_PREPARE) return this.#lasciati.then(() => this.#comando(request, opzioni));
     // Una lettura col tracciato aperto aspetta che si chiuda (chi scrive
     // finisce, o un comando lo chiude), poi guarda di nuovo.
     if (opzioni?.lettura === true && this.#aperto !== null && this.#stato === "aperta" && !NON_TOCCANO.has(request.id)) {

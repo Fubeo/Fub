@@ -5,7 +5,7 @@
 // (`watchPending`) e li fa scrivere (`commitPending`) a chi sta per fermarlo;
 // fermarlo prima li butterebbe, perché l'esito del motore arriva dopo.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DrawingGesture, DrawingOutcome, DrawingPointer } from "../../../host/contract";
+import { DRAWING_COMMAND_FAMILY_PREPARE, type DrawingGesture, type DrawingOutcome, type DrawingPointer } from "../../../host/contract";
 import { createFakeHost, type DrawingFake, type FakeHost } from "../../../host/fake";
 import { DocumentSessionCollection, type DetachSurface } from "../../../state/document-session";
 import type { RefusedText } from "../../../state/document-session-contract";
@@ -583,6 +583,21 @@ describe("ciò che un gesto non perde per strada", () => {
     editor.setEngineOption("pen", "spessore", 3);
     await settle();
     expect(comando.mock.calls.map(([richiesta]) => richiesta.value)).toContainEqual({ strumento: "pen", chiave: "spessore", valore: 3 });
+  });
+
+  it("un clic prima che la famiglia del testo sia pronta apre la casella appena arriva", async () => {
+    let parti = (): void => {};
+    const chiesta = new Promise<void>((resolve) => { parti = resolve; });
+    const { editor } = await apri("type", finto(true), async () => {
+      await chiesta;
+      const sessione = motore.adesso();
+      if (sessione === null || sessione === "apertura") return false;
+      return (await sessione.comando({ id: DRAWING_COMMAND_FAMILY_PREPARE, selection: [], value: { famiglia: "testo" } })) !== null;
+    });
+    await clic(editor, 40, 60);
+    parti();
+    await settle();
+    expect(host.querySelector("textarea.draw-scrittura")).not.toBeNull();
   });
 
   it("una forma del Semplice riprova dopo che la sua famiglia non è arrivata nel Completo", async () => {
