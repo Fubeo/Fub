@@ -3,10 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import type { DocumentMatch } from "../host/contract";
 import { cardDate, createNoteCardHub, isNoteDoc, noteCardOf, type NoteCardQueries } from "./note-cards";
 
+/// Un valore come lo manda l'indice (`PropertyValue`): `{ kind, value }`.
+function indexed(value: unknown): unknown {
+  const day = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  if (day) return { kind: "date", value: { year: Number(day[1]), month: Number(day[2]), day: Number(day[3]), time: null } };
+  if (typeof value === "string") return { kind: "text", value };
+  if (typeof value === "number") return { kind: "number", value };
+  if (typeof value === "boolean") return { kind: "bool", value };
+  return value;
+}
+
 function match(properties: Record<string, unknown>): DocumentMatch {
   return {
     doc: "Luoghi/Biblioteca civica.md",
-    properties: Object.entries(properties).map(([key, value]) => ({ key, value })),
+    properties: Object.entries(properties).map(([key, value]) => ({ key, value: indexed(value) })),
   } as unknown as DocumentMatch;
 }
 

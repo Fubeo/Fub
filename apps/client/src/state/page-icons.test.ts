@@ -34,7 +34,7 @@ import { iconsFrom, iconValue, linkedPageIcon, mountPageIcons, pageIcon } from "
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const fire = (type: string) => { for (const handler of world.events.get(type) ?? []) handler(); };
-const withIcon = (doc: string, icon: unknown) => ({ doc, properties: [{ key: "icon", value: icon }] });
+const withIcon = (doc: string, icon: unknown) => ({ doc, properties: [{ key: "icon", value: typeof icon === "string" ? { kind: "text", value: icon } : icon }] });
 
 beforeEach(() => {
   world.queries = [];

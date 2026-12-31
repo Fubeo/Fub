@@ -28,6 +28,7 @@ describe("le proprietà della nota", () => {
     expect(propertyText(true)).toBe("sì");
     expect(propertyText(null)).toBe("");
     expect(propertyText("2026-11-04")).toMatch(/2026/);
+    expect(propertyText("2026-11-04T10:30+02:00")).toMatch(/2026, 10:30$/);
     expect(propertyText("2026-02-31")).toBe("2026-02-31");
   });
 
