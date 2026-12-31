@@ -87,9 +87,12 @@ describe("creaPortaLivelli", () => {
 
   it("il livello nuovo non legge i numeri, e porta il nome che l'editor ha scelto", async () => {
     const { porta, chiamate } = prepara();
-    await porta.comando({ kind: "nuovo", nome: "Livello 3" });
+    await porta.comando({ kind: "nuovo", nome: "Livello 3", sopra: "l1" });
     expect(chiamate).toHaveLength(1);
-    expect(chiamate[0]).toMatchObject({ id: "disegno.layer.new", value: { name: "Livello 3", visible: true, locked: false } });
+    expect(chiamate[0]).toMatchObject({ id: "disegno.layer.new", value: { name: "Livello 3", visible: true, locked: false, layer: "l1" } });
+    // Senza un livello corrente che il motore conosca, lo fa l'editor.
+    expect(await porta.comando({ kind: "nuovo", nome: "Livello 3", sopra: null })).toEqual({ kind: "nativo" });
+    expect(chiamate).toHaveLength(1);
   });
 
   it("elimina col numero del livello", async () => {

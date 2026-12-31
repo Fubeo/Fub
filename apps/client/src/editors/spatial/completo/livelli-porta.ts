@@ -33,7 +33,7 @@ export type RichiestaLivello =
       readonly visibile?: boolean;
       readonly bloccato?: boolean;
     }
-  | { readonly kind: "nuovo"; readonly nome: string }
+  | { readonly kind: "nuovo"; readonly nome: string; readonly sopra: string | null }
   | { readonly kind: "elimina"; readonly livello: string }
   /// Duplica livello: la copia va subito sopra, col nome «… copia». Solo del motore.
   | { readonly kind: "duplica"; readonly livello: string }
@@ -107,7 +107,8 @@ function chiamataDi(
     case "raccogli":
       return { id: "disegno.layer.collectInNew", value: {}, selection: richiesta.oggetti };
     case "nuovo":
-      return { id: "disegno.layer.new", value: { name: richiesta.nome, visible: true, locked: false } };
+      // Il motore metterebbe sopra tutti un livello di cui non sa dire quello corrente.
+      return richiesta.sopra === null ? null : { id: "disegno.layer.new", value: { name: richiesta.nome, visible: true, locked: false, layer: richiesta.sopra } };
     case "elimina": {
       const numero = numeri.get(richiesta.livello);
       return numero === undefined ? null : { id: "disegno.layer.delete", value: { ids: [numero] } };
