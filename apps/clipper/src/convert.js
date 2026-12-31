@@ -90,7 +90,7 @@
 
   var DROPPED_TAGS = {
     script: true, style: true, noscript: true, template: true,
-    iframe: true, object: true, embed: true
+    iframe: true, object: true, embed: true, title: true
   };
   var RE_END_SCRIPT = /<\/script[\t\n\f\r />]/gi;
   var RE_END_STYLE = /<\/style[\t\n\f\r />]/gi;
@@ -1196,7 +1196,10 @@
       }
       if (Object.prototype.hasOwnProperty.call(DROPPED_TAGS, name)) {
         if (!closing) {
-          notes.push({ level: "info", message: "dropped <" + name + "> content", entry: name });
+          // Il titolo della pagina non è testo della pagina: non manca niente.
+          if (name !== "title") {
+            notes.push({ level: "info", message: "dropped <" + name + "> content", entry: name });
+          }
           if (name !== "embed" && !isSelfClosing(tok) && lastClose[name] !== undefined && lastClose[name] > ti) {
             skipName = name;
             skipDepth = 1;

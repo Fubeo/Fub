@@ -482,5 +482,7 @@
   {"name": "link inside inline code", "html": "<p><a href=\"https://a.it\"><code><a href=\"javascript:x\">x</a></code></a></p>", "markdown": "[`x`](https://a.it)"},
   {"name": "link inside a link", "html": "<p><a href=\"https://a.it\">uno <a href=\"https://b.it\">due</a> tre</a></p>", "markdown": "[uno](https://a.it) [due](https://b.it) tre"},
   {"name": "list in a definition", "html": "<p>x</p><dl><dt>T</dt><dd><p>uno</p><ul><li>due</li></ul></dd><dt>V</dt><dd>tre</dd></dl><p>y</p>", "markdown": "x\n\nT\n\n: uno\n\n  - due\n\nV\n\n: tre\n\ny"},
-  {"name": "unusable cell spans", "html": "<table><tr><td colspan=\"0\">a</td><td rowspan=\"x\">b</td></tr><tr><td colspan=\"-2\">c</td></tr></table>", "markdown": "| a | b |\n| --- | --- |\n| c |"}
+  {"name": "unusable cell spans", "html": "<table><tr><td colspan=\"0\">a</td><td rowspan=\"x\">b</td></tr><tr><td colspan=\"-2\">c</td></tr></table>", "markdown": "| a | b |\n| --- | --- |\n| c |"},
+  {"name": "the page title is not text", "html": "<html><head><title>Pagina &amp; prova</title></head><body><h1>Capo</h1><p>testo</p></body></html>", "markdown": "# Capo\n\ntesto"},
+  {"name": "an icon title is not text", "html": "<p>prima <svg><title>icona</title><path d=\"M0 0\"/></svg>dopo</p>", "markdown": "prima dopo"}
 ]

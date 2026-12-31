@@ -32,7 +32,10 @@ use inline::InlineState;
 use style::{
     code_language, emphasis, formula, formula_ends, has_class, raised, span, styled_index, MARKERS,
 };
-use tokens::{attr, dropped_index, is_self_closing, parse_attrs, tag_name, tokenize, Token};
+use tokens::{
+    attr, dropped_index, is_self_closing, page_title, parse_attrs, tag_name, tokenize, Token,
+    DROPPED_TAGS,
+};
 
 /// Il tetto di immagini di un import è pieno: le altre restano come indirizzi.
 const ASSET_LIMIT: &str = "transfer.html.asset_limit";
@@ -443,7 +446,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
     };
 
     let tokens = tokenize(html);
-    let mut last_close: [Option<usize>; 7] = [None; 7];
+    let mut last_close = [None; DROPPED_TAGS.len()];
     for (ti, token) in tokens.iter().enumerate() {
         if let Token::Tag(tok) = *token {
             if tok.starts_with("</") {
@@ -500,12 +503,16 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
         }
         if let Some(slot) = dropped_index(&name) {
             if !closing {
-                notes.push(ClipNote::said(
-                    "info",
-                    name.clone(),
-                    ELEMENT_DROPPED,
-                    vec![Arg::text("tag", name.as_str())],
-                ));
+                // Il titolo della pagina non è testo della pagina: non manca
+                // niente.
+                if name != "title" {
+                    notes.push(ClipNote::said(
+                        "info",
+                        name.clone(),
+                        ELEMENT_DROPPED,
+                        vec![Arg::text("tag", name.as_str())],
+                    ));
+                }
                 if name != "embed"
                     && !is_self_closing(tok)
                     && last_close[slot].is_some_and(|end| end > ti)
@@ -997,7 +1004,7 @@ impl ImportProvider for HtmlImport {
             .unwrap_or(clipped.markdown.clone());
         let text = format!(
             "---\ntitle: {}\nsource_file: {}\nsource_sha: {sha}\n---\n\n{body}",
-            yaml_scalar(stem),
+            yaml_scalar(page_title(&html).as_deref().unwrap_or(stem)),
             yaml_scalar(&source.name),
         );
         write_doc(
