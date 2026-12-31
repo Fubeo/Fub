@@ -60,18 +60,17 @@ sé stesso.».
 
 ## Nel Disegno completo
 
-Il Completo ha i comandi dei simboli di VectorCraft, nella sezione
-**Simboli** della scheda Risorse dell'ispettore e nella ricerca dei comandi
-(`Ctrl+/`). La sezione ha la lista dei simboli del disegno, ognuno con
-quante istanze ha; il simbolo scelto nella lista (Ctrl ne sceglie altri) è
-quello su cui lavorano i pulsanti, ed è il simbolo che Spruzzo e Simbolismo
-spargono. Nella ricerca i comandi hanno il nome intero, «Ridefinisci
-simbolo»; qui i pulsanti si chiamano come nella sezione. Un pulsante che ha bisogno di un simbolo scelto o di oggetti
-scelti nel disegno è spento finché non li ha, e lo dice. Il campo **Nome**
-dà il nome al simbolo nuovo e a quello da rinominare; se un comando non
-riesce, il nome scritto e la scelta restano. Dalla tastiera, dopo un comando
-il fuoco resta sul pulsante premuto, o va al titolo della sezione se il
-pulsante si è spento.
+Il Completo ha i comandi dei simboli di VectorCraft, nella sezione **Simboli**
+della scheda Risorse dell'ispettore e nella ricerca dei comandi (`Ctrl+/`). La
+sezione ha la lista dei simboli del disegno, ognuno con quante istanze ha; il
+simbolo scelto nella lista (Ctrl ne sceglie altri) è quello su cui lavorano i
+pulsanti, ed è il simbolo che Spruzzo e Simbolismo spargono. Nella ricerca i
+comandi hanno il nome intero, «Ridefinisci simbolo»; qui i pulsanti si chiamano
+come nella sezione. Un pulsante che ha bisogno di un simbolo scelto o di oggetti
+scelti nel disegno è spento finché non li ha, e lo dice. Il campo **Nome** dà il
+nome al simbolo nuovo e a quello da rinominare; se un comando non riesce, il
+nome scritto e la scelta restano. Dalla tastiera, dopo un comando il fuoco resta
+sul pulsante premuto, o va al titolo della sezione se il pulsante si è spento.
 
 - **Nuovo simbolo** fa un simbolo degli oggetti scelti e li sostituisce
   con un'istanza; **Ridefinisci** gli dà come arte gli oggetti
@@ -80,7 +79,8 @@ pulsante si è spento.
   **Interrompi collegamento** fa dell'istanza scelta oggetti
   semplici; **Sostituisci** dà alle istanze scelte un altro
   simbolo.
-- **Duplica**, **Rinomina** (il nome scritto nel campo) ed **Elimina**, che scollega o toglie le istanze che lo usano.
+- **Duplica**, **Rinomina** (il nome scritto nel campo) ed **Elimina**, che
+  scollega o toglie le istanze che lo usano.
 - **Modifica simbolo** apre il simbolo come in [Modificare un
   simbolo](#modificare-un-simbolo): dalle istanze del simbolo scelto nella
   lista, o senza scelta dalle istanze scelte nel disegno (di un solo
@@ -88,9 +88,9 @@ pulsante si è spento.
   istanze non si apre: il pulsante è spento e lo dice. **Esci dalla
   modalità modifica simbolo**, nella ricerca dei comandi, esce dal
   simbolo anche da un suo gruppo isolato.
-- **Seleziona le istanze** e **Seleziona non usati**, che sceglie nella lista i simboli che niente usa; le
-  **librerie** di VectorCraft, aperte da «Librerie di simboli…», da cui un
-  clic su un simbolo lo copia nel disegno.
+- **Seleziona le istanze** e **Seleziona non usati**, che sceglie nella lista i
+  simboli che niente usa; le **librerie** di VectorCraft, aperte da «Librerie di
+  simboli…», da cui un clic su un simbolo lo copia nel disegno.
 - Gli **strumenti dei simboli** stanno nel riquadro del Generatore forme
   della colonna. **Spruzzo simboli** sparge istanze del simbolo lungo il
   tratto, in un gruppo nuovo; la sua fila ha il **Simbolo** (lo stesso

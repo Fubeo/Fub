@@ -70,9 +70,10 @@ Come il prototipo (`svg-v27.js`, `svzMoveLive`, `svzAltCopy`, `svzRepeat`):
   Le due scritte non vanno allo screen reader mentre si trascina: al
   rilascio parla l'annuncio.
 - Con Alt tenuto al rilascio gli oggetti restano dov'erano e nasce una copia
-  spostata, in un passo di annulla «Copia spostata» («Copie spostate» per
-  più oggetti); la selezione passa alla copia. Uno spostamento nullo non copia. Il prototipo ne fa due passi
-  (duplica, poi sposta): qui è uno solo, così un annulla toglie la copia.
+  spostata, in un passo di annulla «Copia spostata» («Copie spostate» per più
+  oggetti); la selezione passa alla copia. Uno spostamento nullo non copia. Il
+  prototipo ne fa due passi (duplica, poi sposta): qui è uno solo, così un
+  annulla toglie la copia.
 - `Ctrl+D` ripete l'ultima mossa: dopo una copia ne fa un'altra allo stesso
   passo, dopo uno spostamento sposta di nuovo («Ripetuto lo spostamento»).
   Senza un'ultima mossa `Ctrl+D` duplica accanto, come Duplica. Ripete solo
@@ -180,37 +181,38 @@ uno stile CSS o una forma con una freccia non si deformano, e lo si dice.
 
 La sezione Trasforma, nella scheda Design, è il pannello Trasforma di
 VectorCraft. Il punto di riferimento (una griglia di nove posti, di serie il
-centro) dice quale punto del riquadro sono X e Y e attorno a quale punto
-girano rotazione, inclinazione e riflessi. Il riquadro lo legge Ispeziona
-documento (`transformBox`): segue la rotazione dell'oggetto, e le misure sono
-quelle della scena anche quando la radice del file è scalata. Larghezza e
-altezza tengono le proporzioni col lucchetto acceso (preferenza
-`constrainProportions` del motore) o confermando con Ctrl+Invio; Alt+Invio
-applica il valore a una copia. La rotazione è l'angolo del riquadro, in senso
-antiorario, e parte solo se cambia; l'inclinazione si scrive di quanto
-inclinare, da 0 (fra -90° e 90°, esclusi). Ci sono gli angoli pronti (rotazione
-ogni 45°, inclinazione ogni 15° fino a 60°), Rifletti in orizzontale e in
-verticale, Reimposta riquadro e le caselle Scala angoli e Scala tratti, che
-cambiano le preferenze del motore. Sotto ci sono le proprietà della forma viva
-scelta (rettangolo, poligono, ellisse, angoli di un tracciato: vedi
-[Disegni, forme](drawing-shapes.md)), lette da Ispeziona documento (`liveShape`). Senza una selezione i comandi sono spenti;
-il lucchetto e le caselle no. Senza motore i campi mostrano le misure della
-vista, nell'unità del pannello. Nel Disegno completo «Posizione e misure» e i
-gruppi Distribuisci non ci sono: li dà questa sezione e la sezione Allinea.
+centro) dice quale punto del riquadro sono X e Y e attorno a quale punto girano
+rotazione, inclinazione e riflessi. Il riquadro lo legge Ispeziona documento
+(`transformBox`): segue la rotazione dell'oggetto, e le misure sono quelle della
+scena anche quando la radice del file è scalata. Larghezza e altezza tengono le
+proporzioni col lucchetto acceso (preferenza `constrainProportions` del motore)
+o confermando con Ctrl+Invio; Alt+Invio applica il valore a una copia. La
+rotazione è l'angolo del riquadro, in senso antiorario, e parte solo se cambia;
+l'inclinazione si scrive di quanto inclinare, da 0 (fra -90° e 90°, esclusi). Ci
+sono gli angoli pronti (rotazione ogni 45°, inclinazione ogni 15° fino a 60°),
+Rifletti in orizzontale e in verticale, Reimposta riquadro e le caselle Scala
+angoli e Scala tratti, che cambiano le preferenze del motore. Sotto ci sono le
+proprietà della forma viva scelta (rettangolo, poligono, ellisse, angoli di un
+tracciato: vedi [Disegni, forme](drawing-shapes.md)), lette da Ispeziona
+documento (`liveShape`). Senza una selezione i comandi sono spenti; il lucchetto
+e le caselle no. Senza motore i campi mostrano le misure della vista, nell'unità
+del pannello. Nel Disegno completo «Posizione e misure» e i gruppi Distribuisci
+non ci sono: li dà questa sezione e la sezione Allinea.
 
 Nel menu ≡ › Oggetto › Disponi ci sono le sette voci che dispongono gli oggetti
-scelti: Disponi in griglia, Scambia oggetti, Sostituisci con l'oggetto superiore,
-Imposta dimensione di ciascuno, Raggruppa oggetti sovrapposti, Opacità casuale e
-Ordina oggetti. Disponi in griglia mette gli oggetti in righe e colonne a partire
-dall'angolo in alto a sinistra della selezione, con una cella per il più largo
-della colonna e il più alto della riga. Scambia oggetti vuole esattamente due
-oggetti; Sostituisci con l'oggetto superiore, Raggruppa oggetti sovrapposti e
-Ordina oggetti ne vogliono almeno due; le altre bastano a una selezione. Imposta
-dimensione di ciascuno e Opacità casuale aprono una finestra: larghezza e altezza
-(con «Proporzionale» l'altezza segue e il suo campo è spento), oppure minimo, massimo e seme. Lo stesso
-seme, sugli stessi oggetti nello stesso ordine, dà la stessa scelta. Con un
-oggetto bloccato o con un inchiostro di Fub il comando non parte, e la voce dice
-perché; se non cambia niente, non parte.
+scelti: Disponi in griglia, Scambia oggetti, Sostituisci con l'oggetto
+superiore, Imposta dimensione di ciascuno, Raggruppa oggetti sovrapposti,
+Opacità casuale e Ordina oggetti. Disponi in griglia mette gli oggetti in righe
+e colonne a partire dall'angolo in alto a sinistra della selezione, con una
+cella per il più largo della colonna e il più alto della riga. Scambia oggetti
+vuole esattamente due oggetti; Sostituisci con l'oggetto superiore, Raggruppa
+oggetti sovrapposti e Ordina oggetti ne vogliono almeno due; le altre bastano a
+una selezione. Imposta dimensione di ciascuno e Opacità casuale aprono una
+finestra: larghezza e altezza (con «Proporzionale» l'altezza segue e il suo
+campo è spento), oppure minimo, massimo e seme. Lo stesso seme, sugli stessi
+oggetti nello stesso ordine, dà la stessa scelta. Con un oggetto bloccato o con
+un inchiostro di Fub il comando non parte, e la voce dice perché; se non cambia
+niente, non parte.
 
 Trasforma singolarmente (Oggetto › Trasforma) sposta, scala e ruota
 ogni oggetto della selezione attorno al proprio centro, con la sua finestra e
