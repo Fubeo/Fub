@@ -666,6 +666,30 @@ fn a_reference_inside_a_link_label_is_counted() {
     );
 }
 
+/// Due etichette che differiscono solo per come è scritto l'accento sono la
+/// stessa nota, come per chi estrae e unisce le note.
+#[test]
+fn a_label_with_a_decomposed_accent_is_the_same_footnote() {
+    let host = seeded_markdown("Vedi[^caff\u{e9}].\n\n[^caffe\u{301}]: nota\n");
+    let tree = OutlineView
+        .render_view(&ViewInstance::only(FOOTNOTES_VIEW), &host)
+        .unwrap();
+    let UiKind::Stack { children, .. } = &tree.kind else {
+        panic!("footnotes have sections")
+    };
+    let sections: Vec<&str> = children
+        .iter()
+        .filter_map(|node| match &node.kind {
+            UiKind::Section {
+                title: Text::Message(message),
+                ..
+            } => Some(message.key.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sections, [REFERENCES, DEFINITIONS]);
+}
+
 #[test]
 fn footnotes_view_reveals_utf8_byte_spans_and_groups_orphans() {
     let source = "# Été\nSee[^used] [^missing] and ^[emoji 🎯].\n\n[^used]: text\n[^alone]: text\n\n```\n[^code]\n```\n";

@@ -28,6 +28,7 @@ use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
 use fub_abi::model::{DocId, Heading, Span};
 use fub_abi::options::syntax;
+use fub_abi::rules::path::resolution_key;
 use fub_abi::session::{ContextKind, ContextMask, SelectionSet};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
@@ -400,14 +401,14 @@ fn build_footnotes_view(occurrences: &[FootnoteOccurrence], doc: &str, base: &st
     let defined: HashSet<String> = occurrences
         .iter()
         .filter_map(|item| match &item.kind {
-            FootnoteKind::Definition(label) => Some(label.to_lowercase()),
+            FootnoteKind::Definition(label) => Some(resolution_key(label)),
             _ => None,
         })
         .collect();
     let used: HashSet<String> = occurrences
         .iter()
         .filter_map(|item| match &item.kind {
-            FootnoteKind::Reference(label) => Some(label.to_lowercase()),
+            FootnoteKind::Reference(label) => Some(resolution_key(label)),
             _ => None,
         })
         .collect();
@@ -417,10 +418,10 @@ fn build_footnotes_view(occurrences: &[FootnoteOccurrence], doc: &str, base: &st
     let mut inline = Vec::new();
     for item in occurrences {
         let (label, role, bucket) = match &item.kind {
-            FootnoteKind::Reference(label) if defined.contains(&label.to_lowercase()) => {
+            FootnoteKind::Reference(label) if defined.contains(&resolution_key(label)) => {
                 (label.as_str(), REFERENCES, &mut references)
             }
-            FootnoteKind::Definition(label) if used.contains(&label.to_lowercase()) => {
+            FootnoteKind::Definition(label) if used.contains(&resolution_key(label)) => {
                 (label.as_str(), DEFINITIONS, &mut definitions)
             }
             FootnoteKind::Reference(label) => (label.as_str(), REFERENCES, &mut orphans),
