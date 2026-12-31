@@ -82,8 +82,8 @@ pub(crate) const PHRASES: &[notes::Phrase] = &[
     ),
     (
         KEEP_REMINDERS,
-        "Promemoria e assegnatari non ricostruibili: dichiarati",
-        "reminders/assignees not reconstructible: declared",
+        "Promemoria e assegnatari non entrano: Fub non sa ricostruirli",
+        "reminders and assignees do not come in: Fub cannot rebuild them",
     ),
 ];
 
