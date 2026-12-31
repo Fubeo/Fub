@@ -147,6 +147,8 @@ const ROWS = /^\$?(\d{1,7})(?::\$?(\d{1,7}))?$/;
 /// vanno ancora.
 export function setupParams(values: Values): Record<string, unknown> | string {
   const field = (key: string): string => String(values[key] ?? "").trim();
+  // Spazi e a capo di una sezione sono testo che si stampa: restano com'erano.
+  const section = (key: string): string => String(values[key] ?? "");
   const titleRows = field("titleRows");
   if (titleRows && !ROWS.test(titleRows)) return t("grid.dialog.page.error.rows");
   const titleCols = field("titleCols");
@@ -166,8 +168,8 @@ export function setupParams(values: Values): Record<string, unknown> | string {
     margins,
     centerH: values.centerH === true,
     centerV: values.centerV === true,
-    header: joinHeaderFooter([field("headerLeft"), field("headerCenter"), field("headerRight")]),
-    footer: joinHeaderFooter([field("footerLeft"), field("footerCenter"), field("footerRight")]),
+    header: joinHeaderFooter([section("headerLeft"), section("headerCenter"), section("headerRight")]),
+    footer: joinHeaderFooter([section("footerLeft"), section("footerCenter"), section("footerRight")]),
     // Più aree si separano con una virgola; il punto e virgola è lo stesso segno
     // nelle formule scritte in italiano.
     printArea: field("printArea").replace(/;/g, ","),
@@ -200,7 +202,9 @@ const pageSetup: DialogBuilder = async (context) => {
     kind: "section",
     label: t(`grid.dialog.page.${prefix}`),
     fields: (["Left", "Center", "Right"] as const).map((side) => ({
-      kind: "text" as const,
+      // Una sezione può avere più righe, e un campo di una riga le unirebbe.
+      kind: "area" as const,
+      rows: 2,
       key: `${prefix}${side}`,
       label: t(`grid.dialog.page.section.${side.toLowerCase() as "left" | "center" | "right"}`),
     })),
