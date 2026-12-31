@@ -273,7 +273,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   fallisce a metà, la cartella creata per lui si toglie.
 - Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
   disco.
-- **CSV, una riga per nota** (`importers.csv`): le colonne sono `doc`, `body`,
+- **CSV, una riga per nota** (`importers.csv`): in UTF-8 con il segno iniziale,
+  così Excel legge gli accenti. Le colonne sono `doc`, `body`,
   una per proprietà e `source_json` col sorgente intero. Le proprietà sono
   quelle che legge il formato della nota, con lo stesso parser YAML: una
   chiave con spazi o accenti («Stato di lettura», «Città») o tra virgolette è

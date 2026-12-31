@@ -94,6 +94,7 @@ pub use html::HtmlImport;
 pub use json_import::JsonImport;
 pub use normalize::{ImportCommands, IMPORT_CONVERT_LEGACY, IMPORT_DEDUPE, IMPORT_NORMALIZE};
 pub use onenote::OneNoteImport;
+pub use text::page_text;
 pub use textpack::TextpackImport;
 pub use tomboy::TomboyImport;
 pub use xml_generic::GenericXmlImport;

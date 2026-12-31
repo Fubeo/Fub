@@ -66,7 +66,11 @@ pub(crate) fn decode(bytes: Vec<u8>, markup: bool) -> Option<(String, Option<Tra
         },
         Err(error) => error.into_bytes(),
     };
-    if let Some(encoding) = markup.then(|| declared(&bytes)).flatten() {
+    if let Some(encoding) = markup
+        .then(|| declared(&bytes))
+        .flatten()
+        .filter(|&encoding| encoding != UTF_8)
+    {
         if let Some(text) = encoding.decode_without_bom_handling_and_without_replacement(&bytes) {
             return Some((
                 text.into_owned(),
@@ -97,26 +101,58 @@ fn never_in_text(byte: u8) -> bool {
     matches!(byte, 0..=8 | 0x0E..=0x19 | 0x1B..=0x1F | 0x7F | 0x81 | 0x8D | 0x8F | 0x90 | 0x9D)
 }
 
-/// The encoding an XML declaration or a page's `<meta>` names. UTF-8 and
-/// UTF-16 are left out: the bytes have just said they are neither.
+/// The text of a page answered by a site: the byte order mark, valid UTF-8,
+/// then the `charset` of the `Content-Type` header, the one the page names and
+/// at last Windows-1252, like the browsers. A page is never refused: bytes its
+/// encoding does not know become U+FFFD.
+pub fn page_text(bytes: &[u8], content_type: Option<&str>) -> String {
+    if let Some((encoding, mark)) = Encoding::for_bom(bytes) {
+        return encoding
+            .decode_without_bom_handling(&bytes[mark..])
+            .0
+            .into_owned();
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_string();
+    }
+    content_type
+        .and_then(|kind| named(kind, "charset"))
+        .or_else(|| declared(bytes))
+        .unwrap_or(WINDOWS_1252)
+        .decode_without_bom_handling(bytes)
+        .0
+        .into_owned()
+}
+
+/// The encoding an XML declaration or a page's `<meta>` names. The words were
+/// just read byte by byte, so a UTF-16 label is wrong: UTF-8, as in browsers.
 fn declared(bytes: &[u8]) -> Option<&'static Encoding> {
     let head: String = bytes[..bytes.len().min(HEAD)]
         .iter()
-        .map(|&byte| char::from(byte).to_ascii_lowercase())
+        .map(|&byte| char::from(byte))
         .collect();
-    let (after, stop) = if head.trim_start().starts_with("<?xml") {
-        (head.split_once("encoding")?.1, "?>")
+    let encoding = if head.trim_start().starts_with("<?xml") {
+        named(head.split("?>").next()?, "encoding")
     } else {
-        (head.split_once("charset")?.1, ">")
-    };
-    let value = after.split(stop).next()?.trim_start().strip_prefix('=')?;
+        named(&head, "charset")
+    }?;
+    Some(if encoding == UTF_16LE || encoding == UTF_16BE {
+        UTF_8
+    } else {
+        encoding
+    })
+}
+
+/// The encoding after `key=`, whatever its case, quoted or not.
+fn named(text: &str, key: &str) -> Option<&'static Encoding> {
+    let text = text.to_ascii_lowercase();
+    let value = text.split_once(key)?.1.trim_start().strip_prefix('=')?;
     let label = value
         .trim_start()
         .trim_start_matches(['"', '\''])
         .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':' | '.')))
         .next()?;
     Encoding::for_label(label.as_bytes())
-        .filter(|&encoding| encoding != UTF_8 && encoding != UTF_16LE && encoding != UTF_16BE)
 }
 
 #[cfg(test)]
@@ -178,5 +214,26 @@ mod tests {
         assert_eq!(decode(utf8, true).unwrap().1, None);
         let (text, _) = decode(b"<meta charset=utf-8>\xE0".to_vec(), true).unwrap();
         assert!(text.ends_with('à'));
+    }
+
+    #[test]
+    fn a_page_from_the_web_is_always_read() {
+        let latin = Some("text/html; Charset=\"ISO-8859-2\"");
+        assert_eq!(page_text(b"\xB1", latin), "ą");
+        // The header wins over the page, valid UTF-8 over both.
+        assert_eq!(
+            page_text(b"<meta charset=koi8-r>\xB1", latin),
+            "<meta charset=koi8-r>ą"
+        );
+        assert_eq!(page_text("ą".as_bytes(), latin), "ą");
+        assert_eq!(
+            page_text(b"<meta charset=iso-8859-2>\xB1", Some("text/html")),
+            "<meta charset=iso-8859-2>ą"
+        );
+        assert_eq!(page_text(b"citt\xE0", None), "città");
+        assert_eq!(
+            page_text(b"\xC3\xA0 \xE0", Some("text/html; charset=utf-8")),
+            "à \u{fffd}"
+        );
     }
 }

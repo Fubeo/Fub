@@ -681,7 +681,8 @@ impl ExportProvider for CsvExport {
             );
         }
         let h = out.open_artifact("export.csv", "text/csv")?;
-        let line = csv_line(&header);
+        // The mark Excel needs to read the file as UTF-8, like the CSV of a Base.
+        let line = format!("\u{feff}{}", csv_line(&header));
         out.write_artifact(h, line.as_bytes())?;
         for doc in &docs {
             let source = match host.read_document(doc) {

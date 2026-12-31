@@ -844,10 +844,10 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/text.rs::declared",
+            "crates/fub-importers/src/text.rs::named",
             (
                 Family::AsciiCase,
-                "abbassa la testa di una pagina o di un XML per trovarvi `charset` ed `encoding`: \
+                "abbassa la testa di una pagina, di un XML o di un `Content-Type` per trovarvi `charset` ed `encoding`: \
                  parole chiave di HTML e XML, ASCII per definizione. Diverge da `route_entry` \
                  perché legge i byte prima che siano testo, dove una maiuscola non ASCII non ha \
                  ancora un significato.",
