@@ -775,3 +775,62 @@ fn a_note_type_goes_where_a_property_would() {
     assert!(written.is_err(), "{written:?}");
     assert_eq!(vault.read("n.md"), broken);
 }
+
+/// Il rifiuto di una rinomina nel vault dice il nome, con la frase del catalogo.
+#[test]
+fn a_refused_rename_names_the_property() {
+    let (vault, mut ws) = Vault::with(&[("n.md", "---\nstage: x\n---\n")]);
+    for (key, kind) in [("stage", "status"), ("due", "date")] {
+        run(
+            &mut ws,
+            PROPERTY_TYPE_SET,
+            json!({ "key": key, "type": kind }),
+        )
+        .unwrap();
+    }
+    for (new, said) in [
+        ("stage", "La proprietà si chiama già «stage»."),
+        ("due", "Nel vault «due» ha già un tipo diverso"),
+    ] {
+        let refused = run(
+            &mut ws,
+            PROPERTY_KEY_RENAME,
+            json!({ "old_key": "stage", "new_key": new }),
+        );
+        let (Err(PluginError::BadArgs(text)) | Err(PluginError::Conflict(text))) = refused else {
+            panic!("rifiuto atteso per {new}: {refused:?}")
+        };
+        assert!(format!("{text:?}").contains(said), "{text:?}");
+    }
+    assert_eq!(vault.read("n.md"), "---\nstage: x\n---\n");
+}
+
+/// Tolta l'ultima proprietà non restano due `---` sole; restano se fra loro c'è
+/// un commento, o se il testo dopo diventerebbe lui il blocco.
+#[test]
+fn removing_the_last_property_removes_the_block() {
+    for (source, wanted) in [
+        ("---\na: 1\n---\nCorpo\n", "Corpo\n"),
+        ("---\r\na: 1\r\n---\r\nCorpo\r\n", "Corpo\r\n"),
+        ("\u{feff}---\na: 1\n---\nCorpo\n", "\u{feff}Corpo\n"),
+        ("---\na: 1\n---", ""),
+        ("---\n\na:\n  - x\n\n---\n\nCorpo\n", "\nCorpo\n"),
+        ("---\n# mio\na: 1\n---\nCorpo\n", "---\n# mio\n---\nCorpo\n"),
+        (
+            "---\na: 1\n---\n---\nb: 2\n---\n",
+            "---\n\n---\n---\nb: 2\n---\n",
+        ),
+        ("---\na: 1\nb: 2\n---\n", "---\nb: 2\n---\n"),
+    ] {
+        for (command, args) in [
+            (NOTES_PROPERTY_REMOVE, json!({ "doc": "n.md", "key": "a" })),
+            (PROPERTY_KEY_DELETE, json!({ "key": "a" })),
+        ] {
+            let (vault, mut ws) = Vault::with(&[("n.md", source)]);
+            run(&mut ws, command, args).unwrap_or_else(|e| panic!("{e}: {source:?}"));
+            assert_eq!(vault.read("n.md"), wanted, "{command}: {source:?}");
+            undo(&mut ws).unwrap();
+            assert_eq!(vault.read("n.md"), source, "annullo di {command}");
+        }
+    }
+}

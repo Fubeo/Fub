@@ -201,7 +201,7 @@ cssclasses: [wide, sans]
   «Metti in evidenza» porta la voce fra le prime quattro, «Togli
   dall'evidenza» in fondo al frontmatter (con quattro voci o meno sono tutte
   in evidenza e il menu non lo offre); «Togli dalla nota» toglie la voce con
-  le sue righe, e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
+  le sue righe (e, se era l'ultima, anche le due `---`), e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
   al suo posto (in fondo al frontmatter se quel posto non c'è più; una
   chiave riscritta nel frattempo non si raddoppia). «Aggiungi una proprietà» apre un menu col campo
   «Nome della proprietà…»: senza nome propone, sotto «Usate nel vault», le

@@ -160,7 +160,8 @@ function removePropertyInNote(view: EditorView, key: string, expected: string | 
   }
   const change = setProperty(view.state, key, null);
   if (!change) return "written";
-  const text = fileText(view.state, change.from, change.to);
+  // Con l'ultima voce se ne va il frontmatter, ma si rimette la voce.
+  const text = fileText(view.state, entry.from, Math.min(entry.to + 1, view.state.doc.length));
   view.dispatch({
     changes: change,
     effects: offerUndo.of({
