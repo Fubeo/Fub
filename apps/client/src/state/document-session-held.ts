@@ -135,7 +135,7 @@ function refusalsOf(buffer: LeavingBuffer): Refusals {
 /// chiude lo fa prima che la superficie se ne vada, e tiene un rifiuto per sé:
 /// quello di una superficie che non sa avvisare (un disegno) resta qui, per chi
 /// la porta via (`Leaving`).
-export function commitBuffer(buffer: LeavingBuffer): CommitOutcome | Promise<CommitOutcome> {
+export function commitBuffer(buffer: LeavingBuffer, keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome> {
   const failed = (error: unknown): void => {
     const reason = heldReason(error);
     if (buffer.watchRefused || stillSilent(reason)) return;
@@ -144,7 +144,7 @@ export function commitBuffer(buffer: LeavingBuffer): CommitOutcome | Promise<Com
     else each.last = { reason, at: performance.now() };
   };
   try {
-    const done = buffer.commitPending?.();
+    const done = buffer.commitPending?.(keepOpen);
     if (done instanceof Promise) done.catch(failed);
     return done;
   } catch (error) {
@@ -423,12 +423,13 @@ export class HeldText {
 
   /// Fa registrare il testo tenuto, e dà la promessa dei passi asincroni, o
   /// `null` se non ce ne sono. Una superficie che fallisce, o che non risponde
-  /// in tempo, non ferma le altre: chi deve saperlo usa `record`.
-  commit(): Promise<void> | null {
+  /// in tempo, non ferma le altre: chi deve saperlo usa `record`. `keepOpen`
+  /// lascia aperto il campo in cui si sta scrivendo (`commitPending`).
+  commit(keepOpen = false): Promise<void> | null {
     const waits: Promise<void>[] = [];
     for (const surface of this.holders()) {
       try {
-        const done = surface.commitPending?.();
+        const done = surface.commitPending?.(keepOpen);
         if (done instanceof Promise) waits.push(inTime(done).then(() => {}).catch((error: unknown) => console.error(error)));
       } catch (error) {
         console.error(error);
@@ -439,8 +440,8 @@ export class HeldText {
 
   /// `commit`, e poi l'attesa delle scritture in viaggio: per chi salva. Un
   /// rifiuto o un host che tace non fermano il salvataggio di ciò che c'è.
-  commitAndLand(): Promise<void> | null {
-    const held = this.commit();
+  commitAndLand(keepOpen = false): Promise<void> | null {
+    const held = this.commit(keepOpen);
     if (!held && !this.inFlight) return null;
     return (held ?? Promise.resolve()).then(async () => {
       await Promise.all(this.#landings().map((landing) => inTime(landing).catch((error: unknown) => console.error(error))));

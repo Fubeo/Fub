@@ -326,11 +326,11 @@ export function mountGrid(
     if (engine.refusal().count === before.count && !engine.inFlight()) return;
     throw new Error(t("grid.close.refused", { reason: engine.refusal().reason.replace(/[.\s]+$/u, "") }));
   };
-  const commitPending = (): CommitOutcome | Promise<CommitOutcome> => {
+  const commitPending = (keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome> => {
     const before = engine.refusal();
     // Il testo della cella aperta, che un rifiuto porta via: l'avviso lo ridice.
     const typed = engine.openText() || null;
-    const written = engine.commitPending();
+    const written = engine.commitPending(keepOpen);
     if (!written) return commitOutcome(before, typed);
     const outcome = written.then(() => commitOutcome(before, typed));
     // Chi non la aspetta non lascia un rifiuto di nessuno.

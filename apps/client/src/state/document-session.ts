@@ -280,8 +280,9 @@ export class DocumentSession implements DraftBuffer {
   /// passo asincrono (la cella di un foglio), o `null` se non ce ne sono. Chi può
   /// aspettare (salvare, leggere il disco, chiudere) la aspetta: un testo
   /// confermato dopo la chiusura non avrebbe più una sessione in cui entrare.
-  settled(): Promise<void> | null {
-    return this.#commitHeld();
+  /// `keepOpen`: chi scrive va avanti, e la cella resta aperta.
+  settled(keepOpen = false): Promise<void> | null {
+    return this.#commitHeld(keepOpen);
   }
 
   /// Quando il testo tenuto e le scritture in viaggio sono arrivati, o sono
@@ -290,8 +291,8 @@ export class DocumentSession implements DraftBuffer {
     await this.#held.commitAndLand();
   }
 
-  #commitHeld(): Promise<void> | null {
-    return this.#isOpen() ? this.#held.commit() : null;
+  #commitHeld(keepOpen = false): Promise<void> | null {
+    return this.#isOpen() ? this.#held.commit(keepOpen) : null;
   }
 
   /// Registra il testo tenuto e dice la ragione se qualcosa è rimasto fuori.
@@ -361,7 +362,7 @@ export class DocumentSession implements DraftBuffer {
     if (!expected && this.#held.any && consumeOwnEcho(this.#state, source)) {
       return { kind: "echo" };
     }
-    const held = this.settled();
+    const held = this.settled(true);
     if (held) await held;
     const generation = ++this.#externalGeneration;
     if (expected && !this.#state.dirty) {
@@ -382,7 +383,7 @@ export class DocumentSession implements DraftBuffer {
   /** Reread a clean document during event reconciliation. */
   async reloadIfClean(): Promise<ReloadResult> {
     if (!this.#isOpen()) return { kind: "missing" };
-    const held = this.settled();
+    const held = this.settled(true);
     if (held) await held;
     if (this.#state.dirty) return { kind: "dirty" };
     return this.#reloadFromDisk(++this.#externalGeneration);
@@ -604,7 +605,7 @@ export class DocumentSession implements DraftBuffer {
     const left = closing?.leaves(this.#held) ?? false;
     if (left && closing!.drafted.has(this.#held) && this.#drafted(true)) return false;
     closing?.drafted.delete(this.#held);
-    const held = this.#isOpen() && !left ? this.#held.commitAndLand() : null;
+    const held = this.#isOpen() && !left ? this.#held.commitAndLand(!closing) : null;
     if (held) await held;
     if (!this.#isOpen() || !this.#state.dirty) return false;
     this.#clearSaveTimer();

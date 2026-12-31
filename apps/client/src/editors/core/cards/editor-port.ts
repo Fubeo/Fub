@@ -657,7 +657,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
           sync: (update) => sync(editor, update),
           closed: () => close(editor),
           pendingText: buffer.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-          commitPending: buffer.commitPending ? () => commitBuffer(buffer) : undefined,
+          commitPending: buffer.commitPending ? (keepOpen) => commitBuffer(buffer, keepOpen) : undefined,
           watchPending: buffer.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
           inFlight: buffer.inFlight,
         });

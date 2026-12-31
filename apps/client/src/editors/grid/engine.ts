@@ -786,15 +786,15 @@ export class GridEngine {
   /// formula o in una sessione a comandi): la promessa dice quando, e chi
   /// salva o chiude la sessione la aspetta. Rifiuta se ciò che si è premuto
   /// dopo un salto non è entrato: la formula che non si legge è ancora nella
-  /// cella aperta (`_heldWritten`).
-  commitPending(): Promise<void> | undefined {
+  /// cella aperta (`_heldWritten`). `keepOpen`: `_recordOpen`.
+  commitPending(keepOpen = false): Promise<void> | undefined {
     if (this._destroyed || !this._pendingNow()) return undefined;
     // Il testo tenuto da un salto si scrive quando è arrivato, e `done`
     // aspetta che sia applicato.
     const leap = this._leaping;
     if (leap && this.holding()) {
       const written = this._heldWritten(leap).then(() => {
-        const last = this.commitPending();
+        const last = this.commitPending(keepOpen);
         return last && this._inTime(last);
       });
       // Chi non la aspetta non lascia un rifiuto di nessuno.
@@ -805,9 +805,12 @@ export class GridEngine {
     // Una formula si prova anche qui: una che non si legge resta nella sua
     // cella aperta, e chi salva lo sa (`grid.leap.formula`).
     const editing = this._editing;
-    if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    if (editing) {
+      const writing = keepOpen && this._writingIn(editing);
+      this._notGiven(() => this._confirmChecked(editing, () => keepOpen ? this._recordOpen(writing) : this._finishEditing(true, "input", false)));
+    }
     this._notGiven(() => this._finishObjectText(true));
-    if (this._leaping && this.holding()) return this.commitPending();
+    if (this._leaping && this.holding()) return this.commitPending(keepOpen);
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
       written.catch(() => {});
