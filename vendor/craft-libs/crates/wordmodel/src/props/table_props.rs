@@ -1,5 +1,5 @@
 use super::char_props::PropChange;
-use super::color::Rgb;
+use super::color::{Rgb, ThemeColor};
 use super::para_props::{Align, Borders};
 use super::{Deserialize, Serialize};
 
@@ -164,6 +164,9 @@ pub struct TableProps {
     pub space_before: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub space_after: Option<f32>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
 }
 
 /// Where a floating table sits; the text after it wraps around it.
@@ -304,6 +307,9 @@ pub struct CellProps {
     /// none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub picture: Option<Box<CellPicture>>,
+    /// The theme colour `shading` comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shading_theme: Option<ThemeColor>,
 }
 
 /// A cell's background picture: drawn at its own size where `align` puts it, tiled, or stretched

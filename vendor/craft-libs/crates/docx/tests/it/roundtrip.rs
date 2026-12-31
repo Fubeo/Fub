@@ -147,11 +147,33 @@ fn every_char_prop_round_trips() {
         ins: None,
         del: None,
         fmt_change: None,
+        // Theme colours are written while they name the colour beside them (the theme is below).
+        color_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent1,
+            slot: 4,
+            change: None,
+            fixed: Some(Rgb(0xAA, 0x10, 0x21)),
+        }),
+        underline_color_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Text2,
+            slot: 2,
+            change: None,
+            fixed: None,
+        }),
+        shading_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent2,
+            slot: 5,
+            change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
+        }),
     };
     let auto =
         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
     let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
     d.settings.major_font = "Georgia".into();
+    d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
+    d.settings.theme_colors[2] = Rgb(1, 2, 3);
+    d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
     let r = rt(&d);
     let p = paras(&r)[0];
     assert_eq!(p.text, "plain everything auto");
@@ -159,6 +181,38 @@ fn every_char_prop_round_trips() {
     assert_eq!(p.runs[1].props, all);
     assert_eq!(p.runs[2].props, auto);
     assert_eq!(p.runs[0].props, CharProps::default());
+}
+
+/// A colour changed beside its theme colour, by a program that knows only the colour, is written
+/// alone: Word reads the theme's over it.
+#[test]
+fn a_theme_colour_that_no_longer_names_the_colour_is_not_written() {
+    use craft_wordmodel::props::{ThemeColor, ThemeColorName};
+    let accent = Some(ThemeColor { name: ThemeColorName::Accent1, slot: 4, change: None, fixed: None });
+    let run = CharProps { color: Some(TextColor::Rgb(Rgb(1, 2, 3))), color_theme: accent, ..Default::default() };
+    let r = rt(&doc_with(vec![para_runs(&[("a", run)])]));
+    let got = &paras(&r)[0].runs[0].props;
+    assert_eq!((got.color, got.color_theme), (Some(TextColor::Rgb(Rgb(1, 2, 3))), None));
+}
+
+/// Fixing a themed colour, and the reverse, are differences from the style, and one set replaces
+/// the theme colour under it.
+#[test]
+fn a_colour_and_its_theme_colour_go_together() {
+    use craft_wordmodel::props::{ThemeColor, ThemeColorName};
+    let accent = Some(ThemeColor { name: ThemeColorName::Accent1, slot: 4, change: None, fixed: None });
+    let color = Some(TextColor::Rgb(Rgb(1, 2, 3)));
+    let themed = CharProps { color, color_theme: accent, ..Default::default() };
+    let fixed = CharProps { color, ..Default::default() };
+    assert_eq!(fixed.clone().minus(&themed), fixed);
+    assert_eq!(themed.clone().minus(&fixed), themed);
+    assert_eq!(themed.clone().minus(&themed), CharProps::default());
+    let mut over = themed.clone();
+    over.overlay(&fixed);
+    assert_eq!(over, fixed);
+    over = themed.clone();
+    over.overlay(&CharProps { bold: Some(true), ..Default::default() });
+    assert_eq!(over.color_theme, accent);
 }
 
 #[test]
@@ -232,6 +286,12 @@ fn every_para_prop_round_trips() {
         text_alignment: Some(TextAlignment::Top),
         // A list item's further paragraph: WordprocessingML has no such paragraph.
         list_item: None,
+        shading_theme: Some(craft_wordmodel::props::ThemeColor {
+            name: craft_wordmodel::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: None,
+            fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+        }),
     };
     let variants = [
         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
@@ -248,7 +308,9 @@ fn every_para_prop_round_trips() {
         p.props = v.clone();
         ps.push(p);
     }
-    let r = rt(&doc_with(ps));
+    let mut d = doc_with(ps);
+    d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
+    let r = rt(&d);
     let got = paras(&r);
     assert_eq!(got[0].props, pp);
     assert_eq!(got[0].mark, CharProps { bold: Some(true), size: Some(14.0), ..Default::default() });

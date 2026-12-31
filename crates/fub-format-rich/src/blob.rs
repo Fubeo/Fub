@@ -60,8 +60,11 @@ use crate::RichError;
 ///   cronologia (`linkHistory`);
 /// - 8: il posto di un oggetto mobile (`Float`) ha in più, facoltativo, ciò che
 ///   il file diceva della sua cornice e Fub non mostra (`kept`: nome, blocchi,
-///   identificativi, distanze, bordo e forma di un'immagine).
-pub const OPAQUE_SCHEMA: u32 = 8;
+///   identificativi, distanze, bordo e forma di un'immagine);
+/// - 9: accanto a un colore di carattere, paragrafo o cella c'è in più,
+///   facoltativo, il colore del tema da cui viene (`colorTheme`,
+///   `underlineColorTheme`, `shadingTheme`).
+pub const OPAQUE_SCHEMA: u32 = 9;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -93,6 +96,9 @@ pub(crate) fn readable(schema: u32) -> bool {
         // Il 7 è la forma dell'8 senza ciò che il file diceva della cornice di
         // un oggetto, facoltativo: in un suo dato manca e vale assente.
         7 => true,
+        // L'8 è la forma del 9 senza i colori del tema, facoltativi: in un suo
+        // dato mancano e il colore vale da solo.
+        8 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

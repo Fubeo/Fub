@@ -95,7 +95,7 @@ const RESETS: [Reset; 24] = [
     ),
     (|c| c.size.is_some(), |c| c.size = None),
     (|c| c.size_cs.is_some(), |c| c.size_cs = None),
-    (|c| c.color.is_some(), |c| c.color = None),
+    (|c| c.color.is_some(), |c| (c.color, c.color_theme) = (None, None)),
     (|c| c.bold.is_some(), |c| c.bold = None),
     (|c| c.bold_cs.is_some(), |c| c.bold_cs = None),
     (|c| c.italic.is_some(), |c| c.italic = None),

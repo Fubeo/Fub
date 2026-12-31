@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 8,
+  "opaque_schema": 9,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -1024,7 +1024,10 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] font_hansi_theme : Option < ThemeFont >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] font_cs_theme : Option < ThemeFont >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] link_tooltip : Option < Arc < str > >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] link_history : Option < LinkHistory >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] link_history : Option < LinkHistory >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] color_theme : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] underline_color_theme : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
     ],
     "wordcraft-doc/props/char_props.rs::CharProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == CharProps :: default () }"
@@ -1137,6 +1140,37 @@
       "# [default] Auto",
       "Rgb (Rgb)"
     ],
+    "wordcraft-doc/props/color.rs::ThemeColor": [
+      "# [serde (rename_all = \"camelCase\")] struct ThemeColor",
+      "name : ThemeColorName",
+      "slot : u8",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] change : Option < ThemeColorChange >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] fixed : Option < Rgb >"
+    ],
+    "wordcraft-doc/props/color.rs::ThemeColorChange": [
+      "# [serde (rename_all = \"camelCase\")] enum ThemeColorChange",
+      "Tint (u8)",
+      "Shade (u8)"
+    ],
+    "wordcraft-doc/props/color.rs::ThemeColorName": [
+      "# [serde (rename_all = \"camelCase\")] enum ThemeColorName",
+      "Dark1",
+      "Light1",
+      "Dark2",
+      "Light2",
+      "Text1",
+      "Background1",
+      "Text2",
+      "Background2",
+      "Accent1",
+      "Accent2",
+      "Accent3",
+      "Accent4",
+      "Accent5",
+      "Accent6",
+      "Hyperlink",
+      "FollowedHyperlink"
+    ],
     "wordcraft-doc/props/color.rs::impl Deserialize for Rgb": [
       "impl < 'de > Deserialize < 'de > for Rgb { fn deserialize < D : serde :: Deserializer < 'de > > (d : D) -> Result < Self , D :: Error > { use serde :: de :: { Error , SeqAccess , Unexpected , Visitor } ; struct V ; impl < 'de > Visitor < 'de > for V { type Value = Rgb ; fn expecting (& self , f : & mut std :: fmt :: Formatter) -> std :: fmt :: Result { f . write_str (\"`[r, g, b]`, `RRGGBB` or `#RRGGBB`\") } fn visit_str < E : Error > (self , s : & str) -> Result < Rgb , E > { Rgb :: parse (s) . ok_or_else (| | E :: invalid_value (Unexpected :: Str (s) , & self)) } fn visit_seq < A : SeqAccess < 'de > > (self , mut a : A) -> Result < Rgb , A :: Error > { let mut c = [0u8 ; 3] ; for (i , x) in c . iter_mut () . enumerate () { * x = a . next_element () ? . ok_or_else (| | A :: Error :: invalid_length (i , & self)) ? ; } if a . next_element :: < serde :: de :: IgnoredAny > () ? . is_some () { return Err (A :: Error :: invalid_length (4 , & self)) ; } Ok (Rgb (c [0] , c [1] , c [2])) } } d . deserialize_any (V) } }"
     ],
@@ -1245,7 +1279,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < ParaProps > > >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] snap_to_grid : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] text_alignment : Option < TextAlignment >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] list_item : Option < u8 >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] list_item : Option < u8 >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
     ],
     "wordcraft-doc/props/para_props.rs::ParaProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == ParaProps :: default () }"
@@ -1346,7 +1381,8 @@
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_mark : bool",
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CellProps > > >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] merge_change : Option < CellMergeChange >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] picture : Option < Box < CellPicture > >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] picture : Option < Box < CellPicture > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
     ],
     "wordcraft-doc/props/table_props.rs::HeightRule": [
       "# [serde (rename_all = \"camelCase\")] enum HeightRule",
@@ -1416,7 +1452,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < TableProps > > >",
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] bidi_visual : bool",
       "# [serde (skip_serializing_if = \"Option::is_none\")] space_before : Option < f32 >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] space_after : Option < f32 >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] space_after : Option < f32 >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
     ],
     "wordcraft-doc/props/table_props.rs::TextDirection": [
       "# [serde (rename_all = \"camelCase\")] enum TextDirection",

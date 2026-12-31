@@ -156,11 +156,33 @@ fn every_char_prop_round_trips() {
         ins: None,
         del: None,
         fmt_change: None,
+        // Theme colours are written while they name the colour beside them (the theme is below).
+        color_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent1,
+            slot: 4,
+            change: None,
+            fixed: Some(Rgb(0xAA, 0x10, 0x21)),
+        }),
+        underline_color_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Text2,
+            slot: 2,
+            change: None,
+            fixed: None,
+        }),
+        shading_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent2,
+            slot: 5,
+            change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
+        }),
     };
     let auto =
         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
     let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
     d.settings.minor_font = "Georgia".into();
+    d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
+    d.settings.theme_colors[2] = Rgb(1, 2, 3);
+    d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
     let r = rt(&d);
     let p = paras(&r)[0];
     assert_eq!(p.text, "plain everything auto");
@@ -255,6 +277,12 @@ fn every_para_prop_round_trips() {
         snap_to_grid: Some(false),
         text_alignment: Some(TextAlignment::Top),
         list_item: None, // not a DOCX property
+        shading_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: None,
+            fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
+        }),
     };
     let variants = [
         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
@@ -271,7 +299,9 @@ fn every_para_prop_round_trips() {
         p.props = v.clone();
         ps.push(p);
     }
-    let r = rt(&doc_with(ps));
+    let mut d = doc_with(ps);
+    d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
+    let r = rt(&d);
     let got = paras(&r);
     assert_eq!(got[0].props, pp);
     assert_eq!(got[0].mark, CharProps { bold: Some(true), size: Some(14.0), ..Default::default() });

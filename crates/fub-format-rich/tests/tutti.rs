@@ -3,6 +3,7 @@
 //! che per file. I file che toccano lo stato del processo restano
 //! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
 
+mod colori_del_tema;
 #[allow(unused_imports)]
 mod common;
 mod corpus_banco;

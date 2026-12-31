@@ -107,6 +107,10 @@ sha256 = "sha256:658fb9b84eeec7c3d9aabc5ede89945e64c13971f797a47a92d09283016cc2e
 path = "patches/0025-cornice-delle-immagini.patch"
 sha256 = "sha256:95d03b6a3b160e7220b0e25615f6a788c42b6da07daa2ed33e7661d8faccc257"
 
+[[patch]]
+path = "patches/0026-colori-del-tema.patch"
+sha256 = "sha256:6be6f50381fc3fe1e6e407eb1275f9f3f4ce0687252060ae2cf792673c9501e5"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -398,24 +402,27 @@ upstream = "sha256:b3cd4bef6abcea2b679a576b36bd952081671594f46586cdf0723db6074ab
 [[file]]
 path = "crates/doc/src/props.rs"
 upstream = "sha256:8c546730437a08e99ee479a1012429d4faef09659bf063effd4a8e5f18ea0244"
-result = "sha256:849a36428fab2cba26ca9b892ce2924fb09c3a91cc99f7d63be2877977220f73"
+result = "sha256:6e233ce3354aeaec73e2192aea075eaf0ae9130b81f56dbf15aee2137a4f8e05"
 
 [[file]]
 path = "crates/doc/src/props/char_props.rs"
 upstream = "sha256:822c7c1bcb2902bb290e015db3f96e3438fc8eac588fd20f820c7e51a5aa9803"
-result = "sha256:da7b41555ab422a5625388c48ec3fd3374bf0b5be5f3288d7c4bbc5ef65352cb"
+result = "sha256:3385729035edeeed1be9373b6c7801b39229cf95aee6376b47f7348c7b4a5279"
 
 [[file]]
 path = "crates/doc/src/props/color.rs"
 upstream = "sha256:dfa30eaa1da729140927a96b21cf9ed60bc57801f6fcd7bc71a7d602fab101bc"
+result = "sha256:58521ccb4caeef33a73267c34f74b630662f7764b19a2026e1cb40af38543c0e"
 
 [[file]]
 path = "crates/doc/src/props/para_props.rs"
 upstream = "sha256:b4f35fbe8df7810ad3f782d294a7355ed01af11cfa8d3cc88d6a3d28dfca4ee8"
+result = "sha256:f6c40e84af9180f99d35186615a71892e7d2a8e178b623b5987e1150fafb0033"
 
 [[file]]
 path = "crates/doc/src/props/table_props.rs"
 upstream = "sha256:aaf0cd9d56f564ab3f748653958498ad78773090858dbb1e988e29d032640677"
+result = "sha256:e7dfcb62f215fd00073e19bd742be9ff0beaf4e725520d0b2d00358a11ccd805"
 
 [[file]]
 path = "crates/doc/src/resolve.rs"
@@ -666,7 +673,7 @@ upstream = "sha256:ff1c6f4bb4b27a26d95ed208f550e798731f6369159a946496726dc559fc5
 [[file]]
 path = "crates/docx/tests/it/roundtrip.rs"
 upstream = "sha256:cf353a4a11b544af0055bf19e194b5b03ba5819a4db983be484bfb49fc406f5b"
-result = "sha256:8a1dea13c0bb4082b6d42f3f29fcfaf7b014dda85a8008cf06b9791ccb12d2bb"
+result = "sha256:94049f179313c423f82006ebb7a73a4232769aaf14a961abfb18a0a1f8b947d3"
 
 [[file]]
 path = "crates/docx/tests/it/row_property_exceptions.rs"
@@ -895,7 +902,7 @@ upstream = "sha256:2b661a08caaaa5be76b64957ecd8abe4cbf706cdb3dcc2396d8b88e4f6456
 [[file]]
 path = "crates/engine/src/cmd/format.rs"
 upstream = "sha256:03d616d387080e1d7199b134b89ad252be9cdfe36b633aa008b623beab06a249"
-result = "sha256:74b990386826e16b336d471fd7402c9aeea3c6a50029e285516bed57cbabd0da"
+result = "sha256:788188b0054e95d162bdebba81b3c609734966f2bb3ed617467f8f3620955cc5"
 
 [[file]]
 path = "crates/engine/src/cmd/index.rs"
@@ -1047,6 +1054,7 @@ upstream = "sha256:524925f4e8457331d2966c996fccf7220c0a04531b857745de48184f00927
 [[file]]
 path = "crates/engine/src/cmd/para.rs"
 upstream = "sha256:cf8d8af18ce25f47c1a17c6db853f1b594aea77710164a0c2d6931968a4f4369"
+result = "sha256:4927b6ee5e14e2564e51ca7171b2805a647da31102c34bb31d186eba0b970a9d"
 
 [[file]]
 path = "crates/engine/src/cmd/para/format.rs"
@@ -1063,7 +1071,7 @@ upstream = "sha256:4f3aa5fc40188f4e59ef303f111974a1e17d773c60045d16c332cf4b112bf
 [[file]]
 path = "crates/engine/src/cmd/para/styles.rs"
 upstream = "sha256:6ea44c7e59353ccd268cee1f88d8f082edc231a7de93de38afcdd15aeb4e2c22"
-result = "sha256:e74ed532143bc9c30ba00b12922834d5471d6ec3241bc04a7721edc280189359"
+result = "sha256:ade00145620ab98d1e055e758ea1840cfe24db6d39976a77c0800e3c84d34181"
 
 [[file]]
 path = "crates/engine/src/cmd/para/tabs_borders.rs"
@@ -1164,6 +1172,7 @@ result = "sha256:431b677847c175c6864571a412a6d6d0f71719ec74309ce5665b0e8f6d069d6
 [[file]]
 path = "crates/engine/src/cmd/table/cells.rs"
 upstream = "sha256:451472cacb5860fd4cd53fc76e5bb32b90bf7acb04bbf30a305e690948d2d34d"
+result = "sha256:94725b8fe2ed9e600a018c2126d8b113e9ec6b2c22eada239904d3e101e2ca8c"
 
 [[file]]
 path = "crates/engine/src/cmd/table/clear.rs"

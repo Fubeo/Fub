@@ -1,0 +1,690 @@
+Fub: un colore di testo, di sottolineatura o di sfondo (testo, paragrafo, cella) tiene accanto il
+colore del tema da cui viene (`ThemeColor`: nome, posto, schiarito o scurito). Prima la riscrittura
+teneva il colore già risolto e perdeva il legame col tema. Lo scrittore lo riscrive finché il colore
+è ancora quello; schiarito e scurito insieme non si tengono.
+
+diff --git a/crates/docx/src/read/props.rs b/crates/docx/src/read/props.rs
+--- a/crates/docx/src/read/props.rs
++++ b/crates/docx/src/read/props.rs
+@@ -6,7 +6,7 @@ use craft_wordmodel::para::cap_alt;
+ use craft_wordmodel::props::{
+     Align, Border, BorderStyle, Borders, CellProps, CharProps, CombineBrackets, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, NumRef,
+     ParaProps, ParagraphTextDirection, Rgb, RowProps, TabAlign, TabLeader, TabStop, TableFloat, TableLook, TableProps, TextAlignment, TextColor,
+-    TextDirection, ThemeFont, Underline, VAlign, VMerge, VertAlign,
++    TextDirection, ThemeColor, ThemeColorChange, ThemeColorName, ThemeFont, Underline, VAlign, VMerge, VertAlign,
+ };
+ use craft_wordmodel::section::{
+     Columns, DocGrid, DocGridType, LineNumberRestart, LineNumbering, MAX_CHAR_SPACE, MAX_GRID_PITCH, NotePos, NoteProps, NoteRestart, NumFormat,
+@@ -14,7 +14,6 @@ use craft_wordmodel::section::{
+ };
+ 
+ use super::MAX_FONT_NAME;
+-use super::drawing_color::adjust_lum;
+ use crate::units::{int, line_multiple, measure, on_off, tw, tw_i16, tw_u16, u32_of};
+ 
+ /// A text frame (`w:framePr` without a drop cap, ECMA-376 §17.3.1.11), sizes and offsets in
+@@ -197,38 +196,50 @@ impl PropCtx {
+     }
+ 
+     /// The theme colour `e` names in `attr` (`w:themeColor`, `w:themeFill`), through the colour
+-    /// scheme mapping, with its `tint` or else its `shade` (hex bytes) applied to the HSL
+-    /// luminance as Word does: given both, Word applies the tint alone (MS-OI29500 17.3.2.6 b,
+-    /// 17.4.32 a). When given it supersedes the fixed colour; `None` leaves the fixed one.
+-    fn theme_color(&self, e: &El, attr: &str, tint: &str, shade: &str) -> Option<Rgb> {
++    /// scheme mapping, with its `tint` and `shade` (hex bytes) and the colour it gives. When given
++    /// it supersedes the fixed colour (`fixed`); `None` leaves the fixed one.
++    fn theme_link(&self, e: &El, attr: &str, tint: &str, shade: &str, fixed: &str) -> Option<(Rgb, Option<ThemeColor>)> {
++        let name = ThemeColorName::parse(e.attr(attr)?)?;
+         let logical = |i: usize| self.color_map.and_then(|m| m.get(i).copied()).unwrap_or(i);
+-        let slot = match e.attr(attr)? {
+-            "dark1" => 0,
+-            "light1" => 1,
+-            "dark2" => 2,
+-            "light2" => 3,
+-            "text1" => logical(0),
+-            "background1" => logical(1),
+-            "text2" => logical(2),
+-            "background2" => logical(3),
+-            "accent1" => logical(4),
+-            "accent2" => logical(5),
+-            "accent3" => logical(6),
+-            "accent4" => logical(7),
+-            "accent5" => logical(8),
+-            "accent6" => logical(9),
+-            "hyperlink" => logical(10),
+-            "followedHyperlink" => logical(11),
+-            _ => return None,
++        let slot = match name {
++            ThemeColorName::Dark1 => 0,
++            ThemeColorName::Light1 => 1,
++            ThemeColorName::Dark2 => 2,
++            ThemeColorName::Light2 => 3,
++            ThemeColorName::Text1 => logical(0),
++            ThemeColorName::Background1 => logical(1),
++            ThemeColorName::Text2 => logical(2),
++            ThemeColorName::Background2 => logical(3),
++            ThemeColorName::Accent1 => logical(4),
++            ThemeColorName::Accent2 => logical(5),
++            ThemeColorName::Accent3 => logical(6),
++            ThemeColorName::Accent4 => logical(7),
++            ThemeColorName::Accent5 => logical(8),
++            ThemeColorName::Accent6 => logical(9),
++            ThemeColorName::Hyperlink => logical(10),
++            ThemeColorName::FollowedHyperlink => logical(11),
+         };
+-        let mut c = *self.theme_colors.get(slot)?;
+-        let byte = |a: &str| e.attr(a).and_then(|v| u8::from_str_radix(v.trim(), 16).ok()).map(|v| f64::from(v) / 255.0);
+-        if let Some(t) = byte(tint) {
+-            c = adjust_lum(c, |l| l * t + (1.0 - t));
+-        } else if let Some(s) = byte(shade) {
+-            c = adjust_lum(c, |l| l * s);
+-        }
+-        Some(c)
++        let byte = |a: &str| e.attr(a).and_then(|v| u8::from_str_radix(v.trim(), 16).ok());
++        // Given both, Word applies the tint alone (MS-OI29500 17.3.2.6 b, 17.4.32 a).
++        let change = byte(tint).map(ThemeColorChange::Tint).or_else(|| byte(shade).map(ThemeColorChange::Shade));
++        let link = ThemeColor { name, slot: u8::try_from(slot).ok()?, change, fixed: e.attr(fixed).and_then(Rgb::parse) };
++        // Word writes one of the two: a file with both keeps the colour alone.
++        let both = e.attr(tint).is_some() && e.attr(shade).is_some();
++        Some((link.resolve(&self.theme_colors)?, (!both).then_some(link)))
++    }
++
++    /// The colour alone of [`Self::theme_link`].
++    fn theme_color(&self, e: &El, attr: &str, tint: &str, shade: &str) -> Option<Rgb> {
++        self.theme_link(e, attr, tint, shade, "w:color").map(|(c, _)| c)
++    }
++
++    /// `w:shd`'s fill and the theme colour it comes from, kept for a plain fill alone: a pattern
++    /// has a second colour, which the model doesn't hold.
++    pub fn shd(&self, e: &El) -> (Option<Rgb>, Option<ThemeColor>) {
++        let plain =
++            e.attr("w:val") == Some("clear") && e.attr("w:themeColor").is_none() && e.attr("w:color").is_none_or(|c| c.eq_ignore_ascii_case("auto"));
++        let link = if plain { self.theme_link(e, "w:themeFill", "w:themeFillTint", "w:themeFillShade", "w:fill") } else { None };
++        (self.shd_fill(e), link.and_then(|(_, t)| t))
+     }
+ 
+     /// `w:shd`: its fill colour (a theme fill first), or a solid pattern's colour.
+@@ -310,8 +321,10 @@ impl PropCtx {
+                 "w:snapToGrid" => c.snap_to_grid = Some(on_off(k)),
+                 "w:rtl" => c.rtl = Some(on_off(k)),
+                 "w:color" => {
+-                    c.color = match (self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade"), k.attr("w:val")) {
+-                        (Some(t), _) => Some(TextColor::Rgb(t)),
++                    let link = self.theme_link(k, "w:themeColor", "w:themeTint", "w:themeShade", "w:val");
++                    c.color_theme = link.and_then(|(_, t)| t);
++                    c.color = match (link, k.attr("w:val")) {
++                        (Some((t, _)), _) => Some(TextColor::Rgb(t)),
+                         (None, Some(v)) if v.eq_ignore_ascii_case("auto") => Some(TextColor::Auto),
+                         (None, Some(v)) => Rgb::parse(v).map(TextColor::Rgb),
+                         (None, None) => None,
+@@ -327,11 +340,12 @@ impl PropCtx {
+                 "w:u" => {
+                     // w:val has no default in the schema: without it Word draws no underline
+                     c.underline = k.attr("w:val").map(Underline::from_ooxml);
+-                    c.underline_color =
+-                        self.theme_color(k, "w:themeColor", "w:themeTint", "w:themeShade").or_else(|| k.attr("w:color").and_then(Rgb::parse));
++                    let link = self.theme_link(k, "w:themeColor", "w:themeTint", "w:themeShade", "w:color");
++                    c.underline_color_theme = link.and_then(|(_, t)| t);
++                    c.underline_color = link.map(|(c, _)| c).or_else(|| k.attr("w:color").and_then(Rgb::parse));
+                 }
+                 "w:bdr" => c.border = Some(self.border(k)),
+-                "w:shd" => c.shading = self.shd_fill(k),
++                "w:shd" => (c.shading, c.shading_theme) = self.shd(k),
+                 "w:vertAlign" => {
+                     c.vert_align = k.attr("w:val").map(|v| match v {
+                         "superscript" => VertAlign::Superscript,
+@@ -420,7 +434,7 @@ impl PropCtx {
+                     }
+                 }
+                 "w:pBdr" => p.borders = Some(self.borders(k)),
+-                "w:shd" => p.shading = self.shd_fill(k),
++                "w:shd" => (p.shading, p.shading_theme) = self.shd(k),
+                 "w:tabs" => {
+                     let tabs: Vec<TabStop> = k.children("w:tab").take(64).filter_map(tab_stop).collect();
+                     p.tabs = Some(tabs);
+@@ -631,7 +645,7 @@ impl PropCtx {
+                 "w:jc" => t.align = k.attr("w:val").map(align),
+                 "w:tblInd" => t.indent = tw(k, "w:w"),
+                 "w:tblBorders" => t.borders = Some(self.table_borders(k)),
+-                "w:shd" => t.shading = self.shd_fill(k),
++                "w:shd" => (t.shading, t.shading_theme) = self.shd(k),
+                 "w:tblLayout" => t.fixed = k.attr("w:type") == Some("fixed"),
+                 "w:bidiVisual" => t.bidi_visual = on_off(k),
+                 "w:tblCellMar" => t.cell_margins = Some(margins(k)),
+@@ -737,7 +751,7 @@ pub fn tcpr(pc: &PropCtx, e: &El) -> (CellProps, bool) {
+             "w:hMerge" => hcont = k.attr("w:val") != Some("restart"),
+             "w:vMerge" => c.vmerge = if k.attr("w:val") == Some("restart") { VMerge::Restart } else { VMerge::Continue },
+             "w:tcBorders" => c.borders = Some(pc.table_borders(k)),
+-            "w:shd" => c.shading = pc.shd_fill(k),
++            "w:shd" => (c.shading, c.shading_theme) = pc.shd(k),
+             "w:noWrap" => c.no_wrap = on_off(k),
+             "w:hideMark" => c.hide_mark = on_off(k),
+             "w:tcMar" => {
+diff --git a/crates/docx/src/write/parts.rs b/crates/docx/src/write/parts.rs
+--- a/crates/docx/src/write/parts.rs
++++ b/crates/docx/src/write/parts.rs
+@@ -19,6 +19,8 @@ pub(crate) fn write_parts(doc: &Document, flavor: Flavor, options: WriteOptions)
+     }
+     // Theme font slots are written while they name the run's font in this theme.
+     let _theme_fonts = super::props::ThemeFontsGuard::set(&doc.settings.major_font, &doc.settings.minor_font);
++    // And the theme colours while they name the colour shown.
++    let _theme_colors = super::props::ThemeColorsGuard::set(&doc.settings.theme_colors);
+     // A range field must be whole in the file: drop markers that lost their partner in editing.
+     let balanced;
+     let doc = if doc.has_unbalanced_field_ranges() {
+diff --git a/crates/docx/src/write/props.rs b/crates/docx/src/write/props.rs
+--- a/crates/docx/src/write/props.rs
++++ b/crates/docx/src/write/props.rs
+@@ -1,8 +1,8 @@
+ //! Property writers, in ECMA-376 schema element order.
+ 
+ use craft_wordmodel::props::{
+-    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, RowProps,
+-    TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeFont, VAlign, VMerge, VertAlign,
++    Align, Border, BorderStyle, Borders, CellProps, CharProps, EastAsianLayout, HeightRule, Highlight, Kashida, LineSpacing, ParaProps, Rgb,
++    RowProps, TabAlign, TabLeader, TableFloat, TableLook, TableProps, TextColor, ThemeColor, ThemeColorChange, ThemeFont, VAlign, VMerge, VertAlign,
+ };
+ 
+ use crate::units::{n, twips};
+@@ -42,6 +42,60 @@ fn latin_slot(slot: Option<ThemeFont>, font: Option<&String>) -> Option<&'static
+     THEME_FONTS.with(|t| t.borrow().as_ref().is_some_and(names)).then_some(slot.as_str())
+ }
+ 
++thread_local! {
++    /// The theme's colours of the document being saved, for [`still_themed`].
++    static THEME_COLORS: std::cell::RefCell<Vec<Rgb>> = const { std::cell::RefCell::new(Vec::new()) };
++}
++
++/// Holds the document's theme colours while a package is written, as [`ThemeFontsGuard`] its fonts.
++pub(crate) struct ThemeColorsGuard(Vec<Rgb>);
++
++impl ThemeColorsGuard {
++    pub(crate) fn set(colors: &[Rgb]) -> ThemeColorsGuard {
++        ThemeColorsGuard(THEME_COLORS.with(|t| t.replace(colors.to_vec())))
++    }
++}
++
++impl Drop for ThemeColorsGuard {
++    fn drop(&mut self) {
++        let prev = std::mem::take(&mut self.0);
++        THEME_COLORS.with(|t| *t.borrow_mut() = prev);
++    }
++}
++
++/// `theme` while it still names `color` in the theme being saved. Otherwise (the colour was
++/// changed, or the theme was) it is left out: Word reads it over the fixed colour.
++fn still_themed(theme: Option<ThemeColor>, color: Rgb) -> Option<ThemeColor> {
++    theme.filter(|t| THEME_COLORS.with(|c| t.resolve(&c.borrow())) == Some(color))
++}
++
++/// An element with a colour: `before`, the fixed colour in `attr`, then the theme's name, tint and
++/// shade in `theme_attrs` when `theme` still names the colour.
++fn colored(w: &mut W, name: &str, before: &[(&str, &str)], attr: &str, theme_attrs: [&str; 3], color: Rgb, theme: Option<ThemeColor>) {
++    let theme = still_themed(theme, color);
++    let fixed = theme.map_or(Some(color), |t| t.fixed).map_or_else(|| "auto".to_string(), Rgb::hex);
++    let (tint, shade) = match theme.and_then(|t| t.change) {
++        Some(ThemeColorChange::Tint(t)) => (Some(format!("{t:02X}")), None),
++        Some(ThemeColorChange::Shade(s)) => (None, Some(format!("{s:02X}"))),
++        None => (None, None),
++    };
++    let mut attrs = before.to_vec();
++    attrs.push((attr, &fixed));
++    let link = [theme.map(|t| t.name.as_str()), tint.as_deref(), shade.as_deref()];
++    attrs.extend(theme_attrs.into_iter().zip(link).filter_map(|(a, v)| Some((a, v?))));
++    w.empty(name, &attrs);
++}
++
++const THEME_COLOR: [&str; 3] = ["w:themeColor", "w:themeTint", "w:themeShade"];
++
++/// `w:shd` with a plain fill.
++fn shd(w: &mut W, fill: Option<Rgb>, theme: Option<ThemeColor>) {
++    if let Some(fill) = fill {
++        let plain = [("w:val", "clear"), ("w:color", "auto")];
++        colored(w, "w:shd", &plain, "w:fill", ["w:themeFill", "w:themeFillTint", "w:themeFillShade"], fill, theme);
++    }
++}
++
+ fn toggle(w: &mut W, name: &str, v: Option<bool>) {
+     match v {
+         Some(true) => w.empty(name, &[]),
+@@ -109,7 +163,7 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
+     toggle(w, "w:webHidden", c.web_hidden);
+     match c.color {
+         Some(TextColor::Auto) => w.val("w:color", "auto"),
+-        Some(TextColor::Rgb(rgb)) => w.val("w:color", &rgb.hex()),
++        Some(TextColor::Rgb(rgb)) => colored(w, "w:color", &[], "w:val", THEME_COLOR, rgb, c.color_theme),
+         None => {}
+     }
+     if let Some(s) = c.spacing {
+@@ -135,18 +189,16 @@ pub fn rpr_inner(w: &mut W, c: &CharProps) {
+         w.val("w:highlight", if h == Highlight::None { "none" } else { h.ooxml() });
+     }
+     match (c.underline, c.underline_color) {
+-        (Some(u), Some(col)) => w.empty("w:u", &[("w:val", u.ooxml()), ("w:color", &col.hex())]),
++        (Some(u), Some(col)) => colored(w, "w:u", &[("w:val", u.ooxml())], "w:color", THEME_COLOR, col, c.underline_color_theme),
+         (Some(u), None) => w.val("w:u", u.ooxml()),
+         // A colour-only w:u, as read: keep it without inventing an underline
+-        (None, Some(col)) => w.empty("w:u", &[("w:color", &col.hex())]),
++        (None, Some(col)) => colored(w, "w:u", &[], "w:color", THEME_COLOR, col, c.underline_color_theme),
+         (None, None) => {}
+     }
+     if let Some(b) = &c.border {
+         border_el(w, "w:bdr", b);
+     }
+-    if let Some(s) = c.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, c.shading, c.shading_theme);
+     if let Some(v) = c.vert_align {
+         w.val(
+             "w:vertAlign",
+@@ -339,9 +391,7 @@ pub fn ppr_inner(w: &mut W, p: &ParaProps, framed: bool, num_change: Option<&Cha
+     if let Some(b) = &p.borders {
+         borders(w, "w:pBdr", b, Some("w:between"), &[]);
+     }
+-    if let Some(s) = p.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, p.shading, p.shading_theme);
+     write_tabs(w, p);
+     write_text_flow(w, p);
+     write_spacing(w, p);
+@@ -596,9 +646,7 @@ fn tblpr_inner(w: &mut W, t: &TableProps) {
+     if let Some(b) = &t.borders {
+         borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+     }
+-    if let Some(s) = t.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, t.shading, t.shading_theme);
+     if t.fixed {
+         w.empty("w:tblLayout", &[("w:type", "fixed")]);
+     }
+@@ -651,9 +699,7 @@ fn tblprex(w: &mut W, t: &TableProps) {
+     if let Some(b) = &t.borders {
+         borders(w, "w:tblBorders", b, Some("w:insideH"), &[]);
+     }
+-    if let Some(s) = t.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, t.shading, t.shading_theme);
+     if t.fixed {
+         w.empty("w:tblLayout", &[("w:type", "fixed")]);
+     }
+@@ -719,9 +765,7 @@ fn tcpr_inner(w: &mut W, c: &CellProps) {
+     if let Some(b) = &c.borders {
+         borders(w, "w:tcBorders", b, Some("w:insideH"), &[]);
+     }
+-    if let Some(s) = c.shading {
+-        w.empty("w:shd", &[("w:val", "clear"), ("w:color", "auto"), ("w:fill", &s.hex())]);
+-    }
++    shd(w, c.shading, c.shading_theme);
+     if c.no_wrap {
+         w.empty("w:noWrap", &[]);
+     }
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -147,11 +147,33 @@ fn every_char_prop_round_trips() {
+         ins: None,
+         del: None,
+         fmt_change: None,
++        // Theme colours are written while they name the colour beside them (the theme is below).
++        color_theme: Some(craft_wordmodel::props::ThemeColor {
++            name: craft_wordmodel::props::ThemeColorName::Accent1,
++            slot: 4,
++            change: None,
++            fixed: Some(Rgb(0xAA, 0x10, 0x21)),
++        }),
++        underline_color_theme: Some(craft_wordmodel::props::ThemeColor {
++            name: craft_wordmodel::props::ThemeColorName::Text2,
++            slot: 2,
++            change: None,
++            fixed: None,
++        }),
++        shading_theme: Some(craft_wordmodel::props::ThemeColor {
++            name: craft_wordmodel::props::ThemeColorName::Accent2,
++            slot: 5,
++            change: Some(craft_wordmodel::props::ThemeColorChange::Tint(255)),
++            fixed: Some(Rgb(0xEE, 0xEE, 0x00)),
++        }),
+     };
+     let auto =
+         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
+     let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
+     d.settings.major_font = "Georgia".into();
++    d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
++    d.settings.theme_colors[2] = Rgb(1, 2, 3);
++    d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
+     let r = rt(&d);
+     let p = paras(&r)[0];
+     assert_eq!(p.text, "plain everything auto");
+@@ -161,6 +183,38 @@ fn every_char_prop_round_trips() {
+     assert_eq!(p.runs[0].props, CharProps::default());
+ }
+ 
++/// A colour changed beside its theme colour, by a program that knows only the colour, is written
++/// alone: Word reads the theme's over it.
++#[test]
++fn a_theme_colour_that_no_longer_names_the_colour_is_not_written() {
++    use craft_wordmodel::props::{ThemeColor, ThemeColorName};
++    let accent = Some(ThemeColor { name: ThemeColorName::Accent1, slot: 4, change: None, fixed: None });
++    let run = CharProps { color: Some(TextColor::Rgb(Rgb(1, 2, 3))), color_theme: accent, ..Default::default() };
++    let r = rt(&doc_with(vec![para_runs(&[("a", run)])]));
++    let got = &paras(&r)[0].runs[0].props;
++    assert_eq!((got.color, got.color_theme), (Some(TextColor::Rgb(Rgb(1, 2, 3))), None));
++}
++
++/// Fixing a themed colour, and the reverse, are differences from the style, and one set replaces
++/// the theme colour under it.
++#[test]
++fn a_colour_and_its_theme_colour_go_together() {
++    use craft_wordmodel::props::{ThemeColor, ThemeColorName};
++    let accent = Some(ThemeColor { name: ThemeColorName::Accent1, slot: 4, change: None, fixed: None });
++    let color = Some(TextColor::Rgb(Rgb(1, 2, 3)));
++    let themed = CharProps { color, color_theme: accent, ..Default::default() };
++    let fixed = CharProps { color, ..Default::default() };
++    assert_eq!(fixed.clone().minus(&themed), fixed);
++    assert_eq!(themed.clone().minus(&fixed), themed);
++    assert_eq!(themed.clone().minus(&themed), CharProps::default());
++    let mut over = themed.clone();
++    over.overlay(&fixed);
++    assert_eq!(over, fixed);
++    over = themed.clone();
++    over.overlay(&CharProps { bold: Some(true), ..Default::default() });
++    assert_eq!(over.color_theme, accent);
++}
++
+ #[test]
+ fn every_para_prop_round_trips() {
+     let b = Border { style: BorderStyle::Double, width: 0.75, color: Some(Rgb(9, 8, 7)), space: 4.0 };
+@@ -232,6 +286,12 @@ fn every_para_prop_round_trips() {
+         text_alignment: Some(TextAlignment::Top),
+         // A list item's further paragraph: WordprocessingML has no such paragraph.
+         list_item: None,
++        shading_theme: Some(craft_wordmodel::props::ThemeColor {
++            name: craft_wordmodel::props::ThemeColorName::Accent3,
++            slot: 6,
++            change: None,
++            fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
++        }),
+     };
+     let variants = [
+         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
+@@ -248,7 +308,9 @@ fn every_para_prop_round_trips() {
+         p.props = v.clone();
+         ps.push(p);
+     }
+-    let r = rt(&doc_with(ps));
++    let mut d = doc_with(ps);
++    d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
++    let r = rt(&d);
+     let got = paras(&r);
+     assert_eq!(got[0].props, pp);
+     assert_eq!(got[0].mark, CharProps { bold: Some(true), size: Some(14.0), ..Default::default() });
+diff --git a/crates/wordmodel/src/props.rs b/crates/wordmodel/src/props.rs
+--- a/crates/wordmodel/src/props.rs
++++ b/crates/wordmodel/src/props.rs
+@@ -11,6 +11,22 @@ macro_rules! overlay_fields {
+     };
+ }
+ 
++/// A colour and the theme colour it comes from go together: one set replaces both, a theme colour
++/// of `None` included, or the text would go on following the theme.
++macro_rules! overlay_themed {
++    ($dst:ident, $src:ident; $($c:ident $t:ident),*) => {
++        $( if $src.$c.is_some() { ($dst.$c, $dst.$t) = ($src.$c, $src.$t); } )*
++    };
++}
++
++/// Drops a colour the base has too, but only with the same theme colour: the same shade fixed
++/// over a themed one is a difference.
++macro_rules! drop_same_themed {
++    ($dst:ident, $base:ident; $($c:ident $t:ident),*) => {
++        $( if ($dst.$c, $dst.$t) == ($base.$c, $base.$t) { ($dst.$c, $dst.$t) = (None, None); } )*
++    };
++}
++
+ macro_rules! drop_same_fields {
+     ($dst:ident, $base:ident; $($f:ident),*) => {
+         $( if $dst.$f == $base.$f { $dst.$f = None; } )*
+@@ -26,7 +42,7 @@ pub use char_props::{
+     CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, LinkHistory, NumChange, PropChange,
+     ThemeFont, Underline, VertAlign,
+ };
+-pub use color::{Rgb, TextColor};
++pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
+ pub use para_props::{
+     Align, Border, BorderStyle, Borders, Kashida, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader, TabStop,
+     TextAlignment, TextFrame,
+diff --git a/crates/wordmodel/src/props/char_props.rs b/crates/wordmodel/src/props/char_props.rs
+--- a/crates/wordmodel/src/props/char_props.rs
++++ b/crates/wordmodel/src/props/char_props.rs
+@@ -1,6 +1,6 @@
+ use std::sync::Arc;
+ 
+-use super::color::{Rgb, TextColor};
++use super::color::{Rgb, TextColor, ThemeColor};
+ use super::para_props::Border;
+ use super::{Deserialize, Serialize};
+ 
+@@ -460,6 +460,15 @@ pub struct CharProps {
+     /// Tracked formatting change (`w:rPrChange`): the formatting before it.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub fmt_change: Option<Box<PropChange<CharProps>>>,
++    /// The theme colour `color` comes from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub color_theme: Option<ThemeColor>,
++    /// The theme colour `underline_color` comes from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub underline_color_theme: Option<ThemeColor>,
++    /// The theme colour `shading` comes from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub shading_theme: Option<ThemeColor>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -620,8 +629,9 @@ impl CharProps {
+     }
+ 
+     fn minus_text_style(&mut self, base: &CharProps) {
+-        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
+-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
++            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme);
+     }
+ 
+     fn minus_run_visibility(&mut self, base: &CharProps) {
+@@ -683,8 +693,9 @@ impl CharProps {
+     }
+ 
+     fn overlay_text_style(&mut self, patch: &CharProps) {
+-        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
+-            shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
++            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
++        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme);
+     }
+ 
+     fn overlay_run_visibility(&mut self, patch: &CharProps) {
+diff --git a/crates/wordmodel/src/props/color.rs b/crates/wordmodel/src/props/color.rs
+--- a/crates/wordmodel/src/props/color.rs
++++ b/crates/wordmodel/src/props/color.rs
+@@ -39,3 +39,116 @@ impl<'de> Deserialize<'de> for TextColor {
+         }
+     }
+ }
++
++/// The name a .docx gives a theme colour (`ST_ThemeColor`, ISO/IEC 29500-1 §17.18.97).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub enum ThemeColorName {
++    Dark1,
++    Light1,
++    Dark2,
++    Light2,
++    Text1,
++    Background1,
++    Text2,
++    Background2,
++    Accent1,
++    Accent2,
++    Accent3,
++    Accent4,
++    Accent5,
++    Accent6,
++    Hyperlink,
++    FollowedHyperlink,
++}
++
++/// How a theme colour is changed, 255 for not at all. One of the two, as Word writes it: a
++/// paragraph holds four of these, and a document up to a million paragraphs.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub enum ThemeColorChange {
++    /// Lighter (`w:themeTint`).
++    Tint(u8),
++    /// Darker (`w:themeShade`).
++    Shade(u8),
++}
++
++/// Where a colour comes from in the theme, beside the colour itself: Word keeps the link, so the
++/// text follows a later change of the theme. The colour shown is always the field next to it; a
++/// writer puts this back only while it still names that colour.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct ThemeColor {
++    pub name: ThemeColorName,
++    /// The colour scheme's slot the name stands for in this document (dk1, lt1, dk2, lt2,
++    /// accent1..6, hlink, folHlink), its colour mapping applied.
++    pub slot: u8,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub change: Option<ThemeColorChange>,
++    /// The fixed colour the file has beside the theme's, for programs that don't read themes; it
++    /// may be a rounding away from the one computed here. `None` for `auto`.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub fixed: Option<Rgb>,
++}
++
++impl ThemeColorName {
++    const ALL: [ThemeColorName; 16] = [
++        ThemeColorName::Dark1,
++        ThemeColorName::Light1,
++        ThemeColorName::Dark2,
++        ThemeColorName::Light2,
++        ThemeColorName::Text1,
++        ThemeColorName::Background1,
++        ThemeColorName::Text2,
++        ThemeColorName::Background2,
++        ThemeColorName::Accent1,
++        ThemeColorName::Accent2,
++        ThemeColorName::Accent3,
++        ThemeColorName::Accent4,
++        ThemeColorName::Accent5,
++        ThemeColorName::Accent6,
++        ThemeColorName::Hyperlink,
++        ThemeColorName::FollowedHyperlink,
++    ];
++
++    /// The name as a .docx writes it.
++    pub fn as_str(self) -> &'static str {
++        match self {
++            ThemeColorName::Dark1 => "dark1",
++            ThemeColorName::Light1 => "light1",
++            ThemeColorName::Dark2 => "dark2",
++            ThemeColorName::Light2 => "light2",
++            ThemeColorName::Text1 => "text1",
++            ThemeColorName::Background1 => "background1",
++            ThemeColorName::Text2 => "text2",
++            ThemeColorName::Background2 => "background2",
++            ThemeColorName::Accent1 => "accent1",
++            ThemeColorName::Accent2 => "accent2",
++            ThemeColorName::Accent3 => "accent3",
++            ThemeColorName::Accent4 => "accent4",
++            ThemeColorName::Accent5 => "accent5",
++            ThemeColorName::Accent6 => "accent6",
++            ThemeColorName::Hyperlink => "hyperlink",
++            ThemeColorName::FollowedHyperlink => "followedHyperlink",
++        }
++    }
++
++    /// The colour named `s` (`None` for any other value, `none` included).
++    pub fn parse(s: &str) -> Option<ThemeColorName> {
++        ThemeColorName::ALL.into_iter().find(|n| n.as_str() == s)
++    }
++}
++
++impl ThemeColor {
++    /// The colour this stands for in a theme's colours, its tint or shade applied to the HSL
++    /// luminance as Word does.
++    pub fn resolve(&self, theme: &[Rgb]) -> Option<Rgb> {
++        let c = *theme.get(usize::from(self.slot))?;
++        let part = |v: u8| f64::from(v) / 255.0;
++        Some(match self.change {
++            Some(ThemeColorChange::Tint(t)) => c.with_lum(|l| l * part(t) + (1.0 - part(t))),
++            Some(ThemeColorChange::Shade(s)) => c.with_lum(|l| l * part(s)),
++            None => c,
++        })
++    }
++}
+diff --git a/crates/wordmodel/src/props/para_props.rs b/crates/wordmodel/src/props/para_props.rs
+--- a/crates/wordmodel/src/props/para_props.rs
++++ b/crates/wordmodel/src/props/para_props.rs
+@@ -1,5 +1,5 @@
+ use super::char_props::{NumChange, PropChange};
+-use super::color::Rgb;
++use super::color::{Rgb, ThemeColor};
+ use super::{Deserialize, Serialize};
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+@@ -585,6 +585,9 @@ pub struct ParaProps {
+     /// item. Set only directly, never by a style.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub list_item: Option<u8>,
++    /// The theme colour `shading` comes from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub shading_theme: Option<ThemeColor>,
+ }
+ 
+ impl ParaProps {
+@@ -596,7 +599,8 @@ impl ParaProps {
+ 
+     fn overlay_layout(&mut self, patch: &ParaProps) {
+         overlay_fields!(self, patch; style, align, kashida, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
+-            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, shading, borders);
++            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, borders);
++        overlay_themed!(self, patch; shading shading_theme);
+     }
+ 
+     fn overlay_pagination(&mut self, patch: &ParaProps) {
+diff --git a/crates/wordmodel/src/props/table_props.rs b/crates/wordmodel/src/props/table_props.rs
+--- a/crates/wordmodel/src/props/table_props.rs
++++ b/crates/wordmodel/src/props/table_props.rs
+@@ -1,5 +1,5 @@
+ use super::char_props::PropChange;
+-use super::color::Rgb;
++use super::color::{Rgb, ThemeColor};
+ use super::para_props::{Align, Borders};
+ use super::{Deserialize, Serialize};
+ 
+@@ -164,6 +164,9 @@ pub struct TableProps {
+     pub space_before: Option<f32>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub space_after: Option<f32>,
++    /// The theme colour `shading` comes from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub shading_theme: Option<ThemeColor>,
+ }
+ 
+ /// Where a floating table sits; the text after it wraps around it.
+@@ -304,6 +307,9 @@ pub struct CellProps {
+     /// none).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub picture: Option<Box<CellPicture>>,
++    /// The theme colour `shading` comes from.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub shading_theme: Option<ThemeColor>,
+ }
+ 
+ /// A cell's background picture: drawn at its own size where `align` puts it, tiled, or stretched
