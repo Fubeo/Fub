@@ -74,7 +74,7 @@ Il gruppo «Disegnare» comincia con tre righe in fila: «Disegni» (i file SVG)
 del disegno», che richiede i disegni, e «Disegno completo», che richiede il
 motore. Spento il Completo, i disegni usano gli strumenti di Fub e il motore
 resta; spento il motore, si spegne anche il Completo. I profili non toccano
-questo gruppo.
+questo gruppo, tranne «Tutto», che lo accende.
 
 Accanto all'elenco (sopra, con la finestra stretta) il riquadro «Fub con questi
 componenti» dice che cosa cambia prima di uscire dalla pagina: le voci del menu

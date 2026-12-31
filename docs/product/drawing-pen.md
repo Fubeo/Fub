@@ -110,20 +110,14 @@ diverso, non cambia niente. Un clic senza movimento non fa niente. Senza un
 tracciato scelto l'editor dice «Scegli un tracciato.». Se il tratto non tocca
 nessun punto, lo dice e non scrive.
 
-## Ripennare e levigare
+## Ripennare
 
 Con dei tratti scelti, cambiare penna, misura, colore o opacità nella riga
-delle opzioni li ridisegna dai loro campioni; l'opacità della scheda del
-colore è la stessa della riga, e non scende sotto l'1%. Dal menu col tasto destro, in
-**Tracciato**, ci sono anche:
-
-- **«Ripenna con la Penna di adesso»**: i tratti scelti prendono penna e
-  misura di adesso;
-- **«Leviga i tratti»**: i campioni ripassano dallo stabilizzatore.
-
-Ognuno è un passo di Annulla. L'evidenziatore resta evidenziatore: un'altra
-penna va soltanto ai tratti della Penna. Un tratto già in tracciato resta com'è,
-e l'editor dice quanti ne ha lasciati.
+delle opzioni li ridisegna dai loro campioni (prendono la penna e la
+misura di adesso); l'opacità della scheda del colore è la stessa della riga, e
+non scende sotto l'1%. Ogni cambio è un passo di Annulla. L'evidenziatore resta
+evidenziatore: un'altra penna va soltanto ai tratti della Penna. Un tratto già
+in tracciato resta com'è, e l'editor dice quanti ne ha lasciati.
 
 ## Riprodurre
 

@@ -248,15 +248,16 @@ disegno, e ognuno è un passo solo di Annulla e di Ripristina:
   sugli oggetti scelti, come sopra; **Blocca tutto ciò che non è scelto** e
   **Nascondi tutto ciò che non è scelto** fanno lo stesso con gli altri
   oggetti dei livelli che si vedono.
+- In Blocca e in Nascondi, **Tutta la grafica soprastante** vale per gli oggetti
+  dello stesso livello che stanno sopra a quelli scelti e li toccano; **Altri
+  livelli** vale per i livelli che non tengono la selezione.
 - **Sblocca tutto** e **Mostra tutto** sono quelli di Fub, con la regola di
   «Bloccare e nascondere»: un livello bloccato o nascosto resta com'è, con ciò
   che contiene.
 
 Un oggetto nascosto da uno stile (`style="display:none"`) non si mostra da
 qui: il motore lo rifiuta, e il file non cambia. In un documento in sola
-lettura questi comandi sono spenti. Non ci sono ancora «Tutta la grafica
-soprastante» e «Altri livelli» di Blocca e Nascondi, «Invia al livello
-corrente» e «Riseleziona».
+lettura questi comandi sono spenti.
 
 ## Spazi e tasti
 
