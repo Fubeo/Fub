@@ -153,6 +153,12 @@ export const GESTURES = [
     await until("il file con la minuscola", () => readdirSync(h.file("Prove")).includes("alfa nuova.md"));
     await h.disk("Prove/Beta.md", "[[alfa nuova]] e");
   } },
+  { id: "pagina-larga", name: "nota: le classi di pagina arrivano al riquadro", async run(h) {
+    await h.open("Prove/Descritta.md");
+    if (await h.has(".pane.focus.fub-note--wide")) throw new Error("la pagina è già larga");
+    h.write("Prove/Descritta.md", h.text("Prove/Descritta.md").replace("---\n", "---\ncssclasses: [wide, serif]\n"));
+    await until("la pagina larga", () => h.has(".pane.focus.fub-note--wide.fub-note--serif"));
+  } },
   { id: "lanciatore-alias", name: "lanciatore: l'alias trova la nota e si vede", needs: "rinomina-maiuscola", async run(h) {
     await h.launcher("Sinonimo");
     await until("la nota con il suo alias", async () => wants(await h.textOf(".launcher-results"), "Sinonimo raro", "alfa nuova"));
