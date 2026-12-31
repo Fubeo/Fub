@@ -51,6 +51,7 @@ con gli oggetti che li usano.
   resta anche quando nessuno lo usa, e il suo nome è diverso da quelli dei
   campioni e degli altri motivi. Chi lo usa scrive come ripiego il colore
   medio del motivo.
+
 ## Distinguere le aree
 
 Un grafico, una mappa o uno schema che affidano un significato al colore
