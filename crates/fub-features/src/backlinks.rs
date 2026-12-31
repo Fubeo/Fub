@@ -22,8 +22,10 @@ use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
 use fub_abi::model::{DocId, PropertyScalar, PropertyValue};
 
+mod context;
 mod mentions;
 mod strings;
+use context::{mention_context, readable};
 use fub_abi::options::source::PROSE;
 use fub_abi::query::{
     PropertyLinkPredicate, QueryClause, QueryExpr, QueryLiteral, QueryPredicate, TextField,
@@ -681,40 +683,6 @@ fn section(name: &str, title: Text, collapsed: bool, body: UiNode) -> UiNode {
     )
 }
 
-/// Il contesto di un link come si legge, non come si scrive: `[[Nota|alias]]`
-/// diventa `alias`, `[[Nota#Titolo]]` diventa `Nota › Titolo`, e
-/// `[[Nota]]` diventa `Nota`. Il pannello mostra una frase, non la sintassi
-/// che l'ha prodotta.
-fn readable(context: &str) -> String {
-    let mut out = String::with_capacity(context.len());
-    let mut rest = context;
-    while let Some(open) = rest.find("[[") {
-        let Some(close) = rest[open + 2..].find("]]") else {
-            break;
-        };
-        out.push_str(&rest[..open]);
-        let inner = &rest[open + 2..open + 2 + close];
-        match inner.split_once('|') {
-            Some((_, alias)) => out.push_str(alias),
-            None => {
-                let (page, anchor) = inner.split_once('#').unwrap_or((inner, ""));
-                let page = page.rsplit('/').next().unwrap_or(page);
-                out.push_str(page);
-                let anchor = anchor.trim_start_matches('^');
-                if !anchor.is_empty() {
-                    if !page.is_empty() {
-                        out.push_str(" › ");
-                    }
-                    out.push_str(anchor);
-                }
-            }
-        }
-        rest = &rest[open + 2 + close + 2..];
-    }
-    out.push_str(rest);
-    out
-}
-
 fn unexpected(expected: &str, actual: &IndexResult) -> PluginError {
     PluginError::Internal(format!("query {expected}: risposta fuori tema: {actual:?}").into())
 }
@@ -837,19 +805,6 @@ fn combine_queries(left: QueryExpr, right: &QueryExpr) -> Result<QueryExpr, Plug
         }
     }
     Ok(QueryExpr { any })
-}
-
-fn mention_context(source: &str, start: usize, end: usize) -> String {
-    let before = source[..start]
-        .char_indices()
-        .rev()
-        .nth(40)
-        .map_or(0, |(index, _)| index);
-    let after = source[end..]
-        .char_indices()
-        .nth(40)
-        .map_or(source.len(), |(index, _)| end + index);
-    source[before..after].to_string()
 }
 
 struct UnlinkedMention {
@@ -1549,18 +1504,6 @@ mod tests {
             host.read_document(&DocId::new("nota.md")).unwrap(),
             "niente da dire"
         );
-    }
-
-    #[test]
-    fn a_context_reads_as_prose_not_as_link_syntax() {
-        assert_eq!(readable("vedi [[Nota]] qui"), "vedi Nota qui");
-        assert_eq!(readable("con [[a/b/Nota|l'alias]]."), "con l'alias.");
-        assert_eq!(
-            readable("[[Nota#Titolo]] e [[#Sezione]]"),
-            "Nota › Titolo e Sezione"
-        );
-        assert_eq!(readable("[[Nota#^blocco]]"), "Nota › blocco");
-        assert_eq!(readable("aperto [[ma non chiuso"), "aperto [[ma non chiuso");
     }
 
     /// Una nota aperta troppo lunga dice perché non ha menzioni uscenti: la
