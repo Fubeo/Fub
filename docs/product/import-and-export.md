@@ -143,6 +143,22 @@ e la data dell'ultima modifica. Un segno scritto a mano nel testo (`*`, `[x]`,
 `# `) resta un segno e non diventa formato. Gli stili che il Markdown non ha, come la
 grandezza del testo, restano testo e il rapporto li nomina.
 
+Da un file `.enex` di Evernote ogni nota tiene date, autore, indirizzo della
+pagina ed etichette. Un allegato sta dove il testo lo mostra: un'immagine si
+vede, un altro file è un link col suo nome; in fondo alla nota resta solo quello
+che il testo non cita. Le attività diventano caselle, con la scadenza, al posto
+del loro gruppo; i blocchi di codice restano codice. Un testo cifrato entra
+cifrato, e il rapporto lo dice.
+
+Da Google Keep conviene importare lo zip intero di Google Takeout: le immagini
+entrano nella nota che le ha. Ogni nota vi sta due volte, in JSON e in HTML, e
+Fub ne fa una sola dal JSON, con date, etichette, elenchi e link. Il testo di
+Keep non ha formato, quindi i suoi segni restano segni. Una nota senza titolo
+prende il nome dalle sue prime parole, o dal giorno in cui è nata.
+
+Le etichette di Evernote, Keep, Bear e Tomboy diventano tag. Un tag non ha
+spazi: «Lista spesa» diventa `Lista-spesa`, e il rapporto lo dice.
+
 In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già nel
 vault, porta con sé i collegamenti della nota, anche scritti con gli spazi
 codificati o con un titolo.

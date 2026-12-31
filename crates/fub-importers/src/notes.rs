@@ -48,6 +48,8 @@ pub(crate) const LIMIT_ROWS: &str = "transfer.limit.rows_skipped";
 pub(crate) const LIMIT_REACHED: &str = "transfer.limit.reached";
 /// Un file binario entra identico: `{sha}` è la sua impronta SHA-256.
 pub(crate) const ASSET_KEPT: &str = "transfer.asset_kept";
+/// Etichette che un tag di Fub non può avere (spazi, segni): `{names}` dice come sono diventate.
+pub(crate) const TAGS_RENAMED: &str = "transfer.tags_renamed";
 /// Le note di un database Notion oltre il tetto dell'import: `{rows}` righe restano soltanto nel CSV, dopo `{limit}` note.
 pub(crate) const ARCHIVE_DATABASE_ROWS_LEFT_OUT: &str = "transfer.archive.database_rows_left_out";
 /// Una voce dell'archivio che uscirebbe dalla cartella di destinazione.
@@ -123,6 +125,11 @@ const COMMON: &[Phrase] = &[
         LIMIT_REACHED,
         "L'importazione si è fermata a {limit} note",
         "stopped after {limit} notes",
+    ),
+    (
+        TAGS_RENAMED,
+        "Un tag non ha spazi né segni, quindi alcune etichette sono cambiate: {names}",
+        "a tag has no spaces or signs, so some labels changed: {names}",
     ),
     (
         ASSET_KEPT,
@@ -241,6 +248,7 @@ const GROUPS: &[&[Phrase]] = &[
     crate::export_html::PHRASES,
     crate::html::PHRASES,
     crate::json_import::PHRASES,
+    crate::keep::PHRASES,
     crate::text::PHRASES,
     crate::textpack::PHRASES,
     crate::tomboy::PHRASES,

@@ -854,6 +854,33 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-importers/src/archive.rs::beside",
+            (
+                Family::AsciiCase,
+                "abbassa l'estensione dell'allegato di una nota di Keep per scrivere nel link il \
+                 nome con cui il file entra. Non confronta nomi: ripete la scrittura di \
+                 `import_entry`, e se una cambia il link si rompe.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/enex.rs::extension",
+            (
+                Family::AsciiCase,
+                "abbassa l'estensione che dà il nome a un allegato di Evernote; quelle tenute sono \
+                 solo lettere e cifre ASCII. Diverge da `archive.rs::import_entry` perché non \
+                 sceglie un importatore: scrive un nome nuovo.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/enex.rs::convert_note",
+            (
+                Family::AsciiCase,
+                "abbassa l'MD5 con cui il testo di Evernote cita un allegato: è esadecimale, quindi \
+                 ASCII. Diverge da `enex.rs::end`, che piega largo l'hash dichiarato dalla risorsa, \
+                 perché qui si confronta con cifre calcolate da Fub, sempre minuscole.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/archive.rs::import",
             (
                 Family::AsciiCase,

@@ -356,6 +356,8 @@ zeroize = "1.9.0"
 # I nomi delle entità HTML, per il Markdown e per le pagine importate.
 entities = "1.0.1"
 encoding_rs = "0.8"
+# Il digest con cui una nota di Evernote cita i suoi allegati.
+md5 = { package = "md-5", version = "0.11", default-features = false }
 # Il tempo civile (fusi e calendario) di `fub-host` e dei modelli di
 # `fub-features`: una sola versione e un solo insieme di feature per entrambi.
 jiff = { version = "0.2.35", default-features = false, features = [

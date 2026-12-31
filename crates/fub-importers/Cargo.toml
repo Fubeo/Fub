@@ -24,6 +24,9 @@ entities = { workspace = true }
 # Un file che non è UTF-8 (il «CSV» di Excel, una pagina con il suo `charset`)
 # si legge con la sua codifica: già nel lockfile, nessun pacchetto nuovo.
 encoding_rs = { workspace = true }
+# Una nota di Evernote cita gli allegati per MD5 (`<en-media hash>`): già nel
+# lockfile, nessun pacchetto nuovo.
+md5 = { workspace = true }
 
 [dev-dependencies]
 # Per il catalogo delle frasi dei rapporti (`tests/ts_transfer_notes.rs`).

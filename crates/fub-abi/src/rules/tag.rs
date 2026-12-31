@@ -64,6 +64,26 @@ pub fn frontmatter_tags(frontmatter: &Frontmatter) -> Vec<String> {
     out
 }
 
+/// Un nome scritto altrove («Lista spesa») come tag: ogni tratto di caratteri
+/// che un tag non ha diventa un solo `-`, e ai bordi cade. `None` se non
+/// resta un tag. Chi importa lo usa per non spezzare un'etichetta in più tag.
+pub fn tag_from_name(raw: &str) -> Option<String> {
+    let mut name = String::new();
+    let mut gap = false;
+    for c in raw.trim_start_matches(['#', ' ']).chars() {
+        if !is_tag_char(c) {
+            gap = true;
+            continue;
+        }
+        if gap && c != '-' && !name.is_empty() && !name.ends_with('-') {
+            name.push('-');
+        }
+        gap = false;
+        name.push(c);
+    }
+    (!name.is_empty() && !name.chars().all(|c| c.is_ascii_digit())).then_some(name)
+}
+
 /// `progetto/casa` sta sotto `progetto`?
 ///
 /// La `/` è il separatore di gerarchia, e la regola è **prefisso più
@@ -179,6 +199,21 @@ mod tests {
 
     fn names(text: &str) -> Vec<String> {
         scan_tags(text).into_iter().map(|t| t.name).collect()
+    }
+
+    #[test]
+    fn un_nome_con_spazi_diventa_un_tag_solo() {
+        for (raw, tag) in [
+            ("Lista spesa", Some("Lista-spesa")),
+            (" casa & giardino! ", Some("casa-giardino")),
+            ("lavoro/clienti", Some("lavoro/clienti")),
+            ("a - b", Some("a-b")),
+            ("#già", Some("già")),
+            ("2024", None),
+            ("!?", None),
+        ] {
+            assert_eq!(tag_from_name(raw).as_deref(), tag, "{raw}");
+        }
     }
 
     #[test]

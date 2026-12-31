@@ -94,3 +94,30 @@ fn in_uno_zip_vale_lo_stesso() {
 fn un_file_che_non_e_testo_si_rifiuta() {
     assert!(import("dati.csv", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec()).is_err());
 }
+
+/// Uno zip di Google Takeout ha ogni nota due volte e le immagini accanto.
+#[test]
+fn takeout_di_keep_da_una_nota_sola_con_la_sua_immagine() {
+    let note = r#"{"title":"Gita 1/2","textContent":"al mare","isPinned":false,"isTrashed":false,
+        "attachments":[{"filePath":"18a.jpeg","mimetype":"image/jpeg"}]}"#;
+    let page = b"<html><body><p>al mare</p></body></html>".to_vec();
+    let zip = stored_zip(&[
+        ("Takeout/Keep/Gita 1_2.html".to_string(), page.clone()),
+        ("Takeout/Keep/Gita 1_2.json".to_string(), note.into()),
+        ("Takeout/Keep/18a.jpg".to_string(), b"jpg".to_vec()),
+        ("Takeout/pagina.html".to_string(), page),
+    ]);
+    let (report, text) = import("takeout.zip", zip).unwrap();
+    let docs: Vec<_> = report.documents.iter().map(|d| d.doc.as_str()).collect();
+    assert_eq!(
+        docs,
+        [
+            "Takeout/Keep/Gita 1-2.md",
+            "Takeout/Keep/18a.jpg",
+            "Takeout/pagina.md"
+        ]
+    );
+    assert!(text.contains("al mare\n\n![18a.jpg](18a.jpg)"), "{text}");
+    let log = format!("{:?}", report.log);
+    assert!(log.contains("transfer.archive.keep_html_twins"), "{log}");
+}
