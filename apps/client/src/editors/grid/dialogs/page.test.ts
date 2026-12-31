@@ -75,6 +75,13 @@ describe("i valori di Imposta pagina", () => {
     expect(setupValues(null)).toMatchObject({ orientation: "portrait", paper: "Letter", fit: "scale", scale: 100, left: 1.78, printArea: "" });
   });
 
+  it("tiene le righe e gli spazi di un'intestazione", () => {
+    const settings = { ...SETTINGS, header: "&L Ditta\nVia Roma 1&CBilancio " };
+    const values = setupValues(settings);
+    expect(values).toMatchObject({ headerLeft: " Ditta\nVia Roma 1", headerCenter: "Bilancio " });
+    expect(setupParams(values)).toMatchObject({ header: settings.header });
+  });
+
   it("tornano al provider in pollici, con una riga sola come intervallo", () => {
     const values = setupValues(SETTINGS);
     values.titleRows = "3";
