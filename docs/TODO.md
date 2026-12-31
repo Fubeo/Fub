@@ -5,6 +5,7 @@
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
 - Note: un titolo rinominato non rompe più le tabelle che lo collegano, e l'id di un blocco non rompe il codice dentro un elenco
 - Fogli: il ricalcolo riscrive valori salvati che non sono suoi (nomi verso altre cartelle, tabelle di dati sotto una formula condivisa)
+- --help
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -17,7 +18,6 @@
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del motore:
-
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
 - T33 · La copia di PdfCraft, con le parti spente
@@ -42,7 +42,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del moto
 ## Barra fluttuante ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-barra-fluttuante/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)).
-
 - T5 · Banco di conformità precoce, animazioni e fixture di prova per `cornice-barra`
 - T13 · Assemblatore `mountFloatingBar`, API di banco `window.__fub.barre` e conformità motore + Libreria bianca (`mount.t
 - T15 · Adattatore `docx`/`odt` (Documenti Word) sopra `editors/documenti/` + `kit/office-bar/`
