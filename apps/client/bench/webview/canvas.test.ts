@@ -1,7 +1,7 @@
 // I valori dello scenario L1 dai suoi giri (`l1Values` in `canvas.mjs`): i p95
-// e l'istanza sono la mediana dei giri, così un giro con due intoppi del
-// runner, o una prima compilazione lenta, non fa cadere la soglia (#388,
-// #434), mentre un nucleo più lento in ogni giro sì.
+// sono la mediana dei giri e l'istanza il giro più veloce, così un giro con
+// due intoppi del runner, o qualche compilazione lenta, non fa cadere la
+// soglia (#388, #434, #864), mentre un nucleo più lento in ogni giro sì.
 import { describe, expect, it } from "vitest";
 
 import { L1_ROUNDS, l1Values, type CanvasReport } from "./canvas.mjs";
@@ -84,17 +84,23 @@ describe("i valori di L1 dai giri", () => {
     // I giri del job 43989623414: la prima compilazione a 90 ms, gli altri
     // ai 13–24 ms di sempre del runner.
     const values = l1Values([90, 24, 22, 16, 13].map((ms) => round(2, 18, 1, 6, 0, ms)));
-    expect(values["L1.istanza"]).toBe(22);
+    expect(values["L1.istanza"]).toBe(13);
     expect(values["L1.istanza"]).toBeLessThanOrEqual(ci["L1.istanza"]);
     expect(values["L1.istanza.prima"]).toBe(90);
     // La prima compilazione resta nel referto, senza soglia.
     expect(ci["L1.istanza.prima"]).toBeUndefined();
   });
 
+  it("tre compilazioni lente su cinque non fanno cadere l'istanza (#864)", () => {
+    const values = l1Values([60, 17, 48, 52, 19].map((ms) => round(2, 18, 1, 6, 0, ms)));
+    expect(values["L1.istanza"]).toBe(17);
+    expect(values["L1.istanza"]).toBeLessThanOrEqual(ci["L1.istanza"]);
+  });
+
   it("un modulo che compila tre volte più lento in ogni giro fa cadere l'istanza", () => {
     // Tre volte i giri di un job mediano del runner (mediana 14 ms).
     const values = l1Values([17, 13, 14, 12, 15].map((ms) => round(2, 18, 1, 6, 0, ms * 3)));
-    expect(values["L1.istanza"]).toBe(42);
+    expect(values["L1.istanza"]).toBe(36);
     expect(values["L1.istanza"]).toBeGreaterThan(ci["L1.istanza"]);
   });
 
