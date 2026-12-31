@@ -569,6 +569,14 @@
       "it": "Formule e rollup restano come valori calcolati; le relazioni restano come link [[nome]]",
       "en": "formulas/rollups kept as computed values; relations kept as [[name]] links"
     },
+    "transfer.connector.airtable_no_schema": {
+      "it": "Non si è letto com'è fatta la base ({reason}): il titolo di ogni nota viene dal campo «Name» o «Title», se c'è. Con il permesso schema.bases:read sul token viene dal campo principale",
+      "en": "the base structure could not be read ({reason}): each note takes its title from the `Name` or `Title` field, if there is one. With the schema.bases:read permission on the token it comes from the primary field"
+    },
+    "transfer.connector.airtable_records_elsewhere": {
+      "it": "{count} collegamenti portano a record che non sono in questo import: resta il loro id",
+      "en": "{count} links point to records that are not in this import: their id stays"
+    },
     "transfer.connector.airtable_table_failed": {
       "it": "La tabella «{table}» non è stata letta: {reason}",
       "en": "table `{table}`: {reason}"
@@ -613,6 +621,14 @@
       "it": "{owner}: troppe richieste (429), nuovo tentativo {attempt}/{retries} tra {wait} s",
       "en": "{owner}: rate limited (429), retry {attempt}/{retries} after {wait}s"
     },
+    "transfer.connector.relation_cut": {
+      "it": "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci ({reason})",
+      "en": "row `{title}`: only the first entries of the relation `{property}` came in ({reason})"
+    },
+    "transfer.connector.row_content_failed": {
+      "it": "Riga «{title}»: il contenuto della pagina non è stato letto ({reason}); la nota ha solo le proprietà",
+      "en": "row `{title}`: the page content could not be read ({reason}); the note only has the properties"
+    },
     "transfer.connector.row_formula_kept": {
       "it": "Riga «{title}»: la formula «{property}» resta come valore (non tradotta)",
       "en": "row `{title}`: formula `{property}` kept as value (not translated)"
@@ -620,6 +636,10 @@
     "transfer.connector.row_rollup_kept": {
       "it": "Riga «{title}»: il rollup «{property}» resta come valore (non tradotto)",
       "en": "row `{title}`: rollup `{property}` kept as value (not translated)"
+    },
+    "transfer.connector.rows_without_content": {
+      "it": "Il database supera {limit} blocchi: {count} righe entrano con le sole proprietà, senza il contenuto della pagina",
+      "en": "the database exceeds {limit} blocks: {count} rows come in with their properties only, without the page content"
     },
     "transfer.csv.formula_cell": {
       "it": "Cella con una formula di foglio di calcolo, preceduta da un apostrofo: il Markdown esatto resta recuperabile da source_json, quando la colonna è attiva",

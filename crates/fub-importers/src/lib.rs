@@ -42,6 +42,7 @@
 //! markdown dispatch is unaffected. The two synthetic network providers only
 //! claim `notion://` / `airtable://` source names and never a file extension.
 
+pub mod airtable;
 pub mod apple;
 pub mod archive;
 pub mod clipper;
@@ -77,6 +78,7 @@ pub mod xml_generic;
 mod xml_helper;
 pub mod zip;
 
+pub use airtable::AirtableApiImport;
 pub use apple::AppleImport;
 pub use archive::ArchiveImport;
 pub use clipper::{
@@ -84,7 +86,7 @@ pub use clipper::{
     ClipResult, MAX_ASSETS, MAX_INPUT,
 };
 pub use common::TextImport;
-pub use connectors::{AirtableApiImport, ConnectorSecrets, NoSecrets, NotionApiImport};
+pub use connectors::{ConnectorSecrets, NoSecrets, NotionApiImport};
 pub use csv::CsvImport;
 pub use enex::EnexImport;
 pub use export_csv::{CsvExport, TARGET_CSV};
@@ -113,7 +115,8 @@ pub const PLUGIN_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The official manifest for Main's bundle table: vault read/write plus
 /// network restricted to the two documented API hosts and to the hosts where
-/// Notion keeps the files of a page (L3), which the import downloads.
+/// Notion and Airtable keep the files of a page or a record (L3), which the
+/// import downloads.
 pub fn manifest() -> PluginManifest {
     let mut granted = PluginPermissions::core().granted;
     granted.set(
@@ -123,7 +126,8 @@ pub fn manifest() -> PluginManifest {
             "api.airtable.com",
             "prod-files-secure.s3.us-west-2.amazonaws.com",
             "s3.us-west-2.amazonaws.com",
-            "file.notion.so"
+            "file.notion.so",
+            "v5.airtableusercontent.com"
         ]),
     );
     PluginManifest {

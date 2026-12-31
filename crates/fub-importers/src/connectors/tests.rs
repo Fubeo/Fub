@@ -4,9 +4,12 @@
 use std::collections::BTreeSet;
 
 use super::*;
+use crate::airtable::AirtableApiImport;
 use fub_abi::net::HttpResponse;
 use fub_abi::traits::VaultRead;
 use fub_sdk::testing::MemoryHost;
+
+mod rows;
 
 fn notion_request() -> ImportRequest {
     let mut request = ImportRequest::apply();
@@ -410,6 +413,7 @@ fn airtable_names_reach_the_address_whole() {
         serde_json::json!({ "token": "t", "base_id": "app1", "tables": ["Entrate/Uscite?"] });
     let record = |id: &str| serde_json::json!({"id": id, "fields": {"Name": "Affitto"}});
     let mut host = MemoryHost::new()
+        .with_response(json_answer(serde_json::json!({"tables": []})))
         .with_response(json_answer(
             serde_json::json!({"records": [record("r1")], "offset": "itr/a&b"}),
         ))
@@ -419,16 +423,16 @@ fn airtable_names_reach_the_address_whole() {
         .unwrap();
     let sent = host.network_requests();
     assert!(
-        sent[0]
+        sent[1]
             .url
             .ends_with("/app1/Entrate%2FUscite%3F?pageSize=100"),
         "{}",
-        sent[0].url
+        sent[1].url
     );
     assert!(
-        sent[1].url.ends_with("&offset=itr%2Fa%26b"),
+        sent[2].url.ends_with("&offset=itr%2Fa%26b"),
         "{}",
-        sent[1].url
+        sent[2].url
     );
     let docs: BTreeSet<&str> = report.documents.iter().map(|d| d.doc.as_str()).collect();
     assert_eq!(docs.len(), 2, "{docs:?}");
@@ -447,6 +451,7 @@ fn the_note_ceiling_is_said_and_stops_the_requests() {
         .map(|n| serde_json::json!({"id": format!("r{n}"), "fields": {"Name": format!("n{n}")}}))
         .collect();
     let mut host = MemoryHost::new()
+        .with_response(json_answer(serde_json::json!({"tables": []})))
         .with_response(json_answer(
             serde_json::json!({"records": records, "offset": "altri"}),
         ))
@@ -456,7 +461,7 @@ fn the_note_ceiling_is_said_and_stops_the_requests() {
         .import(&source, &request, &mut host)
         .unwrap();
     assert_eq!(report.documents.len(), limit);
-    assert_eq!(host.network_requests().len(), 1);
+    assert_eq!(host.network_requests().len(), 2, "lo schema e una pagina");
     let said = report
         .log
         .iter()
