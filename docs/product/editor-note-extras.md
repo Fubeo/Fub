@@ -84,8 +84,9 @@ fondo alle sue colonne. Un callout `[!columns]` con un solo `[!column]`, più
 di quattro o altro testo fra loro resta un callout. Togliere una colonna toglie
 soltanto le sue righe: con una colonna sola e nient'altro il riquadro si
 scioglie, con dell'altro testo resta. Gli altri programmi le
-leggono come citazioni annidate; il file HTML esportato e il sito pubblicato le
-tengono come colonne.
+leggono come citazioni annidate. Il file HTML esportato le tiene affiancate; il
+sito pubblicato, che non ha un tema suo, le mette una sotto l'altra e lascia al
+tuo CSS le classi `fub-columns` e `fub-column`.
 
 ## L'indice
 
