@@ -78,6 +78,10 @@ export function mountSearch(lifetime: Lifetime): void {
   });
   lifetime.listen(searchInputEl, "input", () => {
     searchTools?.invalidate();
+    // Il pannello lo porta avanti chi cerca (qui e in `searchFor`), mai una
+    // risposta: arriva dopo, anche da sola quando il vault cambia, e si
+    // riprendeva la barra da chi intanto era passato ai file.
+    if (searchInputEl.value.trim() !== "") showPanel("search");
     scheduleSearch();
   });
   lifetime.listen(searchInputEl, "keydown", (e) => {
@@ -179,6 +183,7 @@ export function searchFor(query: string): void {
   excluded.clear();
   excludedFolders.clear();
   searchInputEl.value = query;
+  showPanel("search");
   void runSearch();
 }
 
@@ -283,7 +288,6 @@ async function drawSearch(): Promise<boolean> {
       searchSummaryEl.textContent = testoP8("search.loading");
       searchResultsEl.setAttribute("aria-busy", "true");
       if (searchResultsEl.childElementCount === 0) searchResultsEl.append(skeleton(SKELETON_ROWS, "li"));
-      showPanel("search");
     }
   }, SKELETON_DELAY_MS);
   const drawn = await race.last(async (expected) => {
@@ -368,7 +372,6 @@ function showSearchResults(
   indexing = false,
   total = hits.length,
 ): void {
-  showPanel("search");
   stopWaiting();
   // Il conteggio è un **argomento**, non una parola declinata: «1 risultato»
   // e «2 risultati» erano due rami di un ternario, che è la forma che una

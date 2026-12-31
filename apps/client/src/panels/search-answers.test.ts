@@ -46,6 +46,7 @@ vi.mock("../host/query", async (original) => ({
 import { emit } from "../state/store";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { mountSearch, searchFor } from "./search";
+import { showPanel } from "./sidebar";
 
 const input = () => document.getElementById("search-input") as HTMLInputElement;
 const last = () => asked[asked.length - 1]!;
@@ -156,4 +157,36 @@ it("un tag premuto con l'espressione regolare accesa si cerca come tag", async (
   expect(last().expression).not.toContain("regex");
   expect(last().expression).toContain("casa");
   expect(option(".*").getAttribute("aria-pressed")).toBe("false");
+});
+
+describe("il pannello mostrato", () => {
+  const files = () => !document.getElementById("files-panel")!.hidden;
+
+  it("chi passa ai file mentre la ricerca risponde resta sui file", async () => {
+    answers.after = 1000;
+    write("seconda");
+    expect(files()).toBe(false);
+    await vi.advanceTimersByTimeAsync(300);
+    showPanel("files");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(document.getElementById("search-results")!.textContent).toContain("seconda");
+    expect(files()).toBe(true);
+  });
+
+  it("rientrare in un vault rifà la sua ricerca senza prendersi la barra", async () => {
+    emit("vault", "/altro");
+    showPanel("files");
+    emit("vault", "/risposte");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(last().expression).toContain("prima");
+    expect(files()).toBe(true);
+  });
+
+  it("una ricerca chiesta da fuori lo porta avanti subito", async () => {
+    answers.after = 1000;
+    showPanel("files");
+    searchFor("foto");
+    expect(files()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+  });
 });
