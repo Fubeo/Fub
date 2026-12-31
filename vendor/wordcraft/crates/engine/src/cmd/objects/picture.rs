@@ -298,8 +298,9 @@ pub(super) fn adjust_media(
         .unwrap_or_else(|| cur.clone().unwrap_or_else(|| key.clone()));
     s.originals.entry(key.clone()).or_insert(orig);
     with_obj(s, |o| {
-        if let InlineObject::Image { media, fx: pic_fx, .. } = o {
+        if let InlineObject::Image { media, fx: pic_fx, float, .. } = o {
             *media = key.clone();
+            float.edit_kept(|k| k.forget_image());
             fx(pic_fx);
         }
     })
@@ -364,6 +365,7 @@ pub(super) fn relook(s: &mut Session, change: impl FnOnce(&mut PictureLook)) -> 
         });
     }
     let l = look.clone();
+    let framed = look.style.is_some() || look.border.is_some();
     // Styles, borders and effects leave the file's brightness, contrast and transparency alone.
     let out = adjust_media(
         s,
@@ -387,6 +389,14 @@ pub(super) fn relook(s: &mut Session, change: impl FnOnce(&mut PictureLook)) -> 
         && let Some(drawn) = s.doc.media.get(&media).cloned()
     {
         s.picture_looks.insert(media, PictureLook { drawn, ..look });
+    }
+    if framed {
+        // The new border or style is drawn on the image: the file's own would be a second one.
+        return with_obj(s, |o| {
+            if let InlineObject::Image { float, .. } = o {
+                float.edit_kept(|k| k.forget_outline());
+            }
+        });
     }
     Ok(out)
 }
@@ -428,7 +438,13 @@ pub(super) fn reset(s: &mut Session, _: &Value) -> CmdResult {
     // Like Word, Reset Picture discards every correction, those read from the file (`fx`:
     // brightness, contrast, transparency, #1711, #1766) included.
     with_obj(s, |o| {
-        if let InlineObject::Image { media, crop, fx, .. } = o {
+        if let InlineObject::Image { media, crop, fx, float, .. } = o {
+            float.edit_kept(|k| {
+                k.forget_outline();
+                if *media != orig {
+                    k.forget_image();
+                }
+            });
             *media = orig.clone();
             *crop = [0.0; 4];
             *fx = PicFx::default();

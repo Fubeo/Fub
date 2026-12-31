@@ -514,6 +514,23 @@ fn images_round_trip() {
         ole: None,
     };
     let mut floats = vec![floating.clone(), aligned];
+    // What the file said of the frame. Added in Fub's vendored copy.
+    let kept = wordcraft_doc::para::KeptFrame {
+        name: Some("Il mare".into()),
+        picture_name: Some("mare d'estate.jpg".into()),
+        anchor_id: "4A3B2C1D".into(),
+        edit_id: "1A2B3C4D".into(),
+        locked: true,
+        no_overlap: true,
+        dist: Some([0.0, 0.0, 1.0, 9.0]),
+        compression: "print".into(),
+        ..Default::default()
+    };
+    let mut framed = floating.clone();
+    if let InlineObject::Image { float, .. } = &mut framed {
+        float.kept = Some(std::sync::Arc::new(kept));
+    }
+    floats.push(framed);
     for wrap in [Wrap::Tight, Wrap::Through, Wrap::TopAndBottom, Wrap::BehindText, Wrap::InFrontOfText] {
         floats.push(InlineObject::Image {
             media: key.clone(),

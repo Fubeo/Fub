@@ -139,6 +139,10 @@ trascinamento, se ne prendono diversi. La cornice lo ridimensiona e lo sposta
 menu dà testo intorno, rotazione, ordine e testo alternativo. Un doppio clic su
 un disegno di Fub lo riapre nell'editor dei disegni.
 
+Di un'immagine il salvataggio tiene anche ciò che Fub non mostra: il nome, i
+blocchi, le distanze dal testo diverse da un lato all'altro, il bordo e la
+forma che le ha dato Word.
+
 In **Disegna** si scrive sulla pagina con la penna del
 [disegno](drawing-pen.md) e del PDF: la penna scelta in uno si ritrova
 nell'altro. Il motore di Word conosce penna, matita ed evidenziatore; le altre

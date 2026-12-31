@@ -243,6 +243,22 @@ pub struct Float {
     /// the turned object overhang it (see [`Float::line_pad`]). Cleared by [`Float::set_spin`].
     #[serde(skip_serializing_if = "is_false")]
     pub bare_turn: bool,
+    /// What the file says of the frame that isn't shown or edited here, kept for saving. Added in
+    /// Fub's vendored copy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept: Option<std::sync::Arc<super::KeptFrame>>,
+}
+
+impl Float {
+    /// Change what is kept of the file's frame, if anything is.
+    pub fn edit_kept(&mut self, change: impl FnOnce(&mut super::KeptFrame)) {
+        if let Some(kept) = &mut self.kept {
+            change(std::sync::Arc::make_mut(kept));
+            if kept.is_empty() {
+                self.kept = None;
+            }
+        }
+    }
 }
 
 /// Longest alternative text kept (characters): hostile files and commands are capped.

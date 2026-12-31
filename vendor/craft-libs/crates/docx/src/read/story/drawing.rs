@@ -13,6 +13,7 @@ impl Reader<'_> {
     /// cannot be read. Ink written by WordCraft keeps its tool's caps rather than an outline cap.
     pub(super) fn read_drawing(&mut self, sc: &mut StoryCtx, d: &El, rels: &Rels) -> Option<InlineObject> {
         let Frame { c, anchored, w, h, alt, mut float } = drawing_frame(d, self.file_orders)?;
+        self.keep_frame(c, anchored, &mut float);
         let gd = c.child("a:graphic").and_then(|g| g.child("a:graphicData"))?;
         // Checked by URI before the blip search: a diagram's data can hold a blip further down.
         let uri = gd.attr("uri").unwrap_or("");
@@ -360,6 +361,7 @@ impl Reader<'_> {
             .and_then(|value| value.parse().ok())
             .unwrap_or(0);
         let fx = crate::units::blip_fx(blip).with_soft_edge_emu(radius);
+        self.keep_picture(pic, blip, rels, embed, &mut float);
         Some(InlineObject::Image { media, w, h, alt, float, crop, fx, ole: None })
     }
 
@@ -712,6 +714,101 @@ impl Reader<'_> {
         out
     }
 
+    /// `e` as markup kept for saving, within the file's extension budget; empty when it can't be
+    /// written back whole (a relationship would point elsewhere). Added in Fub's vendored copy.
+    fn kept_markup(&mut self, e: &El) -> String {
+        let Some(xml) = (!names_relationship(e, 0)).then(|| crate::xml::standalone_markup(e)).flatten() else { return String::new() };
+        let Some(left) = self.chunks.extensions.checked_sub(xml.len()) else { return String::new() };
+        self.chunks.extensions = left;
+        xml
+    }
+
+    /// The extensions in `e`'s `a:extLst` the model doesn't read. Added in Fub's vendored copy.
+    fn unread_extensions(&mut self, e: Option<&El>) -> Vec<craft_wordmodel::connector::KeptExtension> {
+        let read = [crate::xml::DECORATIVE_EXT, crate::ink::SVG_EXT];
+        let mut out = Vec::new();
+        for x in e.and_then(|e| e.child("a:extLst")).into_iter().flat_map(|l| l.children("a:ext")) {
+            let Some(uri) = x.attr("uri").filter(|u| !u.is_empty() && !read.iter().any(|r| r.eq_ignore_ascii_case(u))) else { continue };
+            let xml = self.kept_markup(x);
+            out.push(craft_wordmodel::connector::KeptExtension { uri: uri.to_string(), xml: Arc::new(xml) });
+        }
+        craft_wordmodel::connector::KeptExtension::capped(out.into_iter().filter(|e| !e.xml.is_empty()).collect())
+    }
+
+    /// What the frame `c` says that the model has no place for (see
+    /// [`craft_wordmodel::para::KeptFrame`]). Added in Fub's vendored copy.
+    fn keep_frame(&mut self, c: &El, anchored: bool, float: &mut Float) {
+        let props = c.child("wp:docPr");
+        let id = |n: &str| c.attr(n).filter(|v| v.len() == 8 && v.bytes().all(|b| b.is_ascii_hexdigit())).unwrap_or("").to_string();
+        let mut kept = craft_wordmodel::para::KeptFrame {
+            name: props.and_then(|p| p.attr("name")).filter(|n| !numbered_name(n)).map(cap_name),
+            anchor_id: id("wp14:anchorId"),
+            edit_id: id("wp14:editId"),
+            extensions: self.unread_extensions(props),
+            ..Default::default()
+        };
+        if let Some(e) = c.child("wp:cNvGraphicFramePr").filter(|e| e.els().next().is_some()) {
+            kept.frame_locks = self.kept_markup(e);
+        }
+        let dist = ["distT", "distB", "distL", "distR"].map(|n| c.attr(n).and_then(|v| measure(v, 12_700.0)).unwrap_or(0.0).clamp(0.0, 1584.0));
+        if anchored {
+            kept.locked = on_off_attr(c, "locked");
+            kept.no_overlap = c.attr("allowOverlap").is_some() && !on_off_attr(c, "allowOverlap");
+            kept.dist = (dist[2] != dist[3]).then_some(dist);
+        } else {
+            kept.dist = (dist != [0.0; 4]).then_some(dist);
+        }
+        for (tag, share) in [("wp14:sizeRelH", "wp14:pctWidth"), ("wp14:sizeRelV", "wp14:pctHeight")] {
+            // A share above 0 sizes the object in Word, and would undo a resize made here.
+            if let Some(e) = c.child(tag).filter(|e| e.child(share).is_some_and(|p| p.text().trim() == "0")) {
+                let xml = self.kept_markup(e);
+                kept.own_size.push_str(&xml);
+            }
+        }
+        float.kept = (!kept.is_empty()).then(|| Arc::new(kept));
+    }
+
+    /// The same for a picture's own properties; `embed` is its image's relationship. Added in
+    /// Fub's vendored copy.
+    fn keep_picture(&mut self, pic: &El, blip: &El, rels: &Rels, embed: &str, float: &mut Float) {
+        let mut kept = float.kept.take().map(Arc::unwrap_or_clone).unwrap_or_default();
+        let nv = pic.find("pic:cNvPr");
+        let target = rels.by_id(embed).map_or("", |r| r.target.as_str());
+        let file = target.rsplit('/').next().unwrap_or("");
+        kept.picture_name = nv.and_then(|p| p.attr("name")).filter(|n| *n != file).map(cap_name);
+        kept.picture_extensions = self.unread_extensions(nv);
+        kept.blip_extensions = self.unread_extensions(Some(blip));
+        kept.compression = match blip.attr("cstate") {
+            Some(v @ ("email" | "screen" | "print" | "hqprint")) => v.to_string(),
+            _ => String::new(),
+        };
+        // What the writer says on its own: the two locks Word gives a picture.
+        let usual = |e: &El| {
+            e.attrs.iter().all(|(k, _)| k.starts_with("xmlns"))
+                && e.els().all(|l| {
+                    l.name == "a:picLocks"
+                        && l.els().next().is_none()
+                        && l.attrs
+                            .iter()
+                            .all(|(k, v)| k.starts_with("xmlns") || (matches!(k.as_str(), "noChangeAspect" | "noChangeArrowheads") && v == "1"))
+                })
+        };
+        if let Some(e) = pic.find("pic:cNvPicPr").filter(|e| !usual(e)) {
+            kept.picture_locks = self.kept_markup(e);
+        }
+        for e in pic.find("pic:spPr").into_iter().flat_map(|p| p.els()) {
+            match e.name.as_str() {
+                "a:prstGeom" if e.attr("prst").is_some_and(|p| p != "rect") => kept.geometry = self.kept_markup(e),
+                "a:noFill" | "a:solidFill" | "a:ln" => {
+                    let xml = self.kept_markup(e);
+                    kept.outline.push_str(&xml);
+                }
+                _ => {}
+            }
+        }
+        float.kept = (!kept.is_empty()).then(|| Arc::new(kept));
+    }
+
     /// Keep drawing id `id` on a shape read from a file (see [`Reader::glued`]).
     fn set_shape_id(&mut self, obj: &mut InlineObject, id: Option<&str>) {
         if let InlineObject::Shape { extra, .. } = obj
@@ -786,6 +883,24 @@ fn nv_alt(p: Option<&El>) -> (String, AltText) {
         .flat_map(|x| x.els())
         .any(|d| d.local() == "decorative" && on_off_attr(d, "val"));
     (descr, AltText { text: String::new(), title, decorative })
+}
+
+/// A name the writer numbers itself, or one that says ink wrote it: made again on save.
+fn numbered_name(name: &str) -> bool {
+    name.starts_with("Ink ")
+        || ["Picture ", "Shape ", "Chart ", "Diagram ", "Group ", "Canvas "]
+            .iter()
+            .filter_map(|stem| name.strip_prefix(stem))
+            .any(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn cap_name(name: &str) -> String {
+    name.chars().take(craft_wordmodel::para::MAX_FRAME_NAME).collect()
+}
+
+/// Whether `e` or anything in it names a relationship of its part.
+fn names_relationship(e: &El, depth: usize) -> bool {
+    depth > crate::xml::MAX_DEPTH || e.attrs.iter().any(|(k, _)| k.starts_with("r:")) || e.els().any(|c| names_relationship(c, depth + 1))
 }
 
 fn anchor_float(c: &El, orders: craft_wordmodel::para::FileOrders) -> Float {
