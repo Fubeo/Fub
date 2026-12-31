@@ -117,6 +117,18 @@ pub mod formatting;
 // quella di un titolo.
 #[cfg(any(feature = "commands", feature = "outline"))]
 mod frontmatter_links;
+// Il frontmatter nella sorgente (dove finisce, quali righe sono di quale
+// chiave): lo usano proprietà, tag, link rinominati e modelli.
+#[cfg(any(
+    feature = "commands",
+    feature = "outline",
+    feature = "properties",
+    feature = "tags",
+    feature = "template",
+    feature = "draw"
+))]
+#[allow(dead_code)]
+mod frontmatter;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod inventory;

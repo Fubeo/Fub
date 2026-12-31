@@ -106,6 +106,10 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///   ciò che si toglie quando la lasciano: «Sposta in…» e «Sincronizza»
 ///   (`commands`) e «Porta su una lavagna» (`lavagna`) hanno la stessa regola,
 ///   e due copie avevano già lo stesso difetto; lavora su una stringa.
+/// - `frontmatter` dice dove comincia e finisce il frontmatter e quali righe
+///   sono di quale proprietà: lo chiedono `properties`, `tags`, `commands` (i
+///   link rinominati) e `template`, e quattro letture diverse perdevano righe;
+///   lavora su una stringa e non nomina nessuna feature.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
@@ -119,6 +123,7 @@ const SHARED: &[&str] = &[
     "calendar_grid",
     "counted",
     "source_lines",
+    "frontmatter",
 ];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.

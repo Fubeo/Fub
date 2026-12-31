@@ -77,6 +77,18 @@ fn the_value_of_tipo_reads_as_link_or_text() {
     );
 }
 
+/// Due link in `tipo` sono un testo: la nota non prende il tipo del primo.
+#[test]
+fn two_links_in_tipo_name_no_type() {
+    for text in ["[[Tipi/Libro|a]] e [[Altro]]", "[[Tipi/Libro]] e [[Altro]]"] {
+        assert_eq!(wanted_of_text(text).as_deref(), Some(text));
+    }
+    assert_eq!(
+        wanted_of_text("[[Tipi/Libro|a]]").as_deref(),
+        Some("Tipi/Libro")
+    );
+}
+
 #[test]
 fn property_words_in_italian_and_registry_ids() {
     assert_eq!(property_kind("Numero"), Some(PropertyType::Number));

@@ -60,6 +60,12 @@ pub(super) fn extract(
         )));
     }
     check_relative_assets(host, &from, &id, Some(span))?;
+    // Un nome che non sta in un link (`Nota [bozza]`) si rifiuta prima di
+    // creare la nota: l'anteprima non promette ciò che «Applica» disferebbe.
+    // Il link vero si scrive dopo, quando il vault conosce la nota.
+    if !leaves_nothing(&args) {
+        link_to(&args, host, &from, id.page_name())?;
+    }
     let summary = Text::message(
         P_EXTRACT,
         vec![
@@ -164,15 +170,32 @@ fn replacement(
     from: &DocId,
     id: &DocId,
 ) -> Result<String, PluginError> {
-    let replace = args.text(REPLACE).unwrap_or("link").trim();
-    if replace == "none" {
+    if leaves_nothing(args) {
         return Ok(String::new());
     }
     let reference = crate::formats::link_reference(host, id)?;
+    link_to(args, host, from, &reference)
+}
+
+fn replace_of<'a>(args: &'a Args<'_>) -> &'a str {
+    args.text(REPLACE).unwrap_or("link").trim()
+}
+
+fn leaves_nothing(args: &Args<'_>) -> bool {
+    replace_of(args) == "none"
+}
+
+/// Il link, o l'embed, a `reference` nella grammatica di `from`.
+fn link_to(
+    args: &Args<'_>,
+    host: &dyn HostApi,
+    from: &DocId,
+    reference: &str,
+) -> Result<String, PluginError> {
     crate::formats::link_text(
         host,
         from,
-        &crate::formats::wikilink(&reference, None, replace == "embed"),
+        &crate::formats::wikilink(reference, None, replace_of(args) == "embed"),
     )
 }
 
@@ -241,8 +264,9 @@ fn compensate_extract(
 }
 
 /// Un titolo dalla selezione: prima riga non vuota, troncata a 60 caratteri,
-/// senza caratteri vietati nei path né punti ai bordi: in testa nasconderebbero
-/// la nota, in coda Windows li toglie. `None` se non ne esce un nome valido.
+/// senza caratteri vietati nei path o in un link (`# Titolo`, `[[Nota]]`) né
+/// punti ai bordi: in testa nasconderebbero la nota, in coda Windows li toglie.
+/// `None` se non ne esce un nome valido.
 fn slug_from_text(text: &str) -> Option<String> {
     let first = text
         .lines()
@@ -253,7 +277,7 @@ fn slug_from_text(text: &str) -> Option<String> {
         .chars()
         .take(60)
         .map(|c| {
-            if RESERVED_CHARS.contains(&c) || c.is_control() {
+            if RESERVED_CHARS.contains(&c) || "#[]^".contains(c) || c.is_control() {
                 ' '
             } else {
                 c

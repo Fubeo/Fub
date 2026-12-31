@@ -946,6 +946,8 @@ fn extract_refuses_a_relative_link_that_would_break_and_no_other() {
 fn an_extracted_note_gets_a_name_that_can_be_seen() {
     for (source, name) in [
         (".gitignore e altri file...", "gitignore e altri file.md"),
+        ("# Sezione uno\n\nCorpo.", "Sezione uno.md"),
+        ("vedi [[Altra]] e [^1]", "vedi Altra e 1.md"),
         ("CON", "Senza titolo.md"),
         ("???", "Senza titolo.md"),
     ] {
@@ -959,6 +961,41 @@ fn an_extracted_note_gets_a_name_that_can_be_seen() {
             ws.documents()
         );
     }
+}
+
+/// Un nome che non sta in un link si rifiuta già nell'anteprima, e niente
+/// passa dal cestino; se al posto della selezione non resta un link, va bene.
+#[test]
+fn extract_refuses_a_name_that_no_link_can_hold_before_writing() {
+    let vault = Vault::new();
+    let name = "Nota [bozza]";
+    let (mut ws, outcome) = extracting(
+        &vault,
+        "diario.md",
+        "testo scelto",
+        serde_json::json!({ "name": name }),
+    );
+    outcome.expect_err("il link non si scrive");
+    ws.invoke_command(
+        NOTES_EXTRACT,
+        serde_json::json!({ "name": name }),
+        InvokeMode::DryRun,
+        Actor::User,
+    )
+    .expect_err("e l'anteprima lo dice");
+    assert_eq!(ws.documents().len(), 1, "{:?}", ws.documents());
+    assert!(!vault.root.join(".trash").exists());
+    ws.invoke_command(
+        NOTES_EXTRACT,
+        serde_json::json!({ "name": name, "replace": "none" }),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("senza link il nome va bene");
+    assert_eq!(
+        ws.read_source(&DocId::new("Nota [bozza].md")).unwrap(),
+        "testo scelto"
+    );
 }
 
 #[test]
@@ -1165,9 +1202,16 @@ fn a_daily_note_says_that_its_chosen_template_is_missing() {
     let vault = Vault::new();
     let mut ws = vault.open();
     let daily = |ws: &mut Workspace, args: serde_json::Value| {
-        ws.invoke_command(NOTES_DAILY, args, InvokeMode::Apply, Actor::User)
-            .expect("la giornaliera nasce comunque")
-            .partial
+        let outcome = ws
+            .invoke_command(NOTES_DAILY, args, InvokeMode::Apply, Actor::User)
+            .expect("la giornaliera nasce comunque");
+        let said = format!("{:?}", outcome.notify);
+        assert_eq!(
+            said.contains("Modelli/Giorno.md"),
+            outcome.partial.is_some(),
+            "l'avviso nomina il modello che manca: {said}"
+        );
+        outcome.partial
     };
     assert_eq!(
         daily(&mut ws, serde_json::json!({ "date": "2026-10-19" })),

@@ -100,7 +100,8 @@ una cella vuota è un numero se la proprietà non ha un tipo dichiarato e ogni
 altro valore della colonna lo è; «007» resta testo (`typed-value.ts`).
 
 Il testo scritto tiene la specie che la proprietà aveva: un numero resta un
-numero, un sì/no un sì/no, un elenco un elenco (di quella sola voce). Il tipo
+numero, un sì/no un sì/no, un elenco un elenco (di quella sola voce); in una cella
+vuota di una proprietà a elenco la prima voce apre l'elenco. Il tipo
 dichiarato nel registro vince su quello del valore. Un testo che somiglia a un
 numero resta testo, se la cella aveva un testo; e sopra un numero restano testo
 `007` e ciò che un numero non è. Una proprietà che è un oggetto YAML, o

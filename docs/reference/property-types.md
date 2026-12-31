@@ -412,7 +412,7 @@ com'è, e il Fub nuovo lo rilegge intero.
 | `property.key.rename` | rinomina la chiave nelle note; il tipo, le opzioni e il bersaglio passano alla chiave nuova, se non ne ha già |
 | `property.option.set` | aggiunge, rinomina, colora e raggruppa un'opzione |
 | `property.target.set` | dice o toglie il bersaglio di una Relazione |
-| `property.types.restore` | rimette il registro a un testo di prima: è l'annullo delle opzioni e del bersaglio |
+| `property.types.restore` | rimette il registro a un testo di prima: è l'annullo delle opzioni e del bersaglio, e con `key` quello di una rinomina |
 
 `property.option.set` prende:
 
@@ -438,8 +438,10 @@ Lo stesso gesto due volte non scrive la seconda volta e non ha annullo. Ogni
 scrittura ha un annullo: `property.types.restore` col testo di prima e il
 testo che la scrittura ha lasciato. Rimette il testo di prima byte per byte,
 e solo se il registro vale ancora il testo lasciato: un registro cambiato nel
-frattempo non si sovrascrive (`conflict`). Un testo illeggibile non entra nel
-registro da qui.
+frattempo non si sovrascrive (`conflict`). Con `key`, di un registro cambiato
+rimette la sola voce di quella chiave (tipo, opzioni, bersaglio), se è ancora
+quella lasciata; se no non tocca niente, e non è un errore. Un testo illeggibile
+non entra nel registro da qui.
 
 ## Il mirror
 

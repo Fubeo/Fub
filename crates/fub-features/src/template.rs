@@ -200,6 +200,7 @@ const D_FROM_TYPE: &str = "d_from_type";
 const U_FROM_TYPE: &str = "u_from_type";
 const P_DAILY: &str = "p_daily";
 const D_DAILY: &str = "d_daily";
+const D_DAILY_NO_TPL: &str = "d_daily_no_tpl";
 const U_DAILY: &str = "u_daily";
 const D_DAILY_OPEN: &str = "d_daily_open";
 const P_UNIQUE: &str = "p_unique";
@@ -248,7 +249,7 @@ use create::{
 use create::{context_at, valid_date};
 use extract::{check_relative_assets, extract};
 #[cfg(test)]
-use insert::{datetime_now, frontmatter_bounds, insert_target, split_frontmatter};
+use insert::{datetime_now, insert_target, split_frontmatter};
 use insert::{insert_datetime, insert_template, snap_to_boundary, why};
 use marks::{strip_marks, unmarked_properties};
 pub use marks::{MARKS_DEFAULT, MARKS_KEY};

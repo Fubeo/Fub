@@ -131,6 +131,7 @@ impl CommandProvider for PropertiesCommands {
             command(PROPERTY_TYPES_RESTORE)
                 .with_param(parameter(PROPERTY_TYPES_RESTORE, VALUE, ParamKind::Text).required())
                 .with_param(parameter(PROPERTY_TYPES_RESTORE, EXPECTED, ParamKind::Text).required())
+                .with_param(parameter(PROPERTY_TYPES_RESTORE, KEY, ParamKind::Text))
                 .with_scope(CommandScope::writing(CommandReach::Settings)),
         ]
     }
@@ -262,11 +263,41 @@ fn nested(observed: &PropertyValue) -> bool {
     use serde_json::Value as Json;
     let deep = |v: &Json| v.is_object() || v.is_array();
     match observed {
+        PropertyValue::Unknown(v) if bare_link(v) => false,
+        PropertyValue::List(items) if matches!(items.as_slice(), [PropertyScalar::Unknown(v)] if bare_link_inner(v)) => {
+            false
+        }
         PropertyValue::Unknown(Json::Array(items)) => items.iter().any(deep),
         PropertyValue::Unknown(v) => v.is_object(),
         PropertyValue::List(items) => items
             .iter()
             .any(|item| matches!(item, PropertyScalar::Unknown(v) if deep(v))),
+        _ => false,
+    }
+}
+
+/// `[[Torino]]` scritto senza virgolette: per YAML un elenco con dentro un
+/// elenco di una voce, per chi l'ha scritto un collegamento. Un altro valore lo
+/// sostituisce senza perdere niente.
+fn bare_link(value: &serde_json::Value) -> bool {
+    matches!(value.as_array().map(Vec::as_slice), Some([inner]) if bare_link_inner(inner))
+}
+
+fn bare_link_inner(value: &serde_json::Value) -> bool {
+    matches!(
+        value.as_array().map(Vec::as_slice),
+        Some([page]) if !page.is_object() && !page.is_array()
+    )
+}
+
+/// [`nested`] sul valore com'è nel frontmatter.
+fn nested_json(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(_) => true,
+        _ if bare_link(value) => false,
+        serde_json::Value::Array(items) => {
+            items.iter().any(|item| item.is_object() || item.is_array())
+        }
         _ => false,
     }
 }
@@ -311,6 +342,17 @@ fn keeping_kind(
             ),
             Some(PropertyValue::List(_)),
         ) => Some(Json::Array(vec![Json::String(text.to_string())])),
+        // Una cella vuota di una proprietà a elenco: la prima voce apre
+        // l'elenco.
+        (
+            Some(
+                PropertyType::List
+                | PropertyType::Tags
+                | PropertyType::Relation
+                | PropertyType::People,
+            ),
+            None | Some(PropertyValue::Empty),
+        ) if expected.is_some() => Some(Json::Array(vec![Json::String(text.to_string())])),
         _ => None,
     }
 }
@@ -331,7 +373,7 @@ fn set(
         )));
     }
     let grezzo = args.text(VALUE).unwrap_or("");
-    let mut value = parse_yaml_value(grezzo);
+    let mut value = typed_value(grezzo);
     let declared = property_types(host).resolve(&key);
     // Testo, Selezione, Stato e Url sono testi: `3` o `true` scritti in una
     // di queste si salvano come la stringa digitata, non come numero.
@@ -375,6 +417,15 @@ fn set(
             vec![Arg::text(KEY, &key), Arg::text(DOC, doc.as_str())],
         ),
         |map| {
+            // Un valore annidato non si cambia con un testo, anche se chi
+            // chiama non dice con `expected` che cosa aveva letto: lo
+            // sostituisce soltanto un altro valore annidato.
+            if map.get(&key).is_some_and(nested_json) && !nested_json(&value) {
+                return Err(PluginError::BadArgs(Text::message(
+                    E_OBJECT,
+                    vec![Arg::text(KEY, &key)],
+                )));
+            }
             map.insert(key.clone(), value.clone());
             Ok(())
         },
@@ -744,6 +795,10 @@ fn set_relation_target(
 /// byte, e un registro cambiato nel frattempo (da un altro comando, a mano)
 /// non si sovrascrive. `value` deve essere un registro che questo Fub sa
 /// leggere, o vuoto: un testo illeggibile non entra nel registro da qui.
+///
+/// Con `key` è l'annullo di una rinomina, che ha già rimesso le note: di un
+/// registro cambiato nel frattempo si rimette la sola voce di `key`
+/// ([`restored_entry`]), e se non c'è da rimettere niente non è un errore.
 fn restore_property_types(
     args: Args<'_>,
     mode: InvokeMode,
@@ -751,8 +806,11 @@ fn restore_property_types(
 ) -> Result<CommandOutcome, PluginError> {
     let value = args.text(VALUE).unwrap_or("");
     let expected = args.text(EXPECTED).unwrap_or("");
+    let key = args.text(KEY);
     let current = property_types_raw(host)?;
-    check_types_unchanged(&current, Some(expected))?;
+    if key.is_none() {
+        check_types_unchanged(&current, Some(expected))?;
+    }
     if !value.trim().is_empty() && serde_json::from_str::<PropertyTypes>(value).is_err() {
         return Err(PluginError::BadArgs(Text::message(
             E_TYPES_UNREADABLE,
@@ -760,6 +818,14 @@ fn restore_property_types(
         )));
     }
     let summary = Text::key(P_TYPES_RESTORE);
+    let entry = key
+        .filter(|_| current != expected)
+        .map(|key| restored_entry(key, &current, value, expected));
+    let value = match &entry {
+        Some(None) => return Ok(CommandOutcome::notify(summary)),
+        Some(Some(merged)) => merged.as_str(),
+        None => value,
+    };
     if value == current {
         return Ok(CommandOutcome::notify(summary));
     }
@@ -772,13 +838,62 @@ fn restore_property_types(
         );
     }
     host.set_setting(TYPES_KEY, SettingValue::Text(value.to_string()))?;
+    let mut back = serde_json::json!({ VALUE: current, EXPECTED: value });
+    if let Some(key) = key {
+        back[KEY] = serde_json::json!(key);
+    }
     Ok(CommandOutcome::notify(summary)
         .undoable(Undo::by_command(
             Text::key(U_TYPES_RESTORE),
             PROPERTY_TYPES_RESTORE,
-            serde_json::json!({ VALUE: current, EXPECTED: value }),
+            back,
         ))
         .with_effect(CommandEffect::Done))
+}
+
+/// Il registro `current` con la voce di `key` (tipo, opzioni e bersaglio) com'è
+/// in `value`; il resto non cambia. `None` se quella voce non è più quella di
+/// `expected`, perché qualcuno l'ha cambiata, o se il registro di adesso non si
+/// legge.
+fn restored_entry(key: &str, current: &str, value: &str, expected: &str) -> Option<String> {
+    fn entry<'a>(
+        types: &'a PropertyTypes,
+        key: &str,
+    ) -> (
+        Option<&'a PropertyType>,
+        Option<&'a Vec<PropertyOption>>,
+        Option<&'a String>,
+    ) {
+        (
+            types.types.get(key),
+            types.options.get(key),
+            types.targets.get(key),
+        )
+    }
+    fn put<T: Clone>(
+        map: &mut std::collections::BTreeMap<String, T>,
+        key: &str,
+        value: Option<&T>,
+    ) {
+        match value {
+            Some(value) => map.insert(key.to_string(), value.clone()),
+            None => map.remove(key),
+        };
+    }
+    let parse = |raw: &str| match raw.trim() {
+        "" => Some(PropertyTypes::default()),
+        raw => serde_json::from_str(raw).ok(),
+    };
+    let mut types: PropertyTypes = parse(current)?;
+    let (before, written) = (parse(value)?, parse(expected)?);
+    if entry(&types, key) != entry(&written, key) {
+        return None;
+    }
+    let (kind, options, target) = entry(&before, key);
+    put(&mut types.types, key, kind);
+    put(&mut types.options, key, options);
+    put(&mut types.targets, key, target);
+    serde_json::to_string(&types).ok()
 }
 
 fn rename_property_key(
@@ -796,40 +911,8 @@ fn rename_property_key(
             "la nuova chiave deve essere diversa".into(),
         ));
     }
-    encoded_key(new)?;
-    let before = property_types_raw(host)?;
-    let mut types = writable_property_types(host)?;
-    let known = types.clone();
-    let copied = match types.resolve(old) {
-        Some(kind) => {
-            if types.resolve(new).is_some_and(|existing| existing != kind) {
-                return Err(PluginError::Conflict(
-                    format!("tipo incompatibile per «{new}»").into(),
-                ));
-            }
-            types.types.insert(new.to_string(), kind);
-            // Le opzioni di una Selezione o di uno Stato seguono il tipo,
-            // anche se la chiave nuova l'aveva già: senza, ogni suo valore
-            // sarebbe fuori dalle opzioni. Quelle che ha già restano sue.
-            if let Some(options) = types.options.get(old).cloned() {
-                types.options.entry(new.to_string()).or_insert(options);
-            }
-            // Il bersaglio di una Relazione segue il tipo allo stesso
-            // modo: quello che la chiave nuova ha già resta suo.
-            if let Some(target) = types.targets.get(old).cloned() {
-                types.targets.entry(new.to_string()).or_insert(target);
-            }
-            if types == known {
-                None
-            } else {
-                Some(
-                    serde_json::to_string(&types)
-                        .map_err(|e| PluginError::Internal(format!("{TYPES_KEY}: {e}").into()))?,
-                )
-            }
-        }
-        None => None,
-    };
+    // Un tipo incompatibile si dice prima di toccare le note.
+    let carried = carried_type(host, old, new)?;
     let docs = host
         .query_index(IndexQuery::Documents {
             matching: QueryExpr::of(QueryPredicate::Property {
@@ -861,9 +944,10 @@ fn rename_property_key(
                 return Ok(None); // already renamed: safe to rerun
             }
             if model.frontmatter.get(new).is_some() {
-                return Err(PluginError::Conflict(
-                    format!("{doc}: destination «{new}» already exists").into(),
-                ));
+                return Err(PluginError::Conflict(Text::message(
+                    E_KEY_TAKEN,
+                    vec![Arg::text(KEY, new)],
+                )));
             }
             let edit = edit_property_key(&source, old, new)?;
             Ok(Some(PlannedEdit::new(
@@ -899,10 +983,9 @@ fn rename_property_key(
     // Il registro si scrive prima delle note, perché un suo rifiuto fermi tutto
     // quando non è ancora cambiato niente; se poi nessuna nota cambia, torna
     // com'era: la chiave nuova non è entrata da nessuna parte.
-    let copied = copied.filter(|_| !plans.is_empty());
-    let restore = copied.is_some();
-    if let Some(raw) = copied {
-        host.set_setting(TYPES_KEY, SettingValue::Text(raw))?;
+    let carried = carried.filter(|_| !plans.is_empty());
+    if let Some((_, after)) = &carried {
+        host.set_setting(TYPES_KEY, SettingValue::Text(after.clone()))?;
     }
     let mut inverses = Vec::new();
     for planned in plans {
@@ -912,22 +995,69 @@ fn rename_property_key(
         }
     }
     let changed = inverses.len();
-    if restore && changed == 0 {
-        host.set_setting(TYPES_KEY, SettingValue::Text(before))?;
+    inverses.reverse();
+    let mut undo = Undo::of_edits(
+        Text::message(
+            U_RENAME,
+            vec![Arg::text(OLD_KEY, old), Arg::text(NEW_KEY, new)],
+        ),
+        inverses,
+    );
+    if let Some((before, after)) = carried {
+        if changed == 0 {
+            host.set_setting(TYPES_KEY, SettingValue::Text(before))?;
+        } else {
+            // L'annullo rimette in fondo la voce di `new`: prima le note, che
+            // l'host controlla tutte insieme.
+            undo.steps.push(UndoStep::Command {
+                command: PROPERTY_TYPES_RESTORE.into(),
+                args: serde_json::json!({ VALUE: before, EXPECTED: after, KEY: new }),
+            });
+        }
     }
     let mut outcome = CommandOutcome::notify(summary(changed))
         .partially(Partial::of(attempted, changed, failures));
-    if !inverses.is_empty() {
-        inverses.reverse();
-        outcome = outcome.undoable(Undo::of_edits(
-            Text::message(
-                U_RENAME,
-                vec![Arg::text(OLD_KEY, old), Arg::text(NEW_KEY, new)],
-            ),
-            inverses,
-        ));
+    if !undo.is_empty() {
+        outcome = outcome.undoable(undo);
     }
     Ok(outcome)
+}
+
+/// Il registro in cui `new` ha il tipo di `old`: il testo di adesso e quello da
+/// scrivere, o `None` se non cambia. La voce di `old` resta, come il tipo di
+/// una chiave cancellata.
+fn carried_type(
+    host: &dyn HostApi,
+    old: &str,
+    new: &str,
+) -> Result<Option<(String, String)>, PluginError> {
+    let before = property_types_raw(host)?;
+    let mut types = writable_property_types(host)?;
+    let known = types.clone();
+    let Some(kind) = types.resolve(old) else {
+        return Ok(None);
+    };
+    if types.resolve(new).is_some_and(|existing| existing != kind) {
+        return Err(PluginError::Conflict(
+            format!("tipo incompatibile per «{new}»").into(),
+        ));
+    }
+    types.types.insert(new.to_string(), kind);
+    // Le opzioni di una Selezione o di uno Stato e il bersaglio di una
+    // Relazione seguono il tipo, anche se la chiave nuova lo aveva già: senza,
+    // ogni valore sarebbe fuori dalle opzioni. Quelli che ha già restano suoi.
+    if let Some(options) = types.options.get(old).cloned() {
+        types.options.entry(new.to_string()).or_insert(options);
+    }
+    if let Some(target) = types.targets.get(old).cloned() {
+        types.targets.entry(new.to_string()).or_insert(target);
+    }
+    if types == known {
+        return Ok(None);
+    }
+    let after = serde_json::to_string(&types)
+        .map_err(|e| PluginError::Internal(format!("{TYPES_KEY}: {e}").into()))?;
+    Ok(Some((before, after)))
 }
 
 /// Un alias in più, accodato alla lista: un `aliases` scritto come stringa
@@ -988,7 +1118,8 @@ fn add_alias(
 
 /// Il blocco intero, dai delimitatori al terminatore della riga di chiusura: il
 /// corpo resta byte per byte. Un frontmatter vuoto (`---` e `---`) si toglie
-/// anche lui; una nota senza blocco non si tocca.
+/// anche lui; una nota senza blocco non si tocca, e nemmeno un blocco con solo
+/// un commento: non ha proprietà, e `# …` fra due righe può essere un titolo.
 fn clear_properties(
     args: Args<'_>,
     mode: InvokeMode,
@@ -999,7 +1130,11 @@ fn clear_properties(
     let source = host.read_document(&doc)?;
     let named = || vec![Arg::text(DOC, doc.as_str())];
     let span = frontmatter_span(&source);
-    if span.start == span.end {
+    let only_a_comment = bounds(&source).is_some_and(|(block, _)| {
+        let inside = &source[block];
+        !inside.trim().is_empty() && matches!(read(inside), Ok(Some(map)) if map.is_empty())
+    });
+    if span.start == span.end || only_a_comment {
         return Ok(CommandOutcome::notify(Text::message(P_CLEAR_NONE, named())));
     }
     let request = EditRequest::new(revision, vec![TextEdit::replace(span, String::new())]);

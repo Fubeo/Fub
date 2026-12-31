@@ -485,8 +485,10 @@ interface PropertiesState {
 
 function decorate(state: EditorState, block: PropertyBlock | null): PropertiesState {
   if (!block || !folded(state, block)) return { block, decorations: Decoration.none };
+  // Una tabella direbbe solo le righe capite, o «Nessuna proprietà» sopra del
+  // testo che c'è: ciò che non si legge resta com'è scritto.
+  if (block.unreadable) return { block, decorations: Decoration.none };
   if (state.facet(headerShowsProperties)) {
-    if (block.unreadable) return { block, decorations: Decoration.none };
     return { block, decorations: Decoration.set([Decoration.replace({ block: true }).range(block.from, block.to)]) };
   }
   const mode = state.facet(propertiesDisplay) === "hidden" ? "hidden" : "visible";
