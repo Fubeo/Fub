@@ -10,7 +10,7 @@ mostrano tante volte quante servono. Ogni volta che un simbolo compare è
 un'**istanza**, che lo mostra dov'è, girata e grande come lei; cambiare il
 simbolo cambia tutte le istanze. Fub mostra, sceglie e modifica i simboli che
 un disegno porta, scritti da una versione precedente o da un altro programma,
-ma lo Standard non ne crea di nuovi e non li scollega: «Crea simbolo», «Scollega dal
+ma il Semplice non ne crea di nuovi e non li scollega: «Crea simbolo», «Scollega dal
 simbolo», la riga «Simbolo», il pannello «Simboli» e le librerie del vault se
 ne sono andati col livello Esperto (decisione 0231). Le operazioni che
 restano sono in `apps/client/src/editors/spatial/tools/symbols.ts`; il file

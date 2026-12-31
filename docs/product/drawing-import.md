@@ -23,7 +23,7 @@ draw.io, c'è [Disegni, esportare](drawing-export.md#i-formati).
   che sceglie il file dal disco;
 - nella palette dei comandi, «Importa disegno», senza tasti suoi;
 - nel menu di una cartella dell'esplorazione e in quello del titolo dei file,
-  come «Importa un disegno qui…», che sceglie il file dal disco e mette il
+  come «Importa ▸ Un disegno…», che sceglie il file dal disco e mette il
   disegno in quella cartella;
 - nel menu di un file del vault che si può importare, come «Importa in un
   disegno…»;
