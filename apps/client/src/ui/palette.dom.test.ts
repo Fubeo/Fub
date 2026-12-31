@@ -635,6 +635,34 @@ describe("i suggerimenti dei campi documento (#237 R06)", () => {
     for (let i = 0; i < 5; i += 1) await Promise.resolve();
   };
 
+  it("il documento obbligatorio parte da quello aperto, scelto per intero", async () => {
+    const withOpen = { ...host, listDocuments: async () => [], activeDocument: () => "Note/aperta.md" };
+    startCommand(moveEntry(), withOpen);
+    await settle();
+    const field = documentField();
+    expect(field.value).toBe("Note/aperta.md");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+    // La proposta non è testo dell'utente: chiudere non chiede niente.
+    expect(fieldsHold()).toBe(false);
+    closeCommandPalette();
+
+    // Ciò che il chiamante sa già vince sulla nota aperta.
+    startCommand(moveEntry(), withOpen, { doc: "Note/scelta.md" });
+    await settle();
+    expect(documentField().value).toBe("Note/scelta.md");
+    closeCommandPalette();
+
+    // Un campo facoltativo o con un altro nome resta com'era.
+    for (const change of [{ required: false }, { name: "to" }]) {
+      const entry = moveEntry();
+      entry.spec!.params[0] = { ...entry.spec!.params[0]!, ...change };
+      startCommand(entry, withOpen);
+      await settle();
+      expect(documentField().value).toBe("");
+      closeCommandPalette();
+    }
+  });
+
   it("un modulo a metà ferma chi chiude Fub, vuoto no, ed Esc lo lascia", async () => {
     startCommand(moveEntry(), { ...host, listDocuments: async () => [] });
     await settle();

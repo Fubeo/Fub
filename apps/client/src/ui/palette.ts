@@ -90,6 +90,8 @@ export interface PaletteHost extends RoomForNew {
   // I comandi che la superficie del riquadro col fuoco aggiunge (il foglio):
   // si rileggono a ogni apertura, perché cambiano col riquadro e la selezione.
   editorCommands?(): CommandEntry[];
+  // Il documento del riquadro col fuoco: lo propone il campo `doc` obbligatorio.
+  activeDocument?(): string | null;
 }
 
 // --- le decisioni, separate dal DOM ----------------------------------------
@@ -1149,8 +1151,9 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     // Il listener vive col campo, che se ne va con la palette.
     if (param.kind.kind === "document") field.addEventListener("input", () => docs.suggestLater(field.value));
     // Ciò che chi ha aperto il modulo sa già: i campi di testo e le scelte lo
-    // prendono se è un loro valore.
-    const known = prefill[param.name];
+    // prendono se è un loro valore. «Quale documento?» parte da quello aperto.
+    const open = param.required && param.name === "doc" && param.kind.kind === "document";
+    const known = prefill[param.name] ?? (open ? host.activeDocument?.() ?? undefined : undefined);
     if (known !== undefined && !(field instanceof HTMLInputElement && field.type === "checkbox")) field.value = known;
     fields.set(param.name, field);
     label.appendChild(withPathPicker(spec.id, param.name, param.title, field));
@@ -1193,7 +1196,9 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     if (e.key === "Escape" && !composingKey(e)) closeCommandPalette();
   });
 
-  (form.querySelector("input, select, textarea") as HTMLElement | null)?.focus();
+  const first = form.querySelector<HTMLElement>("input, select, textarea");
+  first?.focus();
+  if (first instanceof HTMLInputElement) first.select(); // scrivere sostituisce la proposta
 }
 
 /// I suggerimenti di un campo, da una fonte: un `<datalist>` che si riempie
