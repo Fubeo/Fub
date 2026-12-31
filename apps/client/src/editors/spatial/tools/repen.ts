@@ -1,7 +1,6 @@
 // Ripennare (P10): i tratti a penna scelti si ridisegnano dai loro campioni
-// con un'altra penna, misura, colore o opacità, o ripassati dallo
-// stabilizzatore («Leviga»). Il comando è un `batch` solo, un passo di
-// Annulla.
+// con un'altra penna, misura, colore o opacità. Il comando è un `batch`
+// solo, un passo di Annulla.
 //
 // - **Dai campioni.** Un tratto tiene `fub:ink`, i campioni grezzi: il
 //   pennello nuovo li ridisegna, e il motore ricalcola `d`, come quando un
@@ -12,17 +11,15 @@
 //   fusione in `style`, e l'opacità scelta da chi disegna resta la stessa
 //   frazione. Un `style` con altro oltre alla fusione tiene l'altro.
 // - **L'evidenziatore resta evidenziatore.** Un'altra penna va ai tratti
-//   della Penna; misura, colore, opacità e «Leviga» a tutti e due.
+//   della Penna; misura, colore e opacità a tutti e due.
 // - **Ciò che non è più inchiostro resta com'è.** Un tratto già in
 //   tracciato, o che non si ridisegna (S004, S010), non cambia, e si conta
 //   fra quelli tenuti, perché chi chiama lo dica.
 
 import { formatInkBrush, parseInkBrush, penOf, type InkBrush } from "../../../ink/brush";
-import { Stabilizer, type StabilizerConfig } from "../../../ink/input/stabilizer";
 import { formatShortest } from "../../../ink/number";
 import { DEFAULT_PEN, isPenId, penBrush, penLook, type PenId } from "../../../ink/pens";
-import { dequantizeSample, quantizeInk, type InkSample, type InkScale } from "../../../ink/sample";
-import { decodeInk, encodeInk, inkFromQuantized, inkToQuantized, INK_MAX_BYTES } from "../ink/codec";
+import { decodeInk } from "../ink/codec";
 import type { DocumentModel } from "../scene/model";
 import { fubAttributes, nodeOf, plainAttributes, Plan, type Arranged } from "./arrange";
 import type { NewIds } from "./edit";
@@ -36,9 +33,6 @@ export interface Repen {
   readonly color?: string;
   /// L'opacità scelta da chi disegna, da 0 a 1, prima di quella della penna.
   readonly opacity?: number;
-  /// «Leviga»: i campioni ripassano dallo stabilizzatore, con `zoom` pixel
-  /// dello schermo per unità della scena.
-  readonly smooth?: { readonly config: StabilizerConfig; readonly zoom: number };
 }
 
 /// Ripennati: le operazioni, quanti tratti cambiano e quanti restano com'erano
@@ -58,15 +52,6 @@ function withBlend(style: string | undefined, blend: string): string | null {
   return rest.length === 0 ? null : rest.join("; ");
 }
 
-/// `samples` ripassati dallo stabilizzatore.
-function smoothed(samples: readonly InkSample[], config: StabilizerConfig, zoom: number): InkSample[] {
-  const stabilizer = new Stabilizer(config, zoom);
-  const out: InkSample[] = [];
-  for (const sample of samples) stabilizer.push(sample, out);
-  stabilizer.finish(out);
-  return out;
-}
-
 /// Gli attributi nuovi di un tratto, o `null` se non si ridisegna.
 function repenned(unit: Unit, change: Repen): Record<string, string | null> | null {
   const fub = fubAttributes(unit.node);
@@ -84,15 +69,6 @@ function repenned(unit: Unit, change: Repen): Record<string, string | null> | nu
       next = penBrush(pen ?? from, change.size ?? brush.size, ink.channels.includes("p"));
       const text = formatInkBrush(next);
       if (text !== formatInkBrush(brush)) attrs["fub:brush"] = text;
-    }
-    if (change.smooth !== undefined) {
-      const quantized = inkToQuantized(ink);
-      const scale = quantized.scale as InkScale;
-      const samples = quantized.samples.map((sample) => dequantizeSample(sample, scale));
-      const text = encodeInk(inkFromQuantized(quantizeInk(smoothed(samples, change.smooth.config, change.smooth.zoom), scale)));
-      // L'inchiostro è ASCII: un carattere è un byte.
-      if (text.length > INK_MAX_BYTES) return null;
-      if (text !== fub.get("ink")) attrs["fub:ink"] = text;
     }
     if (change.color !== undefined && change.color !== plain.get("fill")) attrs.fill = change.color;
     // Quanto copre: la penna per l'opacità di chi disegna, che resta la

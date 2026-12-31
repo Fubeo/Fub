@@ -1,11 +1,10 @@
 // Ripennare (P10): i tratti scelti si ridisegnano dai loro campioni con
-// un'altra penna, misura, colore o opacità, o levigati; un annulla torna al
+// un'altra penna, misura, colore o opacità; un annulla torna al
 // byte, e un tratto già in tracciato resta com'è.
 
 import { describe, expect, it } from "vitest";
 import { parseBrush, penOf } from "../../../ink/brush";
 import { pf1 } from "../../../ink/pf1";
-import { NO_STABILIZER } from "../../../ink/input/stabilizer";
 import { decodeInk, inkToQuantized } from "../ink/codec";
 import { doc } from "../scene/test-support";
 import { gesture, NewIds } from "./edit";
@@ -71,18 +70,6 @@ describe("ripennare i tratti scelti", () => {
     expect(penOf(brush)).toBe("highlighter");
     expect(brush.size).toBe(20);
     expect(attr(text, "h", "style")).toBe("mix-blend-mode: multiply");
-  });
-
-  it("«Leviga» ripassa i campioni dallo stabilizzatore, in un passo", () => {
-    const opened = open(doc(`${LAYER}${stroke("s")}</g>`));
-    const text = written(opened, repen(opened, { smooth: { config: { ...NO_STABILIZER, amount: 0.6 }, zoom: 1 } }));
-    const ink = attr(text, "s", "fub:ink")!;
-    expect(ink).not.toBe(INK);
-    // Il primo e l'ultimo campione restano: il tratto comincia e finisce dov'era.
-    const before = inkToQuantized(decodeInk(INK)).samples;
-    const after = inkToQuantized(decodeInk(ink)).samples;
-    expect([after[0]!.x, after[0]!.y]).toEqual([before[0]!.x, before[0]!.y]);
-    expect([after[after.length - 1]!.x, after[after.length - 1]!.y]).toEqual([before[before.length - 1]!.x, before[before.length - 1]!.y]);
   });
 
   it("un tratto già in tracciato, o un oggetto qualunque, resta com'è e si conta", () => {

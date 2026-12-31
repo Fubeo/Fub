@@ -452,8 +452,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     }
     const renamed = new Map(strokes.map((unit, at) => [unit.key, done.keys[at]!]));
     const keys = chosen.map((unit) => renamed.get(unit.key) ?? unit.key);
-    const label: DrawKey = change.smooth !== undefined ? "draw.action.smooth" : "draw.action.repen";
-    if (arrange(label, { ops: done.ops, keys }) !== null) announce(`${plural(done.changed, "draw.repenned.one", "draw.repenned.other")}${kept}`);
+    if (arrange("draw.action.repen", { ops: done.ops, keys }) !== null) announce(`${plural(done.changed, "draw.repenned.one", "draw.repenned.other")}${kept}`);
     return true;
   }
   ctx.repenSelection = repenSelection;

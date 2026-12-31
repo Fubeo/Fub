@@ -61,7 +61,7 @@ Accanto stanno:
   rilascio trasformano il tratto in una linea di Bézier, con lo spessore della
   pressione in una linea a spessore variabile
   ([formato](../reference/scene-format-width.md)). Il tracciato non tiene i campioni: non si
-  ripenna, non si leviga e non si riproduce.
+  ripenna e non si riproduce.
 
 La penna, il modo della gomma e l'uscita sono della macchina e si ritrovano
 in ogni disegno; misura e opacità valgono finché il disegno è aperto. Nello spazio Semplice la riga tiene soltanto il
