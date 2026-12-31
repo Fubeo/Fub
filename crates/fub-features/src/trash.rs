@@ -41,7 +41,8 @@
 //! dell'utente» (decisione 0058) — e questa view fa quel che faceva la shell:
 //! chiede a [`VaultRead::free_name`](fub_abi::traits::VaultRead::free_name) un
 //! nome che si può usare e lo mette **in un campo modificabile**, che è la
-//! differenza fra proporre e decidere. La convenzione dei nomi resta una sola,
+//! differenza fra proporre e decidere. Il campo porta il nome senza la cartella,
+//! e la nota torna nella sua: chi la vuole altrove scrive il path. La convenzione dei nomi resta una sola,
 //! ed è del kernel.
 
 use std::collections::{BTreeSet, HashMap};
@@ -364,7 +365,8 @@ impl ViewProvider for TrashView {
                             .iter()
                             .find(|e| e.id.0 == entry && e.original.0 == original)
                         {
-                            let name = host.free_name(&found.original).0;
+                            let free = host.free_name(&found.original).0;
+                            let name = free.rsplit('/').next().unwrap_or(&free).to_string();
                             let entry = print_of(found);
                             self.ask(instance, Ask::Restore { entry, name });
                         }
@@ -417,6 +419,7 @@ impl ViewProvider for TrashView {
                 // La domanda resta finché la nota non è tornata: un nome
                 // occupato si corregge lì, senza ricominciare.
                 name.clone_from(&new);
+                let new = named_beside(&entry.1, &new);
                 let entry = entry.0.clone();
                 match host.run_command(
                     TRASH_RESTORE,
@@ -499,6 +502,19 @@ fn open_restored(outcome: CommandOutcome, asked: String) -> ViewUpdate {
         _ => asked,
     };
     ViewUpdate::Navigate { doc_id }
+}
+
+/// Il posto di una nota che torna col nome scritto nel campo: la domanda è sul
+/// nome, e un nome solo resta nella cartella d'origine. Con una `/` è un path
+/// dalla radice del vault, e `/Nome` è la radice.
+fn named_beside(original: &str, name: &str) -> String {
+    if name.contains('/') {
+        return name.strip_prefix('/').unwrap_or(name).to_string();
+    }
+    match original.rsplit_once('/') {
+        Some((folder, _)) => format!("{folder}/{name}"),
+        None => name.to_string(),
+    }
 }
 
 /// I due id di un ripristino, dal payload del nodo che li portava.
