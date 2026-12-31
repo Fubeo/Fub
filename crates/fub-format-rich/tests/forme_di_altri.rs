@@ -94,3 +94,22 @@ fn uno_sfondo_nessuno_che_ne_toglie_uno_chiude_ancora() {
     assert_ne!(wanted, opened.projection);
     assert!(save(Codec::Docx, &start, &wanted).is_err());
 }
+
+/// Google Documenti scrive le larghezze a mezzi twip. Quale mezzo twip superi
+/// la tolleranza dipende da come lo arrotonda un `f32`: se ne provano tanti,
+/// fino alla larghezza più grande che il lettore accetta.
+#[test]
+fn una_tabella_larga_un_mezzo_twip_si_modifica() {
+    for twip in (500..288_000).step_by(4_999) {
+        let tabella = tabella("Cella").replace("9025.5", &format!("{twip}.5"));
+        let start = docx(
+            "",
+            &[paragrafo("Primo"), tabella, paragrafo("Coda")].concat(),
+        );
+        assert_eq!(
+            open(Codec::Docx, &start).unwrap().readonly,
+            None,
+            "{twip}.5"
+        );
+    }
+}
