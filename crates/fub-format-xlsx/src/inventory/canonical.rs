@@ -153,6 +153,8 @@ fn default_of(element: &str, attr: &str) -> Option<&'static str> {
             _ => return None,
         },
         ("filters", "blank") => "0",
+        ("customFilters", "and") => "0",
+        ("customFilter", "operator") => "equal",
         ("comment", "shapeId") => "0",
         _ => return None,
     })

@@ -1,5 +1,5 @@
 use super::{CharProps, FieldState, InlineObject, Item, MAX_FIELD_DEPTH, PB, Phase, Reader, StoryCtx};
-use craft_wordmodel::link::hyperlink_target;
+use craft_wordmodel::link::hyperlink_field;
 
 /// Enclosed characters (`eq \o\ac(○,字)`), with their style from the code's font sizes: Word
 /// enlarges the symbol (bigger than the text, which keeps the field's size) or shrinks the text
@@ -96,9 +96,13 @@ impl Reader<'_> {
         // A `HYPERLINK` field is a link, as a `w:hyperlink` is: its result stays ordinary content
         // carrying the link, so a tab in it reaches its tab stop and the `PAGEREF` in a table of
         // contents entry (Word for the web writes them this way) stays a field of its own (#2174).
-        if !nested_in_instr && let Some(target) = hyperlink_target(&f.instr) {
+        if !nested_in_instr && let Some(field) = hyperlink_field(&f.instr) {
+            let tip = field.tooltip.as_deref().and_then(crate::bounded_link_tooltip).map(std::sync::Arc::from);
+            let frame = field.frame.as_deref().and_then(craft_wordmodel::props::LinkFrame::from_name);
             for (it, mut p) in f.buf {
-                p.link.get_or_insert_with(|| target.clone());
+                if p.link.is_none() {
+                    (p.link, p.link_tooltip, p.link_frame) = (Some(field.target.clone()), tip.clone(), frame);
+                }
                 match it {
                     Item::Text(t) => self.emit_text(sc, pb, &t, &p),
                     Item::Obj(o) => self.emit_obj(sc, pb, *o, &p),

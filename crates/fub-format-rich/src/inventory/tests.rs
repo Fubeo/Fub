@@ -288,6 +288,30 @@ fn le_normalizzazioni_saltano_soltanto_ciò_che_dichiarano() {
 }
 
 #[test]
+fn il_segno_di_non_controllare_non_conta_soltanto_dentro_un_campo() {
+    let mark = "<w:rPr><w:noProof/></w:rPr>";
+    let field = |mark: &str| {
+        body_of(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>REF a</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Figura </w:t></w:r><w:r>{mark}<w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ))
+    };
+    let simple = |mark: &str, after: &str| {
+        body_of(&format!(
+            r#"<w:p><w:fldSimple w:instr="REF a"><w:r>{mark}<w:t>1</w:t></w:r></w:fldSimple><w:r>{after}<w:t>x</w:t></w:r></w:p>"#
+        ))
+    };
+    assert_eq!(field(mark).all, field("").all);
+    assert_eq!(
+        field(mark).normalized.get("w:noProof in un campo"),
+        Some(&1)
+    );
+    assert_eq!(simple(mark, "").all, simple("", "").all);
+    // Dopo il campo, e per ogni altra proprietà, conta.
+    assert_ne!(simple("", mark).all, simple("", "").all);
+    assert_ne!(field("<w:rPr><w:b/></w:rPr>").all, field("").all);
+}
+
+#[test]
 fn i_run_uniti_dal_codec_sono_lo_stesso_paragrafo_e_il_testo_conta() {
     let split = body_of(
         r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Due </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>run</w:t></w:r></w:p>"#,

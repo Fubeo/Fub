@@ -3,8 +3,9 @@
 //!
 //! Import claims `.csv`/`.tsv` (extension or `text/csv` / `text/tab-separated-
 //! values`). Delimiter is sniffed from `,`/`;`/`\t`/`|` by header + first
-//! rows; a declared `delimiter` option overrides. Encoding: UTF-8, else
-//! `BadArgs` (no guessing — the loss would be silent). Oversized rows
+//! rows, outside the quotes; Excel's `sep=;` first line names it, and a
+//! declared `delimiter` option overrides both. Encoding: see
+//! `crate::text` (UTF-8, else what the file declares, else a guess it reports). Oversized rows
 //! fail explicitly instead of silently dropping the overflow cells.
 //!
 //! Each row becomes one note: every column is a frontmatter key under its
@@ -132,6 +133,11 @@ pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
     ),
 ];
 
+/// The delimiters a CSV may use, the likeliest first.
+const DELIMITERS: [u8; 4] = [b',', b';', b'\t', b'|'];
+/// How many records the delimiter is guessed from.
+const SNIFFED_RECORDS: usize = 6;
+
 pub const IMPORT_CSV_NOTE: &str = "csv import";
 pub const TARGET_CSV_FILES: &str = "importers.csv";
 
@@ -139,31 +145,59 @@ fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
 }
 
-fn sniff_delimiter(sample: &[&str]) -> u8 {
-    let cands = [b',', b';', b'\t', b'|'];
-    let mut best = b',';
-    let mut best_score = 0usize;
-    for &d in &cands {
-        let counts: Vec<usize> = sample
-            .iter()
-            .take(6)
-            .map(|l| l.bytes().filter(|&b| b == d).count())
-            .collect();
-        if counts.len() < 2 || counts.contains(&0) {
+/// The delimiter that cuts the first records into columns. The records are read
+/// with the quotes each candidate gives them, so a comma, a semicolon or a line
+/// break inside a quoted cell never counts. Best is the widest header whose
+/// rows are all as wide; then the widest one no row overflows (a row may leave
+/// out its last cells); a comma when nothing cuts.
+fn sniff_delimiter(text: &str) -> u8 {
+    let mut best = (0u8, 1usize, b',');
+    for delim in DELIMITERS {
+        let Ok(records) = parse_records(text, delim, SNIFFED_RECORDS) else {
             continue;
+        };
+        let mut widths = records
+            .iter()
+            .filter(|(_, cells)| cells.iter().any(|cell| !cell.trim().is_empty()))
+            .map(|(_, cells)| cells.len());
+        let Some(header) = widths.next().filter(|&width| width > 1) else {
+            continue;
+        };
+        let (mut even, mut overflow) = (true, false);
+        for width in widths {
+            even &= width == header;
+            overflow |= width > header;
         }
-        let first = counts[0];
-        if counts.iter().all(|&c| c == first) && first > best_score {
-            best_score = first;
-            best = d;
+        let rank = if even { 2 } else { u8::from(!overflow) };
+        if rank > 0 && (rank, header) > (best.0, best.1) {
+            best = (rank, header, delim);
         }
     }
-    best
+    best.2
+}
+
+/// Excel's own first line, `sep=;`: the delimiter it names and the text after it.
+fn declared_delimiter(text: &str) -> Option<(u8, &str)> {
+    let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+    let first = first.strip_suffix('\r').unwrap_or(first);
+    let first = first
+        .strip_prefix('"')
+        .and_then(|f| f.strip_suffix('"'))
+        .unwrap_or(first);
+    let [delim] = first.strip_prefix("sep=")?.as_bytes() else {
+        return None;
+    };
+    DELIMITERS.contains(delim).then_some((*delim, rest))
 }
 
 /// Minimal RFC-4180 reader: quotes, doubled quotes, embedded newlines.
-/// Returns logical records with their 1-based starting line numbers.
-fn parse_records(text: &str, delim: u8) -> Result<Vec<(usize, Vec<String>)>, PluginError> {
+/// Returns the first `limit` logical records with their 1-based starting line
+/// numbers.
+fn parse_records(
+    text: &str,
+    delim: u8,
+    limit: usize,
+) -> Result<Vec<(usize, Vec<String>)>, PluginError> {
     let mut out: Vec<(usize, Vec<String>)> = Vec::new();
     let mut field = String::new();
     let mut row: Vec<String> = Vec::new();
@@ -172,7 +206,8 @@ fn parse_records(text: &str, delim: u8) -> Result<Vec<(usize, Vec<String>)>, Plu
     let mut line = 1usize;
     let mut chars = text.chars().peekable();
     let d = delim as char;
-    while let Some(c) = chars.next() {
+    while out.len() < limit {
+        let Some(c) = chars.next() else { break };
         if c == '\n' {
             line += 1;
         }
@@ -240,9 +275,20 @@ pub struct CsvTable {
 }
 
 pub fn parse_table(text: &str, forced_delim: Option<u8>) -> Result<CsvTable, PluginError> {
-    let head: Vec<&str> = text.lines().take(6).collect();
-    let delim = forced_delim.unwrap_or_else(|| sniff_delimiter(&head));
-    let records = parse_records(text, delim)?;
+    // Excel's «CSV UTF-8» opens with a byte order mark: it is not part of the
+    // first column's name, and it would hide the quotes around it.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let (declared, text, skipped) = match declared_delimiter(text) {
+        Some((delim, rest)) => (Some(delim), rest, 1),
+        None => (None, text, 0),
+    };
+    let delim = forced_delim
+        .or(declared)
+        .unwrap_or_else(|| sniff_delimiter(text));
+    let mut records = parse_records(text, delim, usize::MAX)?;
+    for (line, _) in &mut records {
+        *line += skipped;
+    }
     if records.is_empty() {
         return Err(bad_args("CSV source has no rows"));
     }
@@ -451,7 +497,7 @@ impl ImportProvider for CsvImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, false)?;
         let forced = option_delim(request)?;
         // TSV extension without an explicit option still wins over sniffing.
         let forced = forced.or_else(|| {
@@ -463,6 +509,7 @@ impl ImportProvider for CsvImport {
         });
         let table = parse_table(&text, forced)?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let stem_base = source
             .stem()
             .filter(|s| !s.is_empty())
@@ -634,7 +681,8 @@ impl ExportProvider for CsvExport {
             );
         }
         let h = out.open_artifact("export.csv", "text/csv")?;
-        let line = csv_line(&header);
+        // The mark Excel needs to read the file as UTF-8, like the CSV of a Base.
+        let line = format!("\u{feff}{}", csv_line(&header));
         out.write_artifact(h, line.as_bytes())?;
         for doc in &docs {
             let source = match host.read_document(doc) {
@@ -767,6 +815,49 @@ mod tests {
 
     // IMP-712: una colonna con spazi o accenti è una proprietà come le altre;
     // la chiave prende le virgolette solo quando YAML le chiede.
+    fn columns(text: &str) -> (u8, Vec<String>, Vec<Vec<String>>) {
+        let table = parse_table(text, None).expect("the CSV reads");
+        (table.delimiter, table.headers, table.rows)
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_not_part_of_the_first_column() {
+        for text in [
+            "\u{feff}Nome;Voto\r\nAda;9\r\n",
+            "\u{feff}\"Nome\";\"Voto\"\r\n\"Ada\";9\r\n",
+        ] {
+            let (_, headers, rows) = columns(text);
+            assert_eq!(headers, ["Nome", "Voto"]);
+            assert_eq!(rows, [["Ada", "9"]]);
+        }
+    }
+
+    #[test]
+    fn delimiters_and_line_breaks_inside_quotes_do_not_mislead_the_guess() {
+        let (delim, headers, rows) =
+            columns("Nome;Nota\nAda;\"uno; due, tre\"\nLeo;\"prima\nseconda\"\n");
+        assert_eq!(delim, b';');
+        assert_eq!(headers, ["Nome", "Nota"]);
+        assert_eq!(rows, [["Ada", "uno; due, tre"], ["Leo", "prima\nseconda"]]);
+        // The header alone holds commas inside quotes.
+        let (delim, headers, _) = columns("\"Cognome, nome\"\tVoto\nAda\t9\n");
+        assert_eq!((delim, headers.len()), (b'\t', 2));
+        // Rows that leave out their last cells.
+        let (delim, _, rows) = columns("a;b;c\n1;2\n3;4;5\n");
+        assert_eq!(delim, b';');
+        assert_eq!(rows, [["1", "2", ""], ["3", "4", "5"]]);
+        // Nothing cuts: one column.
+        assert_eq!(columns("Nome\nAda\n").1, ["Nome"]);
+    }
+
+    #[test]
+    fn the_first_line_of_excel_names_the_delimiter() {
+        let table = parse_table("\u{feff}sep=;\r\nNome;Voto\r\nAda;9,5\r\n", None).unwrap();
+        assert_eq!(table.delimiter, b';');
+        assert_eq!(table.headers, ["Nome", "Voto"]);
+        assert_eq!(table.lines, [3]);
+    }
+
     #[test]
     fn every_column_name_is_a_property() {
         let csv = "Nome,Città,Stato di lettura,Note: varie,2021\nAlfa,Milano,In corso,a,b\n";

@@ -954,7 +954,7 @@ impl ImportProvider for HtmlImport {
         if source.len() > MAX_INPUT as u64 {
             return Err(big(source.len()));
         }
-        let html = source.text(host)?;
+        let (html, encoding) = crate::text::read(source, host, true)?;
         if html.len() > MAX_INPUT {
             return Err(big(html.len() as u64));
         }
@@ -962,6 +962,7 @@ impl ImportProvider for HtmlImport {
             .stem()
             .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));
         let (doc, outcome) =
             resolve_destination(host, request, wanted, &source.name, &mut report.log);

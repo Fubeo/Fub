@@ -382,6 +382,7 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>) 
     }
     crate::passthrough::push_attrs(&mut w, kept_source, "calcPr");
     w.push_str("/>");
+    w.push_str(crate::passthrough::source_xml(kept_source, "customWorkbookViews"));
     w.push_str(&pivots.workbook_xml(&mut wb_rels));
     for slot in ["webPublishing", "fileRecoveryPr"] {
         w.push_str(crate::passthrough::source_xml(kept_source, slot));

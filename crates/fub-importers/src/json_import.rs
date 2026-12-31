@@ -450,11 +450,12 @@ impl ImportProvider for JsonImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, false)?;
         let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| bad_args(format!("`{}` is not JSON: {e}", source.name)))?;
         let notes = convert(&value, &source.name)?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let source_sha = content_hash_hex(text.as_bytes());
         let mut seen = std::collections::HashSet::new();
         for (index, n) in notes.into_iter().enumerate() {
@@ -501,6 +502,16 @@ impl ImportProvider for JsonImport {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fub_sdk::testing::MemoryHost;
+
+    #[test]
+    fn a_byte_order_mark_does_not_refuse_the_file() {
+        let source = ImportSource::text_source("dati.json", "\u{feff}{\"ok\": \"sì\"}");
+        let report = JsonImport
+            .import(&source, &ImportRequest::default(), &mut MemoryHost::new())
+            .expect("the JSON reads");
+        assert_eq!(report.documents.len(), 1);
+    }
 
     /// The root keys of a generic JSON become frontmatter keys: a key that
     /// is not an identifier, or one that repeats `title`, stays in the body

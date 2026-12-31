@@ -151,6 +151,12 @@ I nomi delle voci di uno ZIP si leggono dal campo Unicode della voce, quando c'�
 ed è di quel nome; altrimenti come UTF-8 e, se non lo sono, con la pagina codici
 850 di Windows, così «Attività» resta «Attività».
 
+Il testo di un file (note, CSV, HTML, XML, JSON) si legge come UTF-8; se non lo
+è, con la codifica che il file dichiara (il segno iniziale di UTF-16, il
+`charset` di una pagina, l'intestazione XML). Se non ne dichiara nessuna, come il
+«CSV» semplice di Excel, si legge come Windows-1252, e l'anteprima avvisa di
+controllare gli accenti. Un file che non è testo si rifiuta.
+
 ### Da Notion e da Airtable
 
 Lo ZIP dell'export di Notion si riconosce da solo e diventa un vault ordinato;
@@ -159,6 +165,10 @@ diventano pagine, database, date e proprietà:
 [Importare da Notion e da Airtable](notion-import.md).
 
 ### Le colonne di un CSV
+
+Il separatore (virgola, punto e virgola, tabulazione o `|`) si riconosce da
+solo, senza farsi ingannare da quelli dentro le virgolette; se la prima riga è
+il `sep=;` di Excel, vale quello.
 
 In ogni CSV, anche fuori da Notion, una colonna con spazi o accenti nel nome
 («Stato di lettura», «Città») è una proprietà come le altre; solo le celle
@@ -263,7 +273,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   fallisce a metà, la cartella creata per lui si toglie.
 - Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
   disco.
-- **CSV, una riga per nota** (`importers.csv`): le colonne sono `doc`, `body`,
+- **CSV, una riga per nota** (`importers.csv`): in UTF-8 con il segno iniziale,
+  così Excel legge gli accenti. Le colonne sono `doc`, `body`,
   una per proprietà e `source_json` col sorgente intero. Le proprietà sono
   quelle che legge il formato della nota, con lo stesso parser YAML: una
   chiave con spazi o accenti («Stato di lettura», «Città») o tra virgolette è

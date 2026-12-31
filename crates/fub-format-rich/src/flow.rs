@@ -56,9 +56,10 @@ pub(crate) use compare::{carries, keeps};
 use shown::{expressible, under};
 
 use crate::inventory::{
-    described, empty_properties, equivalent_attribute, read_rels, renumbered, resolve,
-    side_element, skipped_attribute, skipped_element, ContentTypes, InventoryError, Limits,
-    Relationship, Zip, MARKERS, NS_MC, NS_RELATIONSHIPS, NS_W, WRAPPERS,
+    as_links, described, empty_properties, equivalent_attribute, plain, read_rels, renumbered,
+    resolve, side_element, skipped_attribute, skipped_element, skipped_in_field, ContentTypes,
+    InventoryError, Limits, Relationship, Styles, Zip, MARKERS, NS_MC, NS_RELATIONSHIPS, NS_W,
+    WRAPPERS,
 };
 
 /// Le voci di una proprietà o di un contesto, ordinate: tutte, e quelle che
@@ -1323,7 +1324,13 @@ impl<'a> Scanner<'a> {
             };
             match local.as_str() {
                 "rPr" => {
-                    let node = self.capture(child, child_empty)?;
+                    let mut node = self.capture(child, child_empty)?;
+                    if !self.fields.is_empty() {
+                        node.children.retain(|prop| {
+                            let local = prop.name.strip_prefix("w:").unwrap_or_default();
+                            skipped_in_field(NS_W, local).is_none()
+                        });
+                    }
                     node.inner_items("w:rPr", &mut props);
                 }
                 "t" | "delText" => {
@@ -1467,8 +1474,14 @@ pub(crate) fn main_of(bytes: &[u8], limits: &Limits) -> Result<Main, ScanError> 
         .get(&part)
         .ok_or(ScanError::Shape("no main document"))?;
     let rels = read_rels(&zip, &part, limits)?;
-    let by_id = described(&zip, &types, &part, &rels);
-    let scan = scan(xml, &by_id, limits)?;
+    let mut by_id = described(&zip, &types, &part, &rels);
+    let plain = plain(xml, Styles::of(&zip, &types)).map(|(part, _)| part);
+    let links = as_links(plain.as_ref().map_or(xml, |part| &part.xml));
+    by_id.extend(links.iter().flat_map(|links| links.rels.iter().cloned()));
+    let parts = [links.as_ref().map(|links| &links.part), plain.as_ref()];
+    let parts = || parts.into_iter().flatten();
+    let read = scan(parts().next().map_or(xml, |part| &part.xml), &by_id, limits)?;
+    let scan = parts().fold(read, |scan, part| part.moved(scan));
     Ok(Main {
         zip,
         types,

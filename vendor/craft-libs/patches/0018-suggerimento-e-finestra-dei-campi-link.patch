@@ -1,0 +1,145 @@
+Fub: un link scritto come campo (`HYPERLINK` con `\o` e `\t`) tiene il suggerimento e la finestra,
+che prima si perdevano; `hyperlink_field` dice anche se il campo ha altro che un `w:hyperlink` non sa dire.
+diff --git a/crates/docx/src/read/story/fields.rs b/crates/docx/src/read/story/fields.rs
+--- a/crates/docx/src/read/story/fields.rs
++++ b/crates/docx/src/read/story/fields.rs
+@@ -1,5 +1,5 @@
+ use super::{CharProps, FieldState, InlineObject, Item, MAX_FIELD_DEPTH, PB, Phase, Reader, StoryCtx};
+-use craft_wordmodel::link::hyperlink_target;
++use craft_wordmodel::link::hyperlink_field;
+ 
+ /// Enclosed characters (`eq \o\ac(○,字)`), with their style from the code's font sizes: Word
+ /// enlarges the symbol (bigger than the text, which keeps the field's size) or shrinks the text
+@@ -96,9 +96,13 @@ impl Reader<'_> {
+         // A `HYPERLINK` field is a link, as a `w:hyperlink` is: its result stays ordinary content
+         // carrying the link, so a tab in it reaches its tab stop and the `PAGEREF` in a table of
+         // contents entry (Word for the web writes them this way) stays a field of its own (#2174).
+-        if !nested_in_instr && let Some(target) = hyperlink_target(&f.instr) {
++        if !nested_in_instr && let Some(field) = hyperlink_field(&f.instr) {
++            let tip = field.tooltip.as_deref().and_then(crate::bounded_link_tooltip).map(std::sync::Arc::from);
++            let frame = field.frame.as_deref().and_then(craft_wordmodel::props::LinkFrame::from_name);
+             for (it, mut p) in f.buf {
+-                p.link.get_or_insert_with(|| target.clone());
++                if p.link.is_none() {
++                    (p.link, p.link_tooltip, p.link_frame) = (Some(field.target.clone()), tip.clone(), frame);
++                }
+                 match it {
+                     Item::Text(t) => self.emit_text(sc, pb, &t, &p),
+                     Item::Obj(o) => self.emit_obj(sc, pb, *o, &p),
+diff --git a/crates/docx/tests/it/toc_ranges.rs b/crates/docx/tests/it/toc_ranges.rs
+--- a/crates/docx/tests/it/toc_ranges.rs
++++ b/crates/docx/tests/it/toc_ranges.rs
+@@ -244,3 +244,18 @@ fn hyperlink_field_targets_follow_the_field_code() {
+         }
+     }
+ }
++
++/// A hyperlink field also names its tip and the window it opens in.
++#[test]
++fn hyperlink_fields_keep_their_tooltip_and_frame() {
++    let code = r#"HYPERLINK "https://example.org/" \o "A tip" \t "_blank""#;
++    let doc = craft_docx::read(&package(&format!(r#"<w:p>{}<w:r><w:t>Go</w:t></w:r>{END}</w:p>"#, start(code)))).unwrap();
++    let out = craft_docx::write(&doc).unwrap();
++    let again = craft_docx::read(&out).unwrap();
++    for doc in [&doc, &again] {
++        let props = &doc.body[0].as_para().unwrap().runs[0].props;
++        assert_eq!(props.link.as_deref(), Some("https://example.org/"));
++        assert_eq!(props.link_tooltip.as_deref(), Some("A tip"));
++        assert_eq!(props.link_frame, craft_wordmodel::props::LinkFrame::from_name("_blank"));
++    }
++}
+diff --git a/crates/wordmodel/src/link.rs b/crates/wordmodel/src/link.rs
+--- a/crates/wordmodel/src/link.rs
++++ b/crates/wordmodel/src/link.rs
+@@ -49,6 +49,24 @@ fn scheme(url: &str) -> Option<String> {
+ /// Where a `HYPERLINK` field code points, as a `w:hyperlink` reads: `url`, `url#bookmark` (`\l`)
+ /// or `#bookmark`. None for any other field, or one with no target.
+ pub fn hyperlink_target(instr: &str) -> Option<String> {
++    hyperlink_field(instr).map(|f| f.target)
++}
++
++/// What a `HYPERLINK` field code says.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct HyperlinkField {
++    /// Where it points: see [`hyperlink_target`].
++    pub target: String,
++    /// `\o`: the ScreenTip.
++    pub tooltip: Option<String>,
++    /// `\t`: the frame the target opens in.
++    pub frame: Option<String>,
++    /// It holds nothing else a `w:hyperlink` can't say (`\n`, `\m`, an unknown switch, a second address).
++    pub whole: bool,
++}
++
++/// Reads a `HYPERLINK` field code. None for any other field, or one with no target.
++pub fn hyperlink_field(instr: &str) -> Option<HyperlinkField> {
+     // Only a `HYPERLINK` code is split up (a field's code may run to megabytes).
+     if !instr.trim_start().get(..9).is_some_and(|k| k.eq_ignore_ascii_case("HYPERLINK")) {
+         return None;
+@@ -59,30 +77,36 @@ pub fn hyperlink_target(instr: &str) -> Option<String> {
+         return None;
+     }
+     let is_switch = |(a, quoted): &&(String, bool)| !quoted && a.starts_with('\\');
+-    let (mut url, mut anchor) = (None, None);
++    let (mut url, mut anchor, mut tooltip, mut frame, mut whole) = (None, None, None, None, true);
+     while let Some(arg @ (a, _)) = args.next() {
+         if !is_switch(&arg) {
++            whole &= url.is_none();
+             url = url.or(Some(a.as_str()));
+             continue;
+         }
+         // `\l` names a bookmark, `\o` a tooltip, `\t` a frame, `\*` `\#` `\@` a format; `\m` and `\n` take none.
+         let takes = matches!(a.to_ascii_lowercase().as_str(), "\\l" | "\\o" | "\\t" | "\\*" | "\\#" | "\\@");
+         let value = takes.then(|| args.next_if(|v| !is_switch(v))).flatten();
+-        if a.eq_ignore_ascii_case("\\l")
+-            && let Some((v, _)) = value
+-        {
+-            anchor = Some(v.as_str());
++        match (a.to_ascii_lowercase().as_str(), value) {
++            ("\\l", Some((v, _))) => anchor = Some(v.as_str()),
++            ("\\o", Some((v, _))) => tooltip = Some(v.clone()),
++            ("\\t", Some((v, _))) => frame = Some(v.clone()),
++            // How the result looks: the result itself carries it.
++            ("\\*" | "\\#" | "\\@", _) => {}
++            _ => whole = false,
+         }
+     }
+     let url = url.map(str::trim).filter(|u| !u.is_empty());
+     let anchor = anchor.map(|a| a.trim().trim_start_matches('#')).filter(|a| !a.is_empty());
+-    match (url, anchor) {
++    let target = match (url, anchor) {
+         // `\l` replaces a fragment the address already has, as in Word.
+-        (Some(u), Some(a)) => Some(format!("{}#{a}", u.split_once('#').map_or(u, |(base, _)| base))),
+-        (Some(u), None) => Some(u.to_string()),
+-        (None, Some(a)) => Some(format!("#{a}")),
+-        (None, None) => None,
+-    }
++        (Some(u), Some(a)) => format!("{}#{a}", u.split_once('#').map_or(u, |(base, _)| base)),
++        (Some(u), None) => u.to_string(),
++        (None, Some(a)) => format!("#{a}"),
++        (None, None) => return None,
++    };
++    let said = |v: Option<String>| v.filter(|v| !v.trim().is_empty());
++    Some(HyperlinkField { target, tooltip: said(tooltip), frame: said(frame), whole })
+ }
+ 
+ /// A field code's words: the field's name, its switches and its arguments, each with whether
+@@ -119,6 +143,18 @@ fn field_args(instr: &str) -> Vec<(String, bool)> {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn hyperlink_field_codes_keep_their_tip_and_frame() {
++        let read = |code: &str| hyperlink_field(code).map(|f| (f.target, f.tooltip, f.frame, f.whole));
++        let some = |t: &str| Some(t.to_string());
++        assert_eq!(read(r#"HYPERLINK "u" \o "A tip" \t "_blank" \* MERGEFORMAT"#), Some(("u".into(), some("A tip"), some("_blank"), true)));
++        assert_eq!(read(r#"HYPERLINK \l "a" \o "" "#), Some(("#a".into(), None, None, true)));
++        for code in [r#"HYPERLINK "u" \n"#, r#"HYPERLINK "u" \z"#, r#"HYPERLINK "u" "v""#, r#"HYPERLINK "u" \l"#] {
++            assert_eq!(read(code), Some(("u".into(), None, None, false)), "{code}");
++        }
++        assert_eq!(read("PAGE"), None);
++    }
++
+     /// Every reader's `HYPERLINK` cases: switches with and without values, quotes, escapes, spelling.
+     #[test]
+     fn hyperlink_field_codes_name_their_targets() {

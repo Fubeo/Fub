@@ -222,6 +222,9 @@ Le patch di `patches/`, una per ragione:
   `LinkFrame`, come nel modello di craft-libs (la sua patch `0017`); la finestra
   resta con il link quando si toglie la formattazione, si accetta una revisione
   o si incolla. Va proposta all'upstream con quella.
+- `0030-lettura-dei-campi-link`: `hyperlink_field` legge anche il suggerimento e
+  la finestra di un campo `HYPERLINK`, come nel modello di craft-libs (la sua
+  patch `0018`). Va proposta all'upstream con quella.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

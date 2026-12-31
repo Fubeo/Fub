@@ -103,12 +103,13 @@ impl ImportProvider for GenericXmlImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, true)?;
         // OPML outlines get headings; everything else gets bullets. An `.xml` is
         // OPML by its root: an `<outline>` inside another format is that format's.
         let is_opml = source.extension().as_deref() == Some("opml")
             || xml_helper::root_name(&text).as_deref() == Some("opml");
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let stem = source.stem().unwrap_or("imported");
         let wanted = request.destination(&format!("{stem}.md"));
         let (doc, outcome) =

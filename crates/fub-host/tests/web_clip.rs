@@ -22,7 +22,7 @@ use serde_json::json;
 struct Page {
     status: u16,
     kind: &'static str,
-    body: &'static str,
+    body: &'static [u8],
     seen: Mutex<Vec<String>>,
 }
 
@@ -35,7 +35,7 @@ impl HostNetwork for Page {
                 name: "Content-Type".into(),
                 value: self.kind.into(),
             }],
-            body: self.body.as_bytes().to_vec(),
+            body: self.body.to_vec(),
         })
     }
 }
@@ -45,6 +45,10 @@ const ARTICLE: &str = "<html><head><title>Il lago &amp; i monti</title>\
     <p>Una <strong>riga</strong> dal web.</p></body></html>";
 
 fn page(status: u16, kind: &'static str, body: &'static str) -> Arc<Page> {
+    page_of(status, kind, body.as_bytes())
+}
+
+fn page_of(status: u16, kind: &'static str, body: &'static [u8]) -> Arc<Page> {
     Arc::new(Page {
         status,
         kind,
@@ -156,6 +160,32 @@ fn an_approved_page_plans_without_the_network_then_becomes_a_markdown_note() {
         "{text}"
     );
     assert!(text.contains(url), "la fonte resta nella nota: {text}");
+}
+
+#[test]
+fn a_page_that_is_not_utf8_keeps_its_accents() {
+    for (kind, body) in [
+        (
+            "text/html; charset=ISO-8859-1",
+            &b"<title>Citt\xE0</title><p>Perch\xE9 no</p>"[..],
+        ),
+        (
+            "text/html",
+            b"<meta charset=windows-1252><title>Citt\xE0</title><p>Perch\xE9 no</p>",
+        ),
+    ] {
+        let (_dir, root, host) = vault_with(page_of(200, kind, body));
+        approve(&host, &["esempio.it"]);
+        let done = clip(&host, "https://esempio.it/", InvokeMode::Apply).unwrap();
+        let CommandEffect::Navigate { doc } = &done.effect else {
+            panic!("{done:?}");
+        };
+        let text = std::fs::read_to_string(root.join(doc.as_str())).unwrap();
+        assert!(
+            text.contains("Città") && text.contains("Perché no"),
+            "{text}"
+        );
+    }
 }
 
 #[test]

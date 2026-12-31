@@ -305,7 +305,10 @@ fn card(url: &str, fetch: bool, host: &mut dyn HostApi) -> Result<serde_json::Va
     if !html {
         return failed("not_html", response.status);
     }
-    let page = Page::read(&String::from_utf8_lossy(&response.body));
+    let page = Page::read(&fub_importers::page_text(
+        &response.body,
+        response.header("Content-Type"),
+    ));
     let icon = page
         .icon
         .as_deref()

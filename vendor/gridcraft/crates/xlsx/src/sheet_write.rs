@@ -449,6 +449,7 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
         s.push_str(&autofilter_xml(af.range, &af.criteria, &af.hidden_buttons, sort, out));
     }
     s.push_str(kept_text("sortState", &crate::passthrough::model_of(&sheet.cells.used_range())));
+    s.push_str(crate::passthrough::source_xml(source, "customSheetViews"));
     if !sheet.merges.is_empty() {
         let merges: Vec<&RangeRef> = sheet.merges.iter().filter(|m| !m.is_single()).collect();
         let _ = write!(s, "<mergeCells count=\"{}\">", merges.len());

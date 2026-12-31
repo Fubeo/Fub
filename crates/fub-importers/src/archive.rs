@@ -43,46 +43,50 @@ fn media_base(media: Option<&str>) -> Option<&str> {
 /// Route one entry's bytes to text: returns `(stem_extension, body)` for a
 /// convertible entry, or `None` when the entry must be kept verbatim (format-
 /// owned extensions) — the caller then writes the raw bytes as-is.
-fn route_entry(name: &str, bytes: &[u8], host: &dyn HostApi) -> Result<Route, PluginError> {
+fn route_entry(
+    name: &str,
+    bytes: &[u8],
+    label: &str,
+    report: &mut ImportReport,
+) -> Result<Route, PluginError> {
     let lower = name.to_ascii_lowercase();
-    if lower.ends_with(".md")
-        || lower.ends_with(".markdown")
-        || lower.ends_with(".mdown")
-        || lower.ends_with(".mkd")
-        || lower.ends_with(".txt")
-        || lower.ends_with(".text")
-        || lower.ends_with(".log")
-        || lower.ends_with(".html")
-        || lower.ends_with(".htm")
-        || lower.ends_with(".xhtml")
-    {
-        let text = String::from_utf8(bytes.to_vec())
-            .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
-        return Ok(Route::Text(text));
+    let ends = |extensions: &[&str]| extensions.iter().any(|e| lower.ends_with(e));
+    let mut text = |markup: bool| -> Result<String, PluginError> {
+        let (text, encoding) = crate::text::decode(bytes.to_vec(), markup)
+            .ok_or_else(|| bad_args(format!("entry `{name}` is not a text file")))?;
+        report
+            .log
+            .extend(encoding.map(|note| note.about(label.to_string())));
+        Ok(text)
+    };
+    if ends(&[".html", ".htm", ".xhtml"]) {
+        return Ok(Route::Text(text(true)?));
     }
-    if lower.ends_with(".csv") || lower.ends_with(".tsv") {
-        let text = String::from_utf8(bytes.to_vec())
-            .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
-        return Ok(Route::Csv(text));
+    if ends(&[
+        ".md",
+        ".markdown",
+        ".mdown",
+        ".mkd",
+        ".txt",
+        ".text",
+        ".log",
+    ]) {
+        return Ok(Route::Text(text(false)?));
     }
-    if lower.ends_with(".json") {
-        let text = String::from_utf8(bytes.to_vec())
-            .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
-        return Ok(Route::Json(text));
+    if ends(&[".csv", ".tsv"]) {
+        return Ok(Route::Csv(text(false)?));
     }
-    if lower.ends_with(".enex") {
-        let text = String::from_utf8(bytes.to_vec())
-            .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
-        return Ok(Route::Enex(text));
+    if ends(&[".json"]) {
+        return Ok(Route::Json(text(false)?));
     }
-    if lower.ends_with(".note") || lower.ends_with(".xml") || lower.ends_with(".opml") {
-        let text = String::from_utf8(bytes.to_vec())
-            .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
-        return Ok(Route::Xml(text));
+    if ends(&[".enex"]) {
+        return Ok(Route::Enex(text(true)?));
+    }
+    if ends(&[".note", ".xml", ".opml"]) {
+        return Ok(Route::Xml(text(true)?));
     }
     // Format-owned or binary: keep verbatim if the host serves the format,
     // else still keep verbatim (an asset-like note is worse than the bytes).
-    let _ = host;
     Ok(Route::Verbatim)
 }
 
@@ -361,7 +365,7 @@ impl ArchiveImport {
             .rsplit_once('.')
             .map(|(_, e)| e.to_ascii_lowercase())
             .unwrap_or_default();
-        let route = route_entry(name, bytes, host)?;
+        let route = route_entry(name, bytes, label, report)?;
         match route {
             Route::Text(text) => {
                 let doc_name = join_doc_path(&folder, &format!("{stem}.md"))

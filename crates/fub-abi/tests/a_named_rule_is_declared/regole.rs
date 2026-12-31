@@ -631,6 +631,15 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-rich/src/inventory/links.rs::open_range",
+            (
+                Family::AsciiCase,
+                "riconosce i campi di Word `TOC` e `ADDIN`, il cui risultato resta nel \
+                 testo: sono parole chiave ASCII del formato, che Word accetta senza \
+                 distinguere le maiuscole. Non tocca nomi scritti dall'utente.",
+            ),
+        ),
+        (
             "crates/fub-format-rich/src/running.rs::page_field",
             (
                 Family::AsciiCase,

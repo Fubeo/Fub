@@ -90,12 +90,21 @@ Alcune differenze non sono perdite. Le elenca `NORMALIZATIONS` in
   lo scrittore corregge: neanche il confronto fra due documenti li conta), gli
   `w14:paraId`/`w14:textId` e i loro rimandi nei commenti, le statistiche di
   `app.xml`, il numero (non la presenza) di `w:id` e degli `id` dei disegni,
-  il numero dei nomi «Picture N», i contenitori di proprietà vuoti;
+  il numero dei nomi «Picture N», i contenitori di proprietà vuoti,
+  il `w:noProof` dentro un campo;
 - si contano come la forma che il codec scrive: i lati di ISO 29500
   (`w:start`, `w:end`, `jc="start"`) come `left` e `right`; il `w:val` vero di
   un interruttore come la sua assenza; lo sporgente nullo come la prima riga
-  nulla; un `w:fldSimple` come il campo complesso; un corpo che finisce con
-  una tabella come se avesse dopo il paragrafo vuoto del modello.
+  nulla; un `w:fldSimple` come il campo complesso; un campo `HYPERLINK` che
+  sta in un paragrafo come il `w:hyperlink` che il codec ne fa
+  (`inventory/links.rs`); un corpo che finisce con
+  una tabella come se avesse dopo il paragrafo vuoto del modello;
+- le forme che i programmi diversi da Word scrivono per esteso, prima di tutti
+  Google Documenti, si tolgono prima del conteggio (`inventory/plain.rs`): lo
+  sfondo «nessuno», il bordo `none`, la tabulazione senza riempimento, la riga
+  che «non» si ripete, le colonne di prima di una revisione, le misure con la
+  virgola. Uno sfondo o una riga che lo stile accende, e il documento spegne,
+  contano ancora.
 
 Una parte di WordprocessingML senza `+xml` nel tipo (le impostazioni della
 stampante) si copia. L'esempio `misura` del crate stampa il resoconto per un

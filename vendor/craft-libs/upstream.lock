@@ -75,6 +75,10 @@ sha256 = "sha256:8f1e4f32f940e896538e4a8c26093afac0a5bf9a1c5ebc7eeb58922a2b6e2d1
 path = "patches/0017-segnalibri-fra-le-righe-e-finestra-dei-link.patch"
 sha256 = "sha256:4d644b4e50d8559625db0ca7323a1848b8c4ef77ff694df2a1c6ecf7f8afdca5"
 
+[[patch]]
+path = "patches/0018-suggerimento-e-finestra-dei-campi-link.patch"
+sha256 = "sha256:d83969d4f3a04aa1ce446d3a30b3d25f31bdd43970430b7c4ea288316a9d91ef"
+
 [[file]]
 path = "ATTRIBUTION.md"
 upstream = "sha256:0e1a29c1c195d3685aa26560f3664366a6178e23df1beb7f4afd388b8bd7f7b9"
@@ -495,6 +499,7 @@ result = "sha256:ccb2c906f4832caee1993a388f00dbe9c0ed083f4e31cf4025ad7ad749c9dc6
 [[file]]
 path = "crates/docx/src/read/story/fields.rs"
 upstream = "sha256:e971ada8f59d17615f8db72bfd29335c0914ff8b103926fb43e881825d781abc"
+result = "sha256:455ab2b7892799b9fc46c92ce97ca946c6ca040c10adff70808da4fd82963f9b"
 
 [[file]]
 path = "crates/docx/src/read/story/locked_canvas.rs"
@@ -892,6 +897,7 @@ upstream = "sha256:1a8442d7b34eec11dc699f11ffed3b38fc316710043cdc5eab639d82359a3
 [[file]]
 path = "crates/docx/tests/it/toc_ranges.rs"
 upstream = "sha256:354a28a623fd377189a09790f0e48c5b63f4774c182673efffbc139e1dd88b80"
+result = "sha256:33d0a2d9ae00a12402561165a9f5ed04e0f08e889084e01a1bcf7d9fe7227687"
 
 [[file]]
 path = "crates/docx/tests/it/twips_wrap.rs"
@@ -3990,6 +3996,7 @@ upstream = "sha256:5581f48ad2c73d6d0fa8655384bd600a8e78a78fda1f8514454d3fda237c5
 [[file]]
 path = "crates/wordmodel/src/link.rs"
 upstream = "sha256:73ce5ba891800949cd1d4a52fcae74c841743e7f46bc2a13497f7d8966a8603a"
+result = "sha256:b0997d8edf3a554130ec153926bf36bb4041e451c5e580113b5c58512c3510a1"
 
 [[file]]
 path = "crates/wordmodel/src/locale_number.rs"
