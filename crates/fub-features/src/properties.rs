@@ -599,6 +599,52 @@ fn encoded_value(value: &serde_json::Value) -> Result<String, PluginError> {
     serde_json::to_string(value).map_err(yaml_error)
 }
 
+/// Il valore nuovo nella forma di quello che sostituisce: un testo scritto
+/// senza virgolette resta senza, se YAML lo rilegge uguale. Un testo che un
+/// altro programma prenderebbe per un numero, un sì/no o una data le prende,
+/// tranne una data al posto di una data.
+fn encoded_value_like(value: &serde_json::Value, before: &str) -> Result<String, PluginError> {
+    let before = before.trim();
+    if let serde_json::Value::String(text) = value {
+        let was_plain = !before.starts_with(['"', '\'', '[', '{', '|', '>', '&', '*', '!']);
+        let other_kind = text.starts_with(|c: char| c.is_ascii_digit() || "+-.".contains(c))
+            || matches!(
+                text.as_str(),
+                "y" | "Y"
+                    | "n"
+                    | "N"
+                    | "yes"
+                    | "Yes"
+                    | "YES"
+                    | "no"
+                    | "No"
+                    | "NO"
+                    | "on"
+                    | "On"
+                    | "ON"
+                    | "off"
+                    | "Off"
+                    | "OFF"
+            );
+        if was_plain && (!other_kind || starts_with_day(text) && starts_with_day(before)) {
+            let yaml = serde_yaml_ng::to_string(value).map_err(yaml_error)?;
+            if yaml.trim_end_matches('\n') == text && parse_yaml_value(text) == *value {
+                return Ok(text.clone());
+            }
+        }
+    }
+    encoded_value(value)
+}
+
+fn starts_with_day(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() >= 10
+        && bytes[..10].iter().enumerate().all(|(at, b)| match at {
+            4 | 7 => *b == b'-',
+            _ => b.is_ascii_digit(),
+        })
+}
+
 /// Produces one lexical top-level property edit. Existing key spelling, order,
 /// unrelated comments, quoting, and every body byte remain untouched.
 fn edit_property_frontmatter(
@@ -663,8 +709,10 @@ fn edit_property_frontmatter(
         }
         return match value {
             Some(value) => {
-                let value = encoded_value(value)?;
-                let comment = inline_comment(&source[*colon + 1..line.content_end]);
+                let written = &source[*colon + 1..line.content_end];
+                let comment = inline_comment(written);
+                let before = &written[..written.len() - comment.map_or(0, str::len)];
+                let value = encoded_value_like(value, before)?;
                 let replacement = comment.map_or_else(
                     || format!(" {value}"),
                     |comment| format!(" {value} {comment}"),

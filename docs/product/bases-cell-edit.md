@@ -102,6 +102,11 @@ Svuotarla resta possibile. La regola è del comando
 `note.property.set`, che riceve il valore letto (`keeping_kind` in
 `crates/fub-features/src/properties/commands.rs`).
 
+Un testo o una data scritti senza virgolette nella nota restano senza, anche
+quando li cambia un trascinamento. Le virgolette compaiono solo dove servono:
+YAML leggerebbe altro (`a: b`, `[[Nota]]`), oppure il testo nuovo somiglia a un
+numero, a un sì/no o a una data e quello di prima non era una data.
+
 ## Esc e la chiusura
 
 Esc lascia perdere il testo e mostra il valore del disco. Chiudere la Base
