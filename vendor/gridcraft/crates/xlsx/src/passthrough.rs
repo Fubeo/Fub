@@ -114,8 +114,7 @@ const WORKBOOK_PR_ATTRS: &[&str] = &[
     "defaultThemeVersion",
 ];
 /// Attributes of `<calcPr>` GridCraft does not model.
-const CALC_PR_ATTRS: &[&str] =
-    &["refMode", "calcCompleted", "calcOnSave", "concurrentCalc", "concurrentManualCount", "forceFullCalc"];
+const CALC_PR_ATTRS: &[&str] = &["refMode", "calcCompleted", "calcOnSave", "concurrentCalc", "concurrentManualCount", "forceFullCalc"];
 /// Workbook elements GridCraft never reads, with their attributes (they have no children).
 const WORKBOOK_ELEMENTS: &[(&str, &[&str])] = &[
     ("webPublishing", &["css", "thicket", "longFileNames", "vml", "allowPng", "targetScreenSize", "dpi", "codePage", "characterSet"]),

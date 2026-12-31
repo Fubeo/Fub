@@ -89,7 +89,7 @@ sha256 = "sha256:06a4d28650933701c883cd3629198114817efca0bfe80687cc6bd67234b2b09
 
 [[patch]]
 path = "patches/0023-riscritture-senza-perdite.patch"
-sha256 = "sha256:a4b777713a7aed9b4ad4eebb312638ac29bd2aab2a3ea76c3d976758f4f931a8"
+sha256 = "sha256:58731ac420a5b7c2e742e4cc4e6f661e61e837938335f66e2289e628ce033eee"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -388,7 +388,7 @@ result = "sha256:546e6dacc9ec2d6ccb866df729aaaaecbfeef2f253b7695744b8997e92e2acd
 [[file]]
 path = "crates/engine/tests/autofit_filter_buttons.rs"
 upstream = "sha256:5aa9edfe88ae9481f0169f2801c41b13438b3867fb21fd39a1526a4c85e9d60b"
-result = "sha256:62be0aabec0dbfe531e563cff5f29f77324a51ebb5eb8a6897fb67bc51eaa675"
+result = "sha256:95f2e70ffe69041ad09cb1efd1c6d9163923f3c28c498d6292082f4324f5f64f"
 
 [[file]]
 path = "crates/engine/tests/cf_formula_validate.rs"
@@ -775,7 +775,7 @@ result = "sha256:28840681ebdb5aa3c2d084e8eb11e147b79f08c26da964899b5b80e3fc290c3
 [[file]]
 path = "crates/xlsx/src/passthrough.rs"
 upstream = "sha256:40cbd89364e3a06594fb29ac7899cc83333dd9c2c2610cc82dad6487e669630e"
-result = "sha256:a2d345bf021ef8d3fff2615b663d379a9d2bc7921da7cfc926f7c689b01fa156"
+result = "sha256:6916d19a521e6f81623336b74bb8e6bf3ca022a16b7c3feeb5b1091c91c30457"
 
 [[file]]
 path = "crates/xlsx/src/pivot.rs"
@@ -793,12 +793,12 @@ upstream = "sha256:e0bebe5d47528b39e000276099c4992d4d264fe336dc842a9c3412fd57adf
 [[file]]
 path = "crates/xlsx/src/sheet_read.rs"
 upstream = "sha256:dc8b3e39f127d65e6c471a26c8aaec59dacc64fd25d5e3b5b0c8f80d9949f012"
-result = "sha256:6c00857b8da8d178d1b4cfa1fc27de7d3f3348a0edf002aab2211b3c9b9299f4"
+result = "sha256:3b61b5d6548cc225f38d8c469b70b6121029711edbb7de3a1306310a47f30a13"
 
 [[file]]
 path = "crates/xlsx/src/sheet_write.rs"
 upstream = "sha256:4d5cfe1cc60b2df444665f58dabb9a596e4205906be158fbe754d50242c78bee"
-result = "sha256:c2391f754706bf8c82df30b2e9cc1be10362dcf7e7ca528e8eb829b4b67e16b9"
+result = "sha256:0c9f02943778cf6c2ae68fc8f4f10c15dbdfda1794445b8ac48821727be0f844"
 
 [[file]]
 path = "crates/xlsx/src/styles.rs"
@@ -910,7 +910,7 @@ upstream = "sha256:84b8d374b8aee77b7a0dcb02b5827aeede9d2e323e1de03f28f1ddd3a28c6
 [[file]]
 path = "crates/xlsx/src/tests/roundtrip.rs"
 upstream = "sha256:91291b23222dc9fb9dc4d95ca9b48b7fd8fd19bdc1e45f3145c2a066b0168a0e"
-result = "sha256:ebc728085e41c3c37ec327c25f723442b76bf314068cb4f94a6af74e5b24a0d4"
+result = "sha256:2d80a0ad476fef656fcc69658492c9013056408ca23646d54dad5ee98588a33e"
 
 [[file]]
 path = "crates/xlsx/src/tests/shape_text_rtl.rs"

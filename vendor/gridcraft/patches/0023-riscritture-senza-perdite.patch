@@ -563,12 +563,17 @@ diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
 diff --git a/crates/engine/tests/autofit_filter_buttons.rs b/crates/engine/tests/autofit_filter_buttons.rs
 --- a/crates/engine/tests/autofit_filter_buttons.rs
 +++ b/crates/engine/tests/autofit_filter_buttons.rs
-@@ -64,7 +64,7 @@ fn autofit_supports_ordinary_autofilters_without_double_counting_table_buttons()
+@@ -63,8 +63,11 @@ fn autofit_matches_excel_filter_allowance_across_zoom_and_row_heights() {
+ fn autofit_supports_ordinary_autofilters_without_double_counting_table_buttons() {
      let mut s = table();
      let table_width = fit(&mut s);
-     sheet_mut(&mut s).autofilter =
+-    sheet_mut(&mut s).autofilter =
 -        Some(gridcraft_engine::model::AutoFilter { range: gridcraft_engine::core::RangeRef::parse("A1:A2").unwrap(), criteria: vec![] });
-+        Some(gridcraft_engine::model::AutoFilter { range: gridcraft_engine::core::RangeRef::parse("A1:A2").unwrap(), criteria: vec![], hidden_buttons: vec![] });
++    sheet_mut(&mut s).autofilter = Some(gridcraft_engine::model::AutoFilter {
++        range: gridcraft_engine::core::RangeRef::parse("A1:A2").unwrap(),
++        criteria: vec![],
++        hidden_buttons: vec![],
++    });
      assert_eq!(fit(&mut s), table_width, "overlapping filters occupy one button slot");
      sheet_mut(&mut s).tables.clear();
      assert_eq!(fit(&mut s), table_width, "ordinary filter headers reserve the same space");
@@ -818,17 +823,16 @@ new file mode 100644
 diff --git a/crates/xlsx/src/passthrough.rs b/crates/xlsx/src/passthrough.rs
 --- a/crates/xlsx/src/passthrough.rs
 +++ b/crates/xlsx/src/passthrough.rs
-@@ -113,6 +113,9 @@ const WORKBOOK_PR_ATTRS: &[&str] = &[
+@@ -113,6 +113,8 @@ const WORKBOOK_PR_ATTRS: &[&str] = &[
      "refreshAllConnections",
      "defaultThemeVersion",
  ];
 +/// Attributes of `<calcPr>` GridCraft does not model.
-+const CALC_PR_ATTRS: &[&str] =
-+    &["refMode", "calcCompleted", "calcOnSave", "concurrentCalc", "concurrentManualCount", "forceFullCalc"];
++const CALC_PR_ATTRS: &[&str] = &["refMode", "calcCompleted", "calcOnSave", "concurrentCalc", "concurrentManualCount", "forceFullCalc"];
  /// Workbook elements GridCraft never reads, with their attributes (they have no children).
  const WORKBOOK_ELEMENTS: &[(&str, &[&str])] = &[
      ("webPublishing", &["css", "thicket", "longFileNames", "vml", "allowPng", "targetScreenSize", "dpi", "codePage", "characterSet"]),
-@@ -569,6 +572,9 @@ impl KeptReader {
+@@ -569,6 +571,9 @@ impl KeptReader {
          if let Some(e) = wb_xml.child("workbookPr") {
              push_source(&mut p.sources, "workbookPr", String::new(), attrs_of(e, WORKBOOK_PR_ATTRS));
          }
@@ -838,7 +842,7 @@ diff --git a/crates/xlsx/src/passthrough.rs b/crates/xlsx/src/passthrough.rs
          for (name, attrs) in WORKBOOK_ELEMENTS {
              if let Some(e) = wb_xml.child(name) {
                  push_source(&mut p.sources, name, String::new(), format!("<{name}{}/>", attrs_of(e, attrs)));
-@@ -781,11 +787,43 @@ pub(crate) fn attrs_of(e: &xml::El, names: &[&str]) -> String {
+@@ -781,11 +786,43 @@ pub(crate) fn attrs_of(e: &xml::El, names: &[&str]) -> String {
      s
  }
  
@@ -882,7 +886,7 @@ diff --git a/crates/xlsx/src/passthrough.rs b/crates/xlsx/src/passthrough.rs
          push_source(&mut out, "sheetPr", String::new(), attrs_of(e, SHEET_PR_ATTRS));
          if let Some(o) = e.child("outlinePr") {
              push_source(&mut out, "outlinePr", String::new(), attrs_of(o, OUTLINE_PR_ATTRS));
-@@ -796,10 +834,13 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
+@@ -796,10 +833,13 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
      }
      if let Some(e) = root.child("sheetFormatPr") {
          push_source(&mut out, "sheetFormatPr", String::new(), attrs_of(e, SHEET_FORMAT_PR_ATTRS));
@@ -898,7 +902,7 @@ diff --git a/crates/xlsx/src/passthrough.rs b/crates/xlsx/src/passthrough.rs
              push_source(&mut out, "sheetFormatPr.defaultColWidth", model_of(&sheet.default_col_width), w.trim());
          }
          // A default width the file derives from `baseColWidth`.
-@@ -835,6 +876,32 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
+@@ -835,6 +875,32 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
              push_source(&mut out, "width", model_of(&crate::tables::col_width_to_px(v)), w.trim());
          }
      }
@@ -1005,15 +1009,19 @@ diff --git a/crates/xlsx/src/read.rs b/crates/xlsx/src/read.rs
 diff --git a/crates/xlsx/src/sheet_read.rs b/crates/xlsx/src/sheet_read.rs
 --- a/crates/xlsx/src/sheet_read.rs
 +++ b/crates/xlsx/src/sheet_read.rs
-@@ -8,7 +8,7 @@ use gridcraft_core::date::{serial_from_ymd, time_fraction};
+@@ -8,9 +8,9 @@ use gridcraft_core::date::{serial_from_ymd, time_fraction};
  use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRef, Value};
  use gridcraft_formula::Expr;
  use gridcraft_model::{
 -    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, Hyperlink, LineInfo,
-+    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, HiddenButton, Hyperlink, LineInfo,
-     NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn, TableDescription,
-     TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
+-    NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn, TableDescription,
+-    TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
++    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, HiddenButton, Hyperlink,
++    LineInfo, NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn,
++    TableDescription, TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
  };
+ 
+ use crate::IoError;
 @@ -244,6 +244,10 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<Sheet, IoE
              _ => {}
          }
@@ -1127,15 +1135,17 @@ diff --git a/crates/xlsx/src/sheet_read.rs b/crates/xlsx/src/sheet_read.rs
 diff --git a/crates/xlsx/src/sheet_write.rs b/crates/xlsx/src/sheet_write.rs
 --- a/crates/xlsx/src/sheet_write.rs
 +++ b/crates/xlsx/src/sheet_write.rs
-@@ -5,7 +5,7 @@ use std::fmt::Write as _;
+@@ -5,8 +5,8 @@ use std::fmt::Write as _;
  
  use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
  use gridcraft_model::{
 -    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
-+    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, HiddenButton, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
-     SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
+-    SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
++    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, HiddenButton, LineInfo, NoteBox, NoteCorner, Orientation,
++    Sheet, SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
  };
  
+ use crate::drawing::{Obj, image_content_type, image_ext};
 @@ -147,12 +147,21 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
          .filter_map(|f| Some((f.model.as_str(), std::str::from_utf8(&f.data).ok()?)))
          .collect();
@@ -1451,21 +1461,31 @@ diff --git a/crates/xlsx/src/tests/roundtrip.rs b/crates/xlsx/src/tests/roundtri
              priority: i as u32 + 1,
              stop_if_true: false,
          });
-@@ -1467,7 +1470,7 @@ fn a_table_filter_criteria_survive_a_round_trip() {
+@@ -1466,8 +1469,11 @@ fn a_table_filter_criteria_survive_a_round_trip() {
+     });
      // The dropdown of a table's header cell installs the sheet AutoFilter over the table's
      // range, and `data.filterBy` stores its criteria there.
-     s.autofilter =
+-    s.autofilter =
 -        Some(AutoFilter { range: rr("A1:A4"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
-+        Some(AutoFilter { range: rr("A1:A4"), hidden_buttons: vec![], criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
++    s.autofilter = Some(AutoFilter {
++        range: rr("A1:A4"),
++        hidden_buttons: vec![],
++        criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })],
++    });
      s.rows.entry(1).or_default().hidden = true;
  
      let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
-@@ -1519,7 +1522,7 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
+@@ -1518,8 +1524,11 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
+         formats: Default::default(),
          description: Default::default(),
      });
-     s.autofilter =
+-    s.autofilter =
 -        Some(AutoFilter { range: rr("B1:B3"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
-+        Some(AutoFilter { range: rr("B1:B3"), hidden_buttons: vec![], criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
++    s.autofilter = Some(AutoFilter {
++        range: rr("B1:B3"),
++        hidden_buttons: vec![],
++        criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })],
++    });
  
      let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
      assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
