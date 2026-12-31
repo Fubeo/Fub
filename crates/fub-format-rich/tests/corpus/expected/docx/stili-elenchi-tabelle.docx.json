@@ -29,16 +29,23 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 intestazione o piè di pagina, 1 campo"
+      "headers and footers missing from the HTML copy: 1 of 1",
+      "fields missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 intestazione o piè di pagina, 1 campo"
+      "headings missing from the TXT copy: 2 of 2",
+      "list items missing from the TXT copy: 2 of 2",
+      "tables missing from the TXT copy: 1 of 1",
+      "headers and footers missing from the TXT copy: 1 of 1",
+      "fields missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 1 intestazione o piè di pagina, 1 campo"
+      "headers and footers missing from the LaTeX copy: 1 of 1",
+      "fields missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [
-      "la copia RTF non porta: 1 intestazione o piè di pagina, 1 campo"
+      "headers and footers missing from the RTF copy: 1 of 1",
+      "fields missing from the RTF copy: 1 of 1"
     ],
     "odt": [],
     "wordxml": []

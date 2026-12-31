@@ -49,17 +49,25 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 2 titoli, 1 commento"
+      "headings missing from the HTML copy: 2 of 2",
+      "comments missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 9 caratteri in grassetto, 7 caratteri in corsivo, 1 commento"
+      "headings missing from the TXT copy: 2 of 2",
+      "list items missing from the TXT copy: 2 of 2",
+      "tables missing from the TXT copy: 1 of 1",
+      "links missing from the TXT copy: 1 of 1",
+      "bold characters missing from the TXT copy: 9 of 9",
+      "italic characters missing from the TXT copy: 7 of 7",
+      "comments missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 2 titoli, 1 commento"
+      "headings missing from the LaTeX copy: 2 of 2",
+      "comments missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [],
     "odt": [
-      "la copia OpenDocument non porta: 1 commento"
+      "comments missing from the OpenDocument copy: 1 of 1"
     ],
     "wordxml": []
   },

@@ -67,12 +67,14 @@ fn warnings(report: &ExportReport) -> Vec<&TransferNote> {
         .collect()
 }
 
+/// Le voci che mancano nella copia, una per riga.
 fn lost(report: &ExportReport) -> String {
     warnings(report)
         .iter()
-        .find(|note| note.message.contains("non porta"))
+        .filter(|note| note.message.contains("missing from"))
         .map(|note| note.message.clone())
-        .unwrap_or_default()
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn commented() -> Document {
@@ -165,7 +167,7 @@ fn a_copy_reads_back_in_its_format_and_the_source_is_unchanged() {
             !report
                 .log
                 .iter()
-                .any(|note| note.message.contains("importatore")),
+                .any(|note| note.message.contains("only part of this format")),
             "{target:?}"
         );
     }
@@ -187,18 +189,17 @@ fn plain_text_says_what_it_does_not_carry() {
     let report = export(&host, Target::Txt, &["Lettera.docx"]).unwrap();
     let lost = lost(&report);
     for item in [
-        "1 titolo",
-        "2 voci d'elenco",
-        "1 tabella",
-        "1 link",
-        "1 immagine",
-        "caratteri in grassetto",
+        "headings missing from the TXT copy: 1 of 1",
+        "list items missing from the TXT copy: 2 of 2",
+        "tables missing from the TXT copy: 1 of 1",
+        "links missing from the TXT copy: 1 of 1",
+        "images missing from the TXT copy: 1 of 1",
+        "bold characters",
     ] {
         assert!(lost.contains(item), "{item} not in: {lost}");
     }
-    assert!(lost.starts_with("la copia Testo semplice non porta"));
     // Le parole ci sono tutte.
-    assert!(!lost.contains("parol"), "{lost}");
+    assert!(!lost.contains("words"), "{lost}");
     assert!(report
         .log
         .iter()
@@ -320,13 +321,10 @@ fn notes_are_printed_at_the_end_where_the_format_has_none() {
         }
         let lost = lost(&report);
         assert!(
-            !lost.contains("nota") && !lost.contains("note") && !lost.contains("parol"),
+            !lost.contains("notes") && !lost.contains("words"),
             "{target:?}: {lost}"
         );
-        for said in [
-            "2 note a piè di pagina in fondo",
-            "1 nota di chiusura in fondo",
-        ] {
+        for said in ["2 footnotes at the end", "1 endnote at the end"] {
             assert!(
                 report
                     .log
@@ -361,7 +359,7 @@ fn a_note_whose_mark_is_deleted_stays_out_and_is_said() {
     assert!(!copy.contains("Nota del corpo."), "{copy}");
     assert!(copy.contains("Cella[1]"), "{copy}");
     assert!(
-        lost(&report).contains("1 nota a piè di pagina"),
+        lost(&report).contains("footnotes missing from the TXT copy: 1 of 2"),
         "{:?}",
         report.log
     );
@@ -382,14 +380,14 @@ fn a_heading_and_a_highlight_that_arrive_are_not_called_lost() {
         let report = export(&host, target, &["Lettera.docx"]).unwrap();
         let lost = lost(&report);
         assert!(
-            !lost.contains("evidenziat") && !lost.contains("grassetto"),
+            !lost.contains("highlighted") && !lost.contains("bold"),
             "{target:?}: {lost}"
         );
     }
     let latex = export(&host, Target::Latex, &["Lettera.docx"]).unwrap();
-    assert!(!lost(&latex).contains("grassetto"), "{}", lost(&latex));
+    assert!(!lost(&latex).contains("bold"), "{}", lost(&latex));
     // LaTeX l'evidenziatore lo perde davvero.
-    assert!(lost(&latex).contains("evidenziat"), "{}", lost(&latex));
+    assert!(lost(&latex).contains("highlighted"), "{}", lost(&latex));
 }
 
 #[test]
@@ -404,7 +402,11 @@ fn word_xml_carries_what_a_docx_carries() {
 fn comments_are_lost_or_printed_at_the_end() {
     let host = bench().with_binary_document("Lettera.docx", &docx(&commented()));
     let without = export(&host, Target::Html, &["Lettera.docx"]).unwrap();
-    assert!(lost(&without).contains("1 commento"), "{}", lost(&without));
+    assert!(
+        lost(&without).contains("comments missing from the HTML copy: 1 of 1"),
+        "{}",
+        lost(&without)
+    );
 
     let with = export_with(
         &host,
@@ -413,10 +415,12 @@ fn comments_are_lost_or_printed_at_the_end() {
         serde_json::json!({"comments": true}),
     )
     .unwrap();
-    assert!(!lost(&with).contains("commento"), "{}", lost(&with));
-    assert!(with.log.iter().any(
-        |note| note.level == NoteLevel::Info && note.message.starts_with("1 commento in fondo")
-    ));
+    assert!(!lost(&with).contains("comments"), "{}", lost(&with));
+    assert!(with
+        .log
+        .iter()
+        .any(|note| note.level == NoteLevel::Info
+            && note.message.starts_with("1 comment at the end")));
     let html = String::from_utf8(with.artifacts[0].as_bytes().unwrap().to_vec()).unwrap();
     assert!(html.contains("Da rivedere."), "{html}");
 }
@@ -428,7 +432,7 @@ fn an_imported_document_says_it_starts_from_less() {
     let report = export(&host, Target::Html, &["Vecchio.rtf"]).unwrap();
     assert!(warnings(&report)
         .iter()
-        .any(|note| note.message.contains("importatore di WordCraft")));
+        .any(|note| note.message.contains("only part of this format")));
 }
 
 #[test]
@@ -448,7 +452,7 @@ fn a_copy_in_the_same_format_is_not_made() {
         .log
         .iter()
         .any(|note| note.entry.as_deref() == Some("Vecchio.rtf")
-            && note.message.contains("già un documento RTF")));
+            && note.message.contains("already in the RTF format")));
 }
 
 #[test]

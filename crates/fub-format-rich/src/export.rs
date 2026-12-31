@@ -23,7 +23,10 @@
 //! importatore ([`Codec::lossless`] falso) parte già da meno del file: anche
 //! questo lo dice il rapporto.
 
+mod phrases;
 mod printed_notes;
+
+pub use phrases::PHRASES;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -32,14 +35,16 @@ use fub_abi::command::{
     Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,
     CommandSpec, DocumentNameKeys, InvokeMode, ParamKind, ParamSpec,
 };
+use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
-use fub_abi::text::{Arg, StringCatalog, Text};
+use fub_abi::text::{Arg, StringCatalog, Strings, Text};
 use fub_abi::traits::{CommandProvider, HostApi, ReadApi, VaultRead};
 use fub_abi::transfer::{
     copy_names, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportSelection,
-    ExportTarget, TransferNote,
+    ExportTarget, NoteLevel, TransferNote,
 };
 use fub_abi::PluginError;
+use phrases::note;
 use printed_notes::{Mark as NoteMark, Printed};
 use wordcraft_doc::para::{InlineObject, NoteKind};
 use wordcraft_doc::{Block, CharProps, Document, PartKind};
@@ -117,6 +122,18 @@ impl Target {
             Target::Odt => "OpenDocument",
             Target::WordXml => "XML",
         }
+    }
+
+    /// Il nome dentro una frase del rapporto, uguale in ogni lingua.
+    fn label(self) -> &'static str {
+        match self {
+            Target::Txt => "TXT",
+            target => target.name(),
+        }
+    }
+
+    fn label_arg(self) -> Arg {
+        Arg::text("format", self.label())
     }
 
     pub fn extension(self) -> &'static str {
@@ -230,24 +247,20 @@ impl ExportProvider for RichExport {
         for doc in docs {
             match codec_of(host, &doc) {
                 Some(codec) if target.is_format_of(codec) => report.log.push(
-                    TransferNote::warning(format!(
-                        "è già un documento {}: la copia non si fa",
-                        target.name()
-                    ))
-                    .about(doc.to_string()),
-                ),
-                Some(codec) => chosen.push((doc, codec)),
-                None => report.log.push(
-                    TransferNote::info("non è un documento di videoscrittura: resta fuori")
+                    note(NoteLevel::Warning, "same_format", vec![target.label_arg()])
                         .about(doc.to_string()),
                 ),
+                Some(codec) => chosen.push((doc, codec)),
+                None => report
+                    .log
+                    .push(note(NoteLevel::Info, "not_document", Vec::new()).about(doc.to_string())),
             }
         }
         if chosen.is_empty() {
             return Err(PluginError::BadArgs(
                 format!(
                     "nothing to export as {}: no selected document is a word-processing document in another format",
-                    target.name()
+                    target.label()
                 )
                 .into(),
             ));
@@ -277,7 +290,7 @@ impl ExportProvider for RichExport {
             return Err(PluginError::BadArgs(
                 format!(
                     "none of the selected documents could be exported as {}",
-                    target.name()
+                    target.label()
                 )
                 .into(),
             ));
@@ -318,7 +331,10 @@ fn copy_of<H: VaultRead + ?Sized>(
     let document = host
         .read_document_bytes(doc)
         .and_then(|bytes| codec.read(&bytes).map_err(|error| read_error(doc, error)))
-        .map_err(|error| TransferNote::warning(error.to_string()).about(entry.clone()))?;
+        .map_err(|error| {
+            let reason = Arg::text("reason", error.to_string());
+            note(NoteLevel::Warning, "unread", vec![reason]).about(entry.clone())
+        })?;
     // Il documento che si scrive: con le note in fondo, dove il formato non ne ha.
     let (mut document, notes) = match target.printed_notes(&document) {
         Some(printed) => (
@@ -335,10 +351,10 @@ fn copy_of<H: VaultRead + ?Sized>(
         document.core.title = doc.page_name().to_string();
     }
     let bytes = target.write(&document, comments).map_err(|error| {
-        TransferNote::warning(format!("la copia {} non si scrive: {error}", target.name()))
-            .about(entry.clone())
+        let args = vec![target.label_arg(), Arg::text("reason", error.to_string())];
+        note(NoteLevel::Warning, "unwritten", args).about(entry.clone())
     })?;
-    let mut losses = losses(&document, codec, target, comments, &bytes, &entry);
+    let mut losses = losses(&document, codec, target, comments, &bytes, &notes, &entry);
     losses.extend(
         notes
             .into_iter()
@@ -350,50 +366,41 @@ fn copy_of<H: VaultRead + ?Sized>(
 
 /// Ciò che la copia porta come testo, dopo la fine del documento.
 fn at_the_end(item: Item, n: usize, entry: &str) -> TransferNote {
-    TransferNote::info(format!(
-        "{} in fondo alla copia, come testo",
-        item.counted(n)
-    ))
+    let form = if n == 1 { "one" } else { "many" };
+    note(
+        NoteLevel::Info,
+        &format!("at_the_end.{}.{form}", item.key()),
+        vec![TransferNote::count("n", n)],
+    )
     .about(entry)
 }
 
-/// Gli avvisi su ciò che la copia non porta.
+/// Gli avvisi su ciò che la copia non porta. `moved` sono le voci già passate
+/// in fondo come testo: `document` non le ha più, ma contano nel totale.
 fn losses(
     document: &Document,
     codec: Codec,
     target: Target,
     comments: bool,
     bytes: &[u8],
+    moved: &[(Item, usize)],
     entry: &str,
 ) -> Vec<TransferNote> {
     let mut notes = Vec::new();
     if !codec.lossless() {
-        notes.push(
-            TransferNote::warning(
-                "il documento si legge con l'importatore di WordCraft: ciò che l'importatore \
-                 non legge (note, commenti, caselle di testo, forme, gran parte degli stili) \
-                 non arriva nella copia",
-            )
-            .about(entry),
-        );
+        notes.push(note(NoteLevel::Warning, "imported", Vec::new()).about(entry));
     }
     let copy = match target.reread(bytes) {
         Ok(copy) => copy,
         Err(error) => {
-            notes.push(
-                TransferNote::warning(format!(
-                    "la copia {} non si rilegge ({error}): non si sa dire cosa porta",
-                    target.name()
-                ))
-                .about(entry),
-            );
+            let args = vec![target.label_arg(), Arg::text("reason", error)];
+            notes.push(note(NoteLevel::Warning, "unmeasured", args).about(entry));
             return notes;
         }
     };
     let before = Inventory::of(document);
     let after = Inventory::of(&copy);
     let printed = comments && target.prints_comments();
-    let mut missing = Vec::new();
     for item in Item::ALL {
         let (had, has) = (before.count(item), after.count(item));
         if has >= had {
@@ -403,30 +410,21 @@ fn losses(
             notes.push(at_the_end(item, had, entry));
             continue;
         }
-        missing.push(match has {
-            0 => item.counted(had),
-            has => format!("{} su {had}", item.counted(had - has)),
-        });
-    }
-    if !missing.is_empty() {
-        notes.push(
-            TransferNote::warning(format!(
-                "la copia {} non porta: {}",
-                target.name(),
-                missing.join(", ")
-            ))
-            .about(entry),
-        );
+        let printed: usize = moved
+            .iter()
+            .filter(|(moved, _)| *moved == item)
+            .map(|(_, n)| n)
+            .sum();
+        let args = vec![
+            target.label_arg(),
+            TransferNote::count("n", had - has),
+            TransferNote::count("total", had + printed),
+        ];
+        let key = format!("missing.{}", item.key());
+        notes.push(note(NoteLevel::Warning, &key, args).about(entry));
     }
     if target != Target::WordXml {
-        notes.push(
-            TransferNote::info(format!(
-                "impaginazione, caratteri, colori e stili dei paragrafi restano come il formato {} \
-                 sa dirli: il confronto non li misura",
-                target.name()
-            ))
-            .about(entry),
-        );
+        notes.push(note(NoteLevel::Info, "looks", vec![target.label_arg()]).about(entry));
     }
     notes
 }
@@ -492,40 +490,36 @@ impl Item {
         Item::Opaque,
     ];
 
-    /// `n` di questa voce, in italiano, con il singolare dove serve.
-    fn counted(self, n: usize) -> String {
-        let (one, many) = match self {
-            Item::Words => ("parola", "parole"),
-            Item::Headings => ("titolo", "titoli"),
-            Item::ListItems => ("voce d'elenco", "voci d'elenco"),
-            Item::Tables => ("tabella", "tabelle"),
-            Item::Links => ("link", "link"),
-            Item::Bold => ("carattere in grassetto", "caratteri in grassetto"),
-            Item::Italic => ("carattere in corsivo", "caratteri in corsivo"),
-            Item::Underline => ("carattere sottolineato", "caratteri sottolineati"),
-            Item::Strike => ("carattere barrato", "caratteri barrati"),
-            Item::Highlight => ("carattere evidenziato", "caratteri evidenziati"),
-            Item::Superscript => ("carattere in apice", "caratteri in apice"),
-            Item::Subscript => ("carattere in pedice", "caratteri in pedice"),
-            Item::Caps => ("carattere in maiuscolo", "caratteri in maiuscolo"),
-            Item::SmallCaps => ("carattere in maiuscoletto", "caratteri in maiuscoletto"),
-            Item::Footnotes => ("nota a piè di pagina", "note a piè di pagina"),
-            Item::Endnotes => ("nota di chiusura", "note di chiusura"),
-            Item::Comments => ("commento", "commenti"),
-            Item::HeadersFooters => (
-                "intestazione o piè di pagina",
-                "intestazioni e piè di pagina",
-            ),
-            Item::Images => ("immagine", "immagini"),
-            Item::Graphics => ("grafico o SmartArt", "grafici e SmartArt"),
-            Item::Shapes => ("forma o casella di testo", "forme e caselle di testo"),
-            Item::Equations => ("equazione", "equazioni"),
-            Item::Fields => ("campo", "campi"),
-            Item::Bookmarks => ("segnalibro", "segnalibri"),
-            Item::Revisions => ("revisione tracciata", "revisioni tracciate"),
-            Item::Opaque => ("oggetto non interpretato", "oggetti non interpretati"),
-        };
-        format!("{n} {}", if n == 1 { one } else { many })
+    /// Il nome della voce nelle chiavi di [`PHRASES`].
+    fn key(self) -> &'static str {
+        match self {
+            Item::Words => "words",
+            Item::Headings => "headings",
+            Item::ListItems => "list_items",
+            Item::Tables => "tables",
+            Item::Links => "links",
+            Item::Bold => "bold",
+            Item::Italic => "italic",
+            Item::Underline => "underline",
+            Item::Strike => "strike",
+            Item::Highlight => "highlight",
+            Item::Superscript => "superscript",
+            Item::Subscript => "subscript",
+            Item::Caps => "caps",
+            Item::SmallCaps => "small_caps",
+            Item::Footnotes => "footnotes",
+            Item::Endnotes => "endnotes",
+            Item::Comments => "comments",
+            Item::HeadersFooters => "headers_footers",
+            Item::Images => "images",
+            Item::Graphics => "graphics",
+            Item::Shapes => "shapes",
+            Item::Equations => "equations",
+            Item::Fields => "fields",
+            Item::Bookmarks => "bookmarks",
+            Item::Revisions => "revisions",
+            Item::Opaque => "opaque",
+        }
     }
 }
 
@@ -784,7 +778,8 @@ impl CommandProvider for RichCommands {
         if !mode.is_dry_run() {
             return Ok(queued);
         }
-        preview(&*host, &doc, codec, target, comments)
+        let locale = host.user_locale();
+        preview(&*host, &doc, codec, target, comments, &locale)
     }
 }
 
@@ -813,9 +808,18 @@ fn preview<H: VaultRead + ?Sized>(
     codec: Codec,
     target: Target,
     comments: bool,
+    locale: &Locale,
 ) -> Result<CommandOutcome, PluginError> {
+    // Gli avvisi entrano nel sommario come argomento, che nessuno traduce più:
+    // si compongono qui, nella lingua di chi guarda.
+    let phrases = phrases::catalogs();
+    let strings = Strings::new(&phrases, "it", locale);
+    let said = |note: TransferNote| match note.text {
+        Some(text) => strings.render(&Text::Message(text)),
+        None => note.message,
+    };
     let copy = copy_of(host, doc, codec, target, comments)
-        .map_err(|note| PluginError::BadArgs(note.message.into()))?;
+        .map_err(|note| PluginError::BadArgs(said(note).into()))?;
     let doc_arg = Arg::text("doc", doc.as_str());
     let summary = if copy.losses.is_empty() {
         Text::message(T_PREVIEW_NONE, vec![doc_arg])
@@ -824,8 +828,8 @@ fn preview<H: VaultRead + ?Sized>(
         // i suoi a capo.
         let losses = copy
             .losses
-            .iter()
-            .map(|note| format!("– {}", note.message))
+            .into_iter()
+            .map(|note| format!("– {}", said(note)))
             .collect::<Vec<_>>()
             .join("\n");
         Text::message(T_PREVIEW, vec![doc_arg, Arg::text("losses", losses)])

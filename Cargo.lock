@@ -2720,6 +2720,7 @@ dependencies = [
  "fub-abi",
  "fub-features",
  "fub-format-markdown",
+ "fub-format-rich",
  "fub-format-xlsx",
  "fub-sdk",
  "jiff",

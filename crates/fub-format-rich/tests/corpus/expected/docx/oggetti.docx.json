@@ -29,16 +29,20 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 1 forma o casella di testo"
+      "shapes and text boxes missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 2 immagini, 1 forma o casella di testo, 1 equazione"
+      "images missing from the TXT copy: 2 of 2",
+      "shapes and text boxes missing from the TXT copy: 1 of 1",
+      "equations missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "la copia LaTeX non porta: 2 immagini, 1 forma o casella di testo"
+      "images missing from the LaTeX copy: 2 of 2",
+      "shapes and text boxes missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [
-      "la copia RTF non porta: 1 forma o casella di testo, 1 equazione"
+      "shapes and text boxes missing from the RTF copy: 1 of 1",
+      "equations missing from the RTF copy: 1 of 1"
     ],
     "odt": [],
     "wordxml": []

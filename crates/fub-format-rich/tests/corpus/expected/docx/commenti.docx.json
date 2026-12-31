@@ -24,13 +24,13 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 3 commenti"
+      "comments missing from the HTML copy: 3 of 3"
     ],
     "txt": [
-      "la copia Testo semplice non porta: 3 commenti"
+      "comments missing from the TXT copy: 3 of 3"
     ],
     "latex": [
-      "la copia LaTeX non porta: 3 commenti"
+      "comments missing from the LaTeX copy: 3 of 3"
     ],
     "rtf": [],
     "odt": [],
