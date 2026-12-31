@@ -155,6 +155,17 @@ describe("le righe", () => {
     expect(treeEl().hasAttribute("aria-activedescendant")).toBe(false);
   });
 
+  it("dicono quando il disegno mostra solo parti di un altro programma", () => {
+    let ink = true;
+    const objects = mount([], [], { hasInk: () => ink });
+    const empty = host.querySelector<HTMLElement>(".draw-objects-empty")!;
+    expect(empty.hidden).toBe(false);
+    expect(empty.textContent).toBe("Qui ci sono solo parti di un altro programma: Fub le mostra e le lascia come sono.");
+    ink = false;
+    objects.update([], [], 0);
+    expect(empty.textContent).toBe("Il disegno è vuoto.");
+  });
+
   it("restano gli stessi nodi quando cambia soltanto la scelta", () => {
     mount();
     const before = rows();

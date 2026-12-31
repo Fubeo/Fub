@@ -110,6 +110,9 @@ si rinomina, e l'editor dice perché e che cosa fare: «Il suo livello è
 bloccato: sblocca il livello per cambiargli il nome.». Così un oggetto con
 parti che il disegno non sa riscrivere, che resta com'è.
 
+Le parti di un altro programma che Fub non sa modificare si vedono nel disegno
+ma non hanno una riga. Se ci sono soltanto quelle, il pannello lo dice.
+
 ## Il filtro
 
 In cima al pannello il campo «Cerca fra gli oggetti» e la scelta del tipo:
