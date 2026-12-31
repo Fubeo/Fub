@@ -43,6 +43,7 @@ import { refuseClosedVaults } from "./fake-closed-vaults";
 import { fakeViewStates } from "./fake-view-states";
 import { fakeBases } from "./fake-base";
 import { fakeNoteTypes } from "./fake-note-types";
+import { fakeDocumentMatch, fakePropertyLeaf } from "./fake-properties";
 import { type FakeLiveJob, fakeImports, importText } from "./fake-import";
 import { fakeUndoJournal } from "./fake-undo";
 import type {
@@ -980,6 +981,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           return due !== null && inside(due[1]!);
         });
       }
+      case "property": return fakePropertyLeaf(text, p.filter);
       default:
         throw new Error(`host fake: non so leggere il predicato ${p.kind}`);
     }
@@ -1042,10 +1044,8 @@ export function createFakeHost(options: Options = {}): FakeHost {
         return { kind: "folders", value: paginate(folders, q.page) };
       }
       case "documents": {
-        const found = [...docs.keys()]
-          .filter((id) => matches(id, q.matching))
-          .sort()
-          .map((doc) => ({ doc }));
+        const found = [...docs.keys()].filter((id) => matches(id, q.matching)).sort()
+          .map((doc) => fakeDocumentMatch(doc, docs.get(doc)!.text, q.select));
         return { kind: "documents", value: paginate(found, q.page) };
       }
       case "vault_status":

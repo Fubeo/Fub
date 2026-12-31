@@ -11,6 +11,7 @@ import { looksLikeWebShortcut, webShortcut } from "../rules/web-shortcut";
 import { pdfIdWithoutFragment } from "../editors/media/pdf-ids";
 import { formatBytes, mediaKindOfId } from "../editors/media/media-types";
 import { depositFiles, relativeUrl } from "../editors/media/attachment-target";
+import { plainProperty } from "../rules/property-value";
 import { applyNoteCssClasses } from "../theme/snippets";
 import { api } from "../host/ipc";
 import { resolvedReference, syntaxForms } from "../host/query";
@@ -198,8 +199,8 @@ export function refreshNoteClasses(r: Pane, doc: string): void {
     if (r.noteClassGeneration !== generation || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     if (result.kind !== "documents") throw new Error(`expected document properties, got ${result.kind}`);
     const properties = result.value.items[0]?.properties;
-    const classes = properties?.find((item) => item.key === "cssclasses")?.value
-      ?? properties?.find((item) => item.key === "cssclass")?.value;
+    const classes = plainProperty(properties?.find((item) => item.key === "cssclasses")?.value)
+      ?? plainProperty(properties?.find((item) => item.key === "cssclass")?.value);
     applyNoteCssClasses(r.root, classes);
   }).catch((error: unknown) => {
     if (r.noteClassGeneration === generation) notify(t("document.properties_unavailable", { reason: errorText(error) }), "guasto");

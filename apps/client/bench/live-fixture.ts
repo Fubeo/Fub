@@ -1091,20 +1091,6 @@ export const LIVE_CASES: Readonly<Record<string, LiveCase>> = {
   "lunga-4000": longNote(4000),
 };
 
-/// Le proprietà del frontmatter di un file della Live (`files` del caso), come
-/// le leggerebbe l'indice: righe `chiave: valore` semplici, i valori come
-/// testo. Un file senza frontmatter non ne ha (`{}`, così chi le sparge nella
-/// risposta lascia la voce com'è).
-export function frontmatterProperties(text: string | undefined): { properties?: { key: string; value: string }[] } {
-  const block = text === undefined ? null : /^---\n([\s\S]*?)\n---\n/.exec(text);
-  if (!block) return {};
-  const properties = block[1]!.split("\n").flatMap((line) => {
-    const pair = /^([\w-]+):\s*(.+)$/.exec(line);
-    return pair ? [{ key: pair[1]!, value: pair[2]!.trim() }] : [];
-  });
-  return properties.length === 0 ? {} : { properties };
-}
-
 /// Il caso della query, o niente. `sonda` prende il testo da `text` (vedi
 /// `probeCase`).
 export function liveCase(name: string | null, text: string | null = null): LiveCase | null {
