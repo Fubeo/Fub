@@ -69,6 +69,16 @@ describe("le voci in una scheda della lavagna", () => {
   });
 });
 
+describe("un compito con un altro paragrafo", () => {
+  it("tiene la casella nel suo prefisso", () => {
+    const doc = "- [ ] uno\n\n  altro";
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc, extensions: markdown({ base: markdownGrammar }) }) });
+    views.push(view);
+    forceParsing(view, doc.length, 10_000);
+    expect(listPrefixes(view).map(({ line, end, task }) => [doc.slice(line, end), task === true])).toEqual([["- [ ] ", true]]);
+  });
+});
+
 describe("il prefisso delle voci nelle citazioni", () => {
   it("trova le voci di una citazione e quelle annidate, non i paragrafi", () => {
     const doc = "Testo con - un trattino.\n\n> - in citazione\n>   1. annidata\n\n| - | no |\n| --- | --- |";

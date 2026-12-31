@@ -17,6 +17,7 @@ import { writeClipboardText } from "../../../../platform/clipboard";
 import { notify } from "../../../../ui/notify";
 import { openLifetime } from "../../../../ui/lifetime";
 import { liveReveal } from "../../live-reveal";
+import { insideCard } from "./card-rows";
 import { leaveDiagramSource } from "./diagram-live";
 import { CODE_LANGUAGES } from "./slash";
 import { liveStrings } from "./strings";
@@ -103,13 +104,16 @@ export function setLanguage(fence: CodeFence, language: string): TransactionSpec
 
 const toggleWrap = StateEffect.define<number>();
 
-/// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche;
+/// Gli inizi dei blocchi con «A capo» cambiato da chi legge, portati attraverso le modifiche;
 /// uno tolto si dimentica, o lo erediterebbe il blocco che prende il suo posto.
 /// Anche il sorgente di un diagramma va a capo di serie, benché `.dg-src` del
 /// prototipo scorra di lato: CodeMirror farebbe scorrere ogni riga da sola,
 /// e ogni riga sarebbe una zona che scorre senza un fuoco suo (axe:
 /// `scrollable-region-focusable`).
-const unwrapped = StateField.define<readonly number[]>({
+///
+/// In una scheda della lavagna è il contrario: la scheda letta non manda a capo
+/// il codice, e aprendola le righe sotto non devono scendere.
+const toggled = StateField.define<readonly number[]>({
   create: () => [],
   update(value, tr) {
     let next = tr.docChanged ? mapped(value, tr.changes) : value;
@@ -127,14 +131,14 @@ function mapped(starts: readonly number[], changes: ChangeDesc): readonly number
 
 /// Il blocco che comincia a `from` va a capo.
 export function codeWraps(state: EditorState, from: number): boolean {
-  return !(state.field(unwrapped, false) ?? []).includes(from);
+  return (state.field(toggled, false) ?? []).includes(from) === state.facet(insideCard);
 }
 
 /// L'aggiornamento ha cambiato «A capo» di qualche blocco, non soltanto
 /// spostato con il testo.
 export function codeWrapChanged(update: ViewUpdate): boolean {
-  const before = update.startState.field(unwrapped, false);
-  const after = update.state.field(unwrapped, false);
+  const before = update.startState.field(toggled, false);
+  const after = update.state.field(toggled, false);
   if (before === after) return false;
   if (!before || !after || before.length !== after.length) return true;
   // Il campo segue le modifiche: spostato e basta non è un altro a capo.
@@ -151,7 +155,8 @@ const SCROLLING_LINE_ATTRIBUTES = { tabindex: "-1" };
 const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap", attributes: SCROLLING_LINE_ATTRIBUTES });
 
 function wrapDecorations(view: EditorView): DecorationSet {
-  const off = view.state.field(unwrapped, false) ?? [];
+  if (view.state.facet(insideCard)) return cardWrapDecorations(view);
+  const off = view.state.field(toggled, false) ?? [];
   if (!off.length) return Decoration.none;
   const out: Range<Decoration>[] = [];
   for (const start of off) {
@@ -159,6 +164,28 @@ function wrapDecorations(view: EditorView): DecorationSet {
     if (!fence?.body) continue;
     const doc = view.state.doc;
     for (let n = doc.lineAt(fence.body.from).number; n <= doc.lineAt(fence.body.to).number; n++) out.push(noWrapLine.range(doc.line(n).from));
+  }
+  return Decoration.set(out, true);
+}
+
+/// Nella scheda non va a capo nessun blocco, tranne quelli scelti: si guardano
+/// quelli che si vedono, anche i rientrati, che non hanno una testata.
+function cardWrapDecorations(view: EditorView): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  const doc = view.state.doc;
+  let done = 0;
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(view.state).iterate({
+      from, to,
+      enter(node) {
+        if (node.name !== "FencedCode" && node.name !== "CodeBlock") return;
+        if (codeWraps(view.state, node.from)) return false;
+        const last = doc.lineAt(Math.min(node.to, to)).number;
+        for (let n = Math.max(done + 1, doc.lineAt(Math.max(node.from, from)).number); n <= last; n++) out.push(noWrapLine.range(doc.line(n).from));
+        done = Math.max(done, last);
+        return false;
+      },
+    });
   }
   return Decoration.set(out, true);
 }
@@ -288,7 +315,8 @@ const plugin = ViewPlugin.fromClass(
     constructor(readonly view: EditorView) { this.decorations = wrapDecorations(view); }
     update(update: ViewUpdate): void {
       if (this.menuAt !== null) this.menuAt = update.changes.mapPos(this.menuAt, 1, MapMode.TrackAfter);
-      if (update.docChanged || codeWrapChanged(update)) {
+      const shown = update.state.facet(insideCard) && (update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state));
+      if (update.docChanged || codeWrapChanged(update) || shown) {
         this.decorations = wrapDecorations(update.view);
       }
     }
@@ -424,7 +452,7 @@ const theme = EditorView.baseTheme({
 /// Il blocco di codice della Live: testata, recinti chiusi, «A capo».
 export function codeBlocks(): Extension {
   return [
-    unwrapped, plugin, theme, offFences,
+    toggled, plugin, theme, offFences,
     Prec.high(keymap.of([
       { key: "ArrowUp", run: leave(-1) },
       { key: "ArrowDown", run: leave(1) },

@@ -7,6 +7,7 @@ import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
 import { codeBodyText, codeFenceAt, languageName, removeEmptyBlock, setLanguage } from "./code-block";
+import { insideCard } from "./card-rows";
 import { parsed, parsedView } from "./test-support";
 
 const clipboard = vi.hoisted(() => ({ text: [] as string[] }));
@@ -35,13 +36,13 @@ afterEach(() => {
   clipboard.text.length = 0;
 });
 
-function mount(doc: string, anchor: number, policy: RevealPolicy = "mai"): EditorView {
+function mount(doc: string, anchor: number, policy: RevealPolicy = "mai", card = false): EditorView {
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({
       doc,
       selection: { anchor },
-      extensions: [markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), Prec.highest(liveReveal.of(policy))],
+      extensions: [markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), Prec.highest(liveReveal.of(policy)), insideCard.of(card)],
     }),
   });
   parsedView(view);
@@ -166,6 +167,21 @@ describe("in Live con `mai`", () => {
     expect(view.state.doc.toString()).toBe(SOURCE);
     wrap().click();
     expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
+  });
+});
+
+describe("in una scheda della lavagna", () => {
+  it("il codice non va a capo finché non lo si chiede, blocco per blocco", () => {
+    const doc = "```js\nuno\n```\n\n```js\ndue\n```\n\n    tre\n";
+    const view = mount(doc, doc.indexOf("uno"), "mai", true);
+    const rows = () => [...document.querySelectorAll(".cm-fub-code-nowrap")].map((line) => line.textContent).filter((text) => /^ *(uno|due|tre)$/.test(text!));
+    expect(rows()).toEqual(["uno", "due", "    tre"]);
+    const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;
+    expect(wrap().getAttribute("aria-pressed")).toBe("false");
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("true");
+    expect(rows()).toEqual(["due", "    tre"]);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });
 

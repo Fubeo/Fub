@@ -4,10 +4,16 @@
 // decorazioni dicono quali righe si staccano da quella sopra e quali righe
 // contano come vuote; quanto, lo dice la pelle (`canvas-cards.css`). I rientri
 // degli elenchi sono di `hanging.ts`, che legge `insideCard` da qui.
+//
+// Il codice, nella scheda letta, è testo in carattere fisso con la sua tinta:
+// senza recinti, senza testata, senza riquadro. Qui i recinti si chiudono finché
+// il cursore non è sulla loro riga, il rientro scritto (quattro spazi, o quello
+// della voce che lo contiene) esce a sinistra, e la tinta sta sul testo.
 import { syntaxTree } from "@codemirror/language";
-import { type EditorState, type Extension, Facet, type Line, RangeSetBuilder } from "@codemirror/state";
+import { type EditorState, type Extension, Facet, type Line, Prec, type Range, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { calloutHead, opensQuoted } from "./callout-head";
 
 /// L'editor scrive dentro una scheda della lavagna.
 export const insideCard = Facet.define<boolean, boolean>({ combine: (values) => values.some(Boolean) });
@@ -24,8 +30,9 @@ const ROWS: Record<CardRow, Decoration> = {
 };
 
 const LISTS = new Set(["BulletList", "OrderedList"]);
+const CODE = new Set(["FencedCode", "CodeBlock"]);
 /// I blocchi che possono stare attaccati alla riga sopra e staccarsene.
-const OPENERS = new Set(["ListItem", "Paragraph", "Blockquote"]);
+const OPENERS = new Set(["ListItem", "Paragraph", "Blockquote", ...CODE]);
 const isHeading = (name: string): boolean => name.startsWith("ATXHeading");
 /// La casella con un segno qualunque in testa alla voce, come la legge la resa
 /// (`renderListItemNode`): `[/]` non è un `Task` per la grammatica.
@@ -40,6 +47,13 @@ function ancestors(state: EditorState, pos: number, side: -1 | 1): SyntaxNode[] 
   return out;
 }
 
+/// Quante liste contengono `node`; di una voce, la sua compresa.
+export function listDepth(node: SyntaxNode): number {
+  let depth = 0;
+  for (let up = node.parent; up; up = up.parent) if (LISTS.has(up.name)) depth++;
+  return depth;
+}
+
 /// La distanza fra la riga scritta `above` e `below`, la prossima scritta: vera
 /// se la scheda letta ne lascia una, falsa se non ne lascia, `null` se le due
 /// righe sono dello stesso blocco o di blocchi che questa regola non guarda.
@@ -50,7 +64,7 @@ function spaced(state: EditorState, above: Line, below: Line): boolean | null {
   const under = ancestors(state, start, 1);
   // Comincia qui un blocco? Quelli già aperti sopra non contano.
   if (!under.some((node) => (OPENERS.has(node.name) || isHeading(node.name)) && doc.lineAt(node.from).number === below.number)) return null;
-  const leaf = over.find((node) => node.name === "Paragraph" || node.name === "Task");
+  const leaf = over.find((node) => node.name === "Paragraph" || node.name === "Task" || CODE.has(node.name));
   if (!leaf) return null;
   const item = leaf.parent?.name === "ListItem" ? leaf.parent : null;
   const boxed = item !== null && (leaf.name === "Task"
@@ -75,7 +89,7 @@ export function cardRows(state: EditorState, from: number, to: number): { from: 
       continue;
     }
     // Una riga bianca dentro un blocco di codice è codice.
-    if (ancestors(state, line.from, 1).some((node) => node.name === "FencedCode" || node.name === "CodeBlock")) continue;
+    if (ancestors(state, line.from, 1).some((node) => CODE.has(node.name))) continue;
     let below = number + 1;
     while (below <= doc.lines && isBlank(doc.line(below))) below++;
     if (above >= 1 && below <= doc.lines && spaced(state, doc.line(above), doc.line(below)) === false) out.push({ from: line.from, row: "none" });
@@ -84,9 +98,112 @@ export function cardRows(state: EditorState, from: number, to: number): { from: 
   return out;
 }
 
+/// Una riga di un blocco di codice: `fence` è un recinto da chiudere, `text` dove
+/// comincia il codice (`null` se la riga non ne ha), `indent` le colonne scritte
+/// prima di lui che la scheda letta non mostra, `depth` le liste che lo
+/// contengono; `first` e `last` sono la prima e l'ultima riga del codice.
+export interface CardCodeRow {
+  readonly from: number;
+  readonly fence: boolean;
+  readonly text: number | null;
+  readonly indent: number;
+  readonly depth: number;
+  readonly first: boolean;
+  readonly last: boolean;
+}
+
+const TAB = 4;
+function columns(text: string): number {
+  let count = 0;
+  for (const char of text) count = char === "\t" ? count + TAB - (count % TAB) : count + 1;
+  return count;
+}
+
+/// Un diagramma e il codice di un riquadro hanno un disegno loro.
+function drawnApart(state: EditorState, node: SyntaxNode): boolean {
+  const info = node.getChild("CodeInfo");
+  if (info && /^mermaid(?!\S)/iu.test(state.doc.sliceString(info.from, info.to))) return true;
+  for (let up = node.parent; up; up = up.parent) {
+    if (up.name === "Blockquote" && up.parent?.name === "Document" && !opensQuoted(up) && calloutHead(state.doc.lineAt(up.from).text)) return true;
+  }
+  return false;
+}
+
+/// Le righe di codice fra `from` e `to`.
+export function cardCode(state: EditorState, from: number, to: number): CardCodeRow[] {
+  const out: CardCodeRow[] = [];
+  const doc = state.doc;
+  syntaxTree(state).iterate({
+    from,
+    to,
+    enter({ name, node }) {
+      if (!CODE.has(name)) return;
+      if (drawnApart(state, node)) return false;
+      const marks = node.getChildren("CodeMark");
+      const open = doc.lineAt(node.from).number;
+      const end = doc.lineAt(node.to).number;
+      const closed = marks.length > 1 && doc.lineAt(marks[marks.length - 1]!.from).number > open;
+      const first = marks.length > 0 ? open + 1 : open;
+      const last = closed ? end - 1 : end;
+      const texts = node.getChildren("CodeText");
+      const depth = listDepth(node);
+      for (let number = Math.max(open, doc.lineAt(from).number); number <= Math.min(end, doc.lineAt(to).number); number++) {
+        const line = doc.line(number);
+        if (number < first || number > last) {
+          // Un blocco senza righe, o il segno di una voce davanti al recinto: la
+          // riga resta, o non si saprebbe più dove scrivere.
+          const shut = first <= last && (number !== open || /^[ \t>]*$/.test(doc.sliceString(line.from, node.from)));
+          out.push({ from: line.from, fence: shut, text: null, indent: 0, depth, first: false, last: false });
+          continue;
+        }
+        const piece = texts.find((code) => code.to > line.from && code.from < line.to);
+        const text = piece ? Math.max(piece.from, line.from) : null;
+        // I `>` di una citazione sono già nascosti, con lo spazio che li segue.
+        const written = text === null ? "" : /^(?:.*>[ ]?)?(.*)$/u.exec(doc.sliceString(line.from, text))![1]!;
+        out.push({ from: line.from, fence: false, text, indent: columns(written), depth, first: number === first, last: number === last });
+      }
+      return false;
+    },
+  });
+  return out;
+}
+
+function codeDecorations(view: EditorView): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  const seen = new Set<number>();
+  for (const { from, to } of view.visibleRanges) {
+    for (const row of cardCode(view.state, from, to)) {
+      if (seen.has(row.from)) continue;
+      seen.add(row.from);
+      out.push(Decoration.line({
+        class: row.fence ? "cm-fub-card-code cm-fub-card-fence" : "cm-fub-card-code",
+        attributes: { style: `--file-depth: ${row.depth}; --card-code-indent: ${row.indent}` },
+      }).range(row.from));
+      const end = view.state.doc.lineAt(row.from).to;
+      if (row.text === null || row.text >= end) continue;
+      const edges = `${row.first ? " cm-fub-card-code-start" : ""}${row.last ? " cm-fub-card-code-end" : ""}`;
+      out.push(Decoration.mark({ class: `cm-fub-card-code-text${edges}` }).range(row.text, end));
+    }
+  }
+  return Decoration.set(out, true);
+}
+
+/// La tinta sta fuori dai colori della sintassi: la precedenza più bassa fa
+/// l'elemento più esterno, uno solo per riga.
+const codeRows = Prec.lowest(ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) { this.decorations = codeDecorations(view); }
+    update(update: ViewUpdate): void {
+      if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.decorations = codeDecorations(update.view);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+));
+
 /// Le estensioni di una nota che si scrive in una scheda.
 export function cardNote(): Extension {
-  return [insideCard.of(true), ViewPlugin.fromClass(
+  return [insideCard.of(true), codeRows, ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
       constructor(view: EditorView) { this.decorations = this.build(view); }
