@@ -315,6 +315,13 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     })().catch(() => {});
   };
 
+  /** Il campo del filo aperto di quel commento, se ha una risposta non inviata. */
+  const halfReply = (id: string): HTMLTextAreaElement | null => {
+    if (openThread?.id !== id || officePopNow() !== openThread.el) return null;
+    const field = openThread.el.querySelector("textarea");
+    return field && field.value.trim() !== "" ? field : null;
+  };
+
   const toggleDone = (id: string): void => {
     const found = thread(id);
     if (!found || readOnly()) return;
@@ -323,8 +330,9 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
 
   const drop = (id: string): void => {
     if (readOnly()) return;
-    // Dal filo il fuoco torna al testo: la bolla a cui stava se ne va.
-    if (openThread?.id === id) {
+    // Dal filo il fuoco torna al testo: la bolla a cui stava se ne va. Con una risposta a metà lo chiude
+    // `refillThread`, quando il commento non c'è più davvero, e le parole passano a «Commento».
+    if (openThread?.id === id && !halfReply(id)) {
       officePopOff();
       back();
     }
@@ -426,7 +434,10 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     askName: asksDocName(lastDocSigner()),
     onReply: reply,
     onToggleDone: (id: string) => {
-      officePopOff(true);
+      // Una risposta a metà tiene aperto il filo: il fuoco va lì, perché il pulsante si riscrive.
+      const half = halfReply(id);
+      if (half) half.focus();
+      else officePopOff(true);
       toggleDone(id);
     },
     onDelete: drop,
@@ -449,8 +460,10 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     const comment = thread(open.id);
     if (!comment) {
       const half = open.el.querySelector("textarea")?.value ?? "";
+      const focused = open.el.contains(document.activeElement);
       openThread = null;
       officePopOff();
+      if (focused) back();
       orphaned(open.id, half);
       return;
     }

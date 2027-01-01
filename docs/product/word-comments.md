@@ -30,7 +30,8 @@ Pagina figlia di [Documenti di Word](word-documents.md).
   le sue risposte: dal filo o dalla scheda. Ogni gesto è un passo di Annulla.
 - Se il commento o la risposta non entra nel documento, le parole restano nel
   campo, e si può riprovare. Se il commento a cui si rispondeva non c'è più, si
-  ritrovano con **Commento**. Chi chiude aspetta un commento appena inviato; se
+  ritrovano con **Commento**, anche quando a eliminarlo sei tu con una risposta
+  a metà; se lo risolvi, il filo resta aperto con ciò che stavi scrivendo. Chi chiude aspetta un commento appena inviato; se
   arriva il rifiuto a documento già chiuso, le parole sono nell'avviso.
 - La firma è il nome del profilo; se manca, Fub lo chiede la prima volta, e
   senza nome firma «Anonimo».
