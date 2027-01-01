@@ -72,8 +72,7 @@ note a un'altra, in coda o in testa. In tutti e due i casi:
   che non portava a niente resta com'è; uno scritto con una barra rovesciata nel
   percorso non si riscrive: il gesto si ferma prima di toccare le note, e lo dice.
 
-«Sposta in…» porta i blocchi in un'altra nota, e anche lui riscrive i percorsi
-relativi.
+«Sposta in…» porta i blocchi in un'altra nota con le stesse regole.
 
 Unendo, le proprietà di una nota che entra non diventano testo: quelle che
 mancano passano fra le proprietà della nota di arrivo, scritte com'erano, e agli
