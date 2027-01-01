@@ -19,7 +19,7 @@ fn copied(name: &str) -> (tempfile::TempDir, Utf8PathBuf) {
 
 fn refused_detail(host: &Host, root: &Utf8Path) -> String {
     match refused(host, root) {
-        ThemeFolderRefusal::Malformed { detail } => detail,
+        ThemeFolderRefusal::Malformed { detail } => detail.to_string(),
         other => panic!("expected Malformed, got {other:?}"),
     }
 }
@@ -71,7 +71,7 @@ fn a_stylesheet_nobody_reads_is_refused_by_name() {
         std::fs::write(root.join(stray), ".pill { color: inherit; }\n").unwrap();
         let detail = refused_detail(&host, &root);
         assert!(
-            detail.contains(&format!("`{stray}`")) && detail.contains("`skin.css`"),
+            detail.contains(&format!("«{stray}»")) && detail.contains("«skin.css»"),
             "names the file and the ones that count: {detail}"
         );
     }
@@ -101,7 +101,7 @@ fn a_misspelled_manifest_field_names_the_right_one() {
         add_fields(&root, &format!(r#""{wrong}": "x""#));
         let detail = refused_detail(&host, &root);
         assert!(
-            detail.contains(&format!("`{wrong}`")) && detail.contains(&format!("`{right}`")),
+            detail.contains(&format!("«{wrong}»")) && detail.contains(&format!("«{right}»")),
             "{wrong}: {detail}"
         );
     }
@@ -122,7 +122,7 @@ fn a_linked_folder_says_the_same_about_wrong_names() {
         matches!(
             &link.state,
             ThemeLinkState::Refused { refusal: ThemeFolderRefusal::Malformed { detail } }
-                if detail.contains("`theme.css`")
+                if format!("{detail:?}").contains("theme.css")
         ),
         "{link:?}"
     );

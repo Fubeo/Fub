@@ -85,6 +85,7 @@ mod tests {
         let sources = [
             include_str!("../theme.rs"),
             include_str!("assets.rs"),
+            include_str!("author.rs"),
             include_str!("bundle.rs"),
             include_str!("discover.rs"),
             include_str!("files.rs"),
