@@ -57,11 +57,11 @@ export const KIT: PartAnatomy = {
       states: [S("rest"), S("hover"), S("focused")],
       hooks: ["kit-options", "kit-options-row", "kit-options-more", "kit-options-overflow"],
     },
-    // La barra a schede (`kit/ribbon/`): la radice e ogni pezzo portano
-    // `kit-ribbon-<pezzo>` accanto alla classe col prefisso di chi la monta;
-    // la pelle di serie sta su queste, comune ai fogli e ai documenti.
+    // La barra a schede di una volta, che nessuna superficie monta più: i suoi
+    // hook restano per i temi salvati che li nominano (`retired`).
     {
       name: "kit-ribbon",
+      retired: true,
       states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("selected"), S("disabled")],
       hooks: [
         "kit-ribbon",

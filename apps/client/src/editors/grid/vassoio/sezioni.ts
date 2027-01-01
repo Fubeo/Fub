@@ -180,8 +180,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   };
 
   /**
-   * Le voci che la cartella serve, come le vuole il menu della shell: le
-   * stesse regole del menu del nastro (`kit/ribbon/ribbon.ts`). Il
+   * Le voci che la cartella serve, come le vuole il menu della shell. Il
    * separatore di una voce che non c'è passa alla prossima che c'è.
    */
   const menuItems = (entries: readonly Entry[]): MenuItem[] => {

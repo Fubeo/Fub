@@ -22,10 +22,6 @@ export const GRID: PartAnatomy = {
     // Le finestre che il vassoio e «Comandi» aprono (Formato celle, Ordina,
     // Gestione nomi…).
     { name: "grid-dialog", states: [S("rest"), S("hover"), S("focused"), S("selected"), S("disabled")], hooks: ["grid-dialog", "grid-dialog-border-cell", "grid-dialog-border-preview", "grid-dialog-check", "grid-dialog-choice", "grid-dialog-choices", "grid-dialog-color-button", "grid-dialog-color-chip", "grid-dialog-color-chip--auto", "grid-dialog-error", "grid-dialog-field", "grid-dialog-fields", "grid-dialog-form", "grid-dialog-label", "grid-dialog-legend", "grid-dialog-names-head", "grid-dialog-names-row", "grid-dialog-note", "grid-dialog-preview", "grid-preview-stage", "grid-preview-page", "grid-dialog-palette", "grid-dialog-palette-auto", "grid-dialog-palette-grid", "grid-dialog-palette-title", "grid-dialog-preview-text", "grid-dialog-results", "grid-result-key", "grid-result-number", "grid-result-ref", "grid-result-table", "grid-dialog-sample-text", "grid-dialog-section", "grid-dialog-signature", "grid-dialog-swatch", "grid-dialog-toolbar"] },
-    // La barra multifunzione del documento. La sua forma e la sua pelle sono
-    // quelle del kit (`kit-ribbon`, in `kit.ts`): qui restano le parti solo
-    // sue, l'accesso rapido, i segni del formato, i campi e la galleria degli
-    // stili.
     { name: "content-look", layer: "contenuto", states: REST, hooks: ["look-file"] },
   ],
 };

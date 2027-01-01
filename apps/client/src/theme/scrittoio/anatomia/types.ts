@@ -62,6 +62,12 @@ export interface ShellComponent {
    * il gate li riconosca in una pelle di terzi.
    */
   readonly unstyled?: readonly string[];
+  /**
+   * Un componente che Fub non costruisce più: la pelle della casa non lo veste
+   * e il catalogo non lo mostra, ma i suoi hook restano nel contratto, perché
+   * un tema salvato che nomina un hook sconosciuto verrebbe rifiutato intero.
+   */
+  readonly retired?: true;
 }
 
 export interface PartAnatomy {

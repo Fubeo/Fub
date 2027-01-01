@@ -149,8 +149,7 @@ export function trayContextMenu(ctx: TrayContext, target: GridMenuTarget): Surfa
 }
 
 /**
- * Le voci di `contextEntries` come le vuole il menu dell'editor, con le
- * regole del nastro del kit (`surfaceItems` di `kit/ribbon/ribbon.ts`): un
+ * Le voci di `contextEntries` come le vuole il menu dell'editor: un
  * sottomenu senza voci servite sparisce, il separatore di una voce che non
  * c'è passa alla prossima.
  */
