@@ -83,6 +83,7 @@ function creaCon(motore: MotoreDelDisegno, selezione: string[] = ["oa1a1a1a1"]) 
     applica: vi.fn(),
     applicaEntrato: vi.fn(),
     annuncia: vi.fn(),
+    rifiuta: vi.fn(),
   };
   return { appunti: creaAppuntiCompleto(dipendenze), dipendenze, vita };
 }
@@ -151,7 +152,7 @@ describe("copia e taglia", () => {
     for (const [chiamate, dipendenze] of [[negati.chiamate, uno.dipendenze], [vuoti.chiamate, due.dipendenze]] as const) {
       expect(chiamate.filter((c) => c.id === "disegno.edit.cut" && !c.preview)).toEqual([]);
       expect(vi.mocked(dipendenze.applica)).not.toHaveBeenCalled();
-      expect(vi.mocked(dipendenze.annuncia).mock.calls).toEqual([[t("draw.copy.failed")]]);
+      expect(vi.mocked(dipendenze.rifiuta).mock.calls).toEqual([[t("draw.copy.failed")]]);
     }
   });
 
@@ -170,7 +171,7 @@ describe("copia e taglia", () => {
     const motore = { pronta: vi.fn(async () => sessione) } as unknown as MotoreDelDisegno;
     const { appunti, dipendenze } = creaCon(motore);
     await expect(appunti.copia("copy")).resolves.toBeUndefined();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.completo.key.failed"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.completo.key.failed"));
     expect(vi.mocked(writeClipboardData)).not.toHaveBeenCalled();
   });
 
@@ -179,7 +180,7 @@ describe("copia e taglia", () => {
     const { appunti, dipendenze } = creaCon(motore, []);
     await appunti.copia("copy");
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.selected.none"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.selected.none"));
   });
 
   it("una copia rifiutata dal motore non scrive niente", async () => {
@@ -283,7 +284,7 @@ describe("incolla e l'impronta", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incolla({ testo: null, svg: null, immagini: [], altri: ["application/pdf"] });
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.paste.format_unsupported"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.paste.format_unsupported"));
   });
 
   it("un SVG oltre i limiti di K5 si rifiuta col suo errore, senza il motore", async () => {
@@ -292,7 +293,7 @@ describe("incolla e l'impronta", () => {
     const troppo = `<svg>${"a".repeat(MAX_EDIT_BYTES)}</svg>`;
     await appunti.incolla(letturaDi(troppo));
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(expect.stringContaining("20 MiB"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(expect.stringContaining("20 MiB"));
   });
 
   it("un SVG che non si legge si rifiuta col suo errore", async () => {
@@ -300,7 +301,7 @@ describe("incolla e l'impronta", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incolla(letturaDi("<svg"));
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.paste.malformed"));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.paste.malformed"));
   });
 
   it("un SVG copiato nel Completo si legge come lo legge il Semplice, e viceversa", async () => {
@@ -351,7 +352,7 @@ describe("incolla e l'impronta", () => {
     const { motore } = motoreFinto();
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incollaDaMenu();
-    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
+    expect(vi.mocked(dipendenze.rifiuta)).toHaveBeenCalledWith(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
     expect(vi.mocked(motore.pronta)).not.toHaveBeenCalled();
   });
 });

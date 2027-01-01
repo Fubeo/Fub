@@ -18,15 +18,15 @@ export function editSymbol(ctx: EditorContext): void {
   const instances = ctx.selectedUnits().filter((unit) => unit.role === "instance");
   const first = instances[0];
   if (first === undefined) {
-    ctx.announce(t("draw.symbol.edit.none"));
+    ctx.refuse(t("draw.symbol.edit.none"));
     return;
   }
   const symbol = instanceSymbol(model, first.node)?.id ?? null;
   if (instances.some((unit) => (instanceSymbol(model, unit.node)?.id ?? null) !== symbol)) {
-    ctx.announce(t("draw.symbol.edit.mixed"));
+    ctx.refuse(t("draw.symbol.edit.mixed"));
     return;
   }
-  if (!ctx.isolate(first, null)) ctx.announce(t("draw.isolate.none"));
+  if (!ctx.isolate(first, null)) ctx.refuse(t("draw.isolate.none"));
 }
 
 /// Esce dal simbolo che si modifica, anche da dentro un suo gruppo isolato:

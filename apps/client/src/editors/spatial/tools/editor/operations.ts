@@ -169,7 +169,7 @@ export function installOperations(ctx: EditorContext): void {
   const commit = (label: StepLabel, op: Op | null, layer: string | null = null): Applied | null => {
     const outcome = attempt(label, op, layer);
     if (typeof outcome !== "string") return outcome;
-    announce(t("draw.rejected", { reason: outcome }));
+    ctx.refuse(t("draw.rejected", { reason: outcome }));
     return null;
   };
   ctx.commit = commit;
@@ -208,7 +208,7 @@ export function installOperations(ctx: EditorContext): void {
     const action = stepName(step.step.label);
     if (step.outcome.outcome === "rejected") {
       syncControls();
-      announce(t(origin === "undo" ? "draw.undo.failed" : "draw.redo.failed", { action }));
+      ctx.refuse(t(origin === "undo" ? "draw.undo.failed" : "draw.redo.failed", { action }));
       return;
     }
     if (step.outcome.outcome === "swapped") {
@@ -607,7 +607,7 @@ export function installOperations(ctx: EditorContext): void {
   const isolateSelection = (): void => {
     const units = selectedUnits();
     const unit = units.length === 1 && isolable(units[0]!) ? units[0]! : null;
-    if (unit === null || !isolate(unit, null)) announce(t("draw.isolate.none"));
+    if (unit === null || !isolate(unit, null)) ctx.refuse(t("draw.isolate.none"));
   };
   ctx.isolateSelection = isolateSelection;
 
@@ -666,7 +666,7 @@ export function installOperations(ctx: EditorContext): void {
   function adoptWith(label: DrawKey, op: Op): boolean {
     const outcome = ctx.engine.apply(op);
     if (outcome.outcome === "rejected") {
-      announce(t("draw.rejected", { reason: t(REASONS[outcome.reason]) }));
+      ctx.refuse(t("draw.rejected", { reason: t(REASONS[outcome.reason]) }));
       return false;
     }
     history.record(label, outcome);

@@ -225,6 +225,9 @@ export interface NotifyOptions {
   /// letti e senza annuncio, come `ntLog(…, quiet)` del simulatore. Nessuno
   /// l'ha chiesto, quindi non interrompe; chi apre la campanella lo trova.
   readonly quiet?: boolean;
+  /// Chi chiama l'ha già detto nella sua regione viva: qui si vede soltanto,
+  /// se no un lettore di schermo lo leggerebbe due volte.
+  readonly spoken?: boolean;
 }
 
 /// Dice un messaggio all'utente. È la porta di tutta la shell, e resta una
@@ -247,7 +250,7 @@ export function notify(
     if (!open) unreadCount += 1;
     said = history[0]!;
   }
-  announce(said);
+  if (!options.spoken) announce(said);
   const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot, options.persist, options.sole);
   redraw();
   if (!toast) return { withdraw: () => {}, rewrite: () => {} };

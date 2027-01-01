@@ -101,7 +101,7 @@ export function installArranging(ctx: EditorContext): void {
     if (!has(feature) || !editable()) return null;
     const units = selectedUnits();
     if (units.length === 0) {
-      announce(t("draw.selected.none"));
+      ctx.refuse(t("draw.selected.none"));
       return null;
     }
     cancelGesture();
@@ -199,7 +199,7 @@ export function installArranging(ctx: EditorContext): void {
     if (!editable()) return;
     const units = selectedUnits();
     if (units.length === 0) {
-      announce(t("draw.selected.none"));
+      ctx.refuse(t("draw.selected.none"));
       return;
     }
     cancelGesture();
@@ -237,7 +237,7 @@ export function installArranging(ctx: EditorContext): void {
     }
     const arranged = groupOps(ctx.engine.model!, units, newIds());
     if (arranged === null) {
-      announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
     }
     const kept = arrange("draw.action.group", arranged, null, { key: "draw.group.styled" });
@@ -250,7 +250,7 @@ export function installArranging(ctx: EditorContext): void {
     if (units === null) return;
     const all = units.filter(isGroup);
     if (all.length === 0) {
-      announce(t("draw.ungroup.none"));
+      ctx.refuse(t("draw.ungroup.none"));
       return;
     }
     const groups = all.filter((unit) => unwrappable(ctx.engine.model!, unit)).length;
@@ -282,7 +282,7 @@ export function installArranging(ctx: EditorContext): void {
     if (units === null) return;
     const single = lonelyLink(units);
     if (single === null && holdsLinks(ctx.engine.model!, units)) {
-      announce(t("draw.link.nested"));
+      ctx.refuse(t("draw.link.nested"));
       return;
     }
     const current = single === null ? null : linkTarget(nodeOf(ctx.engine.model!, single));
@@ -309,11 +309,11 @@ export function installArranging(ctx: EditorContext): void {
     }
     const arranged = linkOps(ctx.engine.model!, now, href, newIds());
     if (arranged === "nested") {
-      announce(t("draw.link.nested"));
+      ctx.refuse(t("draw.link.nested"));
       return;
     }
     if (arranged === null) {
-      announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
     }
     const kept = arrange("draw.action.link", arranged, null, { key: "draw.link.styled" });
@@ -328,7 +328,7 @@ export function installArranging(ctx: EditorContext): void {
     if (units === null) return;
     const all = units.filter(isLink);
     if (all.length === 0) {
-      announce(t("draw.unlink.none"));
+      ctx.refuse(t("draw.unlink.none"));
       return;
     }
     const count = all.filter((unit) => unwrappable(ctx.engine.model!, unit)).length;

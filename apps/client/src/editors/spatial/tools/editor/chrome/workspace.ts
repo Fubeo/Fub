@@ -314,6 +314,7 @@ export function installWorkspace(ctx: EditorContext): void {
                 return () => ctx.detachedNote(agganciati);
               },
               annuncia: (testo) => ctx.announce(testo),
+              rifiuta: (testo) => ctx.refuse(testo),
               diFub: (id) => comandoDiFub(ctx, id),
               client: (id) => eseguiVoceClient(ctx, id),
             },

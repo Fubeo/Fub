@@ -165,13 +165,13 @@ export function installLayersGrid(ctx: EditorContext): void {
           nativeNow();
           return;
         case "rifiuto":
-          announce(esito.motivo === null ? t("draw.unchanged") : t("draw.rejected", { reason: t(esito.motivo) }));
+          ctx.refuse(esito.motivo === null ? t("draw.unchanged") : t("draw.rejected", { reason: t(esito.motivo) }));
           return;
         case "fallito":
-          announce(t("draw.completo.key.failed"));
+          ctx.refuse(t("draw.completo.key.failed"));
           return;
         case "argomenti":
-          announce(esito.frase);
+          ctx.refuse(esito.frase);
           return;
         case "fatto":
           if (writeLayers(write.label, { ops: esito.ops, keys: [] }, write.engineKey(esito.ops))) announce(write.said());
@@ -709,7 +709,7 @@ export function installLayersGrid(ctx: EditorContext): void {
     const name = layerTitle(layer);
     const refusal = layerRefusal(layer);
     if (refusal !== null) {
-      announce(t(refusal, { name }));
+      ctx.refuse(t(refusal, { name }));
       return;
     }
     const arranged = intoLayerOps(ctx.engine.model!, units, layer, newIds());

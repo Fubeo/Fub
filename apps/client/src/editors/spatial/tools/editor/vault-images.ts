@@ -121,7 +121,7 @@ export function installVaultImages(ctx: EditorContext): void {
     if (model === null) return;
     const linked = linkedImages(model, ctx.selectedUnits());
     if (linked.length === 0) {
-      announce(t("draw.embed.none"));
+      ctx.refuse(t("draw.embed.none"));
       return;
     }
     if (port === undefined) {
@@ -468,7 +468,7 @@ export function installVaultImages(ctx: EditorContext): void {
     if (event.altKey) {
       if (onSurface && event.key === "Enter" && !event.shiftKey && options.links !== undefined) {
         if (ctx.pressed !== null) return;
-        if (!openSelectedLink()) announce(t("draw.link.open.none"));
+        if (!openSelectedLink()) ctx.refuse(t("draw.link.open.none"));
       } else if (onSurface && !event.shiftKey && ALIGN_KEYS[event.code] !== undefined && arranges("arrange")) {
         // Alt con A, D, W e S allinea, per posizione come le frecce di un
         // gioco; Alt con H e V centra, e con Maiusc distribuisce.

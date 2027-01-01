@@ -10,9 +10,9 @@ import { rifiutaGesto } from "./rifiuto-gesto";
 const LIBERO = { id: "l1", name: "Sfondo", hidden: false, locked: false };
 
 function detto(refused: DrawingRefusal, layers: { id: string; locked: boolean; hidden: boolean }[] = [LIBERO], nel: string | null = null): string[] {
-  const announce = vi.fn();
+  const refuse = vi.fn();
   const ctx = {
-    announce,
+    refuse,
     showHandles: () => {},
     announceSelection: () => {},
     // Il livello scelto, anche chiuso: come `controls.ts`.
@@ -20,7 +20,7 @@ function detto(refused: DrawingRefusal, layers: { id: string; locked: boolean; h
     currentIndex: () => ({ layers }),
   } as unknown as EditorContext;
   rifiutaGesto(ctx, { tool: "select", layer: nel } as unknown as MotoreGesture, refused);
-  return announce.mock.calls.map(([said]) => said as string);
+  return refuse.mock.calls.map(([said]) => said as string);
 }
 const rifiutato = (reason: string): string[] => [t("draw.rejected", { reason })];
 
