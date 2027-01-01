@@ -117,6 +117,21 @@ fn relative_font_sizes_change_only_the_selected_unicode_pieces() {
     assert_eq!(p.mark, original.mark, "a partial selection leaves the paragraph mark alone");
 }
 
+/// Di una riga vuota cambia solo il segno: senza un timbro nuovo l'impaginazione tiene l'altezza di
+/// prima.
+#[test]
+fn le_misure_relative_timbrano_le_righe_vuote_della_selezione() {
+    let mut s = Session::new(Document::from_text("prima\n\ndopo"));
+    s.run("select.all", &json!({})).unwrap();
+    for command in ["format.growFont1", "format.size"] {
+        let before = s.doc.para_at(&Pos::body(1, 0)).unwrap().clone();
+        s.run(command, &json!({"size": 40})).unwrap();
+        let after = s.doc.para_at(&Pos::body(1, 0)).unwrap();
+        assert_ne!(after.mark.size, before.mark.size, "{command}");
+        assert_ne!(after.rev, before.rev, "{command}");
+    }
+}
+
 #[test]
 fn relative_font_sizes_keep_the_caret_and_word_targets() {
     let mut s = Session::new(Document::new());

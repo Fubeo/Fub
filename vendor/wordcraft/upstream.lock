@@ -135,6 +135,10 @@ sha256 = "sha256:446eadfa1f054e55ad4eb3c6a0da4ad15e4aa36ddd1fcc541d0514273f24fa5
 path = "patches/0032-pagine-spostate.patch"
 sha256 = "sha256:b60695278b7c723b2a341874cde533489f8620bab2db4a860bc229ba744000f6"
 
+[[patch]]
+path = "patches/0033-righe-vuote-formattate.patch"
+sha256 = "sha256:f96009be9ffd3ae20ff700d94922cfcc6acf7afee827f39d55a591ea931671db"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -285,7 +289,7 @@ upstream = "sha256:a545038672c4623114605733c7a98725c3e8ec415a33c5978ab55053abe30
 [[file]]
 path = "crates/doc/src/edit.rs"
 upstream = "sha256:9b29518a9e7a1ec724c8421532dec0dda3aa9231704d98c1abb32298f54bf0cc"
-result = "sha256:610cb23235fe75bcdc3241edec1c4dc7512a1acf88f3aa5163ae2e7a6f9a73bd"
+result = "sha256:0a595588920981419f382ea18ab8b1a12b249bf06f51eb59dffa4e79eb9a603d"
 
 [[file]]
 path = "crates/doc/src/edit/tests.rs"
@@ -931,7 +935,7 @@ result = "sha256:d04621a82405c3277e9c1f4611356ccc37b7a0a72f11bcecd3c796ba377fcc5
 [[file]]
 path = "crates/engine/src/cmd/format.rs"
 upstream = "sha256:03d616d387080e1d7199b134b89ad252be9cdfe36b633aa008b623beab06a249"
-result = "sha256:f9c8edc0c41220a5cfd99cb89ff0df1aa26003ef90b3c07a9320ba660204ef89"
+result = "sha256:4b7ac0de80118ef4114f0a7fd885f86eb775fe2debc829898915772d5c9fb4b9"
 
 [[file]]
 path = "crates/engine/src/cmd/index.rs"
@@ -1538,7 +1542,7 @@ upstream = "sha256:91fa5cecde1388ab8e9179ede5f02627465966aee0764275a61cf6fc11a90
 [[file]]
 path = "crates/engine/src/tests/font_sizes.rs"
 upstream = "sha256:b63c8bdb1efcaaea9413b6711a4807c675043fe88133f3ec09017c063509ba82"
-result = "sha256:318ab05ace78d487316e4bb7c02beb7d9a1704bc0069fb63f5e84abf5761df8a"
+result = "sha256:f70e0e71f6429bce4f2a8578275d8d5b7891d9569b446ae53a67b0a2ca711853"
 
 [[file]]
 path = "crates/engine/src/tests/fonts.rs"
@@ -2264,7 +2268,7 @@ result = "sha256:44d2eeae60990291c42861dd637fa72be07c9c44a9b99f30480d582569c70ef
 [[file]]
 path = "crates/layout/src/tests/resume.rs"
 upstream = "none"
-result = "sha256:038c0392b1f3e54ac5c080df37a9314a7c999aaa7ba239072ce4edeebf420c3a"
+result = "sha256:83d985c27bcf8e900ed5aa8265789fb381258261c242b719969c07b616b9158f"
 
 [[file]]
 path = "crates/layout/src/tests/shape_alpha.rs"
