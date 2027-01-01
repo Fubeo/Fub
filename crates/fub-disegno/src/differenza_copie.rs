@@ -19,7 +19,7 @@
 //!   del posto nuovo; girati, con quelle dell'originale e la `transform`.
 //!   Inclinati diventano un tracciato. Succede solo se i loro attributi dicono
 //!   tutto l'aspetto, con l'opacità e il tratteggio: con un altro costrutto la
-//!   copia va con la sua ricetta, e con un filtro del file è com'è scritto
+//!   copia va con la sua ricetta, e con qualcosa che il motore non tiene è com'è scritto
 //!   l'originale (`differenza_com_e_scritta.rs`), come quella di ogni oggetto.
 //! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
 //!   titolo, se il comando lo ha solo spostato.

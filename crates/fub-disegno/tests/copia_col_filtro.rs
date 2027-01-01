@@ -1,7 +1,7 @@
 //! La copia di un oggetto con un filtro, suo o di ciò che ha dentro: ha gli
 //! stessi pixel in ogni modo di copiare, ha filtri privati suoi, e Annulla
 //! torna al byte; se non si può, si rifiuta e il file resta com'è
-//! (`src/differenza_com_e_scritta.rs`, `src/filtri_scritti.rs`).
+//! (`src/differenza_com_e_scritta.rs`, `src/oggetti_scritti.rs`).
 
 #![cfg(feature = "completo")]
 
