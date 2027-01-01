@@ -168,6 +168,7 @@ function rig(text: string, options: {
   readonly renderers?: readonly CardKind[];
   readonly pick?: LiveCardsPort["pick"];
   readonly sheetChanged?: () => void;
+  readonly arrivals?: LiveCardsPort["arrivals"];
   readonly resolve?: LiveCardsPort["resolve"];
   /// I Blocchi accesi, come nella Scrittura di serie: la scheda si sceglie.
   readonly blocks?: boolean;
@@ -184,7 +185,6 @@ function rig(text: string, options: {
   const kit: LiveCardKit = {
     registry: { rendererFor: (kind) => renderers.has(kind) ? species.renderer : null } as LiveCardKit["registry"],
     snapshots: {} as LiveCardKit["snapshots"],
-    watch: () => () => {},
     kindOf,
     maxLive: options.maxLive ?? 40,
     ...(options.annotationBoard ? { annotationBoard: options.annotationBoard } : {}),
@@ -193,6 +193,7 @@ function rig(text: string, options: {
   const port: LiveCardsPort = {
     load: async () => options.kit === false ? null : kit,
     resolve: options.resolve ?? (async (page) => files === "all" || files.has(page) ? `Archivio/${page}` : null),
+    arrivals: options.arrivals ?? (() => () => {}),
     open: (path, subpath) => opened.push({ path, subpath }),
     ...(options.pick ? { pick: options.pick } : {}),
   };
@@ -486,7 +487,6 @@ describe("la scheda scelta è un oggetto", () => {
     const kit: LiveCardKit = {
       registry: { rendererFor: () => species.renderer } as unknown as LiveCardKit["registry"],
       snapshots: {} as LiveCardKit["snapshots"],
-      watch: () => () => {},
       kindOf,
       maxLive: 40,
     };
@@ -497,7 +497,7 @@ describe("la scheda scelta è un oggetto", () => {
       onOpenPath: () => {},
       onSearchTag: () => {},
       completions: { searchNotes: async () => [], listTags: async () => [] },
-      liveCards: { load: async () => kit, resolve: async (page) => `Archivio/${page}`, open: () => {} },
+      liveCards: { load: async () => kit, resolve: async (page) => `Archivio/${page}`, arrivals: () => () => {}, open: () => {} },
     });
     ed.buffer.setDoc(text);
     const view = EditorView.findFromDOM(parent.querySelector<HTMLElement>(".cm-editor")!)!;
@@ -617,6 +617,43 @@ describe("i casi limite", () => {
     cardsIn(parent)[0]!.querySelector<HTMLButtonElement>("[data-live-card-action=remove]")!.click();
     expect(view.state.doc.toString()).toBe("Prima\n\nDopo\n");
     expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe("Prima\n\n![[Contratto.pdf]]\n\nDopo\n");
+  });
+
+  it("il file che mancava arriva: la scheda si rimonta da sé, ma non sotto «Ritrova…»", async () => {
+    const files = new Set<string>();
+    const arrivals = new Set<() => void>();
+    const arrive = (): void => [...arrivals].forEach((arrived) => arrived());
+    let answer: (path: string | null) => void = () => {};
+    const pick = () => new Promise<string | null>((resolve) => { answer = resolve; });
+    const { parent, view, species } = rig("Prima\n\n![[Contratto.pdf]]\n\nDopo\n", {
+      files,
+      pick,
+      arrivals: (arrived) => {
+        arrivals.add(arrived);
+        return () => arrivals.delete(arrived);
+      },
+    });
+    await settle();
+    const card = cardsIn(parent)[0]!;
+    arrive();
+    await settle();
+    expect(card.dataset.cardState).toBe("missing");
+    const relink = card.querySelector<HTMLButtonElement>("[data-live-card-action=relink]")!;
+    relink.focus();
+    relink.click();
+    files.add("Contratto.pdf");
+    arrive();
+    await settle();
+    expect(card.dataset.cardState).toBe("missing");
+    // Il dialogo lasciato perdere: adesso si riprova.
+    answer(null);
+    await settle();
+    expect(cardsIn(parent)).toEqual([card]);
+    expect(card.dataset.cardState).toBe("view");
+    expect(species.views).toHaveLength(1);
+    expect(document.activeElement).toBe(card);
+    expect(arrivals.size).toBe(0);
     expect(view.state.doc.toString()).toBe("Prima\n\n![[Contratto.pdf]]\n\nDopo\n");
   });
 

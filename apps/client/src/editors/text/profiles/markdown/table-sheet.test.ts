@@ -151,6 +151,7 @@ describe("detachedTable", () => {
     load: async () => ({ read: async (_path, parts) => new Map(parts.map((part) => [part, lost ? { state: "lost" } : readings.get(part)!])) }),
     resolve: async () => path,
     watch: () => () => {},
+    arrivals: () => () => {},
     open: () => {},
   });
 
