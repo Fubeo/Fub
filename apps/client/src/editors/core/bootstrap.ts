@@ -16,7 +16,7 @@ import { on as onSignal, openVaultRoot, state as shellState, vaultArg } from "..
 import type { GridHost } from "../grid/engine";
 import { onLanguage, t, type Key } from "../../i18n/strings";
 import { onEvent } from "../../state/kernel";
-import { watchFileArrivals } from "./file-arrivals";
+import { watchFileArrivals, watchFileDepartures } from "./file-arrivals";
 import { noteFactsSource } from "../../state/note-facts";
 import { notify } from "../../ui/notify";
 import { revealSidePanel } from "../../ui/side-panels";
@@ -567,6 +567,7 @@ function noteLiveCards(options: SurfaceBootstrapOptions, ports: CanvasCardPorts,
     resolve: async (page, from) =>
       (await resolvedReference({ kind: "wiki", value: { page, heading: null, block: null } }, from))?.doc ?? null,
     arrivals: watchFileArrivals,
+    departures: watchFileDepartures,
     open: (path, subpath) => ports.open(path, subpath),
     ...(options.onPickCanvasFile ? { pick: (name: string) => options.onPickCanvasFile!(name) } : {}),
   };

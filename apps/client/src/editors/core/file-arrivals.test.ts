@@ -10,7 +10,7 @@ vi.mock("../../state/kernel", () => ({
   },
 }));
 
-import { ARRIVALS_SETTLE_MS, watchFileArrivals } from "./file-arrivals";
+import { ARRIVALS_SETTLE_MS, watchFileArrivals, watchFileDepartures } from "./file-arrivals";
 
 const emit = (type: string): void => listeners.get(type)?.forEach((listener) => listener());
 
@@ -35,6 +35,21 @@ describe("i file che arrivano nel vault", () => {
     stop();
     vi.advanceTimersByTime(ARRIVALS_SETTLE_MS);
     expect(arrived).toHaveBeenCalledTimes(1);
+    expect([...listeners.values()].every((set) => set.size === 0)).toBe(true);
+  });
+
+  it("dei file che se ne vanno avvisa allo stesso modo, ma non a ogni salvataggio", () => {
+    const left = vi.fn();
+    const stop = watchFileDepartures(left);
+    emit("entry_changed");
+    emit("index_updated");
+    vi.advanceTimersByTime(ARRIVALS_SETTLE_MS);
+    expect(left).not.toHaveBeenCalled();
+    emit("document_removed");
+    emit("entry_removed");
+    vi.advanceTimersByTime(ARRIVALS_SETTLE_MS);
+    expect(left).toHaveBeenCalledTimes(1);
+    stop();
     expect([...listeners.values()].every((set) => set.size === 0)).toBe(true);
   });
 });
