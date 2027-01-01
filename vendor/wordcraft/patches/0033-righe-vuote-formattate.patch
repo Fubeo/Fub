@@ -1,0 +1,95 @@
+Fub: dare una misura o un carattere a più paragrafi cambia anche il segno di quelli vuoti, e ora lo
+dice al timbro del paragrafo: senza, l'impaginazione teneva l'altezza di prima della riga vuota.
+diff --git a/crates/doc/src/edit.rs b/crates/doc/src/edit.rs
+--- a/crates/doc/src/edit.rs
++++ b/crates/doc/src/edit.rs
+@@ -1189,6 +1189,8 @@ impl Document {
+                     para.mark.set_link(None);
+                     para.mark.style = style.filter(|s| s != "Hyperlink");
+                 }
++                // `format` says nothing of an empty paragraph, whose height is its mark's.
++                para.touch();
+             }
+         }
+         Ok(())
+diff --git a/crates/engine/src/cmd/format.rs b/crates/engine/src/cmd/format.rs
+--- a/crates/engine/src/cmd/format.rs
++++ b/crates/engine/src/cmd/format.rs
+@@ -527,12 +527,10 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
+                     p.mark.set_link(None);
+                     p.mark.style = style.filter(|s| s != "Hyperlink");
+                 }
++                // An empty paragraph has only its mark, which needs a new layout too.
++                p.touch();
+             }
+         }
+-        // An empty selected cell has only its paragraph mark, which needs a new layout too.
+-        if a == b {
+-            s.doc.para_mut(a.story, &a.path)?.touch();
+-        }
+     }
+     sel_result(s)
+ }
+diff --git a/crates/engine/src/tests/font_sizes.rs b/crates/engine/src/tests/font_sizes.rs
+--- a/crates/engine/src/tests/font_sizes.rs
++++ b/crates/engine/src/tests/font_sizes.rs
+@@ -117,6 +117,21 @@ fn relative_font_sizes_change_only_the_selected_unicode_pieces() {
+     assert_eq!(p.mark, original.mark, "a partial selection leaves the paragraph mark alone");
+ }
+ 
++/// Di una riga vuota cambia solo il segno: senza un timbro nuovo l'impaginazione tiene l'altezza di
++/// prima.
++#[test]
++fn le_misure_relative_timbrano_le_righe_vuote_della_selezione() {
++    let mut s = Session::new(Document::from_text("prima\n\ndopo"));
++    s.run("select.all", &json!({})).unwrap();
++    for command in ["format.growFont1", "format.size"] {
++        let before = s.doc.para_at(&Pos::body(1, 0)).unwrap().clone();
++        s.run(command, &json!({"size": 40})).unwrap();
++        let after = s.doc.para_at(&Pos::body(1, 0)).unwrap();
++        assert_ne!(after.mark.size, before.mark.size, "{command}");
++        assert_ne!(after.rev, before.rev, "{command}");
++    }
++}
++
+ #[test]
+ fn relative_font_sizes_keep_the_caret_and_word_targets() {
+     let mut s = Session::new(Document::new());
+diff --git a/crates/layout/src/tests/resume.rs b/crates/layout/src/tests/resume.rs
+--- a/crates/layout/src/tests/resume.rs
++++ b/crates/layout/src/tests/resume.rs
+@@ -283,15 +283,7 @@ fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String
+         6 | 7 => drop(d.split_paragraph(&pos)),
+         8 | 9 => drop(d.delete_range(&pos, &next)),
+         10 if n > 30 => drop(d.delete_range(&pos, &Pos::body((at + 3).min(n - 1), 0))),
+-        11 if is_para => {
+-            d.format_range(&pos, &next, &|c| c.size = Some(23.0)).unwrap_or_default();
+-            // Di un paragrafo vuoto cambia solo il segno, e da sé il modello non lo dice.
+-            for i in [at, next.path.last()] {
+-                if let Block::Para(p) = Arc::make_mut(&mut d.body[i]) {
+-                    p.touch();
+-                }
+-            }
+-        }
++        11 if is_para => d.format_range(&pos, &next, &|c| c.size = Some(23.0)).unwrap_or_default(),
+         12 if is_para => props(d, at, |p| p.page_break_before = Some(p.page_break_before != Some(true))),
+         13 if is_para => props(d, at, |p| p.keep_next = Some(p.keep_next != Some(true))),
+         14 if is_para => props(d, at, |p| p.space_before = Some(p.space_before.unwrap_or(0.0) + 7.0)),
+@@ -794,6 +786,17 @@ fn una_riga_in_piu_posa_solo_fino_al_capitolo_dopo() {
+     }
+ }
+ 
++/// Di una riga vuota in mezzo alla selezione cambia solo il segno di paragrafo: prende lo stesso
++/// l'altezza nuova.
++#[test]
++fn una_riga_vuota_nella_selezione_prende_la_misura_nuova() {
++    let mut d = Document::from_text("prima\n\ndopo");
++    let (mut cache, opts) = (LayoutCache::new(), LayoutOptions::default());
++    layout(&d, &mut cache, &opts);
++    d.format_range(&Pos::body(0, 0), &Pos::body(2, 4), &|c| c.size = Some(40.0)).unwrap();
++    check(&d, &mut cache, &opts, "riga vuota a 40 punti");
++}
++
+ /// Le figure dentro un'area di disegno stanno in un ritaglio, e anche loro sanno il loro blocco.
+ #[test]
+ fn una_riga_in_piu_prima_di_un_area_di_disegno() {

@@ -527,11 +527,9 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
                     p.mark.set_link(None);
                     p.mark.style = style.filter(|s| s != "Hyperlink");
                 }
+                // An empty paragraph has only its mark, which needs a new layout too.
+                p.touch();
             }
-        }
-        // An empty selected cell has only its paragraph mark, which needs a new layout too.
-        if a == b {
-            s.doc.para_mut(a.story, &a.path)?.touch();
         }
     }
     sel_result(s)

@@ -283,15 +283,7 @@ fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String
         6 | 7 => drop(d.split_paragraph(&pos)),
         8 | 9 => drop(d.delete_range(&pos, &next)),
         10 if n > 30 => drop(d.delete_range(&pos, &Pos::body((at + 3).min(n - 1), 0))),
-        11 if is_para => {
-            d.format_range(&pos, &next, &|c| c.size = Some(23.0)).unwrap_or_default();
-            // Di un paragrafo vuoto cambia solo il segno, e da sé il modello non lo dice.
-            for i in [at, next.path.last()] {
-                if let Block::Para(p) = Arc::make_mut(&mut d.body[i]) {
-                    p.touch();
-                }
-            }
-        }
+        11 if is_para => d.format_range(&pos, &next, &|c| c.size = Some(23.0)).unwrap_or_default(),
         12 if is_para => props(d, at, |p| p.page_break_before = Some(p.page_break_before != Some(true))),
         13 if is_para => props(d, at, |p| p.keep_next = Some(p.keep_next != Some(true))),
         14 if is_para => props(d, at, |p| p.space_before = Some(p.space_before.unwrap_or(0.0) + 7.0)),
@@ -792,6 +784,17 @@ fn una_riga_in_piu_posa_solo_fino_al_capitolo_dopo() {
         }
         assert!(turned >= 8, "{codes:?}: il numero delle pagine è cambiato {turned} volte");
     }
+}
+
+/// Di una riga vuota in mezzo alla selezione cambia solo il segno di paragrafo: prende lo stesso
+/// l'altezza nuova.
+#[test]
+fn una_riga_vuota_nella_selezione_prende_la_misura_nuova() {
+    let mut d = Document::from_text("prima\n\ndopo");
+    let (mut cache, opts) = (LayoutCache::new(), LayoutOptions::default());
+    layout(&d, &mut cache, &opts);
+    d.format_range(&Pos::body(0, 0), &Pos::body(2, 4), &|c| c.size = Some(40.0)).unwrap();
+    check(&d, &mut cache, &opts, "riga vuota a 40 punti");
 }
 
 /// Le figure dentro un'area di disegno stanno in un ritaglio, e anche loro sanno il loro blocco.

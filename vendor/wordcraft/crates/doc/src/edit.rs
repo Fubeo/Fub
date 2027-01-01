@@ -1189,6 +1189,8 @@ impl Document {
                     para.mark.set_link(None);
                     para.mark.style = style.filter(|s| s != "Hyperlink");
                 }
+                // `format` says nothing of an empty paragraph, whose height is its mark's.
+                para.touch();
             }
         }
         Ok(())
