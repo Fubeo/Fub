@@ -17,7 +17,9 @@
 //!   da sola resta un testo com'è. Un valore fuori dalla grammatica non cambia.
 //! - **Un rettangolo, un cerchio o un'ellisse restano tali**, con le misure
 //!   del posto nuovo; girati, con quelle dell'originale e la `transform`.
-//!   Inclinati diventano un tracciato.
+//!   Inclinati diventano un tracciato. Succede solo se i loro attributi dicono
+//!   tutto l'aspetto, con l'opacità e il tratteggio: con un filtro o un altro
+//!   costrutto che non dicono, la copia va con la sua ricetta.
 //! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
 //!   titolo, se il comando lo ha solo spostato.
 
@@ -25,7 +27,7 @@ use super::*;
 use crate::espansa::{Pezzo, Riscritti};
 use crate::forma_letta::Misure;
 use crate::ricetta::Costrutto;
-use vectorcraft_doc::ForeignAttribute;
+use vectorcraft_doc::{ForeignAttribute, LiveShape};
 
 /// Gli attributi dell'originale che una copia non porta: chi scrive l'oggetto
 /// nuovo li mette da sé.
@@ -36,6 +38,34 @@ const CAPI: [&str; 4] = ["fub:from", "fub:to", "fub:along", "fub:inside"];
 /// Fra gli attributi di un `<text>` copiato, ciò che ha dentro: non è un
 /// attributo, e [`Lavoro::aggancia_le_copie`] ne fa il testo dell'elemento.
 pub(super) const DENTRO: &str = "<dentro>";
+
+/// Vero se gli attributi di una forma semplice dicono tutto ciò che `nodo` ha:
+/// la forma, i colori, il tratto col suo tratteggio e l'opacità. Un costrutto
+/// che non è in elenco, anche uno che ancora non c'è, non si perde in silenzio.
+fn la_dicono_gli_attributi(nodo: &Node, misure: &Misure) -> bool {
+    // Le forme vive intere: gli angoli rotondi sono `rx` e `ry`, uno spicchio
+    // o angoli diversi fra loro non hanno un attributo.
+    let angoli = match &nodo.kind {
+        NodeKind::Path { live, .. } => match live.as_deref() {
+            Some(LiveShape::Rectangle { radii, kinds, .. }) => {
+                matches!(misure, Misure::Rettangolo(_))
+                    && radii.iter().all(|r| vicini(*r, radii[0]))
+                    && kinds.iter().all(|k| *k == Default::default())
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+    costrutti_non_detti(nodo).into_iter().all(|c| match c {
+        Costrutto::Tracciato
+        | Costrutto::FormaSemplice
+        | Costrutto::Opacita
+        // Dati, non aspetto: la copia in un gruppo non li porta, come sempre.
+        | Costrutto::AttributiSvg => true,
+        Costrutto::FormaViva => angoli,
+        _ => false,
+    })
+}
 
 /// Un oggetto nuovo copiato da un altro.
 pub(super) struct Copiato {
@@ -268,13 +298,23 @@ impl Lavoro<'_> {
         if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
             return None;
         }
+        if !la_dicono_gli_attributi(nodo, &misure) {
+            return None;
+        }
         let (m, _) = copia_mossa(self.copia.documento.node(e.nodo?)?, nodo)?;
         let nello_spazio = m * e.ctm()?;
         let t = locale * nello_spazio;
         let [a, b, c, d, dx, dy] = t.as_coeffs();
         // Una scala lungo gli assi, anche a specchio, sta nelle misure.
         let grande = a.abs().max(d.abs());
-        let dritta = b.abs().max(c.abs()) <= 1e-9 * grande;
+        // Ma il tratteggio comincia da un punto della forma e va in un verso:
+        // ribaltata o capovolta, tiene la `transform` e con lei il suo inizio.
+        let ribaltata = (a < 0.0 || d < 0.0) && simile(nello_spazio);
+        let tratteggiata = nodo
+            .appearance
+            .stroke()
+            .is_some_and(|s| !s.paint.is_none() && s.dash.is_some());
+        let dritta = b.abs().max(c.abs()) <= 1e-9 * grande && !(ribaltata && tratteggiata);
         let ((sx, sy, ox, oy), spazio) = if dritta {
             ((a, d, dx, dy), locale)
         } else {
@@ -322,6 +362,14 @@ impl Lavoro<'_> {
             }
         };
         scrivi_aspetto(nodo, spazio, tag, &self.riferimenti, &mut attrs).ok()?;
+        if let Some(s) = nodo.appearance.stroke().filter(|s| !s.paint.is_none()) {
+            let scala = 1.0 / spazio.determinant().abs().sqrt();
+            scrivi_stile_del_tratto(None, Some(s), scala, &mut attrs).ok()?;
+        }
+        if nodo.opacity < 1.0 {
+            let opacita = super::numero(f64::from(nodo.opacity), 3);
+            attrs.insert("opacity".into(), json!(opacita));
+        }
         if let NodeKind::Path { rule, .. } = &nodo.kind {
             let regola = scrivi_regola(*rule, evenodd_genitore);
             if !regola.is_null() {

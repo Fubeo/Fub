@@ -107,7 +107,9 @@ nascosto del tutto si sceglie dall'albero degli oggetti.
 ## Con gli altri comandi
 
 - **Duplicare, copiare e incollare** portano il ritaglio e la maschera con
-  l'oggetto, ognuno coi suoi.
+  l'oggetto, ognuno coi suoi. Nel Disegno completo un ritaglio o una maschera
+  scritti da un altro programma su un oggetto solo, senza un gruppo, fanno
+  eccezione ([Appunti](drawing-clipboard.md#nel-disegno-completo)).
 - **In Visualizzazione e nell'[export](drawing-export.md)**, in PNG, JPEG, PDF e
   SVG pulito, i ritagli e le maschere sono quelli del foglio.
 

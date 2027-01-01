@@ -66,8 +66,11 @@ Nel [Disegno completo](drawing.md#completo-e-semplice) copiare, tagliare e
 incollare passano dal motore del disegno: un oggetto che il motore conosce, con
 i suoi campioni e i suoi stili, resta tale fra due disegni del Completo.
 Nello stesso disegno anche un rettangolo, un cerchio o un'ellisse restano tali,
-con le loro misure; incollati in un altro disegno, o copiati quando sono
-inclinati, diventano un tracciato con lo stesso aspetto.
+con le loro misure, l'opacità e il tratteggio; incollati in un altro disegno, o
+copiati quando sono inclinati o hanno un effetto, diventano un tracciato.
+Un oggetto che porta su di sé un ritaglio o una maschera scritti da un altro
+programma non si copia, non si taglia e non si duplica, e Fub lo dice: la copia
+li perderebbe. Il livello che lo contiene si duplica intero.
 
 - **Copia e taglia** mettono negli appunti di sistema un SVG, un PNG (dove il
   sistema lo consente) e il testo, quando gli oggetti ne hanno uno: il testo

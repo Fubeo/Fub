@@ -13,6 +13,7 @@ use vectorcraft_geom::Affine;
 
 use super::{nodi_scelti, StatoFamiglia};
 use crate::apertura::Copia;
+use crate::ricetta::{self, Costrutto};
 
 /// Lo stato della famiglia: non tiene niente.
 pub(crate) struct Stato;
@@ -71,7 +72,10 @@ impl StatoFamiglia for Stato {
 
     /// `object.setProps` non scrive il tratto a penna di Fub (`fub:ink`): il
     /// motore lo tiene come elemento grezzo, e lo riscriverebbe come un altro
-    /// oggetto. Lo si dice come `unmapped`.
+    /// oggetto. Lo si dice come `unmapped`. Lo stesso per Copia e Taglia di un
+    /// oggetto col ritaglio o la maschera scritti su di lui: il motore li tiene
+    /// in un gruppo attorno, e negli appunti andrebbe l'oggetto nudo. Duplica,
+    /// per lo stesso motivo, è rifiutata dalla differenza.
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
         let tratto = |nome: &String| {
             copia
@@ -80,8 +84,13 @@ impl StatoFamiglia for Stato {
                 .and_then(|i| copia.mappa.elemento(i))
                 .is_some_and(|e| e.ruolo == Role::Stroke)
         };
-        (id == "object.setProps" && selezione.iter().any(tratto))
-            .then_some(DrawingRefusal::Unmapped)
+        let nudo = |nome: &String| senza_il_suo_involucro(copia, nome);
+        let rifiutato = match id {
+            "object.setProps" => selezione.iter().any(tratto),
+            "edit.copy" | "edit.cut" => selezione.iter().any(nudo),
+            _ => false,
+        };
+        rifiutato.then_some(DrawingRefusal::Unmapped)
     }
 
     /// Ispeziona oggetto con `summary`: alle opzioni del contorno (`strokeOptions`) si aggiungono
@@ -293,6 +302,28 @@ fn si_allinea(n: &vectorcraft_doc::Node) -> bool {
         }
     }
     dipinte(n, true)
+}
+
+/// Vero se l'oggetto `nome` sta in un gruppo che nel file non c'è, fatto
+/// all'apertura per il ritaglio, la maschera o un altro costrutto scritti
+/// sull'oggetto: chi prende il suo nodo solo li lascia indietro.
+fn senza_il_suo_involucro(copia: &Copia, nome: &str) -> bool {
+    let mappa = &copia.mappa;
+    let nodo = mappa
+        .dell_id(nome)
+        .and_then(|i| mappa.elemento(i))
+        .and_then(|e| e.nodo);
+    let Some(antenati) = nodo.and_then(|n| copia.documento.ancestry(n)) else {
+        return false;
+    };
+    antenati
+        .iter()
+        .rev()
+        .skip(1)
+        .take_while(|a| mappa.del_nodo(**a).is_none() && !mappa.e_radice(**a))
+        .filter_map(|a| copia.documento.node(*a))
+        .flat_map(ricetta::costrutti)
+        .any(|c| c != Costrutto::Gruppo)
 }
 
 /// I comandi che cambiano il file: gli oggetti, le incolle, pulisci e duplica,
