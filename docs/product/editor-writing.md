@@ -126,6 +126,9 @@ uno per uno, e niente li rimette o li toglie al posto di chi scrive.
   che resta: tolto l'inizio fino a fine riga, `**` passa alla riga dopo. Vale con
   ogni valore della preferenza e con più scelte insieme.
 - Il clic su una casella la spunta e lascia il cursore dov'era.
+- Una voce con un altro segno nella casella (`- [/]`, `- [>]`) è un'attività
+  come le altre: blocchi, date, colori, commenti e suggerimenti la trattano
+  allo stesso modo.
 - **Un elemento aperto resta lo stesso elemento.** Entrando cambiano solo i segni:
   cornice, sfondo, icona, carattere e interlinea restano quelli della resa, il
   cursore sta sulla lettera cliccata e ciò che si batte compare lì. Un segno a

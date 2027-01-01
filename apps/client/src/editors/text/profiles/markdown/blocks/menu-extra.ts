@@ -16,7 +16,7 @@ import type { Block } from "./model";
 
 /// I segni in testa alla prima riga di un blocco: rientro, segno di elenco
 /// con la casella, cancelletti di un titolo, `>` di una citazione.
-const LEAD = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|#{1,6}\s+|(?:>\s?)+)?/;
+const LEAD = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+(?:\[[^\]\r\n]\]\s+)?|#{1,6}\s+|(?:>\s?)+)?/u;
 
 /// Dove il cursore va perché il comando dei commenti prenda il blocco: dove
 /// comincia il suo testo, dopo i segni.

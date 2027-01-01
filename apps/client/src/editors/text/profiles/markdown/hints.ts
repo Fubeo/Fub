@@ -45,7 +45,7 @@ export function placeholderFor(text: string, slash: boolean): { key: HintKey | "
   if (text === "") return { key: slash ? "live.hint.empty.slash" : "live.hint.empty" };
   const heading = /^ {0,3}(#{1,6})[ \t]*$/.exec(text);
   if (heading) return { key: "live.hint.heading", level: heading[1]!.length };
-  if (/^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+$/.test(text)) return { key: "live.hint.task" };
+  if (/^\s*(?:[-*+]|\d+[.)])[ \t]+\[[^\]\r\n]\][ \t]+$/u.test(text)) return { key: "live.hint.task" };
   if (/^\s*(?:[-*+]|\d+[.)])[ \t]+$/.test(text)) return { key: "live.hint.list" };
   if (/^\s*(?:>[ \t]?)+$/.test(text) && text.includes("> ")) return { key: "live.hint.quote" };
   return null;

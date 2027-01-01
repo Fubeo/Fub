@@ -73,6 +73,13 @@ describe("il resto", () => {
     expect(after.doc.toString()).toBe("- Uno\n  due\n\nTre");
   });
 
+  it("un compito con uno stato scelto (`[/]`) perde la casella come gli altri", () => {
+    for (const box of ["[ ]", "[x]", "[/]", "[>]"]) {
+      expect(run(stateOf(`- ${box} in corso`), "paragraph").doc.toString()).toBe("in corso");
+      expect(run(stateOf(`- ${box} in corso`), "bullet").doc.toString()).toBe("- in corso");
+    }
+  });
+
   it("la voce con le sottovoci le porta con sé, col rientro nuovo", () => {
     const after = run(stateOf("- padre\n  - figlio\n- altro"), "ordered");
     expect(after.doc.toString()).toBe("1. padre\n   - figlio\n- altro");

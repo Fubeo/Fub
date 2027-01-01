@@ -312,7 +312,7 @@ export function mentionDates(query: string, today: Date, firstDay: number, langu
 
 /// La riga è un compito (`- [ ] …`): `@` offre anche la scadenza 📅.
 export function isTaskLine(text: string): boolean {
-  return /^[ \t]*(?:>[ \t]?)*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]/.test(text);
+  return /^[ \t]*(?:>[ \t]?)*(?:[-*+]|\d+[.)])[ \t]+\[[^\]\r\n]\][ \t]/u.test(text);
 }
 
 // ── Il promemoria detto a parole (T36) ──────────────────────────────────────

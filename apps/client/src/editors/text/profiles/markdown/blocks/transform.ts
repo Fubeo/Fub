@@ -56,7 +56,7 @@ export interface Unwrapped {
   readonly column: number;
 }
 
-const LIST_HEAD = /^(\s*)([-*+]|\d{1,9}[.)])([ \t]+|$)(\[[ xX]\][ \t]+)?/;
+const LIST_HEAD = /^(\s*)([-*+]|\d{1,9}[.)])([ \t]+|$)(\[[^\]\r\n]\][ \t]+)?/u;
 const ATX = /^(\s*)#{1,6}(?:[ \t]+|$)/;
 const ATX_CLOSE = /[ \t]+#+[ \t]*$/;
 const SETEXT = /^\s*(=+|-+)\s*$/;

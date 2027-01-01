@@ -13,6 +13,7 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, StateField, type Text, type Transaction } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { calloutHead, opensQuoted } from "../callout-head";
+import { isTask } from "../card-rows";
 import { detailsHead, isDetailsClose as isDetailsCloseText } from "../details";
 import { frontmatterRange } from "../render";
 import { liveStrings } from "../strings";
@@ -102,12 +103,11 @@ function pushList(list: SyntaxNode, doc: Text, depth: number, parent: number, ou
   const ordered = list.name === "OrderedList";
   for (let item = list.firstChild; item; item = item.nextSibling) {
     if (item.name !== "ListItem") continue;
-    const task = item.getChild("Task") ?? item.getChild("Paragraph")?.getChild("Task");
     const index = out.length;
     out.push({
       from: doc.lineAt(item.from).from,
       to: lastLineEnd(doc, item.from, item.to),
-      kind: task ? "task" : ordered ? "ordered" : "bullet",
+      kind: isTask(item, doc) ? "task" : ordered ? "ordered" : "bullet",
       depth,
       parent,
       level: 0,

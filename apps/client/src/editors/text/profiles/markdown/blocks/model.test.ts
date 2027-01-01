@@ -58,6 +58,11 @@ describe("la regola", () => {
     expect(blocks[0]!.kind).toBe("quote");
   });
 
+  it("una voce con la casella è un compito in qualunque stato", () => {
+    const blocks = stateOf("- [/] in corso\n- [x] fatto\n- [ab] no\n- [1](a.md)").field(blockModel).blocks;
+    expect(blocks.map((block) => block.kind)).toEqual(["task", "task", "bullet", "bullet"]);
+  });
+
   it("legge specie, livelli, voci con sottovoci, callout e `<details>`", () => {
     const doc = [
       "---", "titolo: x", "---", "",
