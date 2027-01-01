@@ -277,6 +277,9 @@ export class HeldText {
   readonly #onHeld: () => void;
   /// Le superfici che tengono testo non ancora registrato.
   readonly #holding = new Set<DocumentSurface>();
+  /// Le superfici che stanno registrando adesso, e quante volte: c'è chi dice
+  /// di non tenere più niente un attimo prima di scriverlo.
+  readonly #recording = new Map<DocumentSurface, number>();
   /// Lo stop dell'avviso di ogni registrazione.
   readonly #watches = new Map<DocumentSurface, () => void>();
   /// Gli avvisi di testo nuovo, per superficie: dicono se si è scritto mentre
@@ -313,6 +316,32 @@ export class HeldText {
   /// Se `surface` ha del testo o delle scritture che la sessione non ha.
   has(surface: DocumentSurface): boolean {
     return this.#holding.has(surface) || surface.inFlight?.any() === true;
+  }
+
+  /// Se ciò che `surface` scrive adesso è testo che teneva già.
+  awaits(surface: DocumentSurface): boolean {
+    return this.has(surface) || this.#recording.has(surface);
+  }
+
+  /// Fa registrare a `surface` il suo testo, e fino alla risposta la conta fra
+  /// chi sta registrando.
+  #commitOf(surface: DocumentSurface, keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome> {
+    const over = (): void => {
+      const left = (this.#recording.get(surface) ?? 1) - 1;
+      if (left > 0) this.#recording.set(surface, left);
+      else this.#recording.delete(surface);
+    };
+    this.#recording.set(surface, (this.#recording.get(surface) ?? 0) + 1);
+    let done: CommitOutcome | Promise<CommitOutcome>;
+    try {
+      done = surface.commitPending?.(keepOpen);
+    } catch (error) {
+      over();
+      throw error;
+    }
+    if (done instanceof Promise) void done.then(over, over);
+    else over();
+    return done;
   }
 
   /// Quando `surface` non ha più niente da dare, o `gone` dice che non conta
@@ -429,7 +458,7 @@ export class HeldText {
     const waits: Promise<void>[] = [];
     for (const surface of this.holders()) {
       try {
-        const done = surface.commitPending?.(keepOpen);
+        const done = this.#commitOf(surface, keepOpen);
         if (done instanceof Promise) waits.push(inTime(done).then(() => {}).catch((error: unknown) => console.error(error)));
       } catch (error) {
         console.error(error);
@@ -511,7 +540,7 @@ export class HeldText {
       try {
         const differs = holders.map((surface) => (surface.pendingText?.() ?? null) !== text);
         const commits = holders.map((surface): CommitOutcome | Promise<CommitOutcome> => {
-          const done = surface.commitPending?.();
+          const done = this.#commitOf(surface);
           return done instanceof Promise ? inTime(done, until - Date.now()) : done;
         });
         // Dopo la conferma: una cella aperta è diventata una scrittura.

@@ -42,7 +42,9 @@ un'icona e una parola, «Avviso» o «Nota», mai il solo colore.
 - **«Un’immagine non ha una descrizione»** (avviso): chi non la vede non sa
   che cosa mostra. **«Descrivi…»** apre il campo nella riga: `Invio` scrive la
   descrizione, che diventa il titolo dell'immagine; `Esc` lascia com'era, e
-  uscire dal campo la scrive anche lui. **«Decorativa»** dice allo screen
+  uscire dal campo la scrive anche lui. Se intanto l'immagine si blocca o se ne
+  va, o il disegno passa in sola lettura, il campo si chiude e un messaggio
+  ripete le parole non scritte. **«Decorativa»** dice allo screen
   reader di saltarla: per una cornice, uno sfondo, un ornamento.
 - **«Un testo è molto piccolo»** (nota): a grandezza naturale, con la scala
   dei gruppi che lo contengono, una sua riga sta sotto i 12 px.

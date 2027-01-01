@@ -476,7 +476,7 @@ describe("byteOfLine", () => {
 
 describe("la cronologia del disegno in Sorgente", () => {
   /// Un disegno finto con la sua pila: ciò che si scrive è un passo.
-  const link = (editable = true) => {
+  const link = (editable = true, keeps = false) => {
     const calls: string[] = [];
     const past: string[] = [];
     const future: string[] = [];
@@ -498,6 +498,7 @@ describe("la cronologia del disegno in Sorgente", () => {
         return true;
       },
       good: () => inner.text,
+      keeps: () => keeps,
       editable: () => editable,
     };
     return { calls, drawing };
@@ -548,6 +549,17 @@ describe("la cronologia del disegno in Sorgente", () => {
     expect(source!.text).toBe("A");
     sourceOptions!.history!("redo");
     expect(source!.text).toBe("B");
+  });
+
+  it("entrando col testo già rotto, dice che il disegno resta all'ultima versione buona solo se ne tiene una", async () => {
+    vi.useFakeTimers();
+    for (const [keeps, said] of [[true, "Riga 2: x. Il disegno resta all'ultima versione buona."], [false, "Riga 2: x."]] as const) {
+      const surface = mount(link(true, keeps).drawing);
+      surface.buffer!.setDoc("<svg/>\nROTTO\n</svg>");
+      surface.setMode("svg-source");
+      await arrive();
+      expect([...parent.querySelectorAll(".vector-source-error-text")].pop()!.textContent).toBe(said);
+    }
   });
 
   it("con un testo rotto Ctrl Z riporta l'ultima versione buona, Ctrl Shift Z il testo rotto", async () => {

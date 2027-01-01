@@ -765,12 +765,16 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       chrome = made;
       // Il foglio per la sessione live, finché l'editor c'è. Non quello di
       // una scheda: la sessione live segue il disegno aperto in un riquadro.
-      editorLifetime.add(offerStage(documentId, { root, stage: mounted.stage, visible: () => !drawHost.hidden }));
+      editorLifetime.add(offerStage(documentId, { root, stage: mounted.stage, visible: () => !drawHost.hidden, editable: drawingEditable }));
     }
     editorLife = editorLifetime;
     editor = mounted;
     return mounted;
   };
+
+  /// Se il disegno è di Fub e si modifica, in qualunque modalità sia.
+  const drawingEditable = (): boolean =>
+    editor !== null && !readOnly && editor.engine.status === "fubdraw" && editor.engine.model !== null;
 
   const unmountEditor = (): void => {
     const had = editor !== null && editor.selection.length > 0;
@@ -1305,7 +1309,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         return true;
       },
       good: () => editor?.engine.text ?? null,
-      editable: () => editor !== null && !readOnly && editor.engine.status === "fubdraw" && editor.engine.model !== null,
+      keeps: () => broken !== null,
+      editable: drawingEditable,
     },
     focus: focusShown,
     // F6: la tela, la colonna degli strumenti, poi la barra in alto con le

@@ -134,8 +134,12 @@ class Settler {
       this.notes.add("image", /^data:([^;,]*)/i.exec(node.href)?.[1] ?? "");
       return null;
     }
-    if (done.reduced) this.notes.add("reduced");
-    return { ...node, href: dataUri(done.encoded.type, done.encoded.bytes) };
+    const href = dataUri(done.encoded.type, done.encoded.bytes);
+    if (!done.reduced) return { ...node, href };
+    // Una volta per immagine, anche se si rimpicciolisce di nuovo per far
+    // stare il disegno nella sua misura.
+    if (node.reduced !== true) this.notes.add("reduced");
+    return { ...node, href, reduced: true };
   }
 
   /// `"same"` se il data URI `href` porta davvero un'immagine del tipo che

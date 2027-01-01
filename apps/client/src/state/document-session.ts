@@ -18,6 +18,7 @@ import {
   type SaveState,
 } from "./saving";
 import { rejoinDrafts, type DraftBuffer, type DraftBufferStore, type Restored } from "./drafts";
+import { lendHeld } from "./lend";
 import { state as shellState, vaultVisit } from "./store";
 import { renameNote, renamedLinks, vaultArg } from "./vault";
 import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
@@ -211,14 +212,13 @@ export class DocumentSession implements DraftBuffer {
    * sorgente** — che la sua editor ce l'ha già.
    */
   acceptSurfaceChange(surfaceId: string, edit: SurfaceEdit): SurfaceChangeResult {
-    // A pending destructive command makes every editor read-only. Keep the
-    // authoritative buffer untouched even if a stale adapter callback arrives.
-    // Ciò che una superficie aveva già confermato e aspettava il suo host entra
-    // invece nel testo: se la cancellazione riesce se ne va col file, se
-    // fallisce la sessione riaperta lo ha.
-    const late = (this.#deleting || this.#state.pendingDeletion) && this.#surfaces.awaits(surfaceId);
+    // Una cancellazione in sospeso o un prestito fermano chiunque scriva. Entra
+    // solo ciò che una superficie teneva già: se la cancellazione riesce se ne va
+    // col file, se fallisce lo ha la sessione riaperta; il prestito lo salva prima.
+    const held = this.#surfaces.awaits(surfaceId);
+    const late = (this.#deleting || this.#state.pendingDeletion) && held;
     if (!late && !this.#isOpen()) return { kind: "untracked" };
-    if (!late && this.#state.pendingDeletion) return { kind: "realigned", text: this.#state.text };
+    if (!held && (this.#state.pendingDeletion || lendHeld(this.#id))) return { kind: "realigned", text: this.#state.text };
     // Preimage e atteso passano dallo stesso lavello: devono essere
     // normalizzati identicamente, o la validazione regge per caso.
     const expected = lineFeeds(edit.text);

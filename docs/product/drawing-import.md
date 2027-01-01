@@ -166,6 +166,6 @@ Il rapporto della finestra lo dice prima di scrivere, una frase per genere:
 - un segnaposto di draw.io (`%nome%`) senza un valore resta com'è scritto;
 - un'immagine troppo pesante per un disegno si rimpicciolisce: un disegno
   incorpora PNG, JPEG, WebP e GIF fino a 5 MiB ciascuna, e resta
-  modificabile fino a 20 MiB in tutto. Un SVG diventa un PNG al doppio della
-  sua misura;
+  modificabile fino a 20 MiB in tutto. Un SVG diventa un PNG con due
+  pixel per ogni unità del foglio, e il lato lungo fra 512 e 4096 pixel;
 - se con le ombre il disegno non sta nei suoi limiti, le ombre restano fuori.

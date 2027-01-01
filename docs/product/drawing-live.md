@@ -70,6 +70,10 @@ con gli stessi tratti.
 - **Testo che non si modifica.** Se il testo smette di essere un disegno, per
   esempio durante una modifica nel sorgente, la sessione resta e i commit
   ricevono `nack` con `read-only` finché il testo torna leggibile.
+- **Disegno in prestito.** Mentre il disegno è
+  [aperto in un'altra app](craft-files.md#il-prestito) i commit ricevono
+  `nack` con `read-only`, e `detail` dice quale app lo tiene. La sessione
+  resta: ripreso il disegno, i tratti nuovi entrano.
 
 Un gesto fatto sul PC arriva allo scrittore come `ops`, con l'eco canonica.
 Ogni altro cambio del documento, come una modifica nel sorgente o una

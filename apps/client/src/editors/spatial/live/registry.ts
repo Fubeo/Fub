@@ -23,6 +23,8 @@ export interface LiveStage {
   readonly stage: DrawStage;
   /// Il foglio si vede: Disegno, e non Lettura.
   visible(): boolean;
+  /// Il disegno è di Fub e si modifica: né un SVG estraneo né la sola lettura.
+  editable(): boolean;
 }
 
 /// Una sessione live aperta, vista da fuori.
@@ -77,6 +79,12 @@ export function offerStage(doc: string, stage: LiveStage): () => void {
 /// I fogli montati sul documento `doc`.
 export function stagesOf(doc: string): LiveStage[] {
   return [...stages].filter(([, shown]) => shown === doc).map(([stage]) => stage);
+}
+
+/// Se il documento `doc` è montato come disegno di Fub che si modifica: solo
+/// lì si avvia una sessione. Vale anche in Lettura e nel sorgente.
+export function editableHere(doc: string): boolean {
+  return stagesOf(doc).some((stage) => stage.editable());
 }
 
 /// Avvisa quando un foglio arriva o se ne va. Il ritorno smette.

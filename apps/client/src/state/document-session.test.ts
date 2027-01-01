@@ -3,6 +3,7 @@ import { DocumentSessionCollection, type DocumentSessionApi, type DocumentSessio
 import { operationFromText } from "../editors/core/text-operation";
 import type { DocumentSource } from "../host/contract";
 import { acceptText, fakeApi } from "./document-session-test-support";
+import { reserveLend, unlend } from "./lend";
 
 describe("ownership delle DocumentSession", () => {
   let api: DocumentSessionApi;
@@ -119,6 +120,58 @@ describe("ownership delle DocumentSession", () => {
     ).toEqual({ kind: "untracked" });
     expect(retained.text()).toBe("testo non salvato");
     expect(clearTimeout).toHaveBeenCalledTimes(2);
+  });
+
+  it("in prestito non prende modifiche nuove, ma registra ciò che una superficie teneva già", async () => {
+    const sessions = new DocumentSessionCollection(api);
+    await Promise.all([sessions.read("a.md"), sessions.read("b.md")]);
+    const before = sessions.text("a.md")!;
+    let holding = true;
+    sessions.attachSurface("a.md", { id: "tiene", inFlight: { any: () => holding, landed: async () => {} }, sync: () => {} } as never);
+    const typed = (id: string, surface: string, text: string) =>
+      sessions.acceptSurfaceChange(id, surface, { text, operation: operationFromText(sessions.text(id)!, text) });
+
+    const reservation = reserveLend("a.md", () => true);
+    try {
+      expect(typed("a.md", "altra", "nuovo")).toEqual({ kind: "realigned", text: before });
+      expect(sessions.inspect("a.md")?.dirty).toBe(false);
+      expect(typed("b.md", "altra", "b cambia")).toEqual({ kind: "accepted" });
+      expect(typed("a.md", "tiene", "già scritto")).toEqual({ kind: "accepted" });
+      holding = false;
+      reservation.commit("WordCraft");
+      expect(typed("a.md", "tiene", "dopo")).toEqual({ kind: "realigned", text: "già scritto" });
+    } finally {
+      reservation.cancel();
+      unlend("a.md");
+    }
+    expect(typed("a.md", "altra", "ripreso")).toEqual({ kind: "accepted" });
+  });
+
+  it("in prestito registra anche il testo di chi dice di non tenerne più un attimo prima di scriverlo", async () => {
+    const sessions = new DocumentSessionCollection(api);
+    await sessions.read("a.md");
+    let tell: (pending: boolean) => void = () => {};
+    sessions.attachSurface("a.md", {
+      id: "campo",
+      sync: () => {},
+      watchPending: (listener) => {
+        tell = listener;
+        listener(true);
+        return () => {};
+      },
+      commitPending: () => {
+        tell(false);
+        const text = "scritto nel campo";
+        sessions.acceptSurfaceChange("a.md", "campo", { text, operation: operationFromText(sessions.text("a.md")!, text) });
+      },
+    });
+    const reservation = reserveLend("a.md", () => true);
+    try {
+      expect(await sessions.recordHeld("a.md")).toEqual([]);
+      expect(sessions.text("a.md")).toBe("scritto nel campo");
+    } finally {
+      reservation.cancel();
+    }
   });
 
   it("tiene la cancellazione in sospeso dentro la sessione corretta", async () => {

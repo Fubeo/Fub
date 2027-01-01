@@ -39,6 +39,9 @@ export interface DrawingLink {
   history(step: "undo" | "redo"): boolean;
   /// Il testo dell'ultima versione buona; `null` senza editor.
   good(): string | null;
+  /// Se il testo di adesso non si legge e il disegno è rimasto all'ultima
+  /// versione buona.
+  keeps(): boolean;
   /// Se il disegno si modifica e ha una sua cronologia: un SVG non fatto in
   /// Fub, o un testo che il motore apre soltanto, no. Allora Ctrl Z nella
   /// sorgente resta del testo.
@@ -191,7 +194,7 @@ export function withSourceMode(
     const said = (problem.kind === "parse" && problem.line !== null
       ? t("vector.source.error_line", { line: problem.line, reason: problem.reason })
       : module.problemText(problem)).replace(/[.\s]+$/, "");
-    errorLine.textContent = hadGood ? t("vector.source.error_bar", { problem: said }) : `${said}.`;
+    errorLine.textContent = hadGood || options.drawing?.keeps() === true ? t("vector.source.error_bar", { problem: said }) : `${said}.`;
     errorAt = problem.kind === "parse" && problem.line !== null ? byteOfLine(text, problem.line, problem.column ?? 1) : null;
     source.markError(problem.kind === "parse" ? problem.line : null);
     goButton.textContent = t("vector.source.go_line");
