@@ -30,6 +30,7 @@ import {
 } from "./base";
 import { ForeignShapes } from "./foreign";
 import { fixed, includeInflated, includeSeen } from "./geometry";
+import { bodyOf } from "../body-pieces";
 import { childLoop, defsChild, hasLink, Lookup, pickable, push, symbolPath } from "./lookup";
 import { SceneIndex } from "./scene-index";
 import {
@@ -1040,7 +1041,8 @@ export class SceneIndexer {
 
   /// La risorsa viva di id `id` nel documento di `from`; `null` se non c'è.
   private liveResource(from: ElementPart, id: string): PaintResource | null {
-    const node = this.holder === null ? this.resourceNode(from, id) : this.holder(id);
+    // Un pezzo di un gruppo riscritto usa le risorse del gruppo.
+    const node = bodyOf(from)?.resources.get(id) ?? (this.holder === null ? this.resourceNode(from, id) : this.holder(id));
     if (node === null || node.kind !== "leaf" || node.details?.role !== "resource") return null;
     return this.builder.resource(node);
   }

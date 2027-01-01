@@ -50,6 +50,7 @@ mod oggetti_sul_tracciato;
 mod parole_dei_contorni;
 mod pathfinder_tocco;
 mod pezzi_riscritti;
+mod pezzi_scelti;
 mod pittura_dinamica;
 mod pixel_testo;
 mod preferenze;

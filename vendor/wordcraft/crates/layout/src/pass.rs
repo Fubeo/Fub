@@ -38,7 +38,8 @@ impl Mode {
 
 /// Where a section's pages start and end: the body below the headers (on the first page, and on
 /// the others) and the foot above the footers.
-struct Tops {
+#[derive(PartialEq)]
+pub(crate) struct Tops {
     body: f32,
     first: f32,
     foot: f32,
@@ -312,7 +313,7 @@ fn turned_sections(ctx: &mut Ctx, sections: &[(usize, &SectionProps)], web: bool
 /// Where section `si`'s pages start and end. Headers and footers left out are linked to the
 /// previous section's, and take its room. `fixed`: the margins are the room (continuous views and
 /// turned sections).
-fn section_tops(ctx: &mut Ctx, hf: &HfLinks, (si, sect): (usize, &SectionProps), fixed: bool) -> Tops {
+pub(crate) fn section_tops(ctx: &mut Ctx, hf: &HfLinks, (si, sect): (usize, &SectionProps), fixed: bool) -> Tops {
     ctx.fields.page_format = sect.page_num_format;
     let (heads, feet) = (hf.heads.set(si), hf.feet.set(si));
     let hb = |i: Option<u32>| hf.defining_width(false, si, i);
@@ -697,6 +698,9 @@ pub(crate) fn layout_pass(
             // This section's fields and separators, without the previous section's grid, before its
             // header and footer room is measured; its own grid once that room is known (#4501).
             begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
+            if let Some(trail) = &mut trail {
+                trail.section(si, ctx.fields.page);
+            }
             let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
             // Measuring the room took the (reflow) section's own number format; the body keeps the
             // document section's.
@@ -748,17 +752,18 @@ pub(crate) fn layout_pass(
     {
         return Pass::Rewrap(found);
     }
-    let fresh = done..pages.len();
+    let mut fresh = done..pages.len();
     let index: Vec<_> = pages.iter().skip(done).map(|p| Arc::new(PageIndex::of(p, sections))).collect();
-    let index = match &trail {
+    let index = match &mut trail {
         Some(trail) => trail.join(&mut pages, index),
         None => index,
     };
     let found = Totals::of(&index, sections.len());
-    if let Some(trail) = &mut trail
-        && !trail.same_totals(&ctx, &found)
-    {
-        return Pass::Again(totals.clone());
+    if let Some(trail) = &mut trail {
+        match trail.to_fill(&mut ctx, &found, fresh, pages.len()) {
+            Some(pages) => fresh = pages,
+            None => return Pass::Again(totals.clone()),
+        }
     }
     if !mode.reflow
         && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, fresh), sections, (&found, totals, may_repeat))
@@ -766,7 +771,7 @@ pub(crate) fn layout_pass(
         return Pass::Again(found);
     }
     // Una passata ripresa non ha guardato i paragrafi delle pagine tenute.
-    if !trail.as_mut().is_some_and(|t| t.end(&ctx)) {
+    if !trail.as_mut().is_some_and(|t| t.end(&mut ctx)) {
         evict_unused(ctx.cache);
     }
     let mut lay = DocLayout { index: LineIndex::new(index), pages, ms: 0.0, text_boxes: 0 };

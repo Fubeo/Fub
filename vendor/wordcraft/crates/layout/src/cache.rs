@@ -255,6 +255,14 @@ pub(crate) fn has_total_fields(p: &Paragraph) -> bool {
     })
 }
 
+impl LayoutCache {
+    /// Dimentica i paragrafi che mostrano un numero di pagine diverso da `pages`: rifatte le
+    /// intestazioni non servono più. Una pagina sola è la prima ipotesi di ogni passata.
+    pub(crate) fn forget_totals(&mut self, pages: u32) {
+        self.paras.retain(|k, _| k.page.is_none_or(|(_, total, ..)| [0, 1, pages].contains(&total)));
+    }
+}
+
 /// Page totals: of the document, and of each section (by index).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Totals {

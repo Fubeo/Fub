@@ -112,12 +112,12 @@ pub(crate) struct PageBuilder<'a> {
 /// line's x.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ColumnLines {
-    page: usize,
+    pub(crate) page: usize,
     top: f32,
     xs: Vec<f32>,
     /// The first top-level block of the section's text on the page: its text is the page's
     /// items from there on.
-    first_block: usize,
+    pub(crate) first_block: usize,
 }
 
 /// Page borders, measured from the page edge (Word's default), so they surround the header,

@@ -193,18 +193,6 @@ fn un_pezzo_bloccato_lo_dice() {
     assert_eq!(e.refused, Some(DrawingRefusal::Locked));
 }
 
-/// La scena del client non vede il pezzo: per lei resta scelto il gruppo.
-#[test]
-fn dopo_la_modifica_e_scelto_il_gruppo() {
-    let e = esito(
-        &riscritto(),
-        "object.move",
-        "oa1a1a1a1",
-        json!({ "dx": 5, "dy": 5 }),
-    );
-    assert_eq!(e.selection, [GRUPPO]);
-}
-
 /// Ctrl e il trascinamento prendono il pezzo sotto il puntatore, senza il gruppo.
 #[test]
 fn ctrl_e_il_trascinamento_spostano_il_pezzo() {
@@ -234,7 +222,7 @@ fn ctrl_e_il_trascinamento_spostano_il_pezzo() {
         svg.contains(r#"<rect id="ob2b2b2b2" x="200" y="20""#),
         "{svg}"
     );
-    assert_eq!(e.selection, [GRUPPO]);
+    assert_eq!(e.selection, ["oa1a1a1a1"]);
 }
 
 /// La scheda Livelli porta un pezzo in un altro livello: c'è una volta sola, con lo stesso id.

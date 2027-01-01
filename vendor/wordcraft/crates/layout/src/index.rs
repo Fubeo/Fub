@@ -17,7 +17,7 @@ pub struct LineIndex {
 }
 
 /// La parte di una pagina.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct PageIndex {
     /// Blocco e posto nella pagina di ogni pezzo di testo del corpo, per blocco e poi in ordine.
     lines: Vec<(u32, usize)>,
@@ -53,6 +53,11 @@ impl PageIndex {
         }
         lines.sort_unstable();
         PageIndex { lines, sections: present }
+    }
+
+    /// Cambia i numeri dei blocchi con `to`, che ne lascia l'ordine.
+    pub(crate) fn move_blocks(&mut self, to: impl Fn(&mut u32)) {
+        self.lines.iter_mut().for_each(|(block, _)| to(block));
     }
 }
 
