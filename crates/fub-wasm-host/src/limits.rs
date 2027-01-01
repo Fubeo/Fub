@@ -352,6 +352,7 @@ impl MemoryPool {
     }
 
     /// I byte presi adesso, da tutte le istanze.
+    #[cfg(test)]
     pub(crate) fn used(&self) -> usize {
         self.used.load(Ordering::Acquire)
     }

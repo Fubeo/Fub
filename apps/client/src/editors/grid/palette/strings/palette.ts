@@ -23,7 +23,6 @@ export const PALETTE_IT = {
   // scheda, anche quelli che la barra non mostra.
   "fogli.menu.button": "Comandi",
   "fogli.menu.label": "Tutti i comandi del foglio",
-  "fogli.menu.quick": "Accesso rapido",
   "fogli.menu.contextual": "Per ciò che hai selezionato",
   "fogli.menu.more": "Altri comandi del gruppo",
   "fogli.menu.more_colors": "Altri colori…",
@@ -91,7 +90,6 @@ export const PALETTE_EN: Record<keyof typeof PALETTE_IT, string> = {
   "fogli.palette.tab.object": "Format",
   "fogli.menu.button": "Commands",
   "fogli.menu.label": "All sheet commands",
-  "fogli.menu.quick": "Quick access",
   "fogli.menu.contextual": "For what you selected",
   "fogli.menu.more": "More commands in this group",
   "fogli.menu.more_colors": "More colors…",

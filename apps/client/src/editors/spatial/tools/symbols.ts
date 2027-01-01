@@ -26,7 +26,6 @@
 //   oggetto, e due simboli non hanno lo stesso nome.
 
 import { elementChildren, rawOf, titleOf, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
-import type { Arranged } from "./arrange";
 import { cleanName, NAME_MAX, nameKey } from "./naming";
 import { resourcesOf } from "./resources";
 
@@ -118,16 +117,8 @@ export function resourceTexts(model: DocumentModel): (id: string) => string | un
   };
 }
 
-/// Il primo nome libero da `base` fra i simboli di `model`, pulito come
-/// ogni nome: lui, poi `base 2`, `base 3` e così via. Due nomi uguali senza
-/// badare alle maiuscole sono lo stesso.
-export function freshSymbolName(model: DocumentModel, base: string): string {
-  return freeSymbolName(new Set(documentSymbols(model).map((symbol) => nameKey(symbol.name))), base);
-}
-
 /// Il primo nome libero da `base` fuori da `taken`, le chiavi dei nomi presi
-/// ([`nameKey`]): come [`freshSymbolName`], per chi conta anche i simboli
-/// che stanno arrivando.
+/// ([`nameKey`]), anche quelli dei simboli che stanno arrivando.
 export function freeSymbolName(taken: ReadonlySet<string>, base: string): string {
   const clean = cleanName(base);
   if (!taken.has(nameKey(clean))) return clean;
@@ -137,19 +128,3 @@ export function freeSymbolName(taken: ReadonlySet<string>, base: string): string
     if (!taken.has(nameKey(name))) return name;
   }
 }
-
-/// Perché «Crea simbolo» non si fa: niente che si veda, o il livello del più
-/// alto schiaccia il piano.
-export type SymbolRefusal = "empty" | "flat";
-
-/// Un simbolo creato: le operazioni, la selezione dopo, che è l'istanza, e
-/// l'id e il nome del simbolo.
-export interface SymbolMade extends Arranged {
-  readonly id: string;
-  readonly name: string;
-  readonly instance: string;
-}
-
-/// Perché «Scollega» non si fa: il contenuto di un simbolo ha parti che
-/// un'operazione non sa copiare.
-export type DetachRefusal = "content";

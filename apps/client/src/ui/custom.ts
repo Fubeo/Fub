@@ -88,8 +88,3 @@ export function customRenderer(ns: string, payload: unknown): CustomRenderer | u
   const entry = registry.get(ns);
   return entry && (!entry.accepts || entry.accepts(payload)) ? entry.render : undefined;
 }
-
-/// I `ns` che questa shell riconosce. Per chi deve mostrarli o contarli.
-export function knownCustomNamespaces(): string[] {
-  return [...registry.keys()];
-}

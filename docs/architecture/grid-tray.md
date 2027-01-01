@@ -134,7 +134,7 @@ del foglio, rimasti come dati in `editors/grid/comandi/` (`tabs.ts`,
 ogni comando del catalogo in una scheda e un gruppo). Il test «ciò che dava
 il nastro» di `vassoio/vassoio.test.ts` prova che ogni comando delle schede
 si dà ancora dal vassoio, dal menu del tasto destro, dalla mini-barra, da
-«Comandi» o dalla tavolozza. Le lettere di Alt del nastro (`keytip`) non ci
+«Comandi» o dalla tavolozza. Le lettere di Alt del nastro non ci
 sono più: il vassoio non le ha, e la tavolozza (Ctrl Maiusc P) trova ogni
 comando per nome. Il vassoio non si ritira: Ctrl F1 non fa niente nei
 fogli, e il nastro ritirato non si ricordava fuori dalla sessione.

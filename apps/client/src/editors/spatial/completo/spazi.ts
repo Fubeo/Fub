@@ -36,16 +36,6 @@ export interface SpazioPreset {
   readonly famiglie: readonly string[];
 }
 
-/// Lo spazio «Completo» di serie: niente di particolare da aprire.
-export const SPAZIO_COMPLETO: SpazioPreset = {
-  id: "full",
-  scheda: "design",
-  sezione: null,
-  righelli: false,
-  fila: true,
-  famiglie: [],
-};
-
 /// Gli otto preset, nell'ordine del menu (come `SPAZI_COMPLETO`).
 export const PRESET: readonly SpazioPreset[] = [
   { id: "completo-classico", scheda: "design", sezione: "colore", righelli: true, fila: true, famiglie: ["colore"] },

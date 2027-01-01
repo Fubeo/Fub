@@ -41,7 +41,6 @@ export const IT_SCRIVANIA = {
   "scrivania.tasks.empty_title": "Nessun compito per oggi.",
   "scrivania.tasks.empty_detail": "I compiti con la data di oggi compaiono qui.",
   "scrivania.tasks.unserved": "I compiti si leggono con la ricerca, che in questo vault è spenta.",
-  "scrivania.tasks.failed": "Non è stato possibile leggere i compiti.",
   "scrivania.tasks.unread": "Altre {n} note con scadenze non lette.",
   "scrivania.tasks.unread.one": "Un'altra nota con scadenze non letta.",
   "scrivania.more.notes": "e altre {n}",
@@ -83,5 +82,4 @@ export const IT_SCRIVANIA = {
   "scrivania.sheet_empty.pinned": "Appuntate",
   "scrivania.sheet_empty.health": "Da sistemare",
   "scrivania.sheet_empty.open_desk": "Apri la Scrivania",
-  "scrivania.sheet_empty.broken_link": "collegamento rotto: {target}",
 } as const;

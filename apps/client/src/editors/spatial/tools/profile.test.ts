@@ -7,19 +7,15 @@ import sparse from "../../../__fixtures__/scene/sparse.svg?raw";
 import { parsePath } from "../scene/geometry";
 import { readScene } from "../scene/read";
 import { readVarWidth, spineOf, type WidthPoint } from "../scene/varwidth";
-import { profileWidth, uniformWidth, widthAttrs, type WidthShape } from "./profile";
+import { profileWidth, widthAttrs, type WidthShape } from "./profile";
 
 const line = parsePath("M0 0 L100 0")!;
 const shape = (profile: readonly WidthPoint[], spine = line): WidthShape => ({ cap: "butt", join: "miter", profile, spine });
 
 describe("i profili pronti", () => {
 
-  it("lo spessore è la larghezza più grande, da un lato all'altro; uniforme solo con i lati uguali ovunque", () => {
+  it("lo spessore è la larghezza più grande, da un lato all'altro", () => {
     expect(profileWidth([[0, 1, 5], [0.5, 3, 2], [1, 0, 0]])).toBe(6);
-    expect(uniformWidth([[0, 2, 2], [1, 2, 2]])).toBe(4);
-    expect(uniformWidth([[0, 2, 2], [0.4, 2, 2], [1, 2, 2]])).toBe(4);
-    expect(uniformWidth([[0, 2, 3], [1, 2, 3]])).toBeNull();
-    expect(uniformWidth([[0, 2, 2], [1, 1, 1]])).toBeNull();
   });
 
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IDENTITY, apply, compose, type Matrix, type Point } from "./matrix";
-import { MAX_GRID, MAX_GRID_SIDE, MAX_RADIAL, copyCount, readRepeat, repeatMatrices, type Repeat } from "./repeat";
+import { MAX_GRID, MAX_GRID_SIDE, MAX_RADIAL, readRepeat, repeatMatrices, type Repeat } from "./repeat";
 import { formatTransform } from "./serialize";
 import cases from "../../../__fixtures__/scene-repeat/cases.json";
 
@@ -48,8 +48,7 @@ describe("le trasformazioni delle copie", () => {
       { kind: "grid", columns: 40, rows: 25, step: [1, 1] },
       { kind: "mirror", axis: [[0, 0], [0, 1]] },
     ];
-    for (const repeat of samples) expect(repeatMatrices(repeat)).toHaveLength(copyCount(repeat));
-    expect(samples.map(copyCount)).toEqual([1, 99, 1, 999, 1]);
+    expect(samples.map((repeat) => repeatMatrices(repeat).length)).toEqual([1, 99, 1, 999, 1]);
   });
 
   it("radiale: ruota intorno al centro, in senso orario sullo schermo, coi quarti esatti", () => {

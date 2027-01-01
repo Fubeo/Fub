@@ -57,10 +57,6 @@ export function pdfPaperNight(): boolean {
   return isAppDark();
 }
 
-export function currentPaperMode(): PdfPaperMode {
-  return paperMode;
-}
-
 export function onPaperChange(listener: () => void): Teardown {
   paperListeners.add(listener);
   return () => {

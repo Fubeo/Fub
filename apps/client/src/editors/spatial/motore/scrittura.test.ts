@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { daUtf16, daUtf8, righeUnix, tastoDelTesto } from "./scrittura";
+import { daUtf16, righeUnix, tastoDelTesto } from "./scrittura";
 
 describe("gli indici fra JavaScript e il motore", () => {
   it("un'emoji è un carattere solo, anche se in JavaScript vale due", () => {
@@ -21,20 +21,6 @@ describe("gli indici fra JavaScript e il motore", () => {
   it("un accento composto resta due caratteri, come per il motore", () => {
     expect(daUtf16("éx", 2)).toBe(2);
     expect(daUtf16("é", 1)).toBe(1);
-  });
-
-  it("i byte UTF-8 del motore diventano indici di JavaScript", () => {
-    const testo = "Città 🌧!";
-    // C i t t = 4 byte, à = 2, spazio = 1, 🌧 = 4.
-    expect(daUtf8(testo, 4)).toBe(4);
-    expect(daUtf8(testo, 6)).toBe(5);
-    expect(daUtf8(testo, 7)).toBe(6);
-    expect(daUtf8(testo, 11)).toBe(8);
-    expect(daUtf8(testo, 12)).toBe(9);
-    // A metà di un carattere: il suo inizio; oltre la fine: la fine.
-    expect(daUtf8(testo, 5)).toBe(4);
-    expect(daUtf8(testo, 9)).toBe(6);
-    expect(daUtf8(testo, 99)).toBe(testo.length);
   });
 });
 

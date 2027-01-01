@@ -260,19 +260,6 @@ export function cssFamily(name: string): string {
   return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && !GENERICS.has(name.toLowerCase()) && !notAFace(name) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
 }
 
-/// La famiglia `name` scritta in un `font-family` che il browser e l'export
-/// rileggono uguale: com'è, se è una parola, se no fra virgolette. `null` se
-/// nessuna scrittura la rilegge, come un nome con una barra, un carattere di
-/// controllo o le due virgolette.
-export function writtenFamily(name: string): string | null {
-  if (name === "" || name !== familyName({ name }) || /[\\\u0000-\u001f\u007f]/.test(name)) return null;
-  for (const written of [cssFamily(name), `"${name}"`, `'${name}'`]) {
-    const read = parseFamilies(written);
-    if (read !== null && read.length === 1 && "name" in read[0]! && read[0].name === name) return written;
-  }
-  return null;
-}
-
 /// Una stringa dei CSS che si scrive dentro un foglio di stile XML: le
 /// virgolette, la barra e i caratteri che il markup legge sono sequenze di
 /// escape.

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorChange } from "../core/text-operation";
 import { t } from "../../i18n/strings";
-import { ExvHistory, replay } from "./exv-history";
+import { ExvHistory } from "./exv-history";
 import { exvParse, type ExvElement } from "./exv-scene";
 import { mountExvSurface } from "./exv-surface";
 
@@ -125,25 +125,6 @@ describe("exv-history: annullare con il file cambiato altrove", () => {
     surface.setReadOnly!(true);
     key(root, "z", { ctrlKey: true });
     expect(now()).toBe(text);
-  });
-
-  it("replay: aggiunte, tolte, ordine e chiavi della scena", () => {
-    const X = { ...R2, id: "x" };
-    // Annullare un'aggiunta toglie solo quella.
-    expect(ids(replay(file([R1, X, R2]), file([R1, R2]), file([R1]))!)).toBe("r1 x");
-    // Rimettere un elemento tolto: torna dopo il vicino di prima.
-    expect(ids(replay(file([X, R1]), file([R1]), file([R1, R2]))!)).toBe("x r1 r2");
-    // Il plugin toglie dal file gli eliminati: annullare la cancellazione li rimette.
-    expect(ids(replay(file([X, R1]), file([R1, { ...R2, isDeleted: true }]), file([R1, R2]))!)).toBe("x r1 r2");
-    // Un ordine nuovo tiene gli elementi altrui accanto a chi li precedeva.
-    expect(ids(replay(file([R1, X, R2]), file([R1, R2]), file([R2, R1]))!)).toBe("r2 r1 x");
-    expect(replay(file([R2, X, R1]), file([R1, R2]), file([R2, R1]))).toBeNull();
-    // Le chiavi della scena, come gli elementi.
-    const grid = (n: number, els = [R1]) => file(els, { appState: { gridSize: n } });
-    expect(replay(grid(2, [R1, R2]), grid(2), grid(1))).toBe(grid(1, [R1, R2]));
-    expect(replay(grid(3), grid(2), grid(1))).toBeNull();
-    // Un file che non si legge non si tocca.
-    expect(replay("rotto", file([R1]), file([R2]))).toBeNull();
   });
 
   it("al passo che non si può più fare si ferma: quelli già rifatti restano, quelli dietro cadono", () => {

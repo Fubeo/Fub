@@ -85,7 +85,3 @@ export function readWalk(payload: unknown): Walk | null {
 
   return { seed, depth, dir, d, via, edges, total, groups };
 }
-
-export function walkCount(walk: Walk): number {
-  return Math.max(0, walk.d.size - 1);
-}

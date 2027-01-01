@@ -259,12 +259,6 @@ export function moved(it: PdfMark, dx: number, dy: number): Partial<PdfMark> {
   return { x: (it.x ?? 0) + dx, y: (it.y ?? 0) + dy };
 }
 
-export function place(it: PdfMark): Partial<PdfMark> {
-  if (it.pts) return { pts: [...it.pts] };
-  if (it.k === "line" || it.k === "arrow") return { x: it.x, y: it.y, x2: it.x2, y2: it.y2 };
-  return { x: it.x, y: it.y };
-}
-
 // ---------------------------------------------------------------------------
 // Conversione segno <-> elemento `.fubann` (stessi costruttori della lavagna)
 // ---------------------------------------------------------------------------

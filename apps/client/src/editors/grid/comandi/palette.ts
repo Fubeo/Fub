@@ -7,9 +7,6 @@
 // (`gridcraft_model::apply_tint`, ECMA-376): la luminanza HSL va verso il
 // bianco per una sfumatura positiva, verso il nero per una negativa.
 
-/// Un colore come lo prende il provider: esadecimale, o del tema.
-export type RibbonColor = string | { readonly theme: number; readonly tint: number };
-
 /// Le dieci colonne della tavolozza del tema, nell'ordine di Excel: sfondo e
 /// testo 1, sfondo e testo 2, i sei colori principali. Sono anche gli indici
 /// del tema della cartella (`GridBook.theme_colors`).
@@ -131,12 +128,6 @@ export function themeColors(theme: readonly string[] | undefined): readonly stri
   });
 }
 
-/// Un colore del provider come esadecimale da disegnare.
-export function resolve(color: RibbonColor, theme: readonly string[]): string {
-  if (typeof color === "string") return color;
-  return tinted(theme[color.theme] ?? "#000000", color.tint);
-}
-
 /// La percentuale di una sfumatura, per dirla: «più chiaro 40%».
 export function tintPercent(tint: number): number {
   return Math.round(Math.abs(tint) * 100);
@@ -191,9 +182,6 @@ export function tableLook(name: string, theme: readonly string[]): TableLook {
 
 // ── Gli stili di cella ──────────────────────────────────────────────────
 
-/// L'aspetto di uno stile di cella da mostrare: le proprietà CSS del campione.
-export type CellLook = Readonly<Record<string, string>>;
-
 /// I gruppi della galleria degli stili di cella, con i nomi che il provider
 /// conosce (`gridcraft_engine::cmd::format::CELL_STYLE_NAMES`).
 export const CELL_STYLE_GROUPS: readonly { readonly group: string; readonly names: readonly string[] }[] = [
@@ -211,53 +199,3 @@ export const CELL_STYLE_GROUPS: readonly { readonly group: string; readonly name
   },
   { group: "number", names: ["Comma", "Comma [0]", "Currency", "Currency [0]", "Percent"] },
 ];
-
-/// Come GridCraft disegna lo stile di cella `name` (`builtin_cell_style`).
-export function cellLook(name: string, theme: readonly string[]): CellLook {
-  const t = (index: number, tint = 0) => tinted(theme[index] ?? "#000000", tint / 1000);
-  const box = (color: string, style = "solid") => ({ border: `1px ${style} ${color}` });
-  switch (name) {
-    case "Good":
-      return { background: "#C6EFCE", color: "#006100" };
-    case "Bad":
-      return { background: "#FFC7CE", color: "#9C0006" };
-    case "Neutral":
-      return { background: "#FFEB9C", color: "#9C5700" };
-    case "Calculation":
-      return { background: "#F2F2F2", color: "#FA7D00", "font-weight": "700", ...box("#7F7F7F") };
-    case "Check Cell":
-      return { background: "#A5A5A5", color: "#FFFFFF", "font-weight": "700", border: "3px double #3F3F3F" };
-    case "Explanatory Text":
-      return { color: "#7F7F7F", "font-style": "italic" };
-    case "Input":
-      return { background: "#FFCC99", color: "#3F3F76", ...box("#7F7F7F") };
-    case "Linked Cell":
-      return { color: "#FA7D00", "border-bottom": "3px double #FF8001" };
-    case "Note":
-      return { background: "#FFFFCC", color: t(1), ...box("#B2B2B2") };
-    case "Output":
-      return { background: "#F2F2F2", color: "#3F3F3F", "font-weight": "700", ...box("#3F3F3F") };
-    case "Warning Text":
-      return { color: "#FF0000" };
-    case "Title":
-      return { color: t(3), "font-size": "15px" };
-    case "Heading 1":
-      return { color: t(3), "font-weight": "700", "font-size": "13px", "border-bottom": `3px solid ${t(4)}` };
-    case "Heading 2":
-      return { color: t(3), "font-weight": "700", "font-size": "12px", "border-bottom": `3px solid ${t(4, 500)}` };
-    case "Heading 3":
-      return { color: t(3), "font-weight": "700", "border-bottom": `2px solid ${t(4, 400)}` };
-    case "Heading 4":
-      return { color: t(3), "font-weight": "700" };
-    case "Total":
-      return { "font-weight": "700", "border-top": `1px solid ${t(4)}`, "border-bottom": `3px double ${t(4)}` };
-  }
-  const themed = /^(?:(\d+)% - )?Accent([1-6])$/.exec(name);
-  if (themed) {
-    const percent = themed[1] ? Number(themed[1]) : null;
-    const accent = 3 + Number(themed[2]);
-    if (percent === null) return { background: t(accent), color: t(0) };
-    return { background: t(accent, Math.min(1000, Math.max(0, 1000 - percent * 10))), color: percent >= 60 ? t(0) : t(1) };
-  }
-  return { color: t(1) };
-}

@@ -6,7 +6,6 @@ import {
   cursoreCss,
   cursoreDelloStrumento,
   motoreDelloStrumento,
-  sceltaMentrePrepara,
   STRUMENTI_CHE_DISEGNANO,
   StatiStrumenti,
 } from "./strumento";
@@ -41,12 +40,6 @@ describe("lo strumento del motore", () => {
     stati.registra("smartPen", { ...STATO, cursor: "move" });
     expect(stati.stato("smartPen")?.cursor).toBe("move");
     expect(stati.stato("altro")).toBeNull();
-  });
-
-  it("uno strumento scelto mentre la famiglia arriva aspetta; se fallisce, il gesto non parte", () => {
-    expect(sceltaMentrePrepara("in-corso")).toBe("attendi");
-    expect(sceltaMentrePrepara("pronta")).toBe("avvia");
-    expect(sceltaMentrePrepara("fallita")).toBe("errore");
   });
 
   it("chi ascolta gli stati riceve l'id a ogni esito, e il disposer lo toglie dalla lista", () => {

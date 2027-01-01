@@ -149,10 +149,6 @@ export type LatoStrumenti = "basso" | "sinistra" | "destra";
 let latoCorrente: LatoStrumenti = "sinistra";
 const latoListeners = new Set<() => void>();
 
-export function latoStrumenti(): LatoStrumenti {
-  return latoCorrente;
-}
-
 /// Aggiorna il lato dell'astuccio annunciato dall'invito del foglio vuoto (T14, T9).
 export function setLatoStrumenti(lato: LatoStrumenti): void {
   if (latoCorrente === lato) return;

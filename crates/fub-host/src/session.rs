@@ -562,20 +562,6 @@ impl Host {
         })
     }
 
-    /// Declares a native plugin manifest in the selected vault.
-    pub fn declare_plugin(
-        &self,
-        vault: Option<&str>,
-        manifest: fub_abi::traits::PluginManifest,
-        trust: fub_kernel::Trust,
-    ) -> Result<(), PluginError> {
-        self.write_workspace(vault, |workspace| {
-            workspace
-                .register_plugin(manifest, trust)
-                .map_err(|error| PluginError::BadArgs(error.to_string().into()))
-        })
-    }
-
     /// Reads the journal snapshot for the selected vault.
     pub fn journal(&self, vault: Option<&str>) -> Result<JournalRead, PluginError> {
         self.read_workspace(vault, |workspace| {

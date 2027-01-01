@@ -159,10 +159,6 @@ describe("i due cataloghi", () => {
     }
   });
   it("traducono le superfici di editing e i loro fallback", () => {
-    expect(IT["grid.a11y.superficie"]).toBe("Foglio di calcolo");
-    expect(EN["grid.a11y.superficie"]).toBe("Spreadsheet");
-    expect(IT["viewer.bytes_unavailable"]).toBe("Anteprima binaria non disponibile");
-    expect(EN["viewer.bytes_unavailable"]).toBe("Binary preview unavailable");
     expect(IT["surface.unavailable"]).toBe("Nessuna superficie disponibile");
     expect(EN["surface.unavailable"]).toBe("No surface available");
   });

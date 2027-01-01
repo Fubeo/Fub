@@ -87,7 +87,6 @@ export const IT_IMPOSTAZIONI = {
   "settings.section.avanzate.dev.title": "Sviluppo",
   "settings.section.avanzate.profiles.title": "Profili",
   "settings.section.avanzate.profiles.hint": "I profili conservano chiavi e valori JSON sconosciuti. Esporta prima di azzerare.",
-  "settings.section.avanzate.other.title": "Altre impostazioni",
 
   // Note delle card
   "settings.card.appearance.diagram-style.armonia": "segue il tema",

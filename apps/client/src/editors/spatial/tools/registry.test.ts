@@ -9,7 +9,6 @@ import {
   FEATURES,
   featuresFor,
   isViewTool,
-  isWorkspace,
   startTool,
   toolAfter,
   TOOLS,
@@ -106,8 +105,6 @@ describe("il registro degli strumenti", () => {
 
   it("offre lo spazio Completo con tutte le parti, e il Semplice con quelle per disegnare a mano", () => {
     expect(WORKSPACES).toEqual(["full", "simple"]);
-    for (const each of WORKSPACES) expect(isWorkspace(each)).toBe(true);
-    for (const other of ["Full", "", "essential", 1, null]) expect(isWorkspace(other)).toBe(false);
     expect(featuresFor("full").size, "Completo offre tutto tranne gli strumenti solo Semplice").toBe(
       FEATURES.filter((f) => !f.simpleOnly).length,
     );

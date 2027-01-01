@@ -5,5 +5,3 @@ export const XL_ATTR = {
   all: "all",
   fx: "fx",
 } as const;
-
-export type XlMode = "visualizzazione";

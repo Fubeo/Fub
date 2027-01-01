@@ -12,7 +12,6 @@ import { FILLED, INKED, OUTLINED, paintText } from "../look";
 import type { UsedColor } from "../swatches";
 
 export const COLORI_USATI_DESIGN_MAX = 8;
-export const COLORI_USATI_PICKER_MAX = 12;
 
 export interface ColoriUsatiEntry extends UsedColor {
   readonly color: string;

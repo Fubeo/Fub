@@ -143,12 +143,3 @@ export function libraryElem(shape: LibraryShape, box: Bounds, style: ShapeStyle,
   const id = ids.next("object");
   return { tag: "g", attrs: { id }, children: [...title, ...pieces.map((piece) => pieceElem(piece, x, y, style, ids.next("object")))] };
 }
-
-/// `elem` come lo si fa vedere mentre si sceglie dove metterlo: senza i
-/// `<title>`, che il nome non deve ripetere, e senza gli id, che ancora non
-/// ci sono; a ogni profondità.
-export function forPreview(elem: Elem): Elem {
-  const { id: _id, ...attrs } = elem.attrs;
-  if (elem.children === undefined) return { ...elem, attrs };
-  return { ...elem, attrs, children: elem.children.filter((child) => child.tag !== "title").map(forPreview) };
-}

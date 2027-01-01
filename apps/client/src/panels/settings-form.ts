@@ -1,7 +1,6 @@
 // Il modulo «Impostazioni»: il modulo delle righe, i profili, il catalogo dei temi.
 import { api } from "../host/ipc";
 import { confirm } from "../platform/confirm";
-import { settings } from "../host/query";
 import type { SettingEntry, SettingScope } from "../host/contract";
 import { state, vaultVisit } from "../state/store";
 import { SETTINGS_WITH_THEIR_OWN_GESTURE } from "../ui/shell-ids.generated";
@@ -32,119 +31,24 @@ import {
 } from "../theme/snippets";
 import { isModified, normalizeSearch, searchText } from "./settings-model";
 import type { LayoutItem } from "./settings-layout";
-import { DRAW_ENGINE_SETTING, motoreVisibile, riempiMotore } from "./settings-motore";
+import { motoreVisibile, riempiMotore } from "./settings-motore";
 import {
-  type FormSnapshot,
   type Group,
-  formRows,
-  formSnapshots,
-  groupEntries,
   lastEntries,
-  markModified,
   render,
-  rowSignature,
-  schemaOf,
   sectionBlock,
   settingsLifetime,
   settleRadioGroup,
   write,
 } from "./settings";
 import { row } from "./settings-vault";
-import { loadOwnListFields, renderRow } from "./settings-fields";
+import { renderRow } from "./settings-fields";
 import { openableDetails } from "./settings-components";
 import { confirmText } from "./settings-held";
 import { settleRows, writeEach } from "./settings-writes";
-import { openSubgroup, subgroupEnd, subgroupOrder } from "./settings-subgroups";
 import { renderThemeCatalog } from "./settings-temi-galleria";
 
 // --- la scheda delle impostazioni -------------------------------------------
-
-/// Le chiavi che sono **scorciatoie**, e non righe di configurazione.
-///
-/// Non si riconoscono dal prefisso della chiave — sarebbe indovinare — ma
-/// componendole: per ogni comando si sa quale chiave gli è stata fabbricata,
-/// perché la regola è una sola e sta scritto in `keybindingKey` (§18.2). È la
-/// stessa mossa con cui questa shell riconosce qualunque altra cosa attraversi
-/// il confine: rifà il conto invece di leggere una convenzione.
-/// **Tutti i comandi**, e non più i soli comandi del kernel: da quando anche
-export async function renderForm(): Promise<HTMLElement[]> {
-  // Le scorciatoie **non stanno qui**: sono impostazioni come le altre, e
-  // proprio per questo sarebbero venti righe senza gruppo in fondo alla scheda
-  // della configurazione. Hanno una scheda loro, ed è la stessa forma — un
-  // campo di testo, una sourceLabel, un «azzera» — perché è la stessa cosa.
-  // E nemmeno i **permessi** (§23.17), per la stessa ragione e con lo stesso
-  // conto rifatto: sono impostazioni come le altre, quindi finirebbero qui
-  // come settanta righe senza gruppo la cui etichetta è una chiave nuda. Le
-  // disegna la scheda dei componenti, accanto a chi le ha chieste, che è
-  // l'unico posto in cui significano qualcosa.
-  const all = await settings();
-  const entries = formRows(all);
-  // Le preferenze del motore del disegno non sono una riga: sono il riquadro
-  // «Motore del disegno» nel gruppo dei disegni (`settings-motore.ts`).
-  const motore = all.find((entry) => entry.spec.key === DRAW_ENGINE_SETTING);
-  const vault = state.vaultRoot;
-  const conMotore = motore !== undefined && motoreVisibile(vault) ? motore : null;
-  const nodes: HTMLElement[] = [];
-  if (entries.length === 0) nodes.push(row("muted settings-note", t("settings.none")));
-  const themes = await themeCatalog().catch(() => []);
-  await loadOwnListFields(entries);
-  const groups = groupEntries(entries);
-  // Ciò che ogni riga mostra si annota quando la riga si disegna: fra una riga
-  // e l'altra può finire una scrittura in volo.
-  const snapshot: FormSnapshot = { schema: schemaOf(entries), rows: new Map() };
-  for (const [index, group] of groups.entries()) {
-    const parts = sectionBlock(group.title, index);
-    const changed = group.rows.filter(isModified);
-    markModified(parts, changed.length);
-    const reset = groupReset(group, changed);
-    if (reset) parts.head.append(reset);
-    // La riga del tema: il suo catalogo chiude il sottogruppo in cui sta.
-    let themeItem: HTMLElement | null = null;
-    for (const entry of subgroupOrder(group.rows)) {
-      snapshot.rows.set(entry.spec.key, rowSignature(entry));
-      openSubgroup(parts.body, parts.section.id, entry.spec.subgroup);
-      // I frammenti CSS e il catalogo dei temi sono blocchi, non righe, e
-      // stanno **nel loro gruppo**: in fondo al form finivano sotto
-      // «Diagnostica», lontani dall'aspetto che cambiano.
-      if (entry.spec.key === CSS_SNIPPETS_KEY) {
-        parts.body.append(renderCssSnippets(entry));
-        continue;
-      }
-      const item = renderFormRow(entry);
-      if (entry.spec.key === FRAME_KEY) await decorateFrame(item, entry);
-      if (entry.spec.key === THEME_KEY) themeItem = item;
-      parts.body.append(item);
-    }
-    if (themeItem !== null) {
-      const blocks: HTMLElement[] = [];
-      // Con la modalità sviluppatore il blocco c'è anche senza temi
-      // installati: è da lì che se ne installa uno.
-      const developer = entries.some((entry) => entry.spec.key === DEVELOPER_MODE_KEY && entry.value === true);
-      blocks.push(renderThemeCatalog(themes, developer));
-      // La cartella collegata si chiede all'host a ogni disegno: è lui che la
-      // guarda, e la storia dei rimontaggi resta in `theme/theme.ts`.
-      const link = developer ? await refreshThemeLink().catch(() => null) : null;
-      const owner = settingsLifetime;
-      if (link !== null && owner) blocks.push(renderLinkedFolder({ lifetime: owner, rerender: render }, link));
-      for (const diagnosis of themeDiagnoses()) blocks.push(renderDiagnosis(diagnosis));
-      const end = subgroupEnd(themeItem);
-      for (const block of blocks) parts.body.insertBefore(block, end);
-    }
-    if (conMotore !== null && group.title === conMotore.spec.group) await appendMotore(parts.body, conMotore);
-    nodes.push(parts.section);
-  }
-  // Il gruppo dei disegni senza altre righe da mostrare: il riquadro ha la
-  // sezione sua, con lo stesso titolo.
-  let sections = groups.length;
-  if (conMotore !== null && !groups.some((group) => group.title === conMotore.spec.group)) {
-    const parts = sectionBlock(conMotore.spec.group || t("settings.group.other"), sections++);
-    await appendMotore(parts.body, conMotore);
-    nodes.push(parts.section);
-  }
-  nodes.push(await renderProfiles(sections));
-  formSnapshots.set(nodes, snapshot);
-  return nodes;
-}
 
 /// Il riquadro «Motore del disegno» in fondo al gruppo dei disegni.
 export async function appendMotore(body: HTMLElement, entry: SettingEntry): Promise<void> {

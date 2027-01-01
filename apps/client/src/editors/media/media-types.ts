@@ -24,7 +24,6 @@ export const MEDIA_IPC_CHUNK = 64 * 1024;
 export const MEDIA_MAX_INLINE_BYTES = 64 * 1024 * 1024;
 
 export type MediaKind = ResourceKind;
-export type ResourceHandle = string;
 export type ResourceDescriptor = HostResourceDescriptor;
 
 const IMAGE_MIME: Record<string, true> = {

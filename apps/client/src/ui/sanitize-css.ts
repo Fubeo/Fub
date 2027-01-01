@@ -1241,28 +1241,6 @@ export function themeAssetUrls(css: string): string[] {
   );
 }
 
-export function missingThemeRoles(css: string, requiredRoles: readonly string[]): string[] {
-  const required = uniqueInOrder(requiredRoles);
-  try {
-    const declared = declaredRoles(parse(css));
-    return required.filter((role) => !declared.has(role));
-  } catch {
-    return required;
-  }
-}
-
-export function unknownThemeHooks(css: string, allowedHooks: readonly string[]): string[] {
-  try {
-    return uniqueInOrder(
-      selectorViolations(css, parse(css), allowedHooks, true)
-        .filter(({ code }) => code === "selector-hook")
-        .map(({ detail }) => detail.match(/\.([^ ]+)/)?.[1] ?? detail),
-    );
-  } catch {
-    return [];
-  }
-}
-
 export function themeCssViolations(css: string, policy: ThemeCssPolicy): ThemeCssViolation[] {
   let root: Root;
   try {

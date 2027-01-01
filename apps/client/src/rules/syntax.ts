@@ -44,10 +44,8 @@
 // esattamente quella che senza una dichiarazione andrebbe scritto due volte.
 import { ALPHANUMERIC, TAG_CHARACTER, scanTags } from "./mirrored";
 import { MARKDOWN_SYNTAX } from "./syntax.generated";
-import type { SyntaxForm, SyntaxTrigger } from "../host/contract";
+import type { SyntaxForm } from "../host/contract";
 
-/// Un trigger dichiarato, nella forma serde che attraversa l'IPC.
-export type Trigger = SyntaxTrigger | null;
 export type { SyntaxForm };
 
 /// I delimitatori inline **dichiarati**, in ordine di dichiarazione.

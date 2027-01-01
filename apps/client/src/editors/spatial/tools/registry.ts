@@ -210,11 +210,6 @@ export const SPAZI_COMPLETO: readonly string[] = [
   "web",
 ];
 
-/// Vero se `value` è il nome di uno spazio di lavoro.
-export function isWorkspace(value: unknown): value is Workspace {
-  return typeof value === "string" && (WORKSPACES as readonly string[]).includes(value);
-}
-
 /// Le parti che l'editor offre nello spazio `workspace` del profilo
 /// `profile`. Le annotazioni di un PDF hanno solo i loro strumenti.
 export function featuresFor(workspace: Workspace = "full", profile: ToolProfile = "vector"): ReadonlySet<Feature> {
@@ -280,8 +275,4 @@ export function toolKeyText(binding: string): string {
 export function toolKeys(spec: ToolSpec): string {
   return [spec.shortcut, ...(spec.aliases ?? [])].filter(Boolean).join(" ");
 }
-
-/// Una riga dell'elenco dei tasti: i tasti, nella forma delle scorciatoie
-/// della shell, e che cosa fanno.
-export type KeyRow = readonly [keys: string, label: DrawKey];
 

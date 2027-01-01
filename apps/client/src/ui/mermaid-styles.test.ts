@@ -27,7 +27,6 @@ import {
   paletteFor,
   parseHex,
   readableOn,
-  swatchesOf,
 } from "./mermaid-styles";
 
 const LIGHTS: DiagramLight[] = ["light", "dark"];
@@ -162,7 +161,6 @@ describe("le tavolozze", () => {
       expect(day.dark).toBe(style === "blueprint");
       expect(night.dark).toBe(true);
       expect(day.ground).not.toBe(night.ground);
-      expect(swatchesOf(day)).toHaveLength(6);
     }
     expect(paletteFor("blueprint", "light").font).toBe("mono");
     expect(paletteFor("acquerello", "light").font).toBe("literata");

@@ -330,22 +330,6 @@ export function section(svg: string, name: string): string | null {
   return null;
 }
 
-/// `svg`, un disegno, con la radice sul rettangolo `box`, come una tavola
-/// nella sua sezione (vedi [`section`]): la presentazione mostra così ogni
-/// tavola, e un disegno senza tavole sulla sua pagina o su ciò che disegna.
-/// `null` se `svg` non si legge.
-export function framed(svg: string, box: readonly [number, number, number, number]): string | null {
-  let root: ElementNode;
-  try {
-    const { doc } = openSource(svg);
-    root = doc.element(doc.root)!;
-  } catch (error) {
-    if (error instanceof ReadError) return null;
-    throw error;
-  }
-  return onBox(svg, root, box);
-}
-
 /// `svg` con la radice `root` sul rettangolo `box`: il suo `viewBox`, e una
 /// larghezza e un'altezza uguali alle sue. Gli attributi che ci sono cambiano
 /// valore sul posto, quelli che mancano si aggiungono in fondo al tag

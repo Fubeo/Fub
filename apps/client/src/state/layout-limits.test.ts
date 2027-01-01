@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { SettingEntry } from "../host/contract";
 import { applyChromePrefs, CHROME_PANES_MAX_KEY } from "./chrome-prefs";
 import { defaultLayout, openIn, panes, split } from "./layout";
-import { canSplit, fitLayoutSizes, fitsSplit, minPaneHeight, minPaneWidth, PANE_GAP, PANE_MIN, PANE_MIN_H } from "./layout-limits";
+import { canSplit } from "./layout-limits";
 
 function maxEntry(value: number): SettingEntry {
   return {
@@ -54,22 +54,5 @@ describe("layout-limits", () => {
     expect(panes(l)).toHaveLength(5);
     expect(canSplit(l)).toBe(false);
     expect(split("main", "row", l)).toBeNull();
-  });
-
-  it("rispetta i minimi PANE_MIN e PANE_MIN_H su finestra stretta", () => {
-    const l = defaultLayout();
-    split("main", "row", l);
-    expect(minPaneWidth(l.tree)).toBe(PANE_MIN * 2 + PANE_GAP);
-    expect(minPaneHeight(l.tree)).toBe(PANE_MIN_H);
-    expect(fitsSplit("row", 760, 800, l)).toBe(false);
-    expect(fitsSplit("row", 1100, 800, l)).toBe(true);
-
-    if (l.tree.k === "split") {
-      l.tree.sizes = [0.1, 0.9];
-      fitLayoutSizes(l.tree, 900, 800);
-      const total = 900 - PANE_GAP;
-      expect(l.tree.sizes[0]! * total).toBeGreaterThanOrEqual(PANE_MIN - 0.5);
-      expect(l.tree.sizes[1]! * total).toBeGreaterThanOrEqual(PANE_MIN - 0.5);
-    }
   });
 });

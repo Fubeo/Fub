@@ -30,7 +30,7 @@ import { openLifetime } from "../ui/lifetime";
 import { refreshPanel, registeredPanels } from "../ui/panel-host";
 import { setSidePanelController, type SidePanel } from "../ui/side-panels";
 import { mountBookmarksPanel, openBookmarksPanel, toggleBookmarksPanel } from "./bookmarks-ui";
-import { loadWorkspaceFlow, mountWorkspacesPanel, toggleWorkspacesPanel } from "./workspaces-ui";
+import { loadWorkspaceFlow, mountWorkspacesEvents, toggleWorkspacesPanel } from "./workspaces-ui";
 
 const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
@@ -44,67 +44,53 @@ describe("shell panel lifetimes", () => {
   it("remounts exactly one panel per owner and never resurrects panels after disposal", async () => {
     document.body.innerHTML = '<aside id="sidebar"></aside>';
     fake.loadBookmarks.mockResolvedValue({ kind: "empty" });
-    fake.loadWorkspaces.mockResolvedValue({ kind: "empty" });
     const first = openLifetime();
     mountBookmarksPanel(first);
-    mountWorkspacesPanel(first);
     await settle();
-    expect(document.querySelectorAll("#bookmarks-panel, #workspaces-panel")).toHaveLength(2);
+    expect(document.querySelectorAll("#bookmarks-panel")).toHaveLength(1);
     first.close();
     for (const callback of fake.listeners.get("vault") ?? []) callback();
     await settle();
-    expect(document.querySelectorAll("#bookmarks-panel, #workspaces-panel")).toHaveLength(0);
+    expect(document.querySelectorAll("#bookmarks-panel")).toHaveLength(0);
 
     const second = openLifetime();
     mountBookmarksPanel(second);
-    mountWorkspacesPanel(second);
     await settle();
-    expect(document.querySelectorAll("#bookmarks-panel, #workspaces-panel")).toHaveLength(2);
+    expect(document.querySelectorAll("#bookmarks-panel")).toHaveLength(1);
     second.close();
-    expect(document.querySelectorAll("#bookmarks-panel, #workspaces-panel")).toHaveLength(0);
+    expect(document.querySelectorAll("#bookmarks-panel")).toHaveLength(0);
   });
 });
 
-describe("segnalibri e workspace passano dal registro dei pannelli", () => {
+describe("i segnalibri passano dal registro dei pannelli", () => {
   it("si dichiarano a panel-host, e l'host non ridisegna ciò che non si vede", async () => {
     document.body.innerHTML = '<aside id="sidebar"></aside>';
     fake.loadBookmarks.mockResolvedValue({ kind: "empty" });
-    fake.loadWorkspaces.mockResolvedValue({ kind: "empty" });
     const life = openLifetime();
     mountBookmarksPanel(life);
-    mountWorkspacesPanel(life);
     await settle();
 
     const bookmarks = registeredPanels().find((panel) => panel.id === "shell:bookmarks");
-    const workspaces = registeredPanels().find((panel) => panel.id === "shell:workspaces");
     expect(bookmarks?.placement).toBe("left_sidebar");
-    expect(workspaces?.placement).toBe("left_sidebar");
     // La rinomina invecchia i segnalibri per maschera dichiarata, non per
     // un'iscrizione privata al bus.
     expect(bookmarks?.refresh.kinds).toEqual(["document_renamed"]);
-    expect(workspaces?.refresh.kinds).toEqual([]);
     expect(fake.on.mock.calls.map(([event]) => event)).not.toContain("document_renamed");
 
     // Nascosti: l'host non li ridisegna. La visibilità è il DOM, non un flag.
     const bookmarksEl = document.getElementById("bookmarks-panel")!;
-    const workspacesEl = document.getElementById("workspaces-panel")!;
     expect(bookmarks?.visible?.()).toBe(false);
     await refreshPanel("shell:bookmarks");
     expect(bookmarksEl.childElementCount).toBe(0);
 
     toggleBookmarksPanel();
-    toggleWorkspacesPanel();
     await settle();
     expect(bookmarks?.visible?.()).toBe(true);
-    expect(workspaces?.visible?.()).toBe(true);
     expect(bookmarksEl.hidden).toBe(false);
-    expect(workspacesEl.hidden).toBe(false);
     expect(bookmarksEl.querySelector(".panel-title")).not.toBeNull();
-    expect(workspacesEl.querySelector(".panel-title")).not.toBeNull();
 
     life.close();
     expect(registeredPanels().map((panel) => panel.id)).not.toContain("shell:bookmarks");
-    expect(registeredPanels().map((panel) => panel.id)).not.toContain("shell:workspaces");
   });
 });
 
@@ -160,7 +146,7 @@ describe("i pannelli della barra si vedono anche quando la barra è un cassetto"
     const drawer = closedDrawer();
     try {
       mountBookmarksPanel(life);
-      mountWorkspacesPanel(life);
+      mountWorkspacesEvents(life);
       await settle();
       openBookmarksPanel();
       expect(document.getElementById("bookmarks-panel")!.hidden).toBe(false);
@@ -184,7 +170,8 @@ describe("i pannelli della barra si vedono anche quando la barra è un cassetto"
     const drawer = closedDrawer();
     try {
       mountBookmarksPanel(life);
-      mountWorkspacesPanel(life);
+      mountWorkspacesEvents(life);
+      toggleWorkspacesPanel(); // il pannello dei workspace nasce alla prima apertura
       await settle();
       for (const [toggle, id] of [[toggleBookmarksPanel, "bookmarks-panel"], [toggleWorkspacesPanel, "workspaces-panel"]] as const) {
         const el = document.getElementById(id)!;

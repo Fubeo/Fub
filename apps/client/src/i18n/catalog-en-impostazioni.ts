@@ -89,7 +89,6 @@ export const EN_IMPOSTAZIONI: Record<keyof typeof IT_IMPOSTAZIONI, string> = {
   "settings.section.avanzate.dev.title": "Development",
   "settings.section.avanzate.profiles.title": "Profiles",
   "settings.section.avanzate.profiles.hint": "Profiles preserve unknown JSON keys and values. Export before resetting.",
-  "settings.section.avanzate.other.title": "Other settings",
 
   // Card notes
   "settings.card.appearance.diagram-style.armonia": "follows the theme",

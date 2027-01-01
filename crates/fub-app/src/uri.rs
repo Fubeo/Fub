@@ -170,7 +170,6 @@ pub fn handle_fub_uri_with_policy(
 /// Registrazione OS: gli schemi che l'installer dichiara. La GUI resta
 /// invocabile esplicitamente (`fub --uri …`); il binario resta `fub`.
 pub const URI_SCHEME: &str = "fub";
-pub const URI_ACTIONS: &[&str] = &["open", "new", "daily", "unique", "search", "capture"];
 
 #[cfg(test)]
 mod tests {

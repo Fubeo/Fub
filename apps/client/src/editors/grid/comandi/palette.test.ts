@@ -1,7 +1,7 @@
 // La tavolozza disegna i colori del tema come li scrive il file: la regola
 // delle sfumature di GridCraft (ECMA-376), le righe di Excel, gli stili.
 import { describe, expect, it } from "vitest";
-import { CELL_STYLE_GROUPS, OFFICE_THEME, cellLook, luminance, resolve, tableLook, themeColors, tinted, tintsFor } from "./palette";
+import { OFFICE_THEME, luminance, tableLook, themeColors, tinted, tintsFor } from "./palette";
 
 describe("le sfumature", () => {
   it("vanno verso il bianco e verso il nero", () => {
@@ -34,11 +34,6 @@ describe("il tema della cartella", () => {
     expect(theme[1]).toBe("#111111");
     expect(theme[4]).toBe(OFFICE_THEME[4]);
   });
-
-  it("risolve un colore del tema", () => {
-    expect(resolve("#FF0000", OFFICE_THEME)).toBe("#FF0000");
-    expect(resolve({ theme: 4, tint: 0 }, OFFICE_THEME)).toBe("#156082");
-  });
 });
 
 describe("gli stili", () => {
@@ -50,13 +45,5 @@ describe("gli stili", () => {
     expect(light.headerFill).toBeNull();
     const dark = tableLook("TableStyleDark1", OFFICE_THEME);
     expect(dark.headerFill).toBe("#000000");
-  });
-
-  it("di cella hanno tutti un campione", () => {
-    for (const { names } of CELL_STYLE_GROUPS) {
-      for (const name of names) expect(Object.keys(cellLook(name, OFFICE_THEME)).length, name).toBeGreaterThan(0);
-    }
-    expect(cellLook("Good", OFFICE_THEME)).toMatchObject({ background: "#C6EFCE", color: "#006100" });
-    expect(cellLook("Accent1", OFFICE_THEME)).toMatchObject({ background: "#156082", color: "#FFFFFF" });
   });
 });

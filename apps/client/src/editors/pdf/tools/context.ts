@@ -42,8 +42,6 @@ export interface PdfToolContext {
   commit(page1Based: number, mark: PdfMarkDraft): void;
 }
 
-export type PdfToolDown = (ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit) => void;
-
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
 /// Gli eventi che il browser ha raccolto in `e`, o `e` stesso.

@@ -100,7 +100,6 @@ export {
   describeTab,
   focusEditor,
   freezeDocumentSurfaces,
-  hasUnknownPersistedMode,
   isOpen,
   linkCurrentPane,
   moveCurrentTab,

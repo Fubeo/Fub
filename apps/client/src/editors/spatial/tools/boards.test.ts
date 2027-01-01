@@ -7,9 +7,8 @@ import type { Page } from "../painter/paint";
 import { readScene } from "../scene/read";
 import { HEAD } from "../scene/test-support";
 import type { Arranged } from "./arrange";
-import { addBoardOps, boardAt, boardsOf, copyName, freshBoardName, moveBoardOps, nextBoardRect, orientationOf, orientedRect, pageBoardOps, presetOf, presetRect, PRESETS, removeBoardOps, renameBoardOps, type Board } from "./boards";
+import { addBoardOps, boardAt, boardsOf, freshBoardName, moveBoardOps, nextBoardRect, orientationOf, orientedRect, pageBoardOps, presetOf, presetRect, PRESETS, removeBoardOps, renameBoardOps, type Board } from "./boards";
 import { gesture, NewIds } from "./edit";
-import { NAME_MAX } from "./naming";
 import { toUnit } from "./rulers";
 import { open, type Opened } from "./test-support";
 
@@ -222,27 +221,7 @@ describe("spostare una tavola", () => {
   });
 });
 
-describe("il posto e il nome di una copia", () => {
-  const copy = (name: string, n: number): string => (n === 1 ? `${name} copia` : `${name} copia ${n}`);
-
-  it("il nome è quello della tavola con «copia», e un numero se c'è già", () => {
-    expect(copyName(["Copertina"], "Copertina", copy)).toBe("Copertina copia");
-    expect(copyName(["Copertina", "Copertina copia"], "Copertina", copy)).toBe("Copertina copia 2");
-    expect(copyName(["Copertina copia", "Copertina copia 2"], "Copertina", copy)).toBe("Copertina copia 3");
-    expect(copyName(["Copertina copia 2"], "Copertina", copy)).toBe("Copertina copia");
-    expect(copyName(["Copertina copia"], "Copertina copia", copy)).toBe("Copertina copia copia");
-  });
-
-  it("non supera NAME_MAX caratteri: si accorcia il nome, non ciò che gli si aggiunge", () => {
-    const long = "x".repeat(NAME_MAX);
-    expect(copyName([], long, copy)).toBe(`${"x".repeat(NAME_MAX - 6)} copia`);
-    expect(copyName([`${"x".repeat(NAME_MAX - 6)} copia`], long, copy)).toBe(`${"x".repeat(NAME_MAX - 8)} copia 2`);
-    // Si contano i caratteri, non le unità di UTF-16, e dove si taglia non
-    // resta uno spazio.
-    expect(copyName([], "😀".repeat(NAME_MAX), copy)).toBe(`${"😀".repeat(NAME_MAX - 6)} copia`);
-    expect(copyName([], `${"a".repeat(NAME_MAX - 7)} ${"b".repeat(6)}`, copy)).toBe(`${"a".repeat(NAME_MAX - 7)} copia`);
-  });
-
+describe("il posto e il nome di una tavola nuova", () => {
   it("un nome nuovo parte dal numero chiesto", () => {
     expect(freshBoardName([], nameFor, 1)).toBe("Tavola 1");
     expect(freshBoardName(["Tavola 1"], nameFor, 1)).toBe("Tavola 2");

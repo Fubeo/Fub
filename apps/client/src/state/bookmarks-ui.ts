@@ -1,6 +1,6 @@
 import { confirm } from "../platform/confirm";
 import { pickFromList, promptText } from "../ui/dialogs";
-import { activeTab, documents, layout, pane } from "./layout";
+import { activeTab, layout, pane } from "./layout";
 import {
   addBookmark,
   bookmarkLoadSnapshot,
@@ -433,16 +433,4 @@ export function mountBookmarksPanel(parent: Lifetime): Teardown {
   life.add(onEvent("entry_renamed", followRename));
   void loadBookmarks().then(() => { if (!life.closed) void refresh(); });
   return dispose;
-}
-
-export function currentOpenDocs(): string[] {
-  const out: string[] = [];
-  for (const id of Object.keys(layout.panes)) {
-    const p = pane(id);
-    if (!p) continue;
-    for (const doc of documents(p)) {
-      if (!out.includes(doc)) out.push(doc);
-    }
-  }
-  return out;
 }

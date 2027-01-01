@@ -412,11 +412,6 @@ export function peekDocument(doc: string): Promise<void> {
   return peekLink({ link: { kind: "path", path: `/${doc}` }, from: null });
 }
 
-/// La sbirciata, per chi la chiude o la guarda (i banchi, i comandi).
-export function notePeekState(): ReturnType<NotePeek["shown"]> {
-  return notePeek?.shown() ?? null;
-}
-
 /// I gruppi della barra di formato di una scheda (T41): tutti tranne la
 /// cronologia, perché sulla lavagna Annulla e Ripeti stanno in cima e,
 /// mentre si scrive, valgono per il testo.

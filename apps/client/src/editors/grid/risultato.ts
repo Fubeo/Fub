@@ -30,7 +30,7 @@ import { readResult } from "./dialogs/result";
 import { t as dialogT } from "./dialogs/strings";
 import type { GridRun } from "./engine";
 import { motivo } from "./motivi";
-import { fogliStrings, hasFogliKey, t, type FogliKey } from "./palette/strings";
+import { fogliStrings, hasFogliKey, t } from "./palette/strings";
 
 /// Ciò che la finestra chiede al motore della griglia.
 export interface ResultEngine {
@@ -466,17 +466,3 @@ export function openResult(request: ResultRequest): ResultWindow {
   current = { motore, window };
   return window;
 }
-
-/// Le chiavi di testo che la finestra usa da sé, per il presidio.
-export const RESULT_KEYS: readonly FogliKey[] = [
-  "fogli.result.copy",
-  "fogli.result.copied",
-  "fogli.result.copy_failed",
-  "fogli.result.retry",
-  "fogli.result.loading",
-  "fogli.result.failed",
-  "fogli.result.refused",
-  "fogli.result.empty",
-  "fogli.result.go",
-  "fogli.result.sheet_missing",
-];

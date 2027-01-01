@@ -33,7 +33,7 @@ I vincoli che contano:
 ## Decisione
 
 1. La famiglia `canvas` ottiene il profilo `vector`, legato al formato `svg`
-   in `CANVAS_MOUNT` (`apps/client/src/editors/canvas/surface.ts`). L'owner
+   (`apps/client/src/editors/canvas/surface.ts`). L'owner
    resta `fub.shell.canvas`, perché il registro ammette un solo owner per
    famiglia; la factory sceglie il motore in base al profilo e la lavagna non
    cambia. Le modalità del profilo sono `draw` e `read`, proiettate su

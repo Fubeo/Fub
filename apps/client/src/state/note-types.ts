@@ -14,9 +14,9 @@ import type { CommandOutcome } from "../host/contract";
 import { isErrorKind } from "../host/errors";
 import { openVaultRoot } from "./store";
 
-import { NOTE_FROM_TYPE, NOTE_TYPE_GET, NOTE_TYPE_LIST, NOTE_TYPE_SET, NOTE_TYPES_NS } from "./note-type-commands";
+import { NOTE_FROM_TYPE, NOTE_TYPE_GET, NOTE_TYPE_LIST, NOTE_TYPES_NS } from "./note-type-commands";
 
-export { NOTE_FROM_TYPE, NOTE_TYPE_GET, NOTE_TYPE_LIST, NOTE_TYPE_SET, NOTE_TYPES_NS } from "./note-type-commands";
+export { NOTE_FROM_TYPE, NOTE_TYPE_GET, NOTE_TYPE_LIST, NOTE_TYPES_NS } from "./note-type-commands";
 /// La chiave con cui una nota dice il suo tipo, e quella delle proprietà in
 /// evidenza nel frontmatter di un tipo.
 export const TYPE_KEY = "tipo";
@@ -97,14 +97,6 @@ export async function createFromType(type: NoteType, folder?: string): Promise<s
   if (type.folder === null && folder) args.folder = folder;
   const outcome = await api.invokeCommand(NOTE_FROM_TYPE, args, "apply", openVaultRoot());
   return outcome.effect.kind === "navigate" ? outcome.effect.doc : null;
-}
-
-/// Dà alla nota `doc` il tipo `type` («Scegli il tipo»): aggiunge le
-/// proprietà che mancano e non toglie niente, con un annulla.
-export async function setNoteType(doc: string, type: NoteType, revision: string | null): Promise<CommandOutcome> {
-  const args: Record<string, string> = { doc, type: `[[${type.link}]]` };
-  if (revision !== null) args.expected_revision = revision;
-  return api.invokeCommand(NOTE_TYPE_SET, args, "apply", openVaultRoot());
 }
 
 /// Le proprietà in evidenza del tipo con `key` messa (`on`) o tolta: in fondo

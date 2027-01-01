@@ -44,7 +44,7 @@ pub struct ResourceReader {
 }
 
 impl ResourceReader {
-    /// Una lease su `id`, come [`Workspace::open_resource`].
+    /// Una lease su `id`, come [`Workspace::prepare_resource_open`] e poi `invoke`.
     pub fn open(&self, id: &DocId) -> Result<ResourceLease> {
         let vault = self.vault()?;
         crate::transfer::resource_open_on(&vault, &valid_doc_id(id.as_str())?)
@@ -189,15 +189,6 @@ impl Workspace {
     /// salvataggio potrebbe scriverlo.
     pub fn read_source_bytes_to_open(&self, id: &DocId) -> Result<Vec<u8>> {
         self.docs.read_bytes_to_open(id)
-    }
-
-    /// Apre una lease di risorsa sul VERO Vault/storage di sessione/mount: recinto
-    /// via `fenced_doc_id` + `resource_open_on`, mai `Vault::open` nuovo, mai
-    /// getter grezzi. `revision` resta `None`: NON si copia l'eventuale
-    /// `Entries.fingerprint`, che per testo puo essere hash decodificato e NON
-    /// hash raw/BOM/CRLF. Dopo una write il chiamante usa il raw noto.
-    pub fn open_resource(&self, id: &DocId) -> Result<ResourceLease> {
-        self.prepare_resource_open(id)?.invoke()
     }
 
     pub fn prepare_resource_open(&self, id: &DocId) -> Result<PreparedResourceOpen> {

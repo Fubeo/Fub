@@ -2,8 +2,7 @@
 // rinomina/elimina con fallback esplicito. Si popola da
 // `state/workspaces.ts` (versionato, futuro/corrrotto mai riscritti).
 // Il ripristino applica il layout reale con teardown corretto
-// (`applyShellLayout`: release unwatched con flush, mai perdita dirty) e
-// mostra il report (doc mancanti, view non dichiarate, history potata).
+// (`applyShellLayout`: release unwatched con flush, mai perdita dirty).
 // Chiude in sé: `currentWorkspaceId` (in `workspace-current.ts`) è l’ultimo
 // applicato in questa sessione, non una verità persistita.
 import { confirm } from "../platform/confirm";
@@ -11,7 +10,6 @@ import { promptText } from "../ui/dialogs";
 import { layout } from "./layout";
 import { state } from "./store";
 import {
-  applyWorkspace,
   workspaceLoadSnapshot,
   deleteWorkspace,
   loadWorkspaces,
@@ -27,8 +25,6 @@ import { showContextMenu } from "../ui/menu";
 import { on } from "./store";
 import { onEvent } from "./kernel";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
-import { refreshOn, registerPanel, unregisterPanel, type Panel } from "../ui/panel-host";
-import { primaryView } from "../ui/views";
 import { captureShellGeometry } from "./shell-geometry";
 import { showInSidePanel, toggleInSidePanel } from "../ui/side-panels";
 import {
@@ -39,9 +35,6 @@ import {
 } from "./workspace-current";
 
 export { clearCurrentWorkspace, currentWorkspaceId, lastLoadedWorkspaceId, setCurrentWorkspace } from "./workspace-current";
-
-/// L'id del pannello nel registro (`ui/panel-host.ts`).
-const PANEL_ID = "shell:workspaces";
 
 function panel(): HTMLElement | null {
   return document.getElementById("workspaces-panel");
@@ -175,20 +168,6 @@ async function updateWorkspaceFlow(id: string): Promise<void> {
   }
 }
 
-export async function previewWorkspaceReport(id: string): Promise<string> {
-  const computed = await applyWorkspace(id, layout, (view) => primaryView(view) !== undefined);
-  if (!computed) return t("workspaces.missing");
-  const parts: string[] = [];
-  parts.push(`${computed.report.panes} riquadri · ${computed.report.tabs} tab`);
-  if (computed.report.missingDocs.length > 0) {
-    parts.push(t("workspaces.report_missing", { docs: computed.report.missingDocs.join(", ") }));
-  }
-  if (computed.report.undeclaredViews.length > 0) {
-    parts.push(t("workspaces.report_views", { views: computed.report.undeclaredViews.join(", ") }));
-  }
-  return parts.join(" · ");
-}
-
 /// Mostra o nasconde il pannello (`shell.workspace.toggle`). Si vede quando il
 /// suo elemento non è nascosto e la barra laterale che lo contiene si vede:
 /// nessun flag accanto al DOM che possa divergere. Sta nella barra, quindi
@@ -216,42 +195,5 @@ export function mountWorkspacesEvents(parent: Lifetime): Teardown {
     void loadWorkspaces();
   }));
   void loadWorkspaces();
-  return dispose;
-}
-
-/// Monta il pannello dei workspace **nel registro dei pannelli**. I workspace
-/// vivono nella macchina e non nel vault, e il pannello ne mostra nomi e
-/// conteggi: nessun evento del kernel lo fa invecchiare, la maschera è vuota, e
-/// l'host lo ridisegna soltanto quando riconcilia tutto (una coda troncata) e
-/// soltanto se si vede. Il vault che cambia resta un segnale della shell,
-/// perché azzera il workspace corrente. Una rinomina invece cambia i dati
-/// salvati, non il disegno: gli id migrano in `renameInWorkspaces`.
-export function mountWorkspacesPanel(parent: Lifetime): Teardown {
-  const life = openLifetime();
-  const registration: Panel = {
-    id: PANEL_ID,
-    title: "Workspace",
-    placement: "left_sidebar",
-    refresh: refreshOn(),
-    visible: () => panel()?.hidden === false,
-    render: () => refreshWorkspacesPanel(),
-  };
-  registerPanel(registration);
-  const dispose = () => {
-    if (life.closed) return;
-    life.close();
-    unregisterPanel(PANEL_ID);
-    panel()?.remove();
-    forgetWorkspaces();
-  };
-  parent.add(dispose);
-  life.add(onEvent("document_renamed", (e) => {
-    void renameInWorkspaces(e.from, e.to);
-  }));
-  life.add(on("vault", () => {
-    clearCurrentWorkspace();
-    void loadWorkspaces().then(() => { if (!life.closed) void refreshWorkspacesPanel(); });
-  }));
-  void loadWorkspaces().then(() => { if (!life.closed) void refreshWorkspacesPanel(); });
   return dispose;
 }

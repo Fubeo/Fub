@@ -184,7 +184,7 @@ const TOP_LEVEL = [...MENU, SEARCH_MENU];
 const mountedMenus = new WeakMap<HTMLElement, Teardown>();
 let activeMenuHost: MenuHost | null = null;
 
-/// Costruisce le voci di un menu (usato sia dalla menubar sia da `appSubmenus`).
+/// Costruisce le voci di un menu della striscia.
 function buildMenuItems(
   entries: MenuEntry[],
   host: MenuHost,
@@ -246,16 +246,6 @@ function buildMenuItems(
 /// L'host attualmente montato dal menu applicazione (usato dal menu di Fub sul computer).
 export function currentMenuHost(): MenuHost | null {
   return activeMenuHost;
-}
-
-/// I cinque menu (File, Modifica, Vista, Vai, Strumenti) come voci con
-/// sottomenu, costruiti con lo stesso costruttore della menubar (D10).
-export function appSubmenus(host: MenuHost | null = activeMenuHost): MenuItem[] {
-  if (!host) return [];
-  return MENU.map((menu) => ({
-    label: t(menu.title as never),
-    items: buildMenuItems(menu.entries, host),
-  }));
 }
 
 /// Monta la menubar. Torna gli smontaggi, perché gli ascoltatori che attacca

@@ -27,11 +27,6 @@ export const NO_OPTIONS: SearchOptions = {
 
 export type SearchOptionName = keyof SearchOptions;
 
-/// Una opzione è accesa?
-export function anyOption(options: SearchOptions): boolean {
-  return options.caseSensitive || options.wholeWord || options.regex || options.typos;
-}
-
 /// Protegge solo le barre `/` non già precedute da una barra rovescia: una `\`
 /// porta con sé il carattere seguente così com'è, evitando di raddoppiare `\/`
 /// (che diventerebbe `\\/` e chiuderebbe il modello). Una `\` solitaria in

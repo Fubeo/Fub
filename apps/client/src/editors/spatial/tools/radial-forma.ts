@@ -15,7 +15,7 @@ export const SVR_G = {
   sp: 4,
 } as const;
 
-export type RadialDirection = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
+type RadialDirection = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
 
 export const SVR_DIRS: readonly RadialDirection[] = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
 

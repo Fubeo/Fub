@@ -421,14 +421,13 @@ export default defineConfig({
           if (/\/src\/ui\/prose\.ts$/.test(id)) return "prose";
           if (/\/src\/ui\/sanitize-css\.ts$|\/node_modules\/(postcss|nanoid|picocolors|source-map-js)\//.test(id)) return "css-sanitizer";
           // I comandi del foglio: il catalogo con le sue parole, il modulo che
-          // chiede i parametri, il perché di un comando spento, l'esito e le
-          // schede della barra. Li usano il motore della griglia, il nastro, il
-          // vassoio e le finestre. Chiusi verso il basso: del foglio importano
+          // chiede i parametri, il perché di un comando spento e l'esito. Li usano
+          // il motore della griglia, il vassoio e le finestre. Chiusi verso il basso: del foglio importano
           // solo sé stessi (dal motore soltanto tipi). Senza un nome loro
           // finivano in un chunk estratto, in ciclo col motore.
           if (
             /\/src\/editors\/grid\/((motivi|risultato)\.ts|(catalogo|risultati)\.generated\.json)$/.test(id) ||
-            /\/src\/editors\/grid\/(palette\/(commands|form|strings|strings\/[a-z]+)|dialogs\/(result|strings|fields)|ribbon\/(palette|strings|tabs|tabs\/[a-z-]+))\.ts$/.test(id)
+            /\/src\/editors\/grid\/(palette\/(commands|form|strings|strings\/[a-z]+)|dialogs\/(result|strings|fields))\.ts$/.test(id)
           ) {
             return "grid-commands";
           }

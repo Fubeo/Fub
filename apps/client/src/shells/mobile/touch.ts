@@ -6,12 +6,6 @@ import { openQuickSwitcher } from "../../panels/quick-switcher";
 import { showPanel } from "../../panels/sidebar";
 import type { Lifetime } from "../../ui/lifetime";
 
-export function touchFirst(): boolean {
-  if (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) return true;
-  if (typeof window !== "undefined" && "ontouchstart" in window) return true;
-  return document.documentElement.dataset.clientShell === "mobile";
-}
-
 export function openMobileSearch(): void {
   showPanel("search");
   document.getElementById("search-input")?.focus();
