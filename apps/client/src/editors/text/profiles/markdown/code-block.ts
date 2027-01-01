@@ -7,10 +7,9 @@
 // scrive nel file, e due riquadri possono sceglierlo diversamente.
 import { syntaxTree } from "@codemirror/language";
 import {
-  type ChangeDesc, EditorSelection, EditorState, type Extension, type Line, MapMode, Prec, type Range, StateEffect, StateField, type TransactionSpec,
+  type ChangeDesc, EditorSelection, EditorState, type Extension, MapMode, Prec, type Range, StateEffect, StateField, type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
 import { errorText } from "../../../../host/errors";
 import { createList, openPopover, type PopoverHandle, textField } from "../../../../kit";
 import { writeClipboardText } from "../../../../platform/clipboard";
@@ -18,10 +17,10 @@ import { notify } from "../../../../ui/notify";
 import { openLifetime } from "../../../../ui/lifetime";
 import { liveReveal } from "../../live-reveal";
 import { insideCard } from "./card-rows";
+import { codeBodyText, type CodeFence, codeFenceAt, setLanguage } from "./code-fence";
 import { leaveDiagramSource } from "./diagram-live";
 import { CODE_LANGUAGES } from "./slash";
 import { liveStrings } from "./strings";
-import { fileText } from "../../line-breaks";
 
 /// I nomi delle lingue come si leggono; le altre col loro id.
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -44,63 +43,7 @@ function diagramInfo(info: string): boolean {
   return /^mermaid$/i.test(info.trim().split(/\s+/)[0] ?? "");
 }
 
-/// Un recinto di codice: la riga d'apertura, quella di chiusura se c'è, e il
-/// corpo fra le due.
-export interface CodeFence {
-  readonly from: number;
-  readonly to: number;
-  readonly open: Line;
-  readonly close: Line | null;
-  /// Il segno d'apertura (```` ``` ```` o `~~~`) e l'info string.
-  readonly mark: { from: number; to: number };
-  readonly info: { from: number; to: number } | null;
-  /// Il corpo, senza i recinti; `null` se non ha righe.
-  readonly body: { from: number; to: number } | null;
-}
-
-function fenceOf(state: EditorState, node: SyntaxNode): CodeFence | null {
-  const marks = node.getChildren("CodeMark");
-  const opener = marks[0];
-  if (!opener) return null;
-  const doc = state.doc;
-  const open = doc.lineAt(opener.from);
-  const last = marks.length > 1 ? marks[marks.length - 1]! : null;
-  const close = last && doc.lineAt(last.from).number !== open.number ? doc.lineAt(last.from) : null;
-  const info = node.getChild("CodeInfo");
-  const firstBody = open.number + 1;
-  const lastBody = close ? close.number - 1 : doc.lineAt(node.to).number;
-  const body = firstBody <= lastBody && firstBody <= doc.lines
-    ? { from: doc.line(firstBody).from, to: doc.line(lastBody).to }
-    : null;
-  return {
-    from: node.from, to: node.to, open, close, mark: { from: opener.from, to: opener.to },
-    info: info ? { from: info.from, to: info.to } : null, body,
-  };
-}
-
-/// Il recinto che contiene `pos`, o `null`.
-export function codeFenceAt(state: EditorState, pos: number): CodeFence | null {
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
-    if (node.name === "FencedCode") return fenceOf(state, node);
-  }
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (node.name === "FencedCode") return fenceOf(state, node);
-  }
-  return null;
-}
-
-/// Il testo del corpo, senza i recinti: ciò che «Copia» mette negli appunti.
-export function codeBodyText(state: EditorState, fence: CodeFence): string {
-  return fence.body ? fileText(state, fence.body.from, fence.body.to) : "";
-}
-
-/// La lingua nuova: si riscrive la prima parola dell'info string, e ciò che la
-/// segue (`title="…"`, `{1,3}`) resta com'è.
-export function setLanguage(state: EditorState, fence: CodeFence, language: string): TransactionSpec {
-  const from = fence.info?.from ?? fence.mark.to;
-  const word = fence.info ? /^\S*/.exec(state.doc.sliceString(from, fence.info.to))![0] : "";
-  return { changes: { from, to: from + word.length, insert: language }, userEvent: "input" };
-}
+export { type CodeFence, codeBodyText, codeFenceAt, setLanguage } from "./code-fence";
 
 // ── «A capo», della superficie ───────────────────────────────────────────────
 

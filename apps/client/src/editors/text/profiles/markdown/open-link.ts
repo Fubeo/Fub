@@ -3,27 +3,22 @@
 // vale in Scrittura e in Sorgente — la tastiera non ha bisogno della resa — ed
 // è la sbirciata.
 
-import { syntaxTree } from "@codemirror/language";
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
 import { wikilink } from "../../../../rules/syntax";
 import { isAllowedLink } from "../../../../ui/sanitize";
 import { openWebLink } from "../../../../ui/web-viewer";
-import { decodeDestination, normalizeLabel, routeHref } from "./link-syntax";
+import { routeHref } from "./link-syntax";
 import type { LivePreviewCallbacks } from "./livepreview";
 import { isStrictlyInsideCode } from "./parser";
-import { linkReferences, renderMarkdownState } from "./render";
+import { renderMarkdownState } from "./render";
 import { followPath, followWikilink, textLinkGesture, type PeekLink, type WikilinkGesture } from "./link-gesture";
 import { ATTR_TAG } from "./livepreview-model";
+import { bareUrlAt, enclosingLink, hrefOf } from "./written-link";
 
 export type LinkAtCursor =
   | { kind: "wikilink"; page: string; heading: string | null; block: string | null }
   | { kind: "url"; href: string };
-
-// L'indirizzo nudo non ha un nodo nell'albero: lo si cerca sulla riga.
-const BARE_URL = /(?:https?:\/\/|mailto:)[^\s<>()[\]]+/gi;
-const FOOTNOTE_REFERENCE = /^\[\^[^\]\r\n]+\]$/;
 
 /// Il link che contiene la posizione `pos`, estremi compresi. Puro sullo stato.
 ///
@@ -46,45 +41,8 @@ export function linkAt(state: EditorState, pos: number): LinkAtCursor | null {
     const href = hrefOf(state, node);
     return href ? { kind: "url", href } : null;
   }
-  BARE_URL.lastIndex = 0;
-  for (let m; (m = BARE_URL.exec(line.text)); ) {
-    if (!covers(m.index, m.index + m[0].length)) continue;
-    // La punteggiatura in coda a un indirizzo nudo è della frase, non del link.
-    return { kind: "url", href: m[0].replace(/[.,;:!?'"]+$/u, "") };
-  }
-  return null;
-}
-
-function enclosingLink(state: EditorState, pos: number): SyntaxNode | null {
-  const tree = syntaxTree(state);
-  for (const side of [1, -1] as const) {
-    for (let node: SyntaxNode | null = tree.resolveInner(pos, side); node; node = node.parent) {
-      if (node.name === "Link" || node.name === "Image" || node.name === "Autolink") return node;
-    }
-  }
-  return null;
-}
-
-/// Dove porta il nodo di un link: la destinazione scritta, quella della sua
-/// definizione, o l'indirizzo di un autolink. `null` se non porta da nessuna parte.
-function hrefOf(state: EditorState, node: SyntaxNode): string | null {
-  const source = (from: number, to: number) => state.doc.sliceString(from, to);
-  const url = node.getChild("URL");
-  if (node.name === "Autolink") {
-    const label = source(url?.from ?? node.from, url?.to ?? node.to).replace(/^<|>$/g, "");
-    return label.includes("@") && !/^[a-z][\w+.-]*:/i.test(label) ? `mailto:${label}` : label;
-  }
-  if (FOOTNOTE_REFERENCE.test(source(node.from, node.to))) return null;
-  const marks = node.getChildren("LinkMark");
-  const opener = marks[0];
-  const closer = marks.find((mark) => source(mark.from, mark.from + 1) === "]");
-  if (!opener || !closer) return null;
-  if (marks.some((mark) => mark.from > closer.from && source(mark.from, mark.from + 1) === "(")) {
-    return url ? decodeDestination(source(url.from, url.to)) || null : null;
-  }
-  const reference = node.getChild("LinkLabel");
-  const label = reference ? source(reference.from + 1, reference.to - 1) || source(opener.to, closer.from) : source(opener.to, closer.from);
-  return linkReferences(state).get(normalizeLabel(label))?.href || null;
+  const bare = bareUrlAt(line.text, column);
+  return bare ? { kind: "url", href: bare.url } : null;
 }
 
 /// Porta il cursore al titolo di questa nota che ha l'ancora `written`, com'è

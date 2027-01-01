@@ -66,7 +66,9 @@ function notFound(): SurfaceMenuItem {
 }
 
 export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu {
-  const remove: SurfaceMenuEntry[] = link.embed || !host.writable ? [] : [MENU_RULE, {
+  const form = link.kind === "link" ? link.form : undefined;
+  // Un indirizzo è già il suo testo: toglierne il link non cambierebbe niente.
+  const remove: SurfaceMenuEntry[] = link.embed || !host.writable || form === "address" ? [] : [MENU_RULE, {
     id: "markdown.link.remove",
     label: t("editor_menu.link.remove"),
     icon: "fmt-clear",
@@ -135,7 +137,7 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
     };
   }
   const editWith = (label: "link_target.fix" | "editor_menu.link.edit"): readonly SurfaceMenuItem[] =>
-    host.writable && !link.embed ? host.linkDialog(t(label)) : [];
+    host.writable && !link.embed && form === undefined ? host.linkDialog(t(label)) : [];
   const edit = editWith("editor_menu.link.edit");
   const external = /^[a-z][a-z0-9+.-]*:/i.test(link.url);
   if (external) {

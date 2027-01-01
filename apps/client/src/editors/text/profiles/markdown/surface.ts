@@ -86,6 +86,7 @@ import { createMarkdownProfile } from "./profile";
 import { Transclusions, type TransclusionDeps } from "./transclusion";
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
 import { aloneEmbedEdit } from "./inline-embed";
+import { codeMenu } from "./code-menu";
 import { linkMenu } from "./link-menu";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
@@ -133,7 +134,7 @@ import { openImageAt, parseImage, rewriteImage, widthWritable, type ImageSource 
 import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
 import { pngOf } from "../../../core/png";
-import { IMAGE_WIDTHS, MENU_CODE_LANGUAGES as CODE_LANGUAGES, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
+import { IMAGE_WIDTHS, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
 import { elementMenu, pointMenu, propertiesMenu, type PlaceMenuHost } from "./place-menus";
 import { dispatchTaskToggles } from "./task-toggle";
 import { closeMenuOnChange, closeTextMenus } from "./stale-menus";
@@ -1962,46 +1963,6 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     };
   };
 
-  /// Le voci di un blocco di codice: niente formato, il linguaggio.
-  const codeMenu = (code: NonNullable<ReturnType<typeof codeBlockAt>>): SurfaceMenu => {
-    const writable = editable();
-    const language = (value: string, label: string): SurfaceMenuItem => ({
-      id: `markdown.code.language.${value || "text"}`,
-      label,
-      radio: true,
-      checked: code.language.toLowerCase() === value,
-      run: () => void engine.applyUserEdit(code.info.from, code.info.to, value),
-    });
-    const known = CODE_LANGUAGES.some(([value]) => value === code.language.toLowerCase());
-    return {
-      target: { kind: "code", name: code.language || undefined },
-      context: [
-        { id: "markdown.code.copy", label: t("editor_menu.code.copy"), icon: "copy", run: () => copyText(code.code, t("editor_menu.copied")) },
-        ...(writable ? [{
-          id: "markdown.code.language",
-          label: t("editor_menu.code.language"),
-          items: [
-            ...(known || code.language === "" ? [] : [{ id: "markdown.code.language.current", label: code.language, radio: true, checked: true }]),
-            ...CODE_LANGUAGES.map(([value, label]) => language(value, label)),
-            language("", t("editor_menu.code.plain")),
-            MENU_RULE,
-            { id: "markdown.code.language.other", label: t("editor_menu.code.other"), run: () => engine.placeCursor(code.info.to) },
-          ],
-        }] : []),
-        MENU_RULE,
-        ...(writable ? [pasteItem()] : []),
-        MENU_RULE,
-        ...(writable ? [{
-          id: "markdown.code.unwrap",
-          label: t("editor_menu.code.unwrap"),
-          icon: "trash",
-          run: () => void engine.applyUserEdit(code.from, code.to, code.code.replace(/\n$/, "")),
-        }] : []),
-      ],
-      note: { kind: "note", id: docId() },
-    };
-  };
-
   /// Le voci di una formula (T65, F44), nell'ordine del prototipo: Modifica la
   /// formula, Copia il LaTeX, il posto; «Copia come ▸» (immagine, equazione)
   /// chiude il gruppo. Al passaggio del puntatore non compare niente.
@@ -2163,7 +2124,14 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (proofed) return proofed;
     }
     const code = engine.readState((state) => codeBlockAt(state, pos));
-    if (code) return codeMenu(code);
+    if (code) return codeMenu(code, {
+      docId: docId(),
+      writable,
+      copy: (text) => copyText(text, t("editor_menu.copied")),
+      paste: pasteItem,
+      placeCursor: (at) => engine.placeCursor(at),
+      command: (run) => void engine.runViewCommand(run),
+    });
     const formula = hasSelection ? null : engine.readState((state) => formulaAt(state, pos));
     if (formula) return mathMenu(formula, pos, element);
     if (mode === "source" && engine.readState((state) => tableRowAt(state, pos))) {

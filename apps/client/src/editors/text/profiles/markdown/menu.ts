@@ -6,9 +6,11 @@ import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { scanTags } from "../../../../rules/mirrored";
-import { listItem } from "../../../../rules/syntax";
+import { listItem, wikilink } from "../../../../rules/syntax";
+import { codeBodyText, codeFenceAt } from "./code-fence";
+import { isStrictlyInsideCode } from "./parser";
 import { containerMath, isMathContainer, mathBlock } from "./render-inline";
-import { fileText } from "../../line-breaks";
+import { bareUrlAt, enclosingLink, hrefOf } from "./written-link";
 
 /// Un link sotto il puntatore, con il suo posto nel documento (UTF-16 del
 /// testo normalizzato).
@@ -27,53 +29,55 @@ export type MarkdownLinkAt =
   | {
       readonly kind: "link";
       readonly embed: boolean;
+      /// Com'è scritto, quando non è `[testo](indirizzo)`: `[testo][rif]`
+      /// prende l'indirizzo dalla sua definizione, e un indirizzo nudo o fra
+      /// `<…>` non ha un testo suo.
+      readonly form?: "reference" | "address";
       readonly url: string;
       readonly text: string;
       readonly from: number;
       readonly to: number;
     };
 
-const WIKILINK = /(!?)\[\[([^\]\n]+?)\]\]/g;
-const MARKDOWN_LINK = /(!?)\[([^\]\n]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"\n]*")?\)/g;
-const BARE_URL = /\bhttps?:\/\/[^\s<>()\]]+/g;
-
-/// Il link della riga che contiene `pos`, se ce n'è uno lì.
+/// Il link che contiene `pos`, se ce n'è uno lì: gli stessi che segue il clic,
+/// e nessuno dentro il codice.
 export function linkAt(state: EditorState, pos: number): MarkdownLinkAt | null {
+  if (isStrictlyInsideCode(state, pos)) return null;
   const line = state.doc.lineAt(pos);
   const column = pos - line.from;
-  const text = line.text;
-  for (const match of text.matchAll(WIKILINK)) {
-    const start = match.index ?? 0;
-    const end = start + match[0].length;
-    if (column < start || column > end) continue;
-    const [target = "", alias] = match[2]!.split("|", 2);
-    const hash = target.indexOf("#");
-    const page = (hash >= 0 ? target.slice(0, hash) : target).trim();
-    const anchor = hash >= 0 ? target.slice(hash + 1).trim() : "";
+  for (const found of wikilink(line.text)) {
+    if (column < found.from || column > found.to) continue;
     return {
       kind: "wikilink",
-      embed: match[1] === "!",
-      page,
-      heading: anchor && !anchor.startsWith("^") ? anchor : null,
-      block: anchor.startsWith("^") ? anchor.slice(1) : null,
-      text: (alias ?? "").trim() || (anchor && !page ? anchor : page),
-      from: line.from + start,
-      to: line.from + end,
+      embed: found.embed,
+      page: found.page,
+      heading: found.heading,
+      block: found.block,
+      text: found.alias || found.page || (found.block ? `^${found.block}` : found.heading ?? ""),
+      from: line.from + found.from,
+      to: line.from + found.to,
     };
   }
-  for (const match of text.matchAll(MARKDOWN_LINK)) {
-    const start = match.index ?? 0;
-    const end = start + match[0].length;
-    if (column < start || column > end) continue;
-    return { kind: "link", embed: match[1] === "!", url: match[3]!, text: match[2]!, from: line.from + start, to: line.from + end };
+  const node = enclosingLink(state, pos);
+  if (node) {
+    const url = hrefOf(state, node);
+    if (url === null) return null;
+    const { from, to } = node;
+    if (node.name === "Autolink") return { kind: "link", embed: false, form: "address", url, text: url.replace(/^mailto:/i, ""), from, to };
+    const marks = node.getChildren("LinkMark");
+    const closer = marks.find((mark) => state.doc.sliceString(mark.from, mark.from + 1) === "]")!;
+    return {
+      kind: "link",
+      embed: node.name === "Image",
+      ...(node.getChild("URL") ? {} : { form: "reference" as const }),
+      url,
+      text: state.doc.sliceString(marks[0]!.to, closer.from),
+      from,
+      to,
+    };
   }
-  for (const match of text.matchAll(BARE_URL)) {
-    const start = match.index ?? 0;
-    const end = start + match[0].length;
-    if (column < start || column > end) continue;
-    return { kind: "link", embed: false, url: match[0], text: match[0], from: line.from + start, to: line.from + end };
-  }
-  return null;
+  const bare = bareUrlAt(line.text, column);
+  return bare && { kind: "link", embed: false, form: "address", url: bare.url, text: bare.url, from: line.from + bare.from, to: line.from + bare.to };
 }
 
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
@@ -160,7 +164,7 @@ export function sectionAt(state: EditorState, pos: number): { readonly from: num
 /// Il `#tag` che contiene `pos`, col suo posto (UTF-16 del testo normalizzato).
 export function tagAt(state: EditorState, pos: number): { readonly name: string; readonly from: number; readonly to: number } | null {
   const line = state.doc.lineAt(pos);
-  if (codeBlockAt(state, pos) !== null) return null;
+  if (codeBlockAt(state, pos) !== null || isStrictlyInsideCode(state, pos)) return null;
   for (const tag of scanTags(line.text)) {
     if (pos >= line.from + tag.from && pos <= line.from + tag.to) {
       return { name: tag.name, from: line.from + tag.from, to: line.from + tag.to };
@@ -181,24 +185,21 @@ export function codeBlockAt(state: EditorState, pos: number): {
   readonly code: string;
   readonly from: number;
   readonly to: number;
-  /// Dove sta scritto il linguaggio, subito dopo il recinto (vuoto se non c'è).
+  /// Dove sta scritto il linguaggio, la prima parola dopo il recinto (vuoto
+  /// se non c'è).
   readonly info: { readonly from: number; readonly to: number };
 } | null {
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
-    if (node.name !== "FencedCode") continue;
-    const info = node.getChild("CodeInfo");
-    const text = node.getChild("CodeText");
-    const fence = node.getChild("CodeMark");
-    const at = fence?.to ?? node.from;
-    return {
-      language: info ? state.doc.sliceString(info.from, info.to).trim() : "",
-      code: text ? fileText(state, text.from, text.to) : "",
-      from: node.from,
-      to: node.to,
-      info: info ? { from: info.from, to: info.to } : { from: at, to: at },
-    };
-  }
-  return null;
+  const fence = codeFenceAt(state, pos);
+  if (!fence) return null;
+  const at = fence.info?.from ?? fence.mark.to;
+  const word = fence.info ? /^\S*/.exec(state.doc.sliceString(at, fence.info.to))![0] : "";
+  return {
+    language: word,
+    code: codeBodyText(state, fence),
+    from: fence.from,
+    to: fence.to,
+    info: { from: at, to: at + word.length },
+  };
 }
 
 /// Una formula fra dollari sotto il puntatore, come la legge la resa
