@@ -77,6 +77,10 @@ piano nel suo `DECISIONS.md`.
   al prototipo, contrasto, tastiera e movimento, su una PR; tutto su `main` e
   quando cambia una parte comune (tema, cornice). Un cambio che si vede in
   un'altra area si scopre dopo l'unione. Dal 2026-12-19.
+- **Conformità al prototipo e movimento si controllano dopo l'unione**, su
+  `main`; su una PR solo se ne tocca il banco. Erano fra i controlli più lenti
+  e avevano trovato pochissimo; un difetto d'aspetto si scopre quindi dopo, e si
+  corregge per primo. Contrasto e tastiera restano sulle PR. Dal 2027-01-01.
 - **Metà delle foto:** 594 al posto di 1188. Le schermate principali nelle due
   luci, le altre in una; nessuna del telefono. In cinque giorni le foto erano
   rosse su 33 PR e avevano trovato un difetto; la conformità al prototipo e

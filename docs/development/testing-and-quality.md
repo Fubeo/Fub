@@ -339,7 +339,7 @@ appena qualcuno inserisce un item nel mezzo.
   `main`: tutto tranne le foto. Un push nuovo su una PR annulla la corsa di prima.
 - Su una PR `cosa cambia` salta ciò che il diff non può rompere (regole e motivi in `ci.yml`): un
   job saltato così è verde. Se cambiano solo client, documenti, `.claude/` e script (`nativo` falso)
-  girano soltanto i test Rust che leggono quei file, e non girano varianti di feature e LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)). Il resto lo prova `main`.
+  girano soltanto i test Rust che leggono quei file, e non girano varianti di feature e LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)), e conformità al prototipo e movimento girano solo se la PR tocca il loro banco. Il resto lo prova `main`.
 - **Le foto** (`banco visivo`) si rifanno una volta sola, a fine area, sulla PR di un ramo
   `foto/<area>`, con tutte le scene (riga «Foto di fine area» di `docs/TODO.md`). Fino ad allora possono essere indietro.
 - Un cambio che può rompersi solo su Windows (percorsi, file bloccati, processi) si prova prima di unirlo con `ci.yml` a mano sul ramo.

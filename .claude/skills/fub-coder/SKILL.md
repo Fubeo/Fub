@@ -53,7 +53,8 @@ tools does the same steps by hand.
    `fub chi-tocca <path>` names them with their lines.
 4. **UI:** the simulator's code is the source (`AGENTS.md`, "Looking at the
    UI"): compare by numbers (`cmp-area.mjs --diff`), keep the conformity map
-   of `apps/client/bench/conformita/` green, each deliberate difference in its
+   of `apps/client/bench/conformita/` green (run it for the area before sending:
+   CI checks it on `main`, after the merge), each deliberate difference in its
    `eccezioni-*.json` with the reason
    ([`visual-bench.md`](../../../docs/development/visual-bench.md)). Then look
    as the person using Fub would ([`banco`](../banco/SKILL.md)): every word in
@@ -71,6 +72,9 @@ tools does the same steps by hand.
    running on the old one (`fub invia` holds a push while that CI is still
    green and sends it when the run ends; `SUBITO=1` for the fix of a red).
    Bring `main` in only on a conflict or before merging.
+   Small fixes of one area travel together: each PR costs a whole CI run. Before
+   calling a defect fixed, look for the same mistake in the code beside it
+   (sibling commands, the other copy modes, the other language).
 6. **Self-review** the diff against the closing gate; `fub statici` runs CI's
    light checks.
 7. **Send:** `fub invia [--aggiungi <file>]... <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
