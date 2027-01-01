@@ -291,11 +291,12 @@ export class TableFrame {
     return { known: true, enabled: !this.#unchosen && !this.#host.readOnly() && command.applicable(this.#context()) };
   }
 
-  /// Esegue il comando del catalogo `id`; `false` se non c'è o non vale.
+  /// Esegue il comando del catalogo `id`, o dice che chiede un intervallo solo; `false` se non c'è o non vale.
   runCommand(id: string): boolean {
     if (this.#unchosen || this.#host.readOnly()) return false;
     const command = tableCommand(id, this.#host.caps());
     const context = this.#context();
+    if (command && !id.startsWith("markdown.table.sort.") && this.#refuseMany()) return true;
     if (!command || !command.applicable(context)) return false;
     const { edit, select } = command.edit(context);
     return this.apply(edit, select);
@@ -815,7 +816,6 @@ export class TableFrame {
       }
       case "add-ranges": this.#toggleAdding(); break;
       case "shift-lines": {
-        if (this.#host.readOnly() || this.#refuseMany()) break;
         const id = intent.axis === "rows"
           ? (intent.by < 0 ? "markdown.table.row.up" : "markdown.table.row.down")
           : (intent.by < 0 ? "markdown.table.column.left" : "markdown.table.column.right");
@@ -1545,7 +1545,7 @@ export class TableFrame {
         label: t(label),
         separator: index === 0,
         disabled: readOnly,
-        run: () => void this.apply({ kind: "align", from: this.range.c0, to: this.range.c1, align }),
+        run: () => void (this.#refuseMany() || this.apply({ kind: "align", from: this.range.c0, to: this.range.c1, align })),
       }));
     }
     // «Scrivi qui la somma» (prototipo `sumHere`): lo stesso gesto di Alt+=.

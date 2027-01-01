@@ -38,8 +38,9 @@ celle il puntatore resta la freccia.
   passano sopra l'intestazione, e in sola lettura non si spostano.
 - Mod+clic, Mod+trascina e Maiusc+F8 aggiungono un intervallo agli altri; di
   nuovo Maiusc+F8, o Escape, smette. Canc svuota tutti gli intervalli
-  insieme; copia, taglia, incolla, riempimento e righe chiedono un intervallo
-  solo e lo dicono con un avviso.
+  insieme, e i formati valgono su tutti, in un passo solo; copia, taglia,
+  incolla, riempimento, allineamento e i comandi di righe e colonne chiedono
+  un intervallo solo e lo dicono con un avviso. L'ordine segue la cella attiva.
 - Tab e Maiusc+Tab avanzano lungo le righe, e Tab dall'ultima cella aggiunge
   una riga. Con più celle scelte Invio, Maiusc+Invio, Tab e Maiusc+Tab fanno
   girare la cella attiva dentro la selezione, senza muoverla; come nei fogli

@@ -39,7 +39,7 @@ import {
   moveColumns,
   moveRows,
   pasteMatrix,
-  rangeWrapped,
+  rangesWrapped,
   setAlign,
   sortRows,
   tableWidth,
@@ -337,21 +337,21 @@ export class TableGrid implements TableGridActions {
       format: (which) => this.runAction(FORMATS[which]),
       formatInput: (which, input) => wrapInput(input, which === "bold" ? "**" : which === "italic" ? "*" : "~~"),
       openMenu: (entries, at) => {
-        const { focus } = this.#frame.selection;
+        const { active } = this.#frame;
         const menu = tableMenu(entries, {
-          align: this.#data.aligns[focus.column] ?? null,
+          align: this.#data.aligns[active.column] ?? null,
           paste: host.readOnly() ? null : () => this.#paste(),
           chart: host.readOnly() ? null : host.chart?.() ?? null,
           sheet: host.readOnly() ? null : host.sheet?.() ?? null,
         });
-        const column = (this.#data.rows[0]?.[focus.column] ?? "").trim();
+        const column = (this.#data.rows[0]?.[active.column] ?? "").trim();
         showContextMenu(at, menu.items, {
           header: {
             icon: "fmt-table",
             kind: t("editor_menu.head.table"),
-            name: focus.row === 0
-              ? t("table.menu.head.header", { column: column || columnName(focus.column) })
-              : t("table.menu.head.cell", { row: focus.row, column: column || columnName(focus.column) }),
+            name: active.row === 0
+              ? t("table.menu.head.header", { column: column || columnName(active.column) })
+              : t("table.menu.head.cell", { row: active.row, column: column || columnName(active.column) }),
           },
           clipboard: menu.clipboard,
         });
@@ -439,10 +439,9 @@ export class TableGrid implements TableGridActions {
   actionState(id: string): EditorActionState {
     if (!this.#frame.chosen) return UNAVAILABLE;
     const editable = !this.#host.readOnly();
-    const range = toGridRange(this.#frame.range);
     const wrap = WRAPS[id];
     if (wrap) {
-      return { enabled: editable, active: editable && rangeWrapped(this.#data, range, wrap[0], wrap[1]) };
+      return { enabled: editable, active: editable && rangesWrapped(this.#data, this.#frame.ranges.map(toGridRange), wrap[0], wrap[1]) };
     }
     if (id === "markdown.clear" || id === "markdown.link") return { enabled: editable, active: null };
     if (id === TABLE_SHEET_ACTION) return { enabled: editable && (this.#host.sheet?.() ?? null) !== null, active: null };
@@ -472,10 +471,10 @@ export class TableGrid implements TableGridActions {
   }
 
   #runConfirmedAction(id: string): boolean {
-    const range = toGridRange(this.#frame.range);
+    const ranges = this.#frame.ranges.map(toGridRange);
     const wrap = WRAPS[id];
-    if (wrap) return this.#write(toggleWrap(this.#data, range, wrap[0], wrap[1]));
-    if (id === "markdown.clear") return this.#write(clearFormatting(this.#data, range));
+    if (wrap) return this.#write(toggleWrap(this.#data, ranges, wrap[0], wrap[1]));
+    if (id === "markdown.clear") return this.#write(clearFormatting(this.#data, ranges));
     if (id === "markdown.link") {
       this.#link();
       return true;
@@ -555,11 +554,11 @@ export class TableGrid implements TableGridActions {
   /// Un link nella cella attiva: il testo diventa l'etichetta, e si resta a
   /// scrivere l'indirizzo.
   #link(): void {
-    const { focus } = this.#frame.selection;
-    const text = this.#data.rows[focus.row]?.[focus.column] ?? "";
+    const { active } = this.#frame;
+    const text = this.#data.rows[active.row]?.[active.column] ?? "";
     const url = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)\S+$/i.test(text.trim());
     const value = url ? `[](${linkDestination(text.trim())})` : `[${escapeLinkLabel(text)}]()`;
-    this.#frame.beginEditing(focus, value, url ? 1 : value.length - 1);
+    this.#frame.beginEditing(active, value, url ? 1 : value.length - 1);
   }
 }
 
