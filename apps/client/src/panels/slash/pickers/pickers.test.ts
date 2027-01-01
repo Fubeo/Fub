@@ -150,6 +150,35 @@ describe("i passi del «/»", () => {
     expect(done).toEqual([{ params: { target: "Media#Le formule" } }]);
   });
 
+  it("Invio prima che le note arrivino sceglie fra quelle di ciò che si è scritto", async () => {
+    const { done, key, type } = step("embed");
+    await settle();
+    type("var");
+    key("Enter");
+    expect(done, "le righe in vista sono ancora quelle di prima").toEqual([]);
+    await settle();
+    expect(done).toEqual([{ params: { target: "Varianza" } }]);
+  });
+
+  it("scrivere ancora dopo quell'Invio lo annulla", async () => {
+    const { done, key, type } = step("embed");
+    await settle();
+    type("va");
+    key("Enter");
+    type("r");
+    await settle();
+    expect(done).toEqual([]);
+  });
+
+  it("il «#» scritto di seguito alla nota passa ai titoli di quella nota", async () => {
+    const { done, key, type } = step("embed");
+    await settle();
+    type("var#form");
+    key("Enter");
+    await settle();
+    expect(done).toEqual([{ params: { target: "Varianza#Le formule" } }]);
+  });
+
   it("una risposta vecchia non scrive sopra quella nuova", async () => {
     let release: (() => void) | null = null;
     const slow: StepDeps = {
