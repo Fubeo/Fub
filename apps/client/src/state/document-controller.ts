@@ -584,7 +584,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         panel: (events, has, scope) => {
           const use = (): SlashUse => ({ recent: recentCommands(), favorites: favoriteCommands(), chord: () => null, today: new Date(), ...slashPrefs(), commands: scope?.commands ?? true });
           return slashPanelModule!.createSlashPanel(events, {
-            entries: (query, place) => slashMenuEntries(state.commandSpecs, query, has, place, use()),
+            entries: (query, place, fits) => slashMenuEntries(state.commandSpecs, query, has, place, use(), fits),
             favorite: (id) => favoriteCommands().includes(id),
             toggleFavorite,
             hide: (entry) => {

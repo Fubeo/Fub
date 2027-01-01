@@ -414,6 +414,8 @@ export function slashMenuEntries(
   has: (id: string) => boolean,
   place: SlashPlace = { line: "empty", above: null, inList: false },
   use: SlashUse = NO_USE,
+  /// Le voci che qui servono: le altre non occupano un posto fra i risultati.
+  fits: (entry: SlashMenuEntry) => boolean = () => true,
 ): SlashResults {
   const { listed, colors } = slashCatalog(specs, has, use);
   const order = sectionOrder(use);
@@ -430,6 +432,7 @@ export function slashMenuEntries(
   const fitting = new Set(place.inList ? ["markdown.list.task", "markdown.list.bullet", "markdown.list.ordered"] : []);
   const ctx: RankContext = { recency: recentRank, fits: (id) => (fitting.has(id) ? 1 : 0) };
   const ranked = [...listed, ...colors]
+    .filter(fits)
     .map((each, index) => {
       const match = rank({ id: each.id, label: each.label, aliases: (ALIASES[each.id] ?? "").split(" ").filter(Boolean) }, query, ctx);
       return { each, index, match };

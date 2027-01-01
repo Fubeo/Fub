@@ -29,6 +29,11 @@ describe("i comandi rapidi del «/»", () => {
     expect(quickCommand("giovedì", TODAY)).toMatchObject({ params: { date: "2026-11-05" } });
     expect(quickCommand("fra una settimana", TODAY)).toMatchObject({ params: { date: "2026-11-05" } });
     expect(quickCommand("dom", TODAY)).toBeNull();
+    expect(quickCommand("3/4", TODAY)).toBeNull();
+    expect(quickCommand("tomorrow", TODAY)).toMatchObject({ id: "markdown.date", params: { date: "2026-10-30" } });
+    expect(quickCommand("next friday", TODAY)?.id).toBe("markdown.date");
+    expect(quickCommand("in two weeks", TODAY)).toMatchObject({ params: { date: "2026-11-12" } });
+    expect(quickCommand("20 marzo", TODAY)?.id).toBe("markdown.date");
   });
 
   it("il promemoria col giorno e l'ora detti a parole, sul testo com'è scritto", () => {

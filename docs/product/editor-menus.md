@@ -261,15 +261,14 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   attività»; solo «Piega» resta più corta di «Ripiegabile»). In un
   vault nuovo: Attività, Titolo, Riquadro, Tabella, Base (con le Basi accese)
   e Scheda (`![[`), come il prototipo; senza Base, Puntato. L'uso li riordina: prima i Preferiti,
-  poi i blocchi scelti di recente, poi l'ordine scritto; una voce nascosta
-  lascia il posto alla seguente, e stili e comandi del vault non diventano
-  tessere (`byUse` in `panels/slash/rank.ts`). A menu appena aperto Invio mette
-  la prima; ← e → scorrono le tessere.
+  poi i blocchi scelti di recente, poi l'ordine scritto; una voce nascosta lascia
+  il posto alla seguente, e stili e comandi del vault non diventano tessere
+  (`byUse` in `panels/slash/rank.ts`). Appena aperto, Invio mette la prima; ← e → le scorrono.
 - **Sotto, tutti i blocchi per gruppo**, una riga ciascuno: icona, nome e a
   destra, in grigio, ciò che si scrive per farne a meno (`- [ ]`, `##`), o «›»
   per le voci che aprono un passo. I gruppi sono Testo, Elenchi, Blocchi,
   Codice e formule, Collegamenti e media, Persone e date, Stile, Pagina e Dal
-  vault; i loro titoli restano in cima mentre si scorre. Testo apre con Titolo 1-3 e Citazione, Codice e
+  vault; i loro titoli restano in cima mentre si scorre. Testo apre con Testo, Titolo 1-3 e Citazione, Codice e
   formule con Formula e Formula in riga, i collegamenti col link a una nota
   (`PINNED_ORDER`). Tab salta al gruppo dopo (le tessere sono una tappa), Maiusc+Tab torna.
 - **In fondo, il disegno** della voce scelta: una miniatura della forma del
@@ -286,7 +285,8 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   «/da fare», «/checkbox» o «/todo». Da tre lettere conta anche l'interno delle parole, da
   quattro si perdona un errore («/tabela» trova Tabella). Al massimo 12
   risultati. I comandi rapidi vanno in cima: «/tab 3x4», «/col 3», «/code
-  py», «/h2», «/domani», «/venerdì», «/fra una settimana».
+  py», «/h2», «/domani», «/20 marzo», «/fra una settimana», «/next friday»
+  (i giorni in italiano e in inglese, a parole intere).
 - **I passi.** Tabella (una griglia fino a 6 × 8), Colore (dieci testi e
   dieci fondi, col nome), Riquadro (la galleria dei tipi), Incorpora (le
   note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
@@ -303,9 +303,7 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   colore che si può dare, mai da «Predefinito»; il colore che il testo ha già
   è spento. Un secondo «/Colore» subito dopo, o dentro una riga già
   colorata, apre il menu anche se il «/» segue il tag nascosto del colore, e
-  cambia quel colore invece di metterne un altro dentro. Il prototipo non ha
-  «/Colore» (lì il «/» non trova niente e Invio cerca fra i comandi): l'app
-  tiene il passo, perché dà il colore davvero e senza mouse.
+  cambia quel colore invece di metterne un altro dentro.
 - **Link a una nota** non ha un passo: scrive `[[]]` col cursore dentro e apre
   l'elenco delle note, come «[[» scritto a mano, che è ciò che fa il
   prototipo. Il prototipo lascia «[[» aperto; l'app chiude la coppia come
@@ -317,7 +315,9 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   cambia le righe scelte, e il disegno in fondo dice il dopo.
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
-un Annulla fa tornare il testo scritto. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
+un Annulla fa tornare il testo scritto. Dopo del testo il blocco nasce sulla
+riga sotto. In una citazione o in una voce vuota il blocco di codice nasce
+dentro; formula e ripiegabile prendono il posto della voce. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
 vuota. Senza menu: `>`», con la scorciatoia in codice come nel prototipo); Data scrive «@»; Formula e Formula in riga aprono il
 campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.

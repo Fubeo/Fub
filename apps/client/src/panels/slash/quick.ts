@@ -4,7 +4,7 @@
 // lo stesso che la riga di comando può chiamare.
 import { t } from "../../i18n/strings";
 import { fold } from "./rank";
-import { saidReminder } from "../../editors/text/profiles/markdown/dates";
+import { saidReminder, spokenDay } from "../../editors/text/profiles/markdown/dates";
 import { firstWeekday } from "../../state/dates";
 
 export interface QuickCommand {
@@ -40,30 +40,12 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   rb: "ruby", tex: "latex",
 };
 
-const WEEKDAYS = ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"];
-
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
 /// `YYYY-MM-DD` del giorno locale.
 export function isoOf(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function shifted(today: Date, days: number): Date {
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
-}
-
-/// Il giorno detto a parole, rispetto a `today`; un giorno della settimana è
-/// il prossimo con quel nome, mai oggi.
-export function resolveDay(word: string, today: Date): Date | null {
-  const said = fold(word).replace(/\s+/g, " ");
-  const relative: Readonly<Record<string, number>> = { oggi: 0, domani: 1, dopodomani: 2, "fra una settimana": 7, "tra una settimana": 7 };
-  if (said in relative) return shifted(today, relative[said]!);
-  const index = WEEKDAYS.indexOf(said);
-  if (index < 0) return null;
-  const weekday = today.getDay() === 0 ? 7 : today.getDay();
-  return shifted(today, ((index + 1 - weekday + 6) % 7) + 1);
 }
 
 /// La data per esteso, nella lingua dell'interfaccia: «venerdì 30 ottobre».
@@ -114,9 +96,10 @@ export function quickCommand(raw: string, today: Date): QuickCommand | null {
       icon: "fmt-alarm",
     };
   }
-  const day = resolveDay(q, today);
-  if (day) return { id: "markdown.date", params: { date: isoOf(day) }, label: t("slash.quick.date", { date: longDay(day) }), icon: "fmt-date" };
-  return null;
+  const date = spokenDay(q, today, firstWeekday(), t("slash.locale"));
+  if (!date) return null;
+  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  return { id: "markdown.date", params: { date }, label: t("slash.quick.date", { date: longDay(new Date(year, month - 1, day)) }), icon: "fmt-date" };
 }
 
 /// Il nome di un tipo di riquadro, nella lingua dell'interfaccia.

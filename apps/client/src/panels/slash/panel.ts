@@ -35,7 +35,7 @@ import { descriptionOf, syntaxOf, thumbOf } from "./preview";
 /// Ciò che il pannello chiede alla shell.
 export interface SlashPanelDeps extends StepDeps {
   /// Le voci per ciò che si è scritto, dove si scrive.
-  entries(query: string, place: SlashPlace): SlashResults;
+  entries(query: string, place: SlashPlace, fits?: (entry: SlashMenuEntry) => boolean): SlashResults;
   /// La voce è fra i preferiti (che vanno per primi fra le tessere).
   favorite(id: string): boolean;
   /// Mette o toglie la voce dai preferiti; torna il nuovo stato.
@@ -397,10 +397,11 @@ export function createSlashPanel(events: SlashPanelEvents, deps: SlashPanelDeps)
 
   /// Rifà le scelte per ciò che si è scritto; la prima è accesa.
   const refresh = (): void => {
-    results = deps.entries(query, place);
+    // «Trasforma»: soltanto ciò che cambia le righe scelte, e i comandi.
+    const fits = (entry: SlashMenuEntry) => !transform || !entry.action || transform.after(entry.id) !== null;
+    results = deps.entries(query, place, fits);
     if (transform) {
-      // «Trasforma»: soltanto ciò che cambia le righe scelte, e i comandi.
-      const entries = results.entries.filter((entry) => !entry.action || transform.after(entry.id) !== null);
+      const entries = results.entries.filter(fits);
       results = { ...results, top: [], entries, sections: results.sections.filter((section) => entries.some((entry) => entry.section === section)) };
     }
     drawHead();
@@ -431,8 +432,8 @@ export function createSlashPanel(events: SlashPanelEvents, deps: SlashPanelDeps)
   let drag: { id: number; y: number; top: number; moved: boolean } | null = null;
   // Un trascinamento non è un tocco: il clic che lo chiude non sceglie.
   let dragged = false;
+  life.listen(choices, "pointerdown", () => void (dragged = false));
   life.listen(list, "pointerdown", (event) => {
-    dragged = false;
     if (event.pointerType !== "mouse") drag = { id: event.pointerId, y: event.clientY, top: list.scrollTop, moved: false };
   });
   life.listen(list, "pointermove", (event) => {
