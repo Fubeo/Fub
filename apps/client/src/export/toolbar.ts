@@ -210,6 +210,13 @@ export function profileSummary(profile: ExportProfile): string {
   return parts.join(", ");
 }
 
+/// Il nome con cui l'interfaccia mostra un profilo. Quello senza file (id
+/// vuoto) porta nei dati sempre «Di serie», il nome che il comando riconosce:
+/// qui si dice nella lingua della persona. Uno salvato ha il nome suo.
+export function shownProfileName(id: string, name: string): string {
+  return id === "" && name === DEFAULT_PROFILE_NAME ? t("pdf_export.profiles.default_name") : name;
+}
+
 /// Le voci del menu del profilo.
 export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuActions): MenuItem[] {
   const { shelf, currentId, modified } = state;
@@ -217,7 +224,7 @@ export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuAc
   const current = stored.find((entry) => entry.id === currentId) ?? null;
   const items: MenuItem[] = [
     {
-      label: DEFAULT_PROFILE_NAME,
+      label: shownProfileName("", DEFAULT_PROFILE_NAME),
       description: t("pdf_export.profiles.default_summary"),
       choice: "radio",
       checked: currentId === "" && !modified,

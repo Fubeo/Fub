@@ -333,7 +333,7 @@ tutti: lo stile di un diagramma solo conta le posizioni dentro una nota.
 
 Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
 
-- «Di serie» e poi i profili del vault in ordine di nome, ognuno con una
+- «Di serie» («Built-in» in inglese), poi i profili del vault per nome, con una
   riga che lo riassume («il tema Relazione, A4»). Il segno sta sul profilo da
   cui si parte finché le regolazioni non ne escono; il pulsante dice allora «·
   modificato». Cambiare profilo con regolazioni non salvate le lascia, e un

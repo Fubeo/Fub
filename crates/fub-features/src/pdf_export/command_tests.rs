@@ -410,6 +410,21 @@ fn pdf_export_il_predefinito_per_tipo_vince_su_quello_del_vault() {
 }
 
 #[test]
+fn pdf_export_il_profilo_senza_file_si_nomina_anche_in_inglese() {
+    let mut host = vault_con_tipo();
+    let nota = DocId("Diario.md".into());
+    for nome in [NOME_DI_SERIE, NOME_DI_SERIE_INGLESE, "built-in"] {
+        let scelto = profilo_per(&host, &nota, nome).unwrap();
+        assert_eq!(scelto.id, None, "{nome}");
+        assert_eq!(scelto.profilo.nome, NOME_DI_SERIE);
+    }
+    // Un profilo salvato con quel nome resta raggiungibile.
+    let suo = crea(&mut host, NOME_DI_SERIE_INGLESE);
+    let scelto = profilo_per(&host, &nota, NOME_DI_SERIE_INGLESE).unwrap();
+    assert_eq!(scelto.id, Some(suo));
+}
+
+#[test]
 fn pdf_export_il_predefinito_per_tipo_vuole_una_nota_con_un_tipo() {
     let p = fornitore();
     let mut host = vault_con_tipo();
