@@ -2,7 +2,7 @@
 
 use super::copie::{Copiato, Rimandato};
 use super::*;
-use crate::espansa::{Riscritti, Stampo};
+use crate::espansa::{collegamenti_tenuti, Riscritti, Stampo};
 
 impl Lavoro<'_> {
     /// I tracciati composti fatti o sciolti dal gesto ([`Lavoro::liberati`],
@@ -877,11 +877,12 @@ impl Lavoro<'_> {
         pezzi: &Riscritti,
     ) -> Result<Value, Rifiuto> {
         let mut raw = stampo
-            .corpo(nodo, locale, id, pezzi, &mut |specie| {
+            .corpo_da_leggere(nodo, locale, id, pezzi, &mut |specie| {
                 self.id_nuovo(specie).map_err(|e| format!("{e:?}"))
             })
             .map_err(no)?
             .ok_or(Rifiuto::Vuoto)?;
+        collegamenti_tenuti(nodo, &raw).map_err(Rifiuto::PerdeCollegamento)?;
         self.pieno_nel_corpo(&mut raw, genitore);
         // Riscritto senza più niente che solo il motore sa dire (gli Oggetti
         // sul tracciato espansi: lo stesso gruppo, ora semplice): il corpo

@@ -223,6 +223,7 @@ describe("eseguiVoce, senza finestra", () => {
   it("ogni rifiuto dice il suo motivo, come per i colori; «niente da cambiare» non è un errore", async () => {
     for (const [refused, motivo] of [
       ["unmapped", "draw.reason.foreign"],
+      ["loses_link", "draw.reason.link"],
       ["too_large", "draw.reason.limit"],
       ["stale", "draw.reason.invalid"],
     ] as const) {

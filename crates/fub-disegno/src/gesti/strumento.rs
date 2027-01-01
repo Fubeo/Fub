@@ -307,7 +307,7 @@ pub(crate) fn gesto(
     }
     if crate::collegamenti::perso(id, &copia.documento, &dopo) {
         let _ = vectorcraft_engine::guard::catch_panic(|| banco.sessione.cancel_interaction());
-        return rifiuta(banco, esito, DrawingRefusal::Unsupported);
+        return rifiuta(banco, esito, DrawingRefusal::LosesLink);
     }
     let selezione: Vec<NodeId> = banco
         .sessione

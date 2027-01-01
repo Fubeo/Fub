@@ -267,6 +267,7 @@ pub(super) fn drawing_samples() -> Value {
         DrawingRefusal::NoMemory,
         DrawingRefusal::NoPreview,
         DrawingRefusal::UnknownTool,
+        DrawingRefusal::LosesLink,
     ];
     let mut outcomes = vec![
         to_value(DrawingOutcome {

@@ -833,6 +833,7 @@ fn the_tool_state_and_the_disabled_reason_have_their_shape() {
         (DrawingRefusal::NoMemory, "no_memory"),
         (DrawingRefusal::NoPreview, "no_preview"),
         (DrawingRefusal::UnknownTool, "unknown_tool"),
+        (DrawingRefusal::LosesLink, "loses_link"),
     ] {
         assert_eq!(serde_json::to_value(r).unwrap(), json!(s));
     }

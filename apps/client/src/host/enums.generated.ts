@@ -52,6 +52,7 @@ export type DrawingRefusal =
   | "no_memory"
   | "no_preview"
   | "unknown_tool"
+  | "loses_link"
 ;
 
 export type EntryKind = "document" | "asset" | "unknown";

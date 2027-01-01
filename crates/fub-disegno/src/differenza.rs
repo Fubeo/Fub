@@ -134,6 +134,8 @@ pub enum Rifiuto {
     /// Un oggetto ricco nuovo o riscritto non disegna niente: il suo corpo
     /// sarebbe un `g` vuoto, che riaperto perderebbe la ricetta.
     Vuoto,
+    /// Un collegamento degli oggetti riscritti sparirebbe dal file.
+    PerdeCollegamento(String),
 }
 
 impl Rifiuto {
@@ -144,6 +146,7 @@ impl Rifiuto {
             Rifiuto::NonMappato(_) => DrawingRefusal::Unmapped,
             Rifiuto::TroppoGrande => DrawingRefusal::TooLarge,
             Rifiuto::Vuoto => DrawingRefusal::Empty,
+            Rifiuto::PerdeCollegamento(_) => DrawingRefusal::LosesLink,
         }
     }
 }
