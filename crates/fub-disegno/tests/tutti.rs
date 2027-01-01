@@ -41,6 +41,7 @@ mod librerie_colore;
 mod linea_trasformata;
 mod livelli_carta;
 mod livello_corrente;
+mod livello_isolato;
 mod lunghezze_della_scena;
 mod maglia;
 mod marionetta_riapre;

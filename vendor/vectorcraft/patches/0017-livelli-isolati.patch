@@ -1,0 +1,43 @@
+Fub patch 0017-livelli-isolati (UPSTREAM-BUGFIX).
+
+Fub: un livello che ha solo `isolation: isolate` restava un livello ma si
+apriva non isolato, mentre i gruppi e i sottolivelli lo tenevano: il nodo del
+livello nasceva senza copiare quel valore. Ora lo porta come gli altri.
+
+diff --git a/crates/svg/src/import.rs b/crates/svg/src/import.rs
+--- a/crates/svg/src/import.rs
++++ b/crates/svg/src/import.rs
+@@ -246,6 +246,8 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions, max_nodes: usize) -> Resul
+             }
+             im.add_unclipped(&mut l, 0, std::mem::take(&mut loose));
+             l.visible = !im.hidden.contains(g.id());
++            // Isolation alone doesn't stop a group being a layer (`only_clips`).
++            l.isolate = g.isolate();
+             im.keep_data(g.id(), &mut l);
+             im.keep_events(g.id(), &mut l);
+             im.keep_foreign(g.id(), &mut l);
+diff --git a/crates/svg/tests/it/symbols_layers.rs b/crates/svg/tests/it/symbols_layers.rs
+--- a/crates/svg/tests/it/symbols_layers.rs
++++ b/crates/svg/tests/it/symbols_layers.rs
+@@ -326,6 +326,21 @@ fn clipped_layers_come_in_as_clipping_layers() {
+     assert_eq!(d.layers.iter().map(|l| (l.name.as_deref().unwrap(), l.clips())).collect::<Vec<_>>(), [("Cut lines", true), ("HATCH", true)]);
+ }
+ 
++/// A layer that only isolates is still a layer, and stays isolated, like a sublayer or a group.
++#[test]
++fn isolated_layers_stay_isolated() {
++    let art = r#"<rect width="20" height="20" fill="red"/>"#;
++    for (style, isolated) in [(" style=\"isolation:isolate\"", true), ("", false)] {
++        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="one">{art}</g><g id="two"{style}>{art}</g></svg>"#);
++        let d = import(&svg).unwrap();
++        let flags: Vec<_> = d.layers.iter().map(|l| (l.is_layer(), l.isolate)).collect();
++        assert_eq!(flags, [(true, false), (true, isolated)], "{svg}");
++        let again = import(&export(&d, &ExportOptions::default())).unwrap();
++        let flags: Vec<_> = again.layers.iter().map(|l| (l.is_layer(), l.isolate)).collect();
++        assert_eq!(flags, [(true, false), (true, isolated)]);
++    }
++}
++
+ #[test]
+ fn clipping_layers_round_trip() {
+     let mut d = import(CLIPPED_LAYERS).unwrap();

@@ -110,7 +110,7 @@ dodicesima portano qui correzioni che l'upstream ha già, completate
 ciascuna in un punto; la tredicesima ne porta una da proporre (entrambi i
 casi **UPSTREAM-BUGFIX**). La quattordicesima dice alle quote quanto vale un
 pixel (**UPSTREAM-API**). La quindicesima lascia ai testi la loro forma
-(**UPSTREAM-BUGFIX**).
+e la diciassettesima ai livelli il loro isolamento (**UPSTREAM-BUGFIX**).
 
 | Patch | Tipo | File | Cosa fa | Upstream | Quando cade |
 |---|---|---|---|---|---|
@@ -130,6 +130,7 @@ pixel (**UPSTREAM-API**). La quindicesima lascia ai testi la loro forma
 | `0014-quote-in-pixel-css` | UPSTREAM-API | 6 (`doc` 3, `engine` 2, `tools` 1), +32 −12 | una quota contava 72 pixel per pollice, mentre un disegno di Fub ne ha 96: i millimetri, i pollici e i punti venivano di un terzo più grandi. `Document::dimension_px`, che non si salva, dice quanti punti del documento vale un pixel CSS; Fub lo mette all'apertura (`crates/fub-disegno/src/apertura.rs`). Senza, vale la regola di VectorCraft | da proporre a monte | quando un documento dell'upstream dice alle quote la densità dei suoi pixel |
 | `0015-testo-al-pixel-senza-stringerlo` | UPSTREAM-BUGFIX | 1 (`engine`), +22 −1 | «Rendi perfetto al pixel» scalava un testo di meno di un pixel per arrotondarne il riquadro, e solo se i suoi caratteri erano caricati: lo stesso comando dava file diversi. Ora lo sposta soltanto | da proporre a monte | quando l'upstream sposta il testo senza scalarlo |
 | `0016-scala-della-radice-nei-simboli` | UPSTREAM-BUGFIX | 4 (`svg`), +67 −1 | con la radice in scala (il `viewBox` diverso dalla misura della pagina) un simbolo con un contorno non combaciava coi suoi `<use>`, che entravano come copie sciolte: un'istanza non scala il contorno. Ora la scala, se è uguale sui due assi, va nell'arte del simbolo | da proporre a monte | quando l'upstream porta la scala della radice nell'arte dei simboli |
+| `0017-livelli-isolati` | UPSTREAM-BUGFIX | 2 (`svg`), +17 | un livello che ha solo `isolation: isolate` si apriva non isolato, mentre i gruppi e i sottolivelli lo tenevano: ciò che ci si fonde dentro si fondeva anche con ciò che sta sotto. Ora il livello porta quel valore | da proporre a monte | quando l'upstream copia l'isolamento sul livello importato |
 
 La feature `pdf` non è dichiarata nel `Cargo.toml` di `engine`: dichiararla
 vorrebbe le dipendenze `vectorcraft-pdf` ed `vectorcraft-eps`, che il lock
