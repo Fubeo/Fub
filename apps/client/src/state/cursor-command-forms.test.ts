@@ -7,7 +7,7 @@ import { hasCommandForm, openCommandForm } from "../ui/commands";
 const fake = vi.hoisted(() => ({ run: vi.fn(), notify: vi.fn(), remember: vi.fn() }));
 vi.mock("./document-controller-modes", () => ({ runEditorAction: fake.run }));
 vi.mock("../ui/notify", () => ({ notify: fake.notify }));
-vi.mock("../ui/palette", () => ({ rememberCommand: fake.remember }));
+vi.mock("./command-memory", () => ({ rememberCommand: fake.remember }));
 
 const { registerCursorCommandForms } = await import("./cursor-command-forms");
 

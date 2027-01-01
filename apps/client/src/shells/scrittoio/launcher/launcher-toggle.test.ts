@@ -29,6 +29,7 @@ vi.mock("../../../state/leave-pane", async () => (await import("./launcher.test-
 vi.mock("../../../state/palette-host", async () => (await import("./launcher.test-data")).factories["../../../state/palette-host"]!());
 vi.mock("../../../state/recent", async () => (await import("./launcher.test-data")).factories["../../../state/recent"]!());
 vi.mock("../../../state/vault", async () => (await import("./launcher.test-data")).factories["../../../state/vault"]!());
+vi.mock("../../../state/command-memory", async () => (await import("./launcher.test-data")).factories["../../../state/command-memory"]!());
 vi.mock("../../../ui/palette", async () => (await import("./launcher.test-data")).factories["../../../ui/palette"]!());
 
 import { api } from "../../../host/ipc";

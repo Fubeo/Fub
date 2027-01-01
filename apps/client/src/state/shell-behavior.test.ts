@@ -7,7 +7,8 @@
 import { describe, expect, it, vi } from "vitest";
 // I workspace salvati stanno sul disco: qui è una mappa.
 const disk = vi.hoisted(() => new Map<string, unknown>());
-import { orderCommands, parsePaletteHistory, type PaletteHistory } from "../ui/palette";
+import { orderCommands } from "../ui/palette";
+import { parsePaletteHistory, type PaletteHistory } from "./command-memory";
 import type { CommandEntry } from "../ui/commands";
 import {
   activateTab,

@@ -7,7 +7,7 @@ import { COMMANDS } from "../host/contract-settings";
 import { t } from "../i18n/strings";
 import { registerCommandForm } from "../ui/commands";
 import { notify } from "../ui/notify";
-import { rememberCommand } from "../ui/palette";
+import { rememberCommand } from "./command-memory";
 import { runEditorAction } from "./document-controller-modes";
 
 /// Registra i tre moduli; restituisce chi li toglie.
