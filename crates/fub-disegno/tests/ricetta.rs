@@ -101,6 +101,47 @@ fn sola_lettura(perdite: &[DrawingLoss]) -> bool {
     })
 }
 
+/// Il `display` scritto da un altro programma nello `style` del `<g>` di una ricetta la tiene, e
+/// mostrare l'oggetto toglie la dichiarazione; `opacity` lì vale come nell'attributo.
+#[test]
+fn il_display_nello_style_del_gruppo_tiene_la_ricetta() {
+    let testo = andata_e_ritorno(Costrutto::AspettoImpilato, |n| {
+        let sopra = contorno(n).clone();
+        n.appearance.items.push(AppearanceItem::Stroke(sopra));
+    });
+    let da = testo.find("<g id=\"o").expect("il gruppo del corpo");
+    let id = testo[da + 7..].split('"').next().expect("l'id").to_string();
+    let con = |attr: &str| format!("{} {attr}{}", &testo[..da + 2], &testo[da + 2..]);
+    for attr in ["display=\"none\"", "style=\"display:none\""] {
+        let nascosto = con(attr);
+        let (n, perdite) = oggetto(&nascosto, &id);
+        assert!(!n.visible, "{attr}");
+        assert!(ricetta::costrutti(&n).contains(&Costrutto::AspettoImpilato));
+        assert!(avvisi(&perdite).is_empty(), "{attr}: {perdite:?}");
+        let percorso = elementi(&nascosto)
+            .into_iter()
+            .find(|e| e.id.as_deref() == Some(id.as_str()))
+            .expect("c'è")
+            .path;
+        // Senza un cambio non c'è niente da scrivere.
+        let (mut d, _) = common::apri(&nascosto);
+        let esito = d.a_mano(|_, _| {}).expect("valido");
+        assert!(esito.ops.is_none(), "{attr}: {esito:?}");
+        let (_, mostrato) = cambia(&nascosto, &percorso, |n, _| n.visible = true);
+        let (n, perdite) = oggetto(&mostrato, &id);
+        assert!(n.visible, "{attr}: {mostrato}");
+        assert!(ricetta::costrutti(&n).contains(&Costrutto::AspettoImpilato));
+        assert!(avvisi(&perdite).is_empty(), "{attr}: {perdite:?}");
+        assert!(!mostrato.contains("display"), "{attr}: {mostrato}");
+    }
+    let detto = |attr: &str| {
+        let (n, perdite) = oggetto(&con(attr), &id);
+        let avvisi: Vec<String> = avvisi(&perdite).iter().map(|p| p.detail.clone()).collect();
+        (n.opacity, ricetta::costrutti(&n), avvisi)
+    };
+    assert_eq!(detto("style=\"opacity:0.5\""), detto("opacity=\"0.5\""));
+}
+
 /// L'id dell'oggetto che le operazioni aggiungono come grafica semplice.
 fn id_aggiunto(ops: &Value) -> String {
     let raw = piatte(ops)

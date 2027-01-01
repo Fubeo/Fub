@@ -174,9 +174,13 @@ fn applica_op(testo: &mut String, op: &Value) -> Result<(), String> {
             // rilegge: il suo inizio si prende una volta, e le modifiche
             // stanno tutte dopo.
             let tag = op.get("tag").and_then(Value::as_str);
+            let attrs = op["attrs"].as_object().ok_or("un set senza attrs")?;
+            if parte.is_empty() && !attrs.contains_key("style") {
+                stile_senza(testo, id, attrs)?;
+            }
             let [fermo, fine] = span_dell_id(testo, id)?;
             let prima = testo.len();
-            for (k, v) in op["attrs"].as_object().ok_or("un set senza attrs")? {
+            for (k, v) in attrs {
                 let inizio = if tag.is_some() {
                     fermo
                 } else {
@@ -325,6 +329,38 @@ fn inizio_della_parte(testo: &str, mut da: usize, parte: &[usize]) -> Result<usi
         }
     }
     Ok(da)
+}
+
+/// Come il client: dare `opacity` o `display` a un `g` o a un `a` toglie quella dichiarazione dal
+/// suo `style`, che varrebbe di più.
+fn stile_senza(
+    testo: &mut String,
+    id: &str,
+    attrs: &serde_json::Map<String, Value>,
+) -> Result<(), String> {
+    let da = span_dell_id(testo, id)?[0];
+    let tag = &testo[da..fine_del_tag(testo, da)?];
+    if !tag.starts_with("<g ") && !tag.starts_with("<a ") {
+        return Ok(());
+    }
+    let Some((_, resto)) = tag.split_once(" style=\"") else {
+        return Ok(());
+    };
+    let stile = resto.split('"').next().unwrap_or_default();
+    let tolta = |d: &&str| {
+        let nome = d.split(':').next().unwrap_or_default().trim();
+        matches!(nome, "opacity" | "display") && attrs.contains_key(nome)
+    };
+    if !stile.split(';').any(|d| tolta(&d)) {
+        return Ok(());
+    }
+    let resta: Vec<&str> = stile.split(';').filter(|d| !tolta(d)).collect();
+    let resta = resta.join(";").trim().to_string();
+    if resta.is_empty() {
+        togli(testo, da, "style")
+    } else {
+        imposta(testo, da, "style", &resta)
+    }
 }
 
 fn imposta(testo: &mut String, da: usize, k: &str, v: &str) -> Result<(), String> {

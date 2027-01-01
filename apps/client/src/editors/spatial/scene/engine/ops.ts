@@ -40,7 +40,7 @@ import {
   type OutAttr,
   type OutElement,
 } from "../serialize";
-import { length as svgLength, number as svgNumber } from "../values";
+import { length as svgLength, number as svgNumber, withoutDeclarations } from "../values";
 import {
   FUB_NS,
   isSvg,
@@ -517,6 +517,17 @@ export abstract class SceneOps extends SceneEngineBase {
       const d = this.stroke(current(FUB_NS, "ink"), current(FUB_NS, "brush"));
       if (d === null) reject("invalid-elem", "un tratto con canali sconosciuti non si ridisegna (S010)");
       changes.set(" d", { key: changes.get(" d")?.key ?? "d", uri: "", local: "d", name: "d", value: d });
+    }
+
+    // Su un gruppo o un collegamento `opacity` e `display` dello `style` di
+    // un altro programma valgono più dell'attributo: dare l'attributo li
+    // toglie di lì, e l'inversa li rimette. Se l'operazione dà anche lo
+    // `style`, vale quello che dà.
+    const style = isSvg(element, "g") || isSvg(element, "a") ? written("", "style")?.value : undefined;
+    if (style !== undefined && !changes.has(" style")) {
+      const given = ["opacity", "display"].filter((name) => changes.has(` ${name}`));
+      const value = withoutDeclarations(style, given);
+      if (value !== style) changes.set(" style", { key: "style", uri: "", local: "style", name: "style", value });
     }
 
     // L'inversa: i valori di prima delle chiavi che cambiano.

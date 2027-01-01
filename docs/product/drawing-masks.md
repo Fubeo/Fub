@@ -71,10 +71,11 @@ altro programma salva il file scrivendolo in un altro modo, il gruppo si apre
 intero. Se ha cambiato, spostato, tolto o aggiunto qualcosa, vedi la sua
 modifica: le parti non toccate restano come le aveva Fub, quelle cambiate sono
 come l'altro programma le ha scritte, e un testo ricolorato fuori diventa
-tracciati. Una riga fra le parti che restano com'erano lo dice. Quando Fub non
-è sicuro di leggere tutta la modifica (un filtro nuovo, un'immagine aggiunta, lo
-stile o la classe messi sul gruppo intero) vale il file, e il gruppo si apre
-come grafica semplice.
+tracciati. Una riga fra le parti che restano com'erano lo dice. Anche l'opacità
+data al gruppo intero, o il gruppo nascosto, restano suoi, e li cambi dai
+pannelli. Quando Fub non è sicuro di leggere tutta la modifica (un filtro nuovo,
+un'immagine aggiunta, una classe o un altro stile messi sul gruppo intero) vale
+il file, e il gruppo si apre come grafica semplice.
 
 **Anche un livello ritaglia.** «Crea maschera di ritaglio», nel [menu dei
 livelli](drawing-layers.md#nel-completo-la-scheda-livelli), usa l'oggetto più

@@ -67,7 +67,7 @@ import {
 } from "../scene/model";
 import { parseGuides, parseUnits, type LengthUnit, type RulerGuide } from "../scene/rulers";
 import { escapeAttribute, NamespaceScope } from "../scene/serialize";
-import { href as hrefKind, length, numberList, urlIds } from "../scene/values";
+import { effective, href as hrefKind, length, numberList, urlIds } from "../scene/values";
 import { viewMatrix } from "../view";
 import {
   NS_FUB,
@@ -501,14 +501,14 @@ function readElement(raw: string, scope: NamespaceScope): { doc: XmlDocument; el
 }
 
 /// Gli attributi dipinti di `element`, e il suo `xml:space`.
-function paintedAttributes(element: ElementNode): { attrs: PaintAttr[]; space: string | null } {
+function paintedAttributes(element: ElementNode): { attrs: readonly PaintAttr[]; space: string | null } {
   const attrs: PaintAttr[] = [];
   let space: string | null = null;
   for (const attr of element.attrs) {
     if (attr.ns === NS_NONE && PAINTED_ATTRIBUTES.has(attr.local)) attrs.push([attr.local, attr.value]);
     else if (attr.ns === NS_XML && attr.local === "space") space = attr.value;
   }
-  return { attrs, space };
+  return { attrs: effective(element.local, attrs), space };
 }
 
 /// Il testo dei figli di un elemento che ha solo dati di carattere.

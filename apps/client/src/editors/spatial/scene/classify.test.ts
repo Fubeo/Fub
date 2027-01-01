@@ -110,6 +110,9 @@ describe("la classificazione (§4)", () => {
       '<g style="isolation: isolate"></g>',
       '<g style="mix-blend-mode: difference; isolation: isolate"></g>',
       '<a href="Note.md" style="isolation: auto"></a>',
+      '<g style="opacity: 0.5"></g>',
+      '<g style="display:none"></g>',
+      '<a href="Note.md" style="opacity:.5;display:inline;isolation:isolate"></a>',
     ]) {
       expect(first(body), body).not.toBeNull();
     }
@@ -122,6 +125,12 @@ describe("la classificazione (§4)", () => {
       '<rect width="1" height="1" style="mix-blend-mode: plus-lighter"/>',
       '<rect width="1" height="1" style="mix-blend-mode: multiply; opacity: 0.5"/>',
       '<text><tspan style="mix-blend-mode: multiply">a</tspan></text>',
+      // Opacità e `display` li dice così soltanto un contenitore.
+      '<g style="visibility: hidden"></g>',
+      '<g style="opacity: 50%"></g>',
+      '<g style="opacity: 0.5 !important"></g>',
+      '<g style="opacity: 0.5; filter: blur(2px)"></g>',
+      '<path d="M0 0" style="display: none"/>',
     ]) {
       expect(first(body), body).toBeNull();
     }
