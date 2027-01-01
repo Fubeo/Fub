@@ -16,8 +16,9 @@
 // vivo. Elimina toglie tutto, segni e messaggi. «Svuota i risolti» toglie le
 // righe dell'archivio. Ogni gesto è una transazione sola: un passo
 // d'annullamento.
-import type { ChangeSpec, Text } from "@codemirror/state";
+import type { ChangeSpec, EditorState, Text } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
+import { closerAtEnd } from "../blocks/pieces";
 import { markdownGrammar } from "../grammar";
 import { messageHeader, oneLine, type Discussion, type MessageHeader } from "./model";
 
@@ -123,8 +124,10 @@ function unmark(discussion: Discussion): ChangeSpec[] {
 }
 
 /// Dove va l'archivio nuovo: dopo l'ultima riga d'archivio, se l'archivio
-/// chiude la nota; altrimenti in fondo, staccato da una riga vuota.
-function appendAt(doc: Text, lines: string): ChangeSpec {
+/// chiude la nota; altrimenti in fondo, staccato da una riga vuota. Un blocco
+/// lasciato aperto in fondo si chiude: l'archivio finirebbe dentro, perso.
+function appendAt(state: EditorState, lines: string): ChangeSpec {
+  const { doc } = state;
   const archive = readArchive(doc);
   const last = archive[archive.length - 1];
   if (last && doc.sliceString(last.to).trim() === "") return { from: last.to, insert: `\n${lines}` };
@@ -132,13 +135,15 @@ function appendAt(doc: Text, lines: string): ChangeSpec {
   const end = doc.length;
   if (text.trim() === "") return { from: 0, to: end, insert: lines };
   const newline = text.endsWith("\n");
+  const closer = closerAtEnd(state);
+  if (closer) return { from: end, insert: `${newline ? "" : "\n"}${closer}\n\n${lines}${newline ? "\n" : ""}` };
   const gap = text.endsWith("\n\n") ? "" : newline ? "\n" : "\n\n";
   return { from: end, insert: `${gap}${lines}${newline ? "\n" : ""}` };
 }
 
 /// Risolvi: i segni via dal paragrafo, la discussione nell'archivio.
-export function resolveChanges(doc: Text, discussion: Discussion, resolved: string): ChangeSpec[] {
-  return [...unmark(discussion), appendAt(doc, archiveLines(discussion, resolved, doc))];
+export function resolveChanges(state: EditorState, discussion: Discussion, resolved: string): ChangeSpec[] {
+  return [...unmark(discussion), appendAt(state, archiveLines(discussion, resolved, state.doc))];
 }
 
 /// Elimina: segni e messaggi via, senza archivio.

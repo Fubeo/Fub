@@ -476,7 +476,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         return;
       }
       const before = view.state.doc;
-      const changes = kind === "resolve" ? resolveChanges(before, found, stamp(new Date())) : deleteChanges(found);
+      const changes = kind === "resolve" ? resolveChanges(view.state, found, stamp(new Date())) : deleteChanges(found);
       closeCurrent();
       const done = write(view, changes, kind === "resolve" ? "comment.resolve" : "comment.delete");
       if (done) offerUndo(view, t(kind === "resolve" ? "comments.resolved" : "comments.deleted"), before, done);
@@ -607,7 +607,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     const signed = signature(who, signer.mode);
     const date = stamp(new Date());
     const message = messageSource(signed, date, text, inCell);
-    const { changes, anchor } = newCommentChanges(view.state.doc, mapped, message);
+    const { changes, anchor } = newCommentChanges(view.state, mapped, message);
     // La rete di sicurezza: un commento che il parser non leggerebbe come
     // commento non si scrive (il testo resterebbe con segni a vista).
     if (!readsAsComment(view.state.update({ changes }).state, anchor, forms())) {

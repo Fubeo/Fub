@@ -142,7 +142,7 @@ describe("dove va un commento nuovo", () => {
     const state = stateOf(doc, 3, 12);
     const place = placeComment(state);
     if (place.kind !== "passage") throw new Error(place.kind);
-    const { changes, anchor } = newCommentChanges(state.doc, place, messageSource("Anna", "2026-11-09 11:48", "ciao"));
+    const { changes, anchor } = newCommentChanges(state, place, messageSource("Anna", "2026-11-09 11:48", "ciao"));
     const after = state.update({ changes }).state;
     expect(after.doc.toString()).toBe("Un {==paragrafo==}{>>@Anna 2026-11-09 11:48: ciao<<}.\n");
     expect(readsAsComment(after, anchor)).toBe(true);
@@ -152,9 +152,18 @@ describe("dove va un commento nuovo", () => {
     const state = stateOf(doc, 4);
     const place = placeComment(state);
     if (place.kind !== "after") throw new Error(place.kind);
-    const { changes, anchor } = newCommentChanges(state.doc, place, "{>>@A 2026-11-09 11:48: ok<<}");
+    const { changes, anchor } = newCommentChanges(state, place, "{>>@A 2026-11-09 11:48: ok<<}");
     const after = state.update({ changes }).state;
     expect(after.doc.toString()).toBe("```\nx\n```\n\n{>>@A 2026-11-09 11:48: ok<<}\n\nDopo.\n");
+    expect(readsAsComment(after, anchor)).toBe(true);
+  });
+  it("dopo un codice lasciato aperto in fondo alla nota, che si chiude", () => {
+    const state = stateOf("```\nx", 4);
+    const place = placeComment(state);
+    if (place.kind !== "after") throw new Error(place.kind);
+    const { changes, anchor } = newCommentChanges(state, place, "{>>@A 2026-11-09 11:48: ok<<}");
+    const after = state.update({ changes }).state;
+    expect(after.doc.toString()).toBe("```\nx\n```\n\n{>>@A 2026-11-09 11:48: ok<<}");
     expect(readsAsComment(after, anchor)).toBe(true);
   });
 });

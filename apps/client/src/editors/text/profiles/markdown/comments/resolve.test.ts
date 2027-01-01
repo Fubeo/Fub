@@ -20,7 +20,7 @@ function stateOf(doc: string): EditorState {
 function resolve(doc: string, n = 0): string {
   const state = stateOf(doc);
   const found = allDiscussions(state)[n]!;
-  return state.update({ changes: resolveChanges(state.doc, found, WHEN) }).state.doc.toString();
+  return state.update({ changes: resolveChanges(state, found, WHEN) }).state.doc.toString();
 }
 
 describe("Risolvi", () => {
@@ -32,6 +32,20 @@ describe("Risolvi", () => {
       + "%%> @Anna Bianchi 2026-11-08 17:40: Entro venerdì.%%\n"
       + "%%> @Luca 2026-11-09 09:12: Confermato.%%\n",
     );
+  });
+  it.each([
+    ["un codice", "```js\nlet a;\n", "```"],
+    ["un codice senza a capo in fondo", "~~~~\nlet a;", "\n~~~~"],
+    ["un commento HTML", "<!-- appunti\ndel testo\n", "-->"],
+    ["un blocco HTML", "<pre>\nx\n", "</pre>"],
+  ])("la nota finisce con %s lasciato aperto: si chiude, e l'archivio va dopo", (_name, tail, closer) => {
+    const after = resolve(`{==Passo==}{>>@A: x<<}.\n\n${tail}`);
+    expect(after.startsWith(`Passo.\n\n${tail}${closer}\n\n%%fub:risolto `)).toBe(true);
+    expect(readArchive(Text.of(after.split("\n")))).toHaveLength(1);
+  });
+  it("una formula lasciata aperta in fondo non nasconde l'archivio", () => {
+    const after = resolve("{==Passo==}{>>@A: x<<}.\n\n$$\nx + 1\n");
+    expect(readArchive(Text.of(after.split("\n")))).toHaveLength(1);
   });
   it("un secondo Risolvi si accoda all'archivio, senza righe vuote in mezzo", () => {
     const doc = "Uno {==a==}{>>@A: x<<} e {==b==}{>>@B: y<<}.\n";

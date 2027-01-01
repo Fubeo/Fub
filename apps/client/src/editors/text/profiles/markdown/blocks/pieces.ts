@@ -4,9 +4,10 @@
 // blocchi, e un gesto sulle sottovoci li lascia dove sono. La regola: un gesto
 // toglie o sposta soltanto il testo dei blocchi scelti e le righe vuote fra
 // loro (`move.ts`, `selection.ts`).
-import { syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState, Text } from "@codemirror/state";
-import type { Block, BlockKind } from "./model";
+import type { Tree } from "@lezer/common";
+import { buildBlocks, type Block, type BlockKind } from "./model";
 
 const LISTISH: ReadonlySet<BlockKind> = new Set(["bullet", "ordered", "task"]);
 
@@ -70,12 +71,12 @@ export function gapAfter(state: EditorState, pieces: readonly Piece[], k: number
 /// (un codice senza la recinzione in fondo, un commento senza `-->`): finché è
 /// l'ultimo finisce con la nota, ma ciò che un gesto gli mette dopo sarebbe
 /// suo. Vuota se non serve; in una voce o in una citazione lo chiudono loro.
-export function closerOf(state: EditorState, block: Block | null): string {
+export function closerOf(state: EditorState, block: Block | null, tree: Tree = syntaxTree(state)): string {
   if (!block || block.parent !== -1 || isListItem(block)) return "";
   if (/\S/.test(state.doc.sliceString(block.to, state.doc.length))) return "";
   const line = state.doc.lineAt(block.from);
   const indent = /^\s*/.exec(line.text)![0];
-  const node = syntaxTree(state).resolveInner(line.from + indent.length, 1);
+  const node = tree.resolveInner(line.from + indent.length, 1);
   for (let up: typeof node | null = node; up; up = up.parent) {
     if (up.name === "FencedCode") {
       const marks = up.getChildren("CodeMark");
@@ -88,6 +89,17 @@ export function closerOf(state: EditorState, block: Block | null): string {
     }
   }
   return "";
+}
+
+/// Quanto aspettare il parser per leggere la nota fino in fondo (ms).
+const END_PARSE_MS = 500;
+
+/// La riga che chiude il blocco con cui la nota finisce, se è rimasto aperto:
+/// per chi scrive in fondo alla nota.
+export function closerAtEnd(state: EditorState): string {
+  const tree = ensureSyntaxTree(state, state.doc.length, END_PARSE_MS) ?? syntaxTree(state);
+  const tops = buildBlocks(state, tree).blocks.filter((block) => block.parent === -1);
+  return closerOf(state, tops[tops.length - 1] ?? null, tree);
 }
 
 /// Quanti a capo ha un intervallo fra due blocchi.
