@@ -648,7 +648,13 @@ export async function openSlashPalette(
     }
     box.hidden = true;
     launch(preselected);
-    if (box.childElementCount > 0) box.hidden = false;
+    if (box.childElementCount > 0) {
+      box.hidden = false;
+      // Il modulo ha chiesto il fuoco mentre la scatola era nascosta, e un
+      // campo che non si vede non lo prende: si chiede adesso. Senza, i tasti
+      // restavano alla nota, sopra il testo scelto.
+      box.querySelector<HTMLElement>(".palette-form :is(input, select, textarea)")?.focus();
+    }
     return;
   }
   render();

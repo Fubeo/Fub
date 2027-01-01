@@ -257,6 +257,29 @@ describe("una modale non lascia uscire il fuoco", () => {
     }
   });
 
+  it("ciò che si batte con il fuoco sulla superficie non arriva al testo di sotto", () => {
+    const note = document.createElement("div");
+    note.setAttribute("contenteditable", "true");
+    const modal = document.createElement("div");
+    modal.tabIndex = -1;
+    const field = document.createElement("input");
+    modal.append(field);
+    document.body.append(note, modal);
+    const releaseTrap = trapFocus(modal, () => {});
+    const typed = (target: HTMLElement) => {
+      const event = new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertText", data: " " });
+      target.dispatchEvent(event);
+      return !event.defaultPrevented;
+    };
+    modal.focus();
+    expect(typed(note)).toBe(false);
+    expect(typed(field)).toBe(true);
+    releaseTrap();
+    expect(typed(note)).toBe(true);
+    note.remove();
+    modal.remove();
+  });
+
   it("con `moveFocus: false` il fuoco lo mette il chiamante, una volta sola", () => {
     document.body.innerHTML = `
       <button id="fuori">Apri</button>
