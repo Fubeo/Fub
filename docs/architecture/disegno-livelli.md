@@ -101,13 +101,27 @@ livello senza id si ritrova in un testo nuovo con la regola della selezione
 livello sparito o che non si riconosce non svuota la cella: finché manca si usa
 il più alto né nascosto né bloccato. Un menu o una finestra aperti ricordano il
 loro livello allo stesso modo e, se non c'è più, non cambiano niente e lo dicono
-(`draw.layer.gone`). Il motore conosce i livelli solo per id: se quello corrente
-non ne ha uno, la Penna, l'Evidenziatore e le forme del Semplice disegnano senza
-motore e gli danno un id nello stesso passo; gli strumenti del Completo
-(`motore:…`), Rettangolo compreso, si fermano, e l'avviso ha un pulsante
-(`draw.layer.prepare`) che dà l'id in un passo suo, senza altro cambio
-(`motore/livello-gesto.ts`). L'avviso ha un posto solo e si ritira quando il
-livello, lo strumento o l'editor non sono più quelli. Il Pennello tondo non porta il livello corrente.
+(`draw.layer.gone`).
+
+Il motore conosce i livelli solo per id. Se quello corrente non ne ha uno e non è
+quello in cui il motore disegnerebbe da sé, le forme che Fub sa fare si disegnano
+senza motore e gli danno un id nello stesso passo; agli strumenti e ai comandi
+che vogliono il motore l'editor dà un **id provvisorio**
+(`motore/livello-provvisorio.ts`), che viaggia come quello di ogni altro livello
+e che solo due punti risolvono:
+
+- la sessione, prima della richiesta, manda al motore il testo con quell'id
+  (`preparaLivello`); la copia torna al testo del documento con la richiesta dopo
+  che non lo porta, o col cambio dopo;
+- il passo dell'editor scrive l'id nel file insieme alle operazioni che lo
+  nominano (`scriviOps`). Un rifiuto, o un'anteprima, non scrive niente.
+
+Se fra i due il documento cambia, il livello si ritrova con la regola di sopra:
+se intanto ha preso un id vale quello, se non c'è più non si scrive niente e lo
+si dice. Un tracciato a più clic tiene il livello con cui è cominciato. In un
+livello senza id nascosto, bloccato o schiacciato il gesto non parte, e
+l'annuncio dice perché.
+
 Sposta sul livello corrente (`object.arrange.sendToCurrentLayer`, famiglia
 `nucleo`) riceve l'id nel `value` (`layer`); il ponte lo toglie prima del motore
 (`famiglie/nucleo.rs`), lo risolve sui livelli della copia e lo mette come

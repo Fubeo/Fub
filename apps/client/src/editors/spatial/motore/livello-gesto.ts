@@ -1,17 +1,16 @@
 // Il livello corrente visto dal motore del disegno. Il motore conosce i livelli
-// per id: di uno senza non sa niente, e senza un livello disegna nel più alto
-// che si vede e non è bloccato. Quando il livello corrente è un altro, il gesto
-// finirebbe nel posto sbagliato: lo fanno allora gli strumenti di Fub, che
-// danno un id al livello nello stesso passo del disegno. Chi c'è solo nel
-// motore si ferma e lo dice con un avviso, il cui pulsante dà l'id al livello.
+// per id, e senza un livello disegna nel più alto che si vede e non è bloccato.
+// Un livello corrente senza id che non è quello gli va con un id provvisorio
+// (`livello-provvisorio.ts`), che il passo del disegno scrive nel file. Le forme
+// che Fub sa fare le fanno lì gli strumenti di Fub, che danno l'id al livello
+// nello stesso passo.
 import type { DrawingTool } from "../../../host/contract";
-import { notify, type NoticeHandle } from "../../../ui/notify";
 import { t } from "../strings";
 import { destinationIn } from "../tools/edit";
 import type { LayerInfo } from "../tools/hit";
 import type { EditorContext } from "../tools/editor/context";
-import { ricorda } from "../tools/editor/follow-layer";
 import { layerRefusal, layerTitle } from "../tools/editor/helpers";
+import { eProvvisorio, idProvvisorio } from "./livello-provvisorio";
 
 /// Il comando che vale sul livello corrente, che sta nel client: lo manda col
 /// suo id di Fub (`layer`), e il ponte lo toglie prima del motore.
@@ -63,7 +62,7 @@ export const METTONO_NEL_LIVELLO: ReadonlySet<string> = new Set([
 export const ACCANTO_AI_SCELTI: ReadonlySet<string> = new Set(["disegno.edit.pasteInBack", "disegno.edit.pasteInFront"]);
 
 /// Il valore `valore` del comando `id` col livello corrente `livello`, se il
-/// comando vale lì. Senza un livello con un id sceglie il ponte.
+/// comando vale lì. Senza un livello (`livelloPerMotore`) sceglie il ponte.
 export function colLivello(id: string, valore: Readonly<Record<string, unknown>>, livello: string | null): Readonly<Record<string, unknown>> {
   if (livello === null || "layer" in valore || (id !== SUL_LIVELLO_CORRENTE && !METTONO_NEL_LIVELLO.has(id))) return valore;
   return { ...valore, layer: livello };
@@ -90,66 +89,29 @@ export function mutoPerComando(ctx: EditorContext, id: string): LayerInfo | null
   return livelloMuto(ctx);
 }
 
-/// L'avviso a galla di un editor, col livello e lo strumento di cui parla.
-interface Avviso {
-  readonly handle: NoticeHandle;
-  readonly livello: () => LayerInfo | null;
-  readonly strumento: string;
-}
-const avvisi = new WeakMap<EditorContext, Avviso>();
-
-const strumentoDi = (ctx: EditorContext): string => ctx.motoreTool ?? ctx.tool;
-
-/// Toglie l'avviso dell'editor quando non vale più: il livello è pronto, non
-/// c'è più o non è quello corrente, lo strumento è un altro, l'editor è chiuso.
-export function rivediAvviso(ctx: EditorContext): void {
-  const avviso = avvisi.get(ctx);
-  if (avviso === undefined) return;
-  if (!ctx.disposed && ctx.editable() && avviso.strumento === strumentoDi(ctx)) {
-    const suo = avviso.livello();
-    const muto = livelloMuto(ctx);
-    if (suo !== null && muto !== null && suo.path.join(".") === muto.path.join(".")) return;
-  }
-  avvisi.delete(ctx);
-  avviso.handle.withdraw();
+/// L'id del livello corrente per il motore: quello del file, o uno provvisorio
+/// se non ne ha. `null` se il motore disegna già lì da sé, se lo strumento
+/// `tool` non disegna in un livello, o se il disegno non ha livelli.
+export function livelloPerMotore(ctx: EditorContext, tool?: DrawingTool): string | null {
+  const layer = ctx.has("layers") ? ctx.currentLayer() : null;
+  if (layer === null || layer.id !== null) return layer?.id ?? null;
+  const muto = tool === undefined ? livelloMuto(ctx) : mutoPer(ctx, tool);
+  return muto === null ? null : idProvvisorio(ctx, muto);
 }
 
-/// Dà un id al livello che `livello` ritrova, in un passo suo che non cambia
-/// altro: da lì il motore lo conosce.
-function prepara(ctx: EditorContext, livello: () => LayerInfo | null, name: string): void {
-  if (ctx.disposed || !ctx.editable()) return;
-  ctx.cancelGesture();
-  const layer = livello();
-  if (layer === null) {
-    ctx.announce(t("draw.layer.gone", { name }));
-    return;
-  }
-  const to = destinationIn(layer, ctx.newIds());
-  if (to === null || !ctx.writeLayers("draw.action.layer_prepare", { ops: to.prelude, keys: [] }, to.parent)) return;
-  ctx.announce(t("draw.layer.prepared", { name }));
+/// Il livello di un clic dello strumento `tool`. Se di mezzo c'è un livello senza
+/// id, un tracciato aperto tiene il suo, `aperto`: la copia nuova che l'altro
+/// chiederebbe al motore ne perderebbe i punti.
+export function livelloPerClic(ctx: EditorContext, tool: DrawingTool, aperto: string | null | undefined): string | null {
+  const tiene = aperto !== undefined && ((aperto !== null && eProvvisorio(ctx, aperto)) || mutoPer(ctx, tool) !== null);
+  return tiene ? aperto : livelloPerMotore(ctx, tool);
 }
 
-/// Dice perché lo strumento, o il comando con la sua `frase`, che c'è solo nel
-/// motore non disegna in `layer`, e offre di preparare il livello. Un livello nascosto, bloccato o schiacciato
-/// dice il suo perché: prepararlo non basterebbe.
-export function diceMuto(ctx: EditorContext, layer: LayerInfo, frase: "draw.layer.engine" | "draw.layer.engine.command" = "draw.layer.engine"): void {
-  const name = layerTitle(layer);
-  const altro = layerRefusal(layer) ?? (destinationIn(layer, ctx.newIds()) === null ? "draw.layer.flat" : null);
-  if (altro !== null) {
-    ctx.announce(t(altro, { name }));
-    return;
-  }
-  const livello = ricorda(ctx, layer);
-  const prima = avvisi.get(ctx);
-  // Un posto solo: chi riprova riscrive lo stesso avviso. Resta finché serve, e
-  // c'è anche col centro notifiche aperto, che i pulsanti non li ha.
-  const handle = notify(
-    t(frase, { name }),
-    "info",
-    { label: t("draw.layer.prepare"), hint: t("draw.layer.prepare.hint", { name }), run: () => prepara(ctx, livello, name) },
-    { slot: "draw-layer", persist: true, sole: true },
-  );
-  avvisi.set(ctx, { handle, livello, strumento: strumentoDi(ctx) });
-  if (prima === undefined) ctx.life.add(() => rivediAvviso(ctx));
-  else prima.handle.withdraw();
+/// Dice perché in `layer` non si disegna, se è nascosto, bloccato o schiacciato:
+/// vero se l'ha detto.
+export function rifiutaMuto(ctx: EditorContext, layer: LayerInfo): boolean {
+  const perche = layerRefusal(layer) ?? (destinationIn(layer, ctx.newIds()) === null ? "draw.layer.flat" : null);
+  if (perche === null) return false;
+  ctx.announce(t(perche, { name: layerTitle(layer) }));
+  return true;
 }

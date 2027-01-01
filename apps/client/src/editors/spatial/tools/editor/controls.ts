@@ -4,7 +4,6 @@
 
 import { DURATION, animate } from "../../../../moto";
 import { keyOf } from "../../describe";
-import { rivediAvviso } from "../../motore/livello-gesto";
 import { elementChildren } from "../../scene/model";
 import { t } from "../../strings";
 import { HANDLE_REACH_PX, LABEL_ROOM_PX } from "../../painter/overlay";
@@ -230,7 +229,6 @@ export function installControls(ctx: EditorContext): void {
   /// Il pulsante dei livelli c'è quando l'interfaccia li offre, e mostra il
   /// nome del livello corrente e il suo stato; l'albero dice qual è.
   function syncLayers(): void {
-    rivediAvviso(ctx);
     layerGroup.hidden = !has("layers");
     layersButton.disabled = !editable();
     ctx.layersMenuButton.hidden = !has("layers") || (ctx.livelliMotore?.() ?? null) === null;

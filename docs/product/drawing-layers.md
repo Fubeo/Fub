@@ -64,14 +64,15 @@ disegna nel livello più alto che si vede e non è bloccato; se torna, con Annul
 o Ripeti, torna corrente. Lo stesso vale per un livello che un altro programma
 ha scritto senza un id: se dopo un cambio da fuori Fub non lo riconosce con
 certezza, il pulsante mostra il livello più alto invece di indicarne un altro.
-In un livello così, se non è quello in cui il Completo disegnerebbe da sé, i
-suoi strumenti e i comandi che aggiungono oggetti si fermano e un avviso offre
-**Prepara il livello**: un passo che si annulla e non cambia il disegno, poi ci
-si disegna. Un nome che si sta scrivendo resta sul suo oggetto anche se il
-disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome non
-dato. Nel Completo, Oggetto › Disponi › **Sposta sul livello corrente** porta
-gli oggetti scelti in cima a quel livello; un livello corrente nascosto o
-bloccato non li riceve, e l'annuncio dice perché.
+In un livello così si disegna come in ogni altro, anche con gli strumenti e i
+comandi del Completo: se serve, Fub gli dà un id nello stesso passo del primo
+oggetto, e un solo Annulla toglie tutti e due. Se il motore rifiuta il gesto, o
+se intanto il livello se ne va, il file resta com'era. Un nome che si sta
+scrivendo resta sul suo oggetto anche se il disegno cambia da fuori; se
+l'oggetto se ne va, un annuncio dice il nome non dato. Nel Completo, Oggetto ›
+Disponi › **Sposta sul livello corrente** porta gli oggetti scelti in cima a
+quel livello; un livello corrente nascosto o bloccato non li riceve, e
+l'annuncio dice perché.
 
 Nella barra «Disponi», **Sposta in un livello** porta gli oggetti scelti in cima
 a un altro livello, nell'ordine in cui stavano, dove si vedevano e con lo stile
