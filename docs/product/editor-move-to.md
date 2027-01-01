@@ -20,6 +20,10 @@ rientro che aveva in un elenco (un codice rientrato lo tiene, o sarebbe testo;
 sotto un elenco o una nota a piè di pagina, che lo prenderebbero come loro
 testo, arriva fra due recinti ` ``` `); una voce entra nell'elenco che chiude la
 nota.
+Un codice, un commento HTML o un `<pre>` lasciati aperti in fondo alla nota si
+chiudono quando qualcosa va dopo di loro, e così il blocco spostato, se dopo di
+lui c'è altro. Vale anche per il blocco sincronizzato, «Unisci note», «Estrai in
+una nota» e le schede della lavagna portate in una nota (`source_lines.rs`).
 Al posto del blocco il link è `[[Progetto]]`, o `[[Progetto#^id]]` se il
 blocco ha un id; una voce d'elenco tiene il suo segno (`- [[Progetto]]`), non
 la casella. La trasclusione è `![[Progetto#^id]]`: un blocco senza id ne

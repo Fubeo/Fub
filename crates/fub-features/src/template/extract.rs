@@ -9,6 +9,7 @@ use crate::carried::{
     backlinkers, carried_links, read, request_of, retarget, Arrival, Names, Read,
 };
 use crate::footnotes::{joined, Carried, Taken};
+use crate::source_lines::{closed_with, closer_of};
 
 /// Estrae la selezione in una nota nuova (P05.5): prima si crea e si verifica
 /// la destinazione, poi si sostituisce la selezione con un link/embed via
@@ -110,6 +111,14 @@ pub(super) fn extract(
     }
     // 1. La destinazione: corpo = selezione, avvolta dal template se detto.
     let (carried, definitions) = leaving.text(host, &from, &id)?;
+    // Un blocco lasciato aperto in fondo alla selezione si chiude se gli va
+    // dietro altro: il resto del modello, o le note a piè di pagina.
+    let carried = match leaving.closer() {
+        Some(closer) if grezzo.is_some() || !definitions.is_empty() => {
+            closed_with(&carried, &closer, text_policy::line_break(&carried))
+        }
+        _ => carried,
+    };
     let body = match grezzo {
         Some(grezzo) => {
             let ctx = context(host)?;
@@ -245,6 +254,12 @@ impl Leaving {
             .collect::<Result<Vec<_>, _>>()?;
         let eol = text_policy::line_break(&self.read.source);
         Ok((part(self.span)?, definitions.join(&eol.repeat(2))))
+    }
+
+    /// La riga che chiude l'ultimo blocco della selezione, se è rimasto aperto.
+    fn closer(&self) -> Option<String> {
+        let (start, end) = (self.span.start, self.span.end);
+        closer_of(&self.read.source, &self.read.model.body, start, end)
     }
 
     /// Le modifiche alle note che restano: al posto della selezione il link (o

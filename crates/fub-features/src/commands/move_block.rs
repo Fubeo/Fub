@@ -35,8 +35,8 @@ use crate::carried::{
 };
 use crate::footnotes::{Carried, Taken};
 use crate::source_lines::{
-    block_at, block_lines, code_indent, content_start, holds_caret, id_owner, is_lone_id,
-    line_range, removal, still_there, with_own_id,
+    block_at, block_lines, closed_with, closer_of, code_indent, content_start, holds_caret,
+    id_owner, is_lone_id, line_range, removal, still_there, with_own_id,
 };
 
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
@@ -563,9 +563,15 @@ fn last_line(text: &str) -> Option<&str> {
 /// Che cosa si scrive in `target` alla posizione `at` (un inizio di riga, o
 /// la fine) per metterci `body`: una riga vuota prima e dopo, se servono, e gli
 /// a capo della nota. Due voci di elenco una dopo l'altra restano attaccate, così
-/// la voce entra nell'elenco che c'è.
-pub(super) fn insertion(target: &str, at: usize, body: &str) -> String {
+/// la voce entra nell'elenco che c'è. `closer` è la riga che chiude il blocco
+/// lasciato aperto in fondo a ciò che sta prima ([`closer_of`]).
+pub(super) fn insertion(target: &str, at: usize, body: &str, closer: Option<&str>) -> String {
     let eol = eol_of(target);
+    if let Some(closer) = closer {
+        let close = closed_with(&target[..at], closer, eol);
+        let body = body.replace('\n', eol);
+        return format!("{}{eol}{eol}{body}{eol}", &close[at..]);
+    }
     let before = &target[..at];
     let after = &target[at..];
     let joins = last_line(before).is_some_and(is_item) && body.lines().next().is_some_and(is_item);
@@ -769,6 +775,9 @@ fn plan_move(
     )?;
     let code = starts_with_code(&from, start);
     let mut body = moved_body(&carried, code);
+    // Un blocco lasciato aperto si chiude se gli va dietro qualcosa: un id, le
+    // note a piè di pagina o il testo che nella nota d'arrivo viene dopo.
+    let mut open = closer_of(&from.source, &from.model.body, start, end);
     if code && below_a_list(&to, at, None) {
         body = code_in_a_fence(&from, start, &body);
     }
@@ -788,6 +797,9 @@ fn plan_move(
                         return Err(PluginError::BadArgs(Text::key(E_BLOCK_NO_TEXT)));
                     }
                     let id = fresh_id(host, &[&from.source, &to.source])?;
+                    if let Some(closer) = open.take() {
+                        body = closed_with(&body, &closer, "\n");
+                    }
                     body = with_id(&body, &id, place);
                     Some(id)
                 }
@@ -815,18 +827,29 @@ fn plan_move(
     // La nota d'arrivo: il blocco al suo posto, e i link che lei stessa aveva
     // verso ciò che arriva.
     let mut target_edits = Vec::new();
+    let to_end = to.source.len();
+    let to_closer = closer_of(&to.source, &to.model.body, 0, to_end);
+    let closing = |at: usize| to_closer.as_deref().filter(|_| at == to_end);
+    if !definitions.is_empty() || !to.source[at..].trim().is_empty() {
+        if let Some(closer) = open {
+            body = closed_with(&body, &closer, "\n");
+        }
+    }
     if !definitions.is_empty() {
-        let end = to.source.len();
+        let end = to_end;
         if at == end {
             body = format!("{}\n\n{definitions}", body.trim_end());
         } else {
             target_edits.push(TextEdit::insert(
                 end,
-                insertion(&to.source, end, &definitions),
+                insertion(&to.source, end, &definitions, closing(end)),
             ));
         }
     }
-    target_edits.push(TextEdit::insert(at, insertion(&to.source, at, &body)));
+    target_edits.push(TextEdit::insert(
+        at,
+        insertion(&to.source, at, &body, closing(at)),
+    ));
     if !names.is_empty() {
         target_edits.extend(retarget(
             host,
@@ -982,7 +1005,19 @@ fn plan_within(
     } else {
         at
     };
-    let insert = insertion(&without, landing, &body);
+    // L'ultimo blocco della nota, lasciato aperto: si chiude se il testo gli va
+    // dietro, o se è lui a salire sopra altro.
+    let mut before = None;
+    if let Some(closer) = closer_of(source, &from.model.body, 0, source.len()) {
+        if closer_of(source, &from.model.body, start, end).is_some() {
+            if !without[landing..].trim().is_empty() {
+                body = closed_with(&body, &closer, "\n");
+            }
+        } else if at == source.len() {
+            before = Some(closer);
+        }
+    }
+    let insert = insertion(&without, landing, &body, before.as_deref());
     let mut after = String::with_capacity(without.len() + insert.len());
     after.push_str(&without[..landing]);
     after.push_str(&insert);

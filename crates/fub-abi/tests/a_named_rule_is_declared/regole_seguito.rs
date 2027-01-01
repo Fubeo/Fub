@@ -928,6 +928,15 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-features/src/source_lines.rs::html_end",
+            (
+                Family::AsciiCase,
+                "abbassa l'HTML per riconoscere `<pre|script|style|textarea` e la loro chiusura: \
+                 sono quattro tag ASCII, che CommonMark legge in qualunque grafia. Non confronta \
+                 due nomi: cerca dove finisce il blocco.",
+            ),
+        ),
+        (
             "crates/fub-features/src/note_types.rs::property_kind",
             (
                 Family::AsciiCase,

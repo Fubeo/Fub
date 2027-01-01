@@ -8,6 +8,7 @@ use fub_abi::options::syntax;
 
 use crate::footnotes::Carried;
 use crate::frontmatter::{bounds, closing, entries, reread, written_key, written_value, Entry};
+use crate::source_lines::{closed_with, closer_of};
 
 /// La proprietà che dice come si chiama una nota: resta quella di chi riceve.
 const TITLE: &str = "title";
@@ -18,18 +19,27 @@ pub(super) struct Entering {
     /// Le proprietà della sorgente che non entrano perché la destinazione ne ha
     /// già una sua, diversa.
     pub(super) already: Vec<String>,
+    /// La riga che chiude l'ultimo blocco della destinazione com'è dopo, se è
+    /// rimasto aperto.
+    pub(super) open: Option<String>,
+}
+
+/// La riga che chiude l'ultimo blocco della nota, se è rimasto aperto.
+pub(super) fn left_open(read: &Read) -> Option<String> {
+    closer_of(&read.source, &read.model.body, 0, read.source.len())
 }
 
 impl Entering {
     /// `moving` sono gli edit ai link della sorgente da fare nel testo che
-    /// entra; `taken` si porta le etichette da una sorgente alla successiva.
+    /// entra; `taken` si porta le etichette da una sorgente alla successiva;
+    /// `open` chiude il blocco rimasto aperto in fondo alla destinazione.
     pub(super) fn of(
         host: &dyn HostApi,
         (source, read): (&DocId, &Read),
         (into, target): (&DocId, &str),
         taken: &mut Taken,
         moving: &[TextEdit],
-        (prepend, separator): (bool, &str),
+        (prepend, separator, open): (bool, &str, Option<&str>),
     ) -> Result<Self, PluginError> {
         let written = &read.source;
         let whole = text_policy::bom_len(written);
@@ -73,6 +83,7 @@ impl Entering {
         let body = after(&written[from..], &inside);
 
         let mut edits = properties.edits;
+        let mut still_open = open.map(str::to_string);
         if !body.is_empty() {
             // Le righe vuote sotto le proprietà restano lì: il testo entra
             // dove comincia il corpo.
@@ -87,9 +98,23 @@ impl Entering {
                     }
                     Some(at) => (at, ""),
                 };
+                // Il testo che c'era gli andrà dietro.
+                let body = match left_open(read) {
+                    Some(closer) if !target[at..].trim().is_empty() => {
+                        closing_line(&body, &closer, separator)
+                    }
+                    other => {
+                        still_open = other;
+                        body
+                    }
+                };
                 (at, format!("{lead}{body}{separator}"))
             } else {
-                (target.len(), format!("{separator}{body}"))
+                let close = open.map_or_else(String::new, |closer| {
+                    closing_line(target, closer, separator)[target.len()..].to_string()
+                });
+                still_open = left_open(read);
+                (target.len(), format!("{close}{separator}{body}"))
             };
             match edits.iter_mut().find(|edit| edit.span.start == at) {
                 // Le proprietà nuove aprono il file, il testo le segue.
@@ -100,8 +125,20 @@ impl Entering {
         Ok(Entering {
             edits,
             already: properties.already,
+            open: still_open,
         })
     }
+}
+
+/// `text` chiuso da `closer`, che resta solo sulla sua riga anche se il
+/// separatore non va a capo.
+fn closing_line(text: &str, closer: &str, separator: &str) -> String {
+    let eol = text_policy::line_break(text);
+    let mut out = closed_with(text, closer, eol);
+    if !separator.starts_with(['\n', '\r']) {
+        out.push_str(eol);
+    }
+    out
 }
 
 #[derive(Default)]
