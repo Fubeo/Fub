@@ -311,6 +311,24 @@ export function r1Rounds(arg) {
   return n;
 }
 
+/// La memoria tenuta da un gruppo di processi, o da tutti: le pagine finite
+/// nello swap sono ancora sue, e senza di loro una macchina sotto carico
+/// farebbe scendere la misura mentre la memoria cresce. Lo swap è quasi tutto
+/// memoria anonima: conta con la PSS e con l'anonima, non con la condivisa.
+export function held(mem, field = "pss") {
+  const mib = mem?.[field] ?? null;
+  return mib === null || field === "shmem" ? mib : Math.round((mib + (mem.swap ?? 0)) * 10) / 10;
+}
+
+/// Il residuo di una lettura su quella ad app vuota, per l'insieme o per un
+/// gruppo di processi; `null` se una delle due manca.
+export function residueOver(empty) {
+  return (mem, group, field) => {
+    const [now, before] = [mem, empty].map((each) => held(group ? each?.groups[group] : each, field));
+    return now === null || before === null ? null : Math.round((now - before) * 10) / 10;
+  };
+}
+
 /// I valori dei giri di R1, scritti in `values`: per l'insieme e per ogni
 /// gruppo di processi il residuo dopo il primo e l'ultimo giro e la sua
 /// pendenza in MiB per giro, con e senza i gradini, e per ogni gruppo la pendenza della sola memoria
