@@ -7,7 +7,7 @@ mod links;
 
 use crate::carried::{read, Read};
 use crate::footnotes::Taken;
-use entering::{after, changed, Entering};
+use entering::{after, changed, left_open, Entering};
 use links::retarget;
 
 /// Unisce note dentro una destinazione (P05.5): per ogni sorgente si legge il
@@ -87,6 +87,7 @@ pub(super) fn merge(
         let target = read(host, &into)?;
         let mut taken = Taken::of(&target);
         let mut text = target.source.clone();
+        let mut open = left_open(&target);
         let mut order: Vec<&(DocId, Read)> = bodies.iter().collect();
         if prepend {
             order.reverse();
@@ -105,8 +106,9 @@ pub(super) fn merge(
                 (&into, &text),
                 &mut taken,
                 &moving,
-                (prepend, &separator),
+                (prepend, &separator, open.as_deref()),
             )?;
+            open = entering.open;
             text = after(&text, &entering.edits);
         }
         let mut edits = vec![PlannedEdit::new(
@@ -174,7 +176,7 @@ pub(super) fn merge(
                 (&into, &target.source),
                 &mut taken,
                 &[],
-                (prepend, &separator),
+                (prepend, &separator, left_open(&target).as_deref()),
             )?;
             Ok((
                 EditRequest::new(target.revision, entering.edits),

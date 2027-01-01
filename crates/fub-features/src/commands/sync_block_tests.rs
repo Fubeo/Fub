@@ -655,3 +655,35 @@ fn the_id_of_an_underlined_heading_goes_on_its_text() {
         }
     }
 }
+
+/// Un blocco lasciato aperto prenderebbe l'id e la trasclusione come testo suo.
+#[test]
+fn an_open_block_is_closed_before_its_id_and_before_the_embed() {
+    let source = "Uno.\n\n~~~\ncodice\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", "<!-- da fare\n")]);
+    let outcome = apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, "~~~\ncodice\n"), "id": "cod" }),
+    );
+    let after = text(&host, "Riunione.md");
+    assert!(
+        after.starts_with("Uno.\n\n~~~\ncodice\n~~~\n\n^cod"),
+        "{after:?}"
+    );
+    let read = model("Riunione.md", &after);
+    assert_eq!(read.body.len(), 2, "l'id è del codice: {:?}", read.body);
+    undo(&mut host, &outcome);
+    assert_eq!(text(&host, "Riunione.md"), source);
+
+    let outcome = apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, "Uno."), "to": "Progetto.md" }),
+    );
+    let after = text(&host, "Progetto.md");
+    assert!(
+        after.starts_with("<!-- da fare\n-->\n\n![[Riunione#^"),
+        "{after:?}"
+    );
+    undo(&mut host, &outcome);
+    assert_eq!(text(&host, "Progetto.md"), "<!-- da fare\n");
+}

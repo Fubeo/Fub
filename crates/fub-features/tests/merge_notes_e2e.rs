@@ -760,3 +760,33 @@ fn a_reader_that_names_the_source_in_a_property_follows_it() {
     assert_eq!(text(&ws, "source.md"), "# Parte\ntesto");
     assert_eq!(text(&ws, "target.md"), "T");
 }
+
+/// Un codice o un commento non chiuso in fondo a una nota prenderebbe per sé le
+/// note che l'unione gli mette dopo.
+#[test]
+fn an_open_block_does_not_swallow_the_notes_merged_after_it() {
+    let merged = |args: serde_json::Value| {
+        let vault = Vault::new();
+        vault.put("a.md", "<!-- appunto");
+        vault.put("b.md", "B");
+        vault.put("target.md", "~~~\ncodice\n");
+        let mut ws = vault.open();
+        ws.invoke_command(NOTES_MERGE, args, InvokeMode::Apply, Actor::User)
+            .expect("the merge");
+        ws.read_source(&DocId::new("target.md")).unwrap()
+    };
+    let args = serde_json::json!({"from":["a.md", "b.md"], "into":"target.md"});
+    assert_eq!(
+        merged(args.clone()),
+        "~~~\ncodice\n~~~\n\n<!-- appunto\n-->\n\nB"
+    );
+    // Un separatore che non va a capo lascia sola la riga che chiude.
+    let mut spaced = args.clone();
+    spaced["separator"] = " ".into();
+    assert_eq!(merged(spaced), "~~~\ncodice\n~~~\n <!-- appunto\n-->\n B");
+    let mut first = args;
+    first["mode"] = "prepend".into();
+    let after = merged(first);
+    assert!(after.contains("<!-- appunto\n-->\n"), "{after:?}");
+    assert!(after.ends_with("~~~\ncodice\n"), "{after:?}");
+}

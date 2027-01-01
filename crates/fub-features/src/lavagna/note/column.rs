@@ -11,6 +11,7 @@ use fub_abi::traits::{HostApi, IndexQuery, IndexResult};
 use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 
 use super::{contains, PROSE};
+use crate::source_lines::{closed_with, html_end, HtmlEnd};
 
 /// Un pezzo della nota che nasce: il suo testo e la scheda da cui viene.
 struct Piece {
@@ -392,13 +393,39 @@ fn fenced_lines(text: &str) -> (Vec<(&str, bool)>, Option<Fence>) {
     (lines, open)
 }
 
-/// Il testo col recinto di codice in fondo chiuso, se la scheda lo lasciava
-/// aperto: in una nota prenderebbe tutti i blocchi dopo.
+/// Il testo col blocco in fondo chiuso, se la scheda lo lasciava aperto (un
+/// recinto di codice, un commento, un `<pre>`): in una nota prenderebbe tutti i
+/// blocchi dopo.
 fn closed(text: &str) -> String {
-    match fenced_lines(text).1 {
-        Some((mark, run)) => format!("{text}\n{}", mark.to_string().repeat(run)),
-        None => text.to_string(),
+    let (lines, open) = fenced_lines(text);
+    let closer = match open {
+        Some((mark, run)) => Some(mark.to_string().repeat(run)),
+        None => open_html_at_end(text, &lines),
+    };
+    closer.map_or_else(
+        || text.to_string(),
+        |closer| closed_with(text, &closer, "\n"),
+    )
+}
+
+/// Ciò che manca all'HTML che la scheda lascia aperto in fondo.
+fn open_html_at_end(text: &str, lines: &[(&str, bool)]) -> Option<String> {
+    let mut at = 0;
+    let mut closed_to = 0;
+    for (line, code) in lines {
+        let start = at;
+        at += line.len();
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        if *code || indent > 3 || start < closed_to {
+            continue;
+        }
+        match html_end(&text[start..]) {
+            Some(HtmlEnd::Open(closer)) => return Some(closer),
+            Some(HtmlEnd::At(end)) => closed_to = start + end,
+            None => {}
+        }
     }
+    None
 }
 
 /// I pezzi uno sotto l'altro, separati da una riga vuota; due voci di elenco
