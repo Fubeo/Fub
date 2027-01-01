@@ -34,6 +34,15 @@ describe("«Copia il link al blocco»", () => {
     }
   });
 
+  it("di un blocco lasciato aperto in fondo alla nota lo chiude prima: dentro, l'id non sarebbe un indirizzo", () => {
+    for (const [open, closer] of [["```js\nx", "```"], ["~~~~\nx", "~~~~"], ["<!-- nota\nx", "-->"], ["<pre>\nx", "</pre>"], ["```\nx\n\n^finto", "```"]] as const) {
+      const first = open.split("\n")[0]!;
+      const doc = `Prima\n\n${open}\n${closer}\n\n^i00000`;
+      expect(link(`Prima\n\n${open}`, first)).toEqual({ fragment: "^i00000", doc });
+      expect(link(doc, first)).toEqual({ fragment: "^i00000", doc: null });
+    }
+  });
+
   it("nell'indirizzo di un titolo i segni che un link non sa scrivere non ci sono", () => {
     expect(link("# Con [[Nota]] dentro", "#")).toEqual({ fragment: "Con Nota dentro", doc: null });
     expect(link("# Prima | dopo", "#")).toEqual({ fragment: "Prima dopo", doc: null });
