@@ -15,10 +15,10 @@ import {
   type LeafNode,
   parseFragment,
   rawOf,
+  readHead,
   scopeOf,
 } from "../scene/model";
 import { reference } from "../scene/values";
-import { plainAttributes } from "./arrange";
 
 /// Il contenuto di un gruppo riscritto, letto con le sue risorse.
 export interface Body {
@@ -121,8 +121,9 @@ export function bodyClipShape(body: Body, id: string): { readonly node: LeafNode
   const clip = body.resources.get(id);
   if (clip === undefined || clip.facts.local !== "clipPath") return null;
   const user = findIn(body.group, (node) => {
-    const written = plainAttributes(node).get("clip-path");
-    return written !== undefined && reference(written) === id;
+    const head = readHead(node);
+    const written = head?.element.attrs.find((each) => each.local === "clip-path" && (head.doc.namespaces[each.ns] ?? "") === "");
+    return written !== undefined && reference(written.value) === id;
   });
   if (user === null || user.kind !== "container") return null;
   const scope = scopeOf(clip.parent!);
