@@ -285,8 +285,8 @@ impl Lavoro<'_> {
 
     /// Il ritaglio di un livello nuovo che ritaglia (Duplica di un livello che
     /// ritaglia, come in VectorCraft): il suo oggetto più alto entra in un
-    /// `clipPath` privato nuovo, nelle coordinate del `genitore`, che sono
-    /// anche quelle del livello (un livello nuovo non ha transform). Il
+    /// `clipPath` privato nuovo, nelle coordinate del livello, che sono quelle
+    /// del `genitore` se non ha una transform sua. Il
     /// valore di `clip-path` per il livello; `None` se non ritaglia. Gli altri
     /// oggetti li scrive chi lo chiama, senza il primo.
     pub(super) fn ritaglio_del_livello_nuovo(
@@ -298,7 +298,10 @@ impl Lavoro<'_> {
             return Ok(None);
         }
         let c = taglierina(l).ok_or_else(|| no("un livello che ritaglia senza la forma"))?;
-        let locale = self.matrice_del_genitore(genitore)?.inverse();
+        let locale = match self.spazi_dei_nuovi.get(&l.id) {
+            Some(spazio) => spazio.inverse(),
+            None => self.matrice_del_genitore(genitore)?.inverse(),
+        };
         if !locale.is_finite() {
             return Err(no("il genitore ha una transform che non si inverte"));
         }

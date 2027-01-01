@@ -27,6 +27,8 @@ pub mod differenza;
 /// Il motore non tocca il disco: le radici del processo e la guardia prima
 /// del motore.
 pub mod disco;
+/// La maschera e il filtro dei livelli, com'erano scritti nel file.
+mod effetti_dei_livelli;
 /// Il corpo espanso di un oggetto con la ricetta: la grafica del motore.
 mod espansa;
 /// Le famiglie del Disegno completo, ognuna con il suo stato pigro.

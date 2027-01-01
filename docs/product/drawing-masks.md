@@ -108,6 +108,10 @@ nascosto del tutto si sceglie dall'albero degli oggetti.
 
 - **Duplicare, copiare e incollare** portano il ritaglio e la maschera con
   l'oggetto, ognuno coi suoi.
+- **Duplicare un livello** porta con la copia il ritaglio, la maschera e il
+  filtro, suoi e dei suoi sottolivelli. Una maschera o un filtro di un altro
+  programma resta uno solo, usato da tutti e due; uno che Fub non sa leggere fa
+  rifiutare il comando, e il disegno resta com'è.
 - **In Visualizzazione e nell'[export](drawing-export.md)**, in PNG, JPEG, PDF e
   SVG pulito, i ritagli e le maschere sono quelli del foglio.
 

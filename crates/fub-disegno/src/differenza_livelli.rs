@@ -404,8 +404,10 @@ impl Lavoro<'_> {
     /// livello che ritaglia) ha il suo `clip-path` e un `clipPath` privato
     /// nuovo ([`Lavoro::ritaglio_del_livello_nuovo`]), nelle coordinate del
     /// `genitore`; l'opacità, il modo di fusione e l'isolamento sono quelli
-    /// dell'originale. Il colore del motore non si scrive: il formato non lo ha,
-    /// e il motore ne dà uno a ogni livello nuovo.
+    /// dell'originale, e così la maschera e il filtro
+    /// ([`Lavoro::effetti_del_livello_nuovo`]). Il colore del motore non si
+    /// scrive: il formato non lo ha, e il motore ne dà uno a ogni livello
+    /// nuovo.
     pub(super) fn attributi_del_livello(
         &mut self,
         l: &Node,
@@ -436,6 +438,7 @@ impl Lavoro<'_> {
         let mut attrs = Map::new();
         attrs.insert("id".into(), json!(id));
         attrs.insert("fub:layer".into(), json!(nome));
+        self.effetti_del_livello_nuovo(l, genitore, &mut attrs)?;
         if let Some(ritaglio) = self.ritaglio_del_livello_nuovo(l, genitore)? {
             attrs.insert("clip-path".into(), json!(ritaglio));
         }

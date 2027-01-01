@@ -97,6 +97,8 @@ use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, 
 mod confronto;
 #[path = "differenza_copie.rs"]
 mod copie;
+#[path = "differenza_effetti.rs"]
+mod effetti;
 #[path = "differenza_livelli.rs"]
 mod livelli;
 #[path = "differenza_ordine.rs"]
@@ -229,6 +231,7 @@ pub(crate) fn differenza(
         ids: HashMap::new(),
         locali: HashMap::new(),
         gruppi_nuovi: HashMap::new(),
+        spazi_dei_nuovi: HashMap::new(),
         dati: HashSet::new(),
         riscritti: HashSet::new(),
         nel_loro_d: HashSet::new(),
@@ -662,6 +665,10 @@ struct Lavoro<'a> {
     /// I gruppi nuovi fatti di oggetti di prima, col loro genitore: il
     /// `<g>` non ha `transform`, il suo spazio è quello del genitore.
     gruppi_nuovi: HashMap<NodeId, Option<NodeId>>,
+    /// Dallo spazio di un livello nuovo con una `transform` al documento del
+    /// motore: la copia di un livello con la maschera o il filtro
+    /// ([`Lavoro::effetti_del_livello_nuovo`]).
+    spazi_dei_nuovi: HashMap<NodeId, Affine>,
     /// Vedi [`Differenza::locali`].
     locali: HashMap<NodeId, Affine>,
     /// Gli id dati in questo gesto.
