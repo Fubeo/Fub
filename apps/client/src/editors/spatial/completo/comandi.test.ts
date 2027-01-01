@@ -483,3 +483,17 @@ describe("vociTuttoPer", () => {
     expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "dup" }));
   });
 });
+
+describe("la lingua dei nomi", () => {
+  it("un sistema in inglese porta il paese nel codice, e i nomi restano inglesi", () => {
+    const lingua = vi.spyOn(navigator, "language", "get");
+    try {
+      for (const [codice, atteso] of [["en-US", "Item a"], ["en", "Item a"], ["it-IT", "Voce a"]] as const) {
+        lingua.mockReturnValue(codice);
+        expect(nomeVoce(voce("a", "menu/oggetto")), codice).toBe(atteso);
+      }
+    } finally {
+      lingua.mockRestore();
+    }
+  });
+});
