@@ -103,7 +103,7 @@ pub(crate) fn segnato(n: &Node, locale: Affine, stampo: &mut Stampo) -> Option<S
         ..n.clone()
     };
     stampo
-        .corpo(&visto, locale, "corpo", &segni, &mut |specie| {
+        .corpo_da_leggere(&visto, locale, "corpo", &segni, &mut |specie| {
             conta += 1;
             Ok(format!("{}{conta:08}", specie.prefisso()))
         })

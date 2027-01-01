@@ -1,6 +1,10 @@
 //! La differenza, i livelli: lo stato del corpo, i posti, i livelli nuovi e i loro attributi.
 
 use super::*;
+use crate::trasparenza::Cambio;
+
+/// L'oggetto di prima coi valori nuovi, e gli attributi che li scrivono.
+type Scritta = (Arc<Node>, Map<String, Value>);
 
 impl Lavoro<'_> {
     /// La parte di cui `n` risponde da sé quando si chiede se è ricco. Un
@@ -128,6 +132,74 @@ impl Lavoro<'_> {
             Some(carta) => json!({ "after": carta }),
             None => json!({ "first": true }),
         }
+    }
+
+    /// L'opacità, la fusione e l'isolamento cambiati che si scrivono
+    /// sull'elemento: l'oggetto di prima con i valori di dopo, per il resto
+    /// del confronto, e gli attributi. Chi lascia uno di loro lo toglie dal
+    /// suo elemento, e resta com'è con le parti di altri programmi; un valore
+    /// nuovo lo scrivono così un'immagine e un livello, che una ricetta non
+    /// porta, un gruppo che ne ha una dentro, e un link, che riscritto non
+    /// sarebbe più il suo elemento.
+    /// `None` se non ne cambia nessuno, o se il cambio chiede la ricetta.
+    /// Non scrive niente.
+    pub(super) fn trasparenza_scritta(
+        &self,
+        b: &Node,
+        a: &Node,
+        livello: bool,
+    ) -> Result<Option<Scritta>, Rifiuto> {
+        let cambio = Cambio {
+            opacita: (a.opacity != b.opacity).then(|| f64::from(a.opacity)),
+            fusione: (a.blend != b.blend).then_some(a.blend),
+            isolamento: (a.isolate != b.isolate).then_some(a.isolate),
+        };
+        let Some(e) = self.elemento(a.id).filter(|_| !cambio.vuoto()) else {
+            return Ok(None);
+        };
+        let immagine = e.tag == "image";
+        let con_gli_attributi = immagine
+            || livello
+            || e.tag == "a"
+            || cambio.toglie_soltanto()
+            || (e.tag == "g" && ha_un_immagine(b));
+        if !con_gli_attributi {
+            return Ok(None);
+        }
+        if (immagine || livello) && cambio.isolamento == Some(true) {
+            return Err(no(
+                "un'immagine non si isola, e il motore non rilegge un livello isolato",
+            ));
+        }
+        let di_prima = (f64::from(b.opacity), b.blend, b.isolate);
+        let scritta = e.pittura.trasparenza.as_deref();
+        let attrs = (scritta.cloned().unwrap_or_default())
+            .con(&cambio, di_prima)
+            .map_err(no)?;
+        let mut nuovo = b.clone();
+        (nuovo.opacity, nuovo.blend, nuovo.isolate) = (a.opacity, a.blend, a.isolate);
+        Ok(Some((Arc::new(nuovo), attrs)))
+    }
+
+    /// Il resto del confronto dopo [`Lavoro::trasparenza_scritta`], e il suo
+    /// `set`; un oggetto che si riscrive intero la porta già con sé.
+    pub(super) fn confronta_velato(
+        &mut self,
+        b: &Arc<Node>,
+        a: &Arc<Node>,
+        prima: &Posti<'_>,
+        (radice, livello): (bool, bool),
+        attrs: Option<Map<String, Value>>,
+    ) -> Result<(), Rifiuto> {
+        if attrs.is_none() || !uguali(b, a) {
+            self.confronta_comune(b, a, prima, radice, livello)?;
+        }
+        if let Some(attrs) = attrs.filter(|_| !self.riscritti.contains(&a.id)) {
+            let id = self.bersaglio(a.id)?;
+            self.set
+                .push(json!({ "op": "set", "id": id, "attrs": attrs }));
+        }
+        Ok(())
     }
 
     /// Bloccato e nascosto: il `set` di `fub:locked` e di `display` se il
@@ -397,4 +469,14 @@ impl Lavoro<'_> {
             .or_else(|| vero(nome).map(str::to_string))
             .unwrap_or_else(|| nome.to_string())
     }
+}
+
+/// Vero se `n` ha dentro un'immagine, a qualunque profondità: la sua ricetta
+/// non la porta.
+fn ha_un_immagine(n: &Node) -> bool {
+    let mut si = false;
+    vectorcraft_doc::swatches::walk_with_masks(n, &mut |m| {
+        si |= matches!(m.kind, NodeKind::Image(_) | NodeKind::PlacedDocument(_));
+    });
+    si
 }

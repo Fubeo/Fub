@@ -270,6 +270,9 @@ pub struct Pittura {
     /// Vero se un contenitore scrive ciò che un testo dentro eredita e che
     /// non è pittura: il carattere, l'ancora, uno stile.
     carattere: bool,
+    /// Non si ereditano, ma li scrive lo stesso tag; `None` se non scrive né
+    /// l'opacità né lo `style`.
+    pub(crate) trasparenza: Option<Box<crate::trasparenza::Trasparenza>>,
 }
 
 /// Gli attributi, oltre a quelli che cominciano per `font`, che cambiano un
@@ -311,6 +314,7 @@ impl Pittura {
             scritti,
             valori,
             carattere,
+            trasparenza: crate::trasparenza::Trasparenza::di(attr),
         }
     }
 

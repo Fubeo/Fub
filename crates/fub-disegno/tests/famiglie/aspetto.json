@@ -1756,6 +1756,227 @@
           }
         ]
       }
+    },
+    {
+      "$nota": "Un gruppo con un testo e un'immagine torna pieno: se ne va l'attributo, il gruppo e i suoi oggetti restano.",
+      "id": "transparency.set",
+      "disegno": "trasparenti.svg",
+      "selezione": [
+        "g1a2b3c4d"
+      ],
+      "argomenti": {
+        "opacity": 100
+      },
+      "dopo": "trasparenti-pieno-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "g1a2b3c4d",
+            "attrs": {
+              "opacity": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un oggetto che lascia la fusione perde la dichiarazione dello style.",
+      "id": "transparency.set",
+      "disegno": "trasparenti.svg",
+      "selezione": [
+        "of6f6f6f6"
+      ],
+      "argomenti": {
+        "blend": "normal"
+      },
+      "dopo": "trasparenti-normale-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "of6f6f6f6",
+            "attrs": {
+              "style": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un'immagine prende un'opacità: cambia solo il suo attributo.",
+      "id": "transparency.set",
+      "disegno": "velature.svg",
+      "selezione": [
+        "oe5e5e5e5"
+      ],
+      "argomenti": {
+        "opacity": 80
+      },
+      "dopo": "velature-immagine-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "oe5e5e5e5",
+            "attrs": {
+              "opacity": "0.8"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un livello prende un'opacità: il livello e ciò che contiene restano.",
+      "id": "transparency.set",
+      "disegno": "velature.svg",
+      "selezione": [
+        "l1a2b3c4d"
+      ],
+      "argomenti": {
+        "opacity": 80
+      },
+      "dopo": "velature-livello-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "l1a2b3c4d",
+            "attrs": {
+              "opacity": "0.8"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un link prende un'opacità: resta il suo elemento, con la destinazione e la fusione.",
+      "id": "transparency.set",
+      "disegno": "velature.svg",
+      "selezione": [
+        "oa9a9a9a9"
+      ],
+      "argomenti": {
+        "opacity": 80
+      },
+      "dopo": "velature-link-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "oa9a9a9a9",
+            "attrs": {
+              "opacity": "0.8"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un'immagine prende una fusione nello style.",
+      "id": "transparency.set",
+      "disegno": "velature.svg",
+      "selezione": [
+        "oe5e5e5e5"
+      ],
+      "argomenti": {
+        "blend": "screen"
+      },
+      "dopo": "velature-immagine-fusa-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "oe5e5e5e5",
+            "attrs": {
+              "style": "mix-blend-mode: screen"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un livello prende una fusione nello style.",
+      "id": "transparency.set",
+      "disegno": "velature.svg",
+      "selezione": [
+        "l1a2b3c4d"
+      ],
+      "argomenti": {
+        "blend": "screen"
+      },
+      "dopo": "velature-livello-fuso-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "l1a2b3c4d",
+            "attrs": {
+              "style": "mix-blend-mode: screen"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un link cambia fusione nello style.",
+      "id": "transparency.set",
+      "disegno": "velature.svg",
+      "selezione": [
+        "oa9a9a9a9"
+      ],
+      "argomenti": {
+        "blend": "screen"
+      },
+      "dopo": "velature-link-fuso-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "oa9a9a9a9",
+            "attrs": {
+              "style": "mix-blend-mode: screen"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Un gruppo con un'immagine in un gruppo interno prende un'opacità come attributo.",
+      "id": "transparency.set",
+      "disegno": "velature-gruppi.svg",
+      "selezione": [
+        "g1a1a1a1a"
+      ],
+      "argomenti": {
+        "opacity": 80
+      },
+      "dopo": "velature-gruppi-immagine-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "g1a1a1a1a",
+            "attrs": {
+              "opacity": "0.8"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$nota": "Forare un gruppo toglierebbe dal file il link che ha dentro: rifiutato.",
+      "id": "transparency.set",
+      "disegno": "velature-gruppi.svg",
+      "selezione": [
+        "g4a4a4a4a"
+      ],
+      "argomenti": {
+        "knockout": true
+      },
+      "atteso": {
+        "rifiuto": "unsupported"
+      }
     }
   ]
 }
