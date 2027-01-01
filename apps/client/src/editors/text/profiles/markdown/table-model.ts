@@ -482,6 +482,16 @@ export function mapRange(data: TableData, range: GridRange, map: (text: string) 
   return touched ? { rows, aligns: data.aligns } : data;
 }
 
+/// Come `mapRange` su più rettangoli: una cella che sta in due passa da `map`
+/// una volta sola, sul testo di partenza.
+function mapRanges(data: TableData, ranges: readonly GridRange[], map: (text: string) => string): TableData {
+  const mapped = ranges.map((range) => mapRange(data, range, map));
+  if (mapped.every((next) => next === data)) return data;
+  const rows = data.rows.map((line, row) => line.map((text, col) =>
+    mapped.map((next) => next.rows[row]![col]!).find((next) => next !== text) ?? text));
+  return { rows, aligns: data.aligns };
+}
+
 export function clearRange(data: TableData, range: GridRange): TableData {
   return mapRange(data, range, () => "");
 }
@@ -630,15 +640,17 @@ export function isWrapped(text: string, open: string, close: string): boolean {
   return !inner.includes(close);
 }
 
-/// Le celle non vuote del rettangolo sono tutte avvolte?
-export function rangeWrapped(data: TableData, range: GridRange, open: string, close: string): boolean {
+/// Le celle non vuote dei rettangoli sono tutte avvolte?
+export function rangesWrapped(data: TableData, ranges: readonly GridRange[], open: string, close: string): boolean {
   let any = false;
-  for (let row = range.top; row <= range.bottom; row++) {
-    for (let col = range.left; col <= range.right; col++) {
-      const text = data.rows[row]?.[col] ?? "";
-      if (text === "") continue;
-      any = true;
-      if (!isWrapped(text, open, close)) return false;
+  for (const range of ranges) {
+    for (let row = range.top; row <= range.bottom; row++) {
+      for (let col = range.left; col <= range.right; col++) {
+        const text = data.rows[row]?.[col] ?? "";
+        if (text === "") continue;
+        any = true;
+        if (!isWrapped(text, open, close)) return false;
+      }
     }
   }
   return any;
@@ -649,11 +661,12 @@ export function unwrap(text: string, open: string, close: string): string {
   return open === "`" && close === "`" ? unwrapCode(text) : text.slice(open.length, text.length - close.length);
 }
 
-/// Mette o toglie un marcatore alle celle non vuote del rettangolo: se sono
+/// Mette o toglie un marcatore alle celle non vuote dei rettangoli: se sono
 /// già tutte avvolte si tolgono, altrimenti si avvolgono quelle che non lo sono.
-export function toggleWrap(data: TableData, range: GridRange, open: string, close = open): TableData {
-  const unwrapping = rangeWrapped(data, range, open, close);
-  return mapRange(data, range, (text) => {
+/// Una cella in più rettangoli cambia una volta sola.
+export function toggleWrap(data: TableData, ranges: readonly GridRange[], open: string, close = open): TableData {
+  const unwrapping = rangesWrapped(data, ranges, open, close);
+  return mapRanges(data, ranges, (text) => {
     if (text === "") return text;
     if (unwrapping) return unwrap(text, open, close);
     if (isWrapped(text, open, close)) return text;
@@ -666,8 +679,8 @@ const WRAPPERS: readonly (readonly [string, string])[] = [
 ];
 
 /// Toglie dalle celle i marcatori che le avvolgono per intero.
-export function clearFormatting(data: TableData, range: GridRange): TableData {
-  return mapRange(data, range, (text) => {
+export function clearFormatting(data: TableData, ranges: readonly GridRange[]): TableData {
+  return mapRanges(data, ranges, (text) => {
     let current = text;
     for (let changed = true; changed;) {
       changed = false;

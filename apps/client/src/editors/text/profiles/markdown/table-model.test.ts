@@ -347,9 +347,9 @@ describe("la formattazione delle celle", () => {
   it("avvolge le celle che non lo sono, e le libera quando lo sono tutte", () => {
     const data: TableData = { rows: [["a", "**b**", ""]], aligns: [null, null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 2 };
-    const bold = toggleWrap(data, range, "**");
+    const bold = toggleWrap(data, [range], "**");
     expect(bold.rows).toEqual([["**a**", "**b**", ""]]);
-    expect(toggleWrap(bold, range, "**").rows).toEqual([["a", "b", ""]]);
+    expect(toggleWrap(bold, [range], "**").rows).toEqual([["a", "b", ""]]);
   });
 
   it("più tratti formattati nella cella non sono un tratto solo (D04)", () => {
@@ -362,15 +362,15 @@ describe("la formattazione delle celle", () => {
     expect(isWrapped("**a `**` b**", "**", "**")).toBe(true);
     const data: TableData = { rows: [["**uno** e **due**", "*uno* e *due*"]], aligns: [null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 1 };
-    expect(clearFormatting(data, range).rows).toEqual(data.rows);
-    expect(toggleWrap(data, { ...range, right: 0 }, "**").rows[0]![0]).toBe("****uno** e **due****");
+    expect(clearFormatting(data, [range]).rows).toEqual(data.rows);
+    expect(toggleWrap(data, [{ ...range, right: 0 }], "**").rows[0]![0]).toBe("****uno** e **due****");
   });
 
   it("una cella di soli segni non è un testo formattato: cancellare la formattazione non la svuota", () => {
     for (const text of ["====", "~~~~", "== ==", "****", "***"]) {
       const data: TableData = { rows: [[text]], aligns: [null] };
       const range = { top: 0, left: 0, bottom: 0, right: 0 };
-      expect(clearFormatting(data, range).rows).toEqual([[text]]);
+      expect(clearFormatting(data, [range]).rows).toEqual([[text]]);
       expect(isWrapped(text, text.slice(0, 2), text.slice(0, 2))).toBe(false);
     }
   });
@@ -378,17 +378,17 @@ describe("la formattazione delle celle", () => {
   it("il codice nella cella usa i backtick che servono al contenuto (D05)", () => {
     const data: TableData = { rows: [["a`b", "`x", "a ``b`` c", " y "]], aligns: [null, null, null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 3 };
-    const code = toggleWrap(data, range, "`");
+    const code = toggleWrap(data, [range], "`");
     expect(code.rows).toEqual([["``a`b``", "`` `x ``", "```a ``b`` c```", "`  y  `"]]);
     expect(code.rows[0]!.every((cell) => isWrapped(cell, "`", "`"))).toBe(true);
-    expect(toggleWrap(code, range, "`").rows).toEqual(data.rows);
-    expect(clearFormatting(code, range).rows).toEqual(data.rows);
+    expect(toggleWrap(code, [range], "`").rows).toEqual(data.rows);
+    expect(clearFormatting(code, [range]).rows).toEqual(data.rows);
     expect(isWrapped("`a` e `b`", "`", "`")).toBe(false);
   });
 
   it("cancellare la formattazione toglie i marcatori che avvolgono la cella", () => {
     const data: TableData = { rows: [["**_a_**", "`x`", "a **b**"]], aligns: [null, null, null] };
-    expect(clearFormatting(data, { top: 0, left: 0, bottom: 0, right: 2 }).rows).toEqual([["a", "x", "a **b**"]]);
+    expect(clearFormatting(data, [{ top: 0, left: 0, bottom: 0, right: 2 }]).rows).toEqual([["a", "x", "a **b**"]]);
   });
 });
 

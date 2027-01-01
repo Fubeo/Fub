@@ -341,6 +341,39 @@ describe("la griglia", () => {
     }
   });
 
+  it("il menu e «Link» valgono sulla cella attiva, non sull'ultima toccata", () => {
+    const { grid, root, cell } = mount(ROWS);
+    grid.focus({ row: 1, col: 0 });
+    mouse(cell(2, 1), "mousedown", { shiftKey: true });
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    key(root, "ContextMenu");
+    expect(document.querySelector("#context-menu .menu-head")?.textContent)
+      .toContain(t("table.menu.head.cell", { row: 1, column: "Nome" }));
+    closeContextMenu();
+    expect(grid.runAction("markdown.link")).toBe(true);
+    expect(cell(1, 0).querySelector("input")?.value).toBe("[Ada]()");
+    expect(cell(2, 1).querySelector("input")).toBeNull();
+  });
+
+  it("con più intervalli i formati valgono su tutti, in un passo; righe e colonne no", () => {
+    const { grid, cell, writes } = mount(ROWS);
+    grid.focus({ row: 1, col: 0 });
+    mouse(cell(2, 1), "mousedown", { ctrlKey: true });
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(grid.runAction("markdown.bold")).toBe(true);
+    expect(writes).toHaveLength(1);
+    const [, first, second] = writes[0]!.rows;
+    expect([first![0], first![1], second![0]]).toEqual(["**Ada**", "10", "Bea"]);
+    expect(second![1]).toMatch(/^\*\*.*\*\*$/);
+    expect(grid.actionState("markdown.bold").active).toBe(true);
+    expect(grid.runAction("markdown.clear")).toBe(true);
+    expect(writes[1]!.rows).toEqual(ROWS);
+    grid.runAction("markdown.table.row.delete");
+    expect(writes).toHaveLength(2);
+    grid.runAction("markdown.table.sort.descending");
+    expect(writes).toHaveLength(3);
+  });
+
   it("in sola lettura si seleziona e si copia, ma non si scrive", () => {
     const { grid, root, cell, writes } = mount(ROWS, true);
     grid.focus({ row: 1, col: 0 });
