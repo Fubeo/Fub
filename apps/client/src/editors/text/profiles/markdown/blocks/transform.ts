@@ -8,6 +8,7 @@ import { type ChangeSpec, type EditorState, EditorSelection, type StateCommand }
 import { type KeyBinding } from "@codemirror/view";
 import { backtickFence } from "../actions";
 import { calloutHead } from "../callout-head";
+import { detailsHead } from "../details";
 import { blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { ID_AT_END } from "../../../../core/section-anchor";
@@ -46,13 +47,23 @@ export function targetOf(block: Block): TransformTarget | null {
   return TRANSFORMABLE.has(block.kind) ? (block.kind as TransformTarget) : null;
 }
 
+/// Il `\` in fondo alla riga che la manda a capo; `\\` è una barra scritta.
+const HARD_BREAK = /(?<!\\)((?:\\\\)*)\\$/;
+
+/// Dove finisce il primo paragrafo di `lines`: la riga vuota dopo il testo.
+function paragraphEnd(lines: readonly string[]): number {
+  const first = lines.findIndex((line) => line.trim() !== "");
+  const end = lines.findIndex((line, k) => k > first && line.trim() === "");
+  return first < 0 || end < 0 ? lines.length : end;
+}
+
 /// Il blocco smontato: il rientro della prima riga, le righe del contenuto
 /// senza prefissi e le righe dei figli tolte dal rientro del contenuto.
 export interface Unwrapped {
   readonly indent: string;
   readonly own: string[];
   readonly children: string[];
-  /// Dove comincia il contenuto nella prima riga, in colonne.
+  /// Quanto dista il contenuto dall'inizio del blocco.
   readonly column: number;
 }
 
@@ -62,7 +73,6 @@ const ATX_CLOSE = /[ \t]+#+[ \t]*$/;
 const SETEXT = /^\s*(=+|-+)\s*$/;
 const QUOTE = /^(\s*)>[ \t]?/;
 const FENCE = /^(\s*)(`{3,}|~{3,})/;
-const SUMMARY = /^\s*<summary>(.*?)<\/summary>\s*$/i;
 
 /// Toglie fino a `width` colonne di spazio da `line`.
 function dedent(line: string, width: number): string {
@@ -109,35 +119,40 @@ export function unwrap(state: EditorState, blocks: readonly Block[], index: numb
     case "quote":
     case "callout": {
       const own = lines.map((line) => line.replace(QUOTE, ""));
+      let column = QUOTE.exec(first)?.[0].length ?? indent.length;
       if (block.kind === "callout") {
         const head = calloutHead(first);
         const title = head ? first.slice(head.title.from, head.title.to) : "";
         own.shift();
         if (title !== "") own.unshift(title);
+        column = title !== "" ? head!.title.from : Math.min(to - block.from, first.length + 1 + (QUOTE.exec(lines[1] ?? "")?.[0].length ?? 0));
       }
-      const column = (QUOTE.exec(first)?.[0].length ?? indent.length);
       return { indent, own: own.length > 0 ? own : [""], children: [], column };
     }
     case "code": {
       const fence = FENCE.exec(first);
       if (!fence) return { indent, own: lines.map((line) => dedent(line, 4)), children: [], column: 4 };
-      const closed = lines.length > 1 && FENCE.test(lines[lines.length - 1]!) && lines[lines.length - 1]!.trim().startsWith(fence[2]!.slice(0, 3));
+      // Chiude soltanto una recinzione lunga almeno quanto quella d'apertura:
+      // in un blocco rimasto aperto una più corta è contenuto.
+      const tail = lines.length > 1 ? lines[lines.length - 1]!.trim() : "";
+      const closed = tail.length >= fence[2]!.length && tail === fence[2]![0]!.repeat(tail.length);
       const body = lines.slice(1, closed ? -1 : undefined).map((line) => dedent(line, indent.length));
-      return { indent, own: body.length > 0 ? body : [""], children: [], column: 0 };
+      return { indent, own: body.length > 0 ? body : [""], children: [], column: Math.min(to - block.from, first.length + 1) };
     }
     case "details": {
       const inner = doc.sliceString(block.from, to).split("\n");
-      // Via la riga d'apertura e quella di chiusura; il sommario è la prima.
-      inner.shift();
+      // Via l'apertura e la riga di chiusura; il sommario, sulla riga di
+      // `<details>` o sulla seguente (`details.ts`), è la prima.
       inner.pop();
-      let summary: string | null = null;
-      const head = inner[0] !== undefined ? SUMMARY.exec(inner[0]) : null;
-      if (head) { summary = head[1]!; inner.shift(); }
+      const blank = inner.findIndex((line) => line.trim() === "");
+      const opening = inner.splice(0, blank < 0 ? inner.length : blank).join("\n");
+      const head = detailsHead(opening)?.summary;
+      const summary = head ? opening.slice(head.from, head.to) : null;
       while (inner.length > 0 && inner[0]!.trim() === "") inner.shift();
       while (inner.length > 0 && inner[inner.length - 1]!.trim() === "") inner.pop();
       const own = summary === null ? (inner.length > 0 ? [inner.shift()!] : [""]) : [summary];
       // Il contenuto del ripiegabile resta in blocchi suoi: diventa i figli.
-      return { indent, own, children: inner, column: 0 };
+      return { indent, own, children: inner, column: head ? head.from : Math.min(to - block.from, opening.length) };
     }
     default:
       return null;
@@ -145,7 +160,7 @@ export function unwrap(state: EditorState, blocks: readonly Block[], index: numb
 }
 
 /// Le righe del blocco rimontato come `target`. `number` è il numero di una
-/// voce numerata. Ridà anche la colonna dove comincia il contenuto.
+/// voce numerata. Ridà anche quanto dista il contenuto dall'inizio del blocco.
 export function rewrap(target: TransformTarget, parts: Unwrapped, number = 1): { text: string; column: number } {
   const { indent } = parts;
   const own = parts.own.length > 0 ? parts.own : [""];
@@ -160,11 +175,15 @@ export function rewrap(target: TransformTarget, parts: Unwrapped, number = 1): {
     case "heading4":
     case "heading5":
     case "heading6": {
-      // Un titolo sta su una riga: le righe del contenuto si uniscono con
-      // uno spazio, i figli restano blocchi sotto.
+      // Un titolo sta su una riga: le righe del primo paragrafo si uniscono con
+      // uno spazio, senza gli a capo forzati; ciò che viene dopo una riga vuota
+      // e i figli restano blocchi sotto.
       const marks = "#".repeat(Number(target.slice(-1))) + " ";
-      const title = own.map((text) => text.trim()).filter((text) => text !== "").join(" ");
-      const rest = parts.children.length > 0 ? ["", ...parts.children] : [];
+      const end = paragraphEnd(own);
+      const title = own.slice(0, end).map((text, k) => (k < end - 1 ? text.replace(HARD_BREAK, "$1") : text).trim()).filter((text) => text !== "").join(" ");
+      const more = own.slice(end);
+      while (more.length > 0 && more[0]!.trim() === "") more.shift();
+      const rest = [...(more.length > 0 ? ["", ...more] : []), ...(parts.children.length > 0 ? ["", ...parts.children] : [])];
       return { text: [indent + marks + title, ...rest.map(line)].join("\n"), column: indent.length + marks.length };
     }
     case "bullet":
@@ -182,19 +201,23 @@ export function rewrap(target: TransformTarget, parts: Unwrapped, number = 1): {
       const body = [...own, ...(parts.children.length > 0 ? ["", ...parts.children] : [])];
       const quoted = body.map((text) => indent + (text === "" ? ">" : "> " + text));
       if (target === "quote") return { text: quoted.join("\n"), column: indent.length + 2 };
-      return { text: [indent + "> [!note]", ...quoted].join("\n"), column: indent.length + 2 };
+      const head = `${indent}> [!note]\n`;
+      return { text: head + quoted.join("\n"), column: head.length + indent.length + 2 };
     }
     case "code": {
       const body = [...own, ...parts.children];
       const fence = backtickFence(body.join("\n"));
-      return { text: [indent + fence, ...body.map(line), indent + fence].join("\n"), column: 0 };
+      return { text: [indent + fence, ...body.map(line), indent + fence].join("\n"), column: indent.length + fence.length + 1 + indent.length };
     }
     case "details": {
       const open = `${indent}<details>`;
-      const summary = `${indent}<summary>${own[0]!}</summary>`;
-      const body = [...own.slice(1), ...parts.children];
+      // Un sommario con un `<` dentro non si legge più come ripiegabile
+      // (`details.ts`): quel testo resta nel contenuto, e il sommario è vuoto.
+      const plain = !own[0]!.includes("<");
+      const summary = `${indent}<summary>${plain ? own[0]! : ""}</summary>`;
+      const body = [...own.slice(plain ? 1 : 0), ...parts.children];
       const inner = body.length > 0 ? ["", ...body.map(line), ""] : [""];
-      return { text: [open, summary, ...inner, `${indent}</details>`].join("\n"), column: indent.length + "<summary>".length };
+      return { text: [open, summary, ...inner, `${indent}</details>`].join("\n"), column: open.length + 1 + (plain ? indent.length + "<summary>".length : summary.length + 2 + indent.length) };
     }
   }
 }
@@ -248,14 +271,15 @@ const INLINE_ID: ReadonlySet<BlockKind> = new Set(["paragraph", "heading", "bull
 /// Il blocco `index` riscritto come `target`, col suo indirizzo ancora dove il
 /// nucleo lo legge: in coda al testo di un titolo, che non ne prende uno da
 /// sotto; su una riga sua sotto gli altri, e così quello in coda a un testo che
-/// diventa codice o il titolo di un ripiegabile.
-function transformed(state: EditorState, blocks: readonly Block[], index: number, target: TransformTarget): { text: string; column: number; old: number } | null {
+/// diventa codice o il titolo di un ripiegabile. `place` porta una posizione
+/// del blocco di prima allo stesso carattere del contenuto nel nuovo.
+function transformed(state: EditorState, blocks: readonly Block[], index: number, target: TransformTarget): { text: string; place(at: number): number | null } | null {
   const parts = unwrap(state, blocks, index);
   if (!parts) return null;
   const block = blocks[index]!;
   const ids = state.doc.sliceString(bodyEnd(state, block), block.to).split("\n").map((line) => line.trim()).filter((line) => line !== "");
   const own = [...parts.own];
-  if (target.startsWith("heading")) own.push(...ids.splice(0));
+  if (target.startsWith("heading")) own.splice(paragraphEnd(own), 0, ...ids.splice(0));
   else if (block.depth === 0 && INLINE_ID.has(block.kind) && (target === "code" || (target === "details" && own.length === 1))) {
     const last = own.length - 1;
     const found = ID_AT_END.exec(own[last] ?? "");
@@ -265,7 +289,21 @@ function transformed(state: EditorState, blocks: readonly Block[], index: number
     }
   }
   const next = rewrap(target, { ...parts, own }, numberFor(state, blocks, index));
-  return { text: [next.text, ...ids].join("\n\n"), column: next.column, old: parts.column };
+  const text = [next.text, ...ids].join("\n\n");
+  const old = state.doc.sliceString(block.from, block.to);
+  // Le righe del contenuto ci sono nei due testi, nello stesso ordine.
+  const place = (at: number): number | null => {
+    let [before, after] = [parts.column, next.column];
+    for (const line of [...parts.own, ...parts.children]) {
+      const words = line.trim();
+      const [was, now] = [old.indexOf(words, before), text.indexOf(words, after)];
+      if (was < 0 || now < 0) continue;
+      if (at >= was && at <= was + words.length) return now + at - was;
+      [before, after] = [was + words.length, now + words.length];
+    }
+    return null;
+  };
+  return { text, place };
 }
 
 /// Il modello su cui lavora un gesto: quello del campo, o letto ora senza.
@@ -331,7 +369,7 @@ export function transformTo(target: TransformTarget, only?: readonly number[]): 
     const blocks = modelOf(state);
     const indices = only ?? touchedBlocks(state, blocks);
     const changes: ChangeSpec[] = [];
-    const heads: { from: number; old: number; column: number; at: number }[] = [];
+    const heads: { from: number; to: number; place(at: number): number | null }[] = [];
     for (const index of indices) {
       const block = blocks[index];
       // Già di quella specie: la spunta, il linguaggio, il riquadro restano.
@@ -341,23 +379,20 @@ export function transformTo(target: TransformTarget, only?: readonly number[]): 
       const old = state.doc.sliceString(block.from, block.to);
       if (next.text === old) continue;
       changes.push({ from: block.from, to: block.to, insert: withLineBreaks(state, next.text) });
-      heads.push({ from: block.from, old: next.old, column: next.column, at: block.from });
+      heads.push({ from: block.from, to: block.to, place: next.place });
     }
     if (changes.length === 0) return false;
     // Il blocco nuovo e i suoi vicini restano staccati, com'erano (`seams.ts`).
     const plain = state.changes(changes);
     const { changes: changeSet, blanks, put } = sealed(state, plain, "input");
-    // Il cursore nella prima riga resta sullo stesso carattere del contenuto.
+    // Il cursore resta sullo stesso carattere del contenuto.
     const main = state.selection.main;
     let selection = state.selection.map(plain, 1);
     if (blanks) selection = selection.map(blanks, -1);
     for (const head of heads) {
-      const line = state.doc.lineAt(head.from);
-      if (main.empty && main.head >= line.from && main.head <= line.to && main.head - line.from >= head.old) {
-        const offset = main.head - line.from - head.old;
-        const from = put(plain.mapPos(head.from, -1));
-        selection = EditorSelection.single(Math.min(from + head.column + offset, changeSet.newLength));
-      }
+      if (!main.empty || main.head < head.from || main.head > head.to) continue;
+      const at = head.place(main.head - head.from);
+      if (at !== null) selection = EditorSelection.single(Math.min(put(plain.mapPos(head.from, -1)) + at, changeSet.newLength));
     }
     // Il protagonista è il primo blocco trasformato, nel documento nuovo.
     const first = blocks[indices.find((index) => heads.some((head) => head.from === blocks[index]?.from)) ?? -1];

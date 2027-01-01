@@ -80,9 +80,11 @@ Trasforma, Colore, Duplica, Sposta ed Elimina lavorano sui blocchi scelti, il
 link e il blocco sincronizzato sul blocco della maniglia. Ha:
 
 - **Trasforma in…**: paragrafo, titoli, elenchi, elenco di attività, citazione,
-  riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni; un titolo che
-  prende più righe le unisce con uno spazio, e le sottovoci restano blocchi
-  sotto. Una tabella non si trasforma, e un blocco che è già di quel genere
+  riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni, e il
+  cursore resta sulla stessa lettera; un titolo unisce con uno spazio le righe
+  del primo paragrafo, e ciò che viene dopo, sottovoci comprese, resta a blocchi
+  sotto. Un testo con un `<` non può stare nel titolo di un ripiegabile: va nel
+  suo contenuto. Una tabella non si trasforma, e un blocco che è già di quel genere
   resta com'è, con la sua spunta o il suo linguaggio;
 - **Colore ▸**, il testo e il fondo coi nove [colori](editor-note-extras.md#i-colori);
 - **Commenta** (Ctrl Alt M), sui blocchi di testo: apre il campo del commento
