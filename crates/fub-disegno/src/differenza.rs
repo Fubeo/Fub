@@ -136,6 +136,8 @@ pub enum Rifiuto {
     /// Un oggetto ricco nuovo o riscritto non disegna niente: il suo corpo
     /// sarebbe un `g` vuoto, che riaperto perderebbe la ricetta.
     Vuoto,
+    /// Un collegamento degli oggetti riscritti sparirebbe dal file.
+    PerdeCollegamento(String),
 }
 
 impl Rifiuto {
@@ -146,6 +148,7 @@ impl Rifiuto {
             Rifiuto::NonMappato(_) => DrawingRefusal::Unmapped,
             Rifiuto::TroppoGrande => DrawingRefusal::TooLarge,
             Rifiuto::Vuoto => DrawingRefusal::Empty,
+            Rifiuto::PerdeCollegamento(_) => DrawingRefusal::LosesLink,
         }
     }
 }
@@ -315,6 +318,7 @@ pub(crate) fn differenza(
             &copia.documento.artboards,
             &dopo.artboards,
             copia.radice,
+            mappa.lingua,
             &mut |specie| {
                 let id = id::nuovo(specie, &|id| mappa.id_preso(id) || dati.contains(id))?;
                 dati.insert(id.clone());

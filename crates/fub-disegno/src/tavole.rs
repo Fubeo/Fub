@@ -37,6 +37,7 @@ use vectorcraft_geom::{Affine, Rect};
 use crate::apertura::{attributi, leggi_view_box, valore};
 use crate::differenza::numero;
 use crate::id::Specie;
+use crate::lingua::Lingua;
 
 /// I passi con cui la pagina si allarga, come per un oggetto.
 const PASSO_PAGINA: f64 = 256.0;
@@ -175,31 +176,37 @@ pub(crate) fn leggi(testo: &str, items: &[Item], base: Affine, doc: &mut Documen
     t
 }
 
-/// Il nome di una tavola nel file: quelli che il motore dà alle tavole nuove
-/// (`Artboard 3`) e alle copie (`Retro copy`, `Retro copy 2`) in italiano
-/// (`Tavola 3`, `Retro copia`, `Retro copia 2`). [`nome_nel_motore`] fa il
+/// Il nome di una tavola nel file. Quelli che il motore dà alle tavole nuove
+/// (`Artboard 3`) e alle copie (`Retro copy`, `Retro copy 2`) in inglese
+/// restano così, in italiano sono `Tavola 3`, `Retro copia`, `Retro copia 2`.
+/// [`nome_nel_motore`] fa il
 /// contrario all'apertura, così il motore riconosce i suoi nomi e non ne dà
 /// uno che il disegno ha già.
-pub(crate) fn nome_nel_file(nome: &str) -> String {
-    traduci(nome, "Artboard ", " copy", "Tavola ", " copia")
+pub(crate) fn nome_nel_file(nome: &str, lingua: Lingua) -> String {
+    match lingua {
+        Lingua::It => traduci(nome, "Artboard ", " copy", "Tavola ", " copia"),
+        Lingua::En => nome.to_string(),
+    }
 }
 
 /// I nomi delle tavole di `poi` nel file. Un nome che il motore ha appena dato
 /// da sé (`Artboard N`, dal numero delle tavole) e che un'altra tavola ha già
 /// passa al primo numero libero: con «Tavola 1», «2» e «4» la quarta nasce
-/// «Tavola 5». Un nome scritto da chi disegna resta com'è, anche doppio.
-fn nomi_nel_file(prima: &HashMap<u32, &Artboard>, poi: &[Artboard]) -> Vec<String> {
+/// «Tavola 5». I numeri presi si guardano coi nomi del motore, che sono gli
+/// stessi nelle due lingue. Un nome scritto da chi disegna resta com'è, anche
+/// doppio.
+fn nomi_nel_file(prima: &HashMap<u32, &Artboard>, poi: &[Artboard], lingua: Lingua) -> Vec<String> {
     let resta = |a: &Artboard| prima.get(&a.id).is_some_and(|v| v.name == a.name);
     let mut presi: HashSet<String> = poi
         .iter()
         .filter(|a| resta(a))
-        .map(|a| nome_nel_file(&a.name))
+        .map(|a| nome_nel_motore(&a.name))
         .collect();
     poi.iter()
         .map(|a| {
-            let mut nome = nome_nel_file(&a.name);
+            let mut nome = a.name.clone();
             if resta(a) {
-                return nome;
+                return nome_nel_file(&nome, lingua);
             }
             let numero = a
                 .name
@@ -209,12 +216,12 @@ fn nomi_nel_file(prima: &HashMap<u32, &Artboard>, poi: &[Artboard]) -> Vec<Strin
                 numero.filter(|_| !prima.contains_key(&a.id) && presi.contains(&nome))
             {
                 nome = (numero..=u32::MAX)
-                    .map(|n| format!("Tavola {n}"))
+                    .map(|n| format!("Artboard {n}"))
                     .find(|n| !presi.contains(n))
                     .unwrap_or(nome);
             }
-            presi.insert(nome.clone());
-            nome
+            presi.insert(nome_nel_motore(&nome));
+            nome_nel_file(&nome, lingua)
         })
         .collect()
 }
@@ -284,6 +291,7 @@ pub(crate) fn operazioni(
     prima: &[Artboard],
     poi: &[Artboard],
     radice: Affine,
+    lingua: Lingua,
     id_nuovo: &mut dyn FnMut(Specie) -> Option<String>,
     nuove: &mut HashMap<u32, String>,
 ) -> Result<Vec<Value>, NonSiScrive> {
@@ -354,7 +362,7 @@ pub(crate) fn operazioni(
     };
     let mut precedente: Option<String> = None;
     let mut fuori: Option<Rect> = None;
-    for (a, nome) in poi.iter().zip(&nomi_nel_file(&prima_per_id, poi)) {
+    for (a, nome) in poi.iter().zip(&nomi_nel_file(&prima_per_id, poi, lingua)) {
         let s = scatola(a);
         let st = testo(s);
         let r = Rect::new(s[0], s[1], s[0] + s[2], s[1] + s[3]);
@@ -498,14 +506,20 @@ mod tests {
 
     #[test]
     fn i_nomi_del_motore_si_scrivono_in_italiano() {
-        assert_eq!(nome_nel_file("Artboard 3"), "Tavola 3");
-        assert_eq!(nome_nel_file("Artboard"), "Artboard");
-        assert_eq!(nome_nel_file("Copertina"), "Copertina");
-        assert_eq!(nome_nel_file("Retro copy"), "Retro copia");
-        assert_eq!(nome_nel_file("Retro copy 2"), "Retro copia 2");
-        assert_eq!(nome_nel_file("Artboard 2 copy"), "Tavola 2 copia");
-        assert_eq!(nome_nel_file("Retro copy due"), "Retro copy due");
-        assert_eq!(nome_nel_file(" copy"), " copia");
+        assert_eq!(nome_nel_file("Artboard 3", Lingua::It), "Tavola 3");
+        assert_eq!(nome_nel_file("Artboard", Lingua::It), "Artboard");
+        assert_eq!(nome_nel_file("Copertina", Lingua::It), "Copertina");
+        assert_eq!(nome_nel_file("Retro copy", Lingua::It), "Retro copia");
+        assert_eq!(nome_nel_file("Retro copy 2", Lingua::It), "Retro copia 2");
+        assert_eq!(
+            nome_nel_file("Artboard 2 copy", Lingua::It),
+            "Tavola 2 copia"
+        );
+        assert_eq!(
+            nome_nel_file("Retro copy due", Lingua::It),
+            "Retro copy due"
+        );
+        assert_eq!(nome_nel_file(" copy", Lingua::It), " copia");
     }
 
     #[test]
@@ -518,7 +532,7 @@ mod tests {
             "Copertina",
             "Foto copiatrice",
         ] {
-            assert_eq!(nome_nel_motore(&nome_nel_file(nome)), nome);
+            assert_eq!(nome_nel_motore(&nome_nel_file(nome, Lingua::It)), nome);
         }
         assert_eq!(nome_nel_motore("Tavola 4"), "Artboard 4");
         assert_eq!(nome_nel_motore("Tavola"), "Tavola");
@@ -560,6 +574,7 @@ mod tests {
             &prima,
             &poi,
             Affine::IDENTITY,
+            Lingua::It,
             &mut |s| {
                 n += 1;
                 Some(format!("{}0000000{n}", s.prefisso()))
@@ -579,7 +594,7 @@ mod tests {
     fn il_nome_di_serie_salta_quelli_gia_presi() {
         let r = Rect::new(0.0, 0.0, 10.0, 10.0);
         let nomi = |prima: &[Artboard], poi: &[Artboard]| {
-            nomi_nel_file(&prima.iter().map(|a| (a.id, a)).collect(), poi)
+            nomi_nel_file(&prima.iter().map(|a| (a.id, a)).collect(), poi, Lingua::It)
         };
         let prima = [
             tavola(1, "Artboard 1", r),
@@ -616,6 +631,7 @@ mod tests {
             &prima,
             &poi,
             Affine::IDENTITY,
+            Lingua::It,
             &mut |_| None,
             &mut HashMap::new(),
         )
@@ -633,6 +649,7 @@ mod tests {
                 &prima,
                 &prima,
                 Affine::IDENTITY,
+                Lingua::It,
                 &mut |_| None,
                 &mut HashMap::new()
             ),

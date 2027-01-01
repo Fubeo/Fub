@@ -38,7 +38,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/docbin/` | `crates/docbin/` | `src/model_bridge.rs`: l'identità delle celle (patch `0018`) |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
-| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`); la formattazione risolta una volta per passata, `src/resolved.rs` e `src/tests/resolved.rs` nuovi, e la lista di una fascia di pagina, `src/display/band.rs` e `src/tests/bands.rs` nuovi (patch `0021`); la passata più leggera dei documenti lunghi (patch `0023`); l'impaginazione che riprende da una pagina, `src/resume.rs`, `src/index.rs` e `src/tests/resume.rs` nuovi (patch `0031`), anche con blocchi e pagine in più o in meno, `src/shift.rs` nuovo (patch `0032`) |
+| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`); la formattazione risolta una volta per passata, `src/resolved.rs` e `src/tests/resolved.rs` nuovi, e la lista di una fascia di pagina, `src/display/band.rs` e `src/tests/bands.rs` nuovi (patch `0021`); la passata più leggera dei documenti lunghi (patch `0023`); l'impaginazione che riprende da una pagina, `src/resume.rs`, `src/index.rs` e `src/tests/resume.rs` nuovi (patch `0031`), anche con blocchi e pagine in più o in meno, `src/shift.rs` nuovo (patch `0032`), e con uno stile citato in testa o al piede, `src/tests/resume_titles.rs` nuovo (patch `0034`), e con pagine che cambiano lato del foglio, `src/tests/resume_sides.rs` nuovo (patch `0035`) |
 | `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`); il cursore fuori dalla parola scritta (patch `0022`); i posti del tema e il suggerimento dei link nei comandi (patch `0024`); le pagine condivise e l'indice per pagina (patch `0031`); la misura delle righe vuote (patch `0033`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
@@ -229,7 +229,7 @@ Le patch di `patches/`, una per ragione:
   l'impaginazione dall'ultima pagina che non può aver cambiato e si ferma dove
   ritrova quelle di prima, che si riusano; `DocLayout` le condivide e tiene
   l'indice delle righe per pagina. Se qualcosa lega pagine lontane (rimandi alle
-  pagine, stili in testata, note numerate per pagina, caselle collegate) la
+  pagine in testata, note numerate per pagina, caselle collegate) la
   passata resta intera. A 15.000 paragrafi una lettera passa da circa 30 ms a
   1-2. Va proposta all'upstream.
 - `0032-pagine-spostate`: dopo un Invio o una riga in più le pagine si ritrovano
@@ -242,6 +242,19 @@ Le patch di `patches/`, una per ragione:
 - `0033-righe-vuote-formattate`: dare una misura o un carattere a più paragrafi
   rifà anche l'altezza delle righe vuote in mezzo, di cui cambia solo il segno
   di paragrafo. Va proposta all'upstream.
+- `0034-stili-citati-in-testata`: con un campo `STYLEREF` in testa o al piede
+  l'impaginazione riprende come negli altri documenti, e si rifanno testa e
+  piede delle sole pagine che mostrano un altro titolo; i titoli si cercano fra
+  i soli paragrafi di quegli stili. A 15.000 paragrafi una lettera passa da
+  circa 120 ms a 3-9. Va proposta all'upstream.
+- `0035-pagine-che-cambiano-lato`: coi margini a specchio o le pagine pari e
+  dispari diverse una pagina in più o in meno non fa più rifare quelle dopo: si
+  girano, e si impagina fino in fondo solo se dal lato dipende dove sta qualcosa
+  (una figura mobile, una cornice, una tabella libera). Testa e piede si
+  riprendono dalla pagina che aveva lo stesso numero, salvo dove mostrano il
+  totale. Quando la memoria si riempie di paragrafi vecchi si tolgono quelli,
+  senza rifare il documento. A 15.000 paragrafi questi Invii passano da 35-50 ms
+  a 9-16. Va proposta all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

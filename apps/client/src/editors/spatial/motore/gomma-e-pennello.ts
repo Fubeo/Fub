@@ -24,13 +24,13 @@ export function installGommaEPennello(ctx: EditorContext, porta: MotoreDelDisegn
     if (esito.refused !== null) {
       ctx.select(esito.selection, true);
       if (esito.refused === "empty") ctx.announce(t(vuoto));
-      else ctx.announce(t("draw.rejected", { reason: t(motivoDelRifiuto(esito.refused) ?? "draw.reason.invalid") }));
+      else ctx.refuse(t("draw.rejected", { reason: t(motivoDelRifiuto(esito.refused) ?? "draw.reason.invalid") }));
       return;
     }
     const read = opsDellEsito(esito.ops);
     if ("reason" in read) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
-      ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
     }
     if (read.ops.length > 0 && !scriviOps(ctx, "draw.engine.tool", read.ops)) return;

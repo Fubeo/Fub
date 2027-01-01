@@ -24,6 +24,7 @@
 
 mod finestre;
 
+pub use crate::lingua::Lingua;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -232,15 +233,6 @@ pub fn leggi_mappa(testo: &str) -> Result<Vec<RigaMappa>, String> {
 // ---------------------------------------------------------------------------
 // Il glossario
 // ---------------------------------------------------------------------------
-
-/// La lingua di una voce del glossario.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lingua {
-    /// Le etichette di `it.tsv`.
-    It,
-    /// Le etichette del motore.
-    En,
-}
 
 /// Una voce del glossario: una parola (o più) del motore e quella di Fub.
 #[derive(Debug, Clone, PartialEq, Eq)]

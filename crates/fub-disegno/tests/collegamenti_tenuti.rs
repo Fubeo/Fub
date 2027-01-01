@@ -50,7 +50,7 @@ fn chi_farebbe_sparire_un_collegamento_e_rifiutato() {
             let e = esito(&svg, id, GRUPPO, valore.clone());
             assert_eq!(
                 e.refused,
-                Some(DrawingRefusal::Unsupported),
+                Some(DrawingRefusal::LosesLink),
                 "{id} {valore} su {svg}"
             );
             assert!(e.ops.is_none(), "{id}: il file non cambia");
@@ -106,18 +106,25 @@ fn un_nome_coi_segni_dell_xml_si_ritrova() {
 }
 
 /// Un collegamento attorno a un'immagine: la ricetta non la porta, e il gruppo non si riscrive.
+/// La sfocatura si rifiuta già per l'immagine, prima di guardare il collegamento.
 #[test]
 fn un_collegamento_con_un_immagine_non_si_perde() {
     let svg = disegno(&format!(
         r#"<g id="{GRUPPO}"><a id="oc2c2c2c2" href="altra.md">{IMMAGINE}</a>{RETTANGOLO}</g>"#
     ));
-    for (id, valore) in [
-        ("transparency.set", json!({ "knockout": true })),
-        effetto("rasterize", json!({})),
-        effetto("blur.gaussian", json!({})),
+    for ((id, valore), perche) in [
+        (
+            ("transparency.set", json!({ "knockout": true })),
+            DrawingRefusal::LosesLink,
+        ),
+        (effetto("rasterize", json!({})), DrawingRefusal::LosesLink),
+        (
+            effetto("blur.gaussian", json!({})),
+            DrawingRefusal::Unsupported,
+        ),
     ] {
         let e = esito(&svg, id, GRUPPO, valore);
-        assert_eq!(e.refused, Some(DrawingRefusal::Unsupported), "{id}");
+        assert_eq!(e.refused, Some(perche), "{id}");
         assert!(e.ops.is_none());
     }
 }
@@ -151,5 +158,5 @@ fn un_collegamento_gia_perso_torna_con_la_sua_ricetta() {
     );
     assert!(dopo.contains(DENTRO), "{dopo}");
     let e = esito(svg, "transparency.set", GRUPPO, json!({ "opacity": 80 }));
-    assert_eq!(e.refused, Some(DrawingRefusal::Unsupported));
+    assert_eq!(e.refused, Some(DrawingRefusal::LosesLink));
 }

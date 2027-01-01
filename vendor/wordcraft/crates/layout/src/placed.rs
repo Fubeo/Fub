@@ -149,6 +149,30 @@ impl Placed {
         }
     }
 
+    /// Passa a `f` ogni ascissa che [`Placed::translate`] sposta, sempre nello stesso ordine.
+    pub(crate) fn across(&mut self, f: &mut dyn FnMut(&mut f32)) {
+        match self {
+            Placed::Lines { x, .. } => f(x),
+            Placed::Fill { rect, .. }
+            | Placed::Image { rect, .. }
+            | Placed::Shape { rect, .. }
+            | Placed::Graphic { rect, .. }
+            | Placed::Cell { rect, .. } => f(&mut rect.x),
+            Placed::Object { rect, origin, .. } => {
+                f(&mut rect.x);
+                f(&mut origin.x);
+            }
+            Placed::Clip { rect, items, .. } => {
+                f(&mut rect.x);
+                items.iter_mut().for_each(|it| it.across(f));
+            }
+            Placed::Rule { x0, x1, .. } => {
+                f(x0);
+                f(x1);
+            }
+        }
+    }
+
     /// The page area of turned lines (`None` for anything else).
     pub fn turned_bounds(&self) -> Option<Rect> {
         let Placed::Lines { para, l0, l1, x, y, turn, .. } = self else { return None };

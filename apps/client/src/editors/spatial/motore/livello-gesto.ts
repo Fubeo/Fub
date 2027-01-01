@@ -112,6 +112,6 @@ export function livelloPerClic(ctx: EditorContext, tool: DrawingTool, aperto: st
 export function rifiutaMuto(ctx: EditorContext, layer: LayerInfo): boolean {
   const perche = layerRefusal(layer) ?? (destinationIn(layer, ctx.newIds()) === null ? "draw.layer.flat" : null);
   if (perche === null) return false;
-  ctx.announce(t(perche, { name: layerTitle(layer) }));
+  ctx.refuse(t(perche, { name: layerTitle(layer) }));
   return true;
 }

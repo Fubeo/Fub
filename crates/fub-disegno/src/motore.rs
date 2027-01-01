@@ -290,6 +290,8 @@ pub struct Disegno {
     /// Le preferenze del motore che i comandi hanno cambiato e che l'host
     /// non ha ancora preso ([`Disegno::prendi_le_preferenze_cambiate`]).
     preferenze: crate::preferenze::CambioPreferenze,
+    /// La lingua dei nomi che si danno a ciò che nasce ([`Disegno::parla`]).
+    lingua: crate::lingua::Lingua,
     // Ultima: cade dopo la sessione, e con l'ultima istanza svuota le cache.
     _presa: Presa,
 }
@@ -364,11 +366,20 @@ impl Disegno {
                 banco,
                 servizi,
                 preferenze: Default::default(),
+                lingua: Default::default(),
                 _presa: presa,
             },
             aperto,
             avvisi,
         ))
+    }
+
+    /// La lingua di chi disegna: i livelli, le tavole e i campioni che nascono
+    /// da qui in poi si chiamano così, e i rifiuti si dicono così ([`crate::frasi`]). I nomi già nel
+    /// file non cambiano.
+    pub fn parla(&mut self, lingua: crate::lingua::Lingua) {
+        self.lingua = lingua;
+        self.copia.mappa.lingua = lingua;
     }
 
     /// L'istanza, come la nomina il contratto.
@@ -420,6 +431,7 @@ impl Disegno {
                     return Err(DrawingRefusal::Unsupported);
                 }
                 self.copia = *copia;
+                self.copia.mappa.lingua = self.lingua;
                 self.sincronia.installata();
                 Ok(())
             }
@@ -448,7 +460,8 @@ impl Disegno {
                 return Ok(rifiutato(gesto.revision, rifiuto));
             }
         }
-        let esito = self.banco.gesto(&self.copia, &gesto);
+        let mut esito = self.banco.gesto(&self.copia, &gesto);
+        crate::frasi::perdite(self.lingua, &mut esito.losses);
         esito.validate()?;
         Ok(esito)
     }
@@ -475,6 +488,7 @@ impl Disegno {
                 });
             }
         }
+        crate::frasi::comandi(self.lingua, &mut comandi);
         comandi
     }
 
@@ -517,7 +531,7 @@ impl Disegno {
         if let Some(prefs) = del_gesto.filter(|_| self.banco.in_corso.is_some()) {
             self.banco.sessione.prefs = crate::preferenze::con(&prefs, &cambi);
         }
-        esito
+        crate::frasi::esito(self.lingua, esito)
     }
 
     /// Le preferenze del motore che i comandi hanno cambiato dall'ultima

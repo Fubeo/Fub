@@ -423,7 +423,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       if (ctx.disposed) return;
       if (!ok && ctx.motoreTool === id) {
         ctx.motoreTool = precedente;
-        ctx.announce(t("draw.engine.prepare.failed"));
+        ctx.refuse(t("draw.engine.prepare.failed"));
       }
       // Pronta: lo stato dello strumento si legge subito, così la sua fila
       // c'è prima del primo gesto.
@@ -817,11 +817,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     // Senza un perché, è il disegno che finisce: non c'è niente da dire.
     if (assente === null) return;
     if (assente.kind === "argomenti") {
-      ctx.announce(assente.message);
+      ctx.refuse(assente.message);
       return;
     }
     const reason = assente.perche === "spento" ? "draw.reason.engine_off" : "draw.reason.engine_stopped";
-    ctx.announce(t("draw.rejected", { reason: t(reason) }));
+    ctx.refuse(t("draw.rejected", { reason: t(reason) }));
   };
 
   /// Chiede il fotogramma che manderà gli eventi nuovi.
@@ -1394,7 +1394,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     if ("reason" in read) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
       scegli(g.before);
-      ctx.announce(t("draw.rejected", { reason: t(MOTIVI[read.reason] ?? "draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t(MOTIVI[read.reason] ?? "draw.reason.invalid") }));
       return false;
     }
     const inner = interni.get(g)!;

@@ -667,7 +667,7 @@ export function installTree(ctx: EditorContext): void {
     if (!has("layers") || !editable()) return;
     const units = selectedUnits();
     if (units.length !== 1) {
-      announce(t("draw.rename.none"));
+      ctx.refuse(t("draw.rename.none"));
       return;
     }
     if (tree.element.hidden || !treeInView) ctx.showObjects(true);

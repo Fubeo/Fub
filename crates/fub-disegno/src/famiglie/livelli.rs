@@ -504,7 +504,7 @@ fn livello_che_ritaglia(
     }
 }
 
-/// Il livello che Raccogli in un nuovo livello crea prende il primo «Livello N» libero, come Nuovo
+/// Il livello che Raccogli in un nuovo livello crea prende il primo «Livello N» («Layer N» in inglese) libero, come Nuovo
 /// livello: il motore lo chiamerebbe «Layer N», e non ha un argomento per il nome.
 fn nome_della_raccolta(copia: &Copia, dopo: &Document) -> Option<Tradotto> {
     let mut nuovi = Vec::new();

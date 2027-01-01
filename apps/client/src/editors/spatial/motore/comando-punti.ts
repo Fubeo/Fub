@@ -41,24 +41,24 @@ export async function comandoSuiPunti(ctx: EditorContext, id: string, valore: Re
   const sessione = await porta.pronta(ATTESA_APERTURA_MS);
   if (ctx.disposed) return;
   if (sessione === null) {
-    ctx.announce(t("draw.window.unanswered"));
+    ctx.refuse(t("draw.window.unanswered"));
     return;
   }
   const esito = await sessione.comando({ id, selection: [...ctx.selection], value: { ...valore, anchors: [...punti] } });
   if (ctx.disposed) return;
   if (esito === null || ("kind" in esito && esito.kind !== "argomenti")) {
-    ctx.announce(t("draw.window.unanswered"));
+    ctx.refuse(t("draw.window.unanswered"));
     return;
   }
   if ("kind" in esito) {
-    ctx.announce(esito.message);
+    ctx.refuse(esito.message);
   } else if (esito.refused !== null) {
-    ctx.announce(t("draw.rejected", { reason: t(motivoDelRifiuto(esito.refused) ?? "draw.reason.invalid") }));
+    ctx.refuse(t("draw.rejected", { reason: t(motivoDelRifiuto(esito.refused) ?? "draw.reason.invalid") }));
   } else {
     const letto = opsDellEsito(esito.ops);
     if ("reason" in letto) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${letto.reason}): ${letto.detail}`);
-      ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t("draw.reason.invalid") }));
     } else if (letto.ops.length === 0 || ctx.commit("draw.engine.tool", asGesture(letto.ops)) !== null) {
       ctx.select(esito.selection, true);
       if (letto.ops.length > 0) ctx.announce(t("draw.engine.done"));

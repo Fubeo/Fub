@@ -10,10 +10,10 @@ use wordcraft_doc::section::{LineNumberRestart, LineNumbering, NotePos, NoteProp
 use wordcraft_doc::{ListKind, Paragraph, PartKind, para_block};
 
 /// Numeri a caso, gli stessi a ogni prova.
-struct Dice(u64);
+pub(super) struct Dice(pub(super) u64);
 
 impl Dice {
-    fn roll(&mut self, n: usize) -> usize {
+    pub(super) fn roll(&mut self, n: usize) -> usize {
         self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         (self.0 >> 33) as usize % n.max(1)
     }
@@ -25,7 +25,7 @@ fn shown(l: &DocLayout) -> String {
 
 /// Impagina `d` con quello che resta delle impaginazioni di prima e da capo; dice se ha posato
 /// meno blocchi di quanti ce ne sono.
-fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str) -> bool {
+pub(super) fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str) -> bool {
     let placed = cache.placed;
     let kept = layout(d, cache, opts);
     let short = cache.placed - placed < d.body.len() as u64;
@@ -39,7 +39,7 @@ fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str
 }
 
 /// `n` paragrafi lunghi da una a cinque righe, in un carattere grande: poche righe per pagina.
-fn text(n: usize) -> Document {
+pub(super) fn text(n: usize) -> Document {
     let words = "Una riga di testo che va a capo quando la pagina finisce. ";
     let mut d = Document::from_text(&(0..n).map(|i| format!("{i} {}", words.repeat(i * 7 % 5))).collect::<Vec<_>>().join("\n"));
     in_wrap_test_font(&mut d);
@@ -47,19 +47,19 @@ fn text(n: usize) -> Document {
     d
 }
 
-fn props(d: &mut Document, i: usize, f: impl Fn(&mut ParaProps)) {
+pub(super) fn props(d: &mut Document, i: usize, f: impl Fn(&mut ParaProps)) {
     d.format_paragraphs(&Pos::body(i, 0), &Pos::body(i, 0), &f).unwrap();
 }
 
-fn para(d: &mut Document, i: usize) -> &mut Paragraph {
+pub(super) fn para(d: &mut Document, i: usize) -> &mut Paragraph {
     d.para_mut(StoryRef::Body, &Path::top(i)).unwrap()
 }
 
-fn typed(d: &mut Document, i: usize, s: &str) {
+pub(super) fn typed(d: &mut Document, i: usize, s: &str) {
     d.insert_text(&Pos::body(i, 0), s, &CharProps::default()).unwrap();
 }
 
-fn put(d: &mut Document, i: usize, o: InlineObject) {
+pub(super) fn put(d: &mut Document, i: usize, o: InlineObject) {
     d.insert_object(&Pos::body(i, 0), o, &CharProps::default()).unwrap();
 }
 
@@ -76,7 +76,7 @@ fn tight(media: &str) -> InlineObject {
     }
 }
 
-fn list(d: &mut Document) -> u32 {
+pub(super) fn list(d: &mut Document) -> u32 {
     Arc::make_mut(&mut d.numbering).add_list(ListKind::Numbered)
 }
 
@@ -90,14 +90,14 @@ fn note(d: &mut Document, kind: NoteKind, i: usize, text: &str) {
     put(d, i, InlineObject::NoteRef { kind, id, custom: String::new() });
 }
 
-fn section(start: SectionStart, columns: u32) -> SectionProps {
+pub(super) fn section(start: SectionStart, columns: u32) -> SectionProps {
     let mut s = SectionProps { start, ..Default::default() };
     s.columns.count = columns;
     s
 }
 
 /// La riga di testa o di piè di pagina con questi pezzi di testo e di campo.
-fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
+pub(super) fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
     let mut p = Paragraph::with_text("Pagina ", CharProps::default());
     for o in objects {
         p.insert_object(p.len(), o, &CharProps::default()).unwrap();
@@ -105,7 +105,7 @@ fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
     d.add_part(kind, vec![para_block(p)])
 }
 
-fn footer(d: &mut Document, codes: &[&str]) {
+pub(super) fn footer(d: &mut Document, codes: &[&str]) {
     let id = band(d, PartKind::Footer, codes.iter().map(|c| field(c)).collect());
     d.last_section.footers.default = Some(id);
 }
@@ -115,7 +115,7 @@ fn beside(y: f32) -> Float {
 }
 
 /// Un documento per ogni cosa che lega le pagine fra loro.
-fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
+pub(super) fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
     let mut all: Vec<(&'static str, Document, LayoutOptions)> = Vec::new();
     let mut add = |name, d| all.push((name, d, LayoutOptions::default()));
 
@@ -262,7 +262,7 @@ fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
 
 /// Una modifica scelta dai dadi in un blocco all'inizio, in mezzo o alla fine; torna che cosa ha
 /// fatto. Le modifiche che non si possono fare lì non fanno niente.
-fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String {
+pub(super) fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String {
     let n = d.body.len();
     let part = [0, n / 2, n.saturating_sub(8)][dice.roll(3)];
     let at = (part + dice.roll(8)).min(n - 1);
@@ -1067,10 +1067,17 @@ fn una_pagina_in_piu_rifa_quello_che_ne_mostra_il_numero() {
                 if words == 60 {
                     assert!(layout(&d, &mut cache, &opts).pages.len() > before, "{name}: nessuna pagina in più");
                 }
-                assert!(
-                    short || !["niente", "numero al piede", "totale al piede", "rimando", "sezioni con la prima pagina diversa"].contains(&name),
-                    "{name}: rifatto tutto"
-                );
+                let free = [
+                    "niente",
+                    "margini a specchio",
+                    "margini a specchio e totale",
+                    "testate pari e dispari",
+                    "numero al piede",
+                    "totale al piede",
+                    "rimando",
+                    "sezioni con la prima pagina diversa",
+                ];
+                assert!(short || !free.contains(&name), "{name}: rifatto tutto");
                 // Ancora pagine: si conta da quelle di adesso.
                 typed(&mut d, at, &"Tante parole nuove che vanno a capo. ".repeat(words));
                 check(&d, &mut cache, &opts, &format!("{name}, altre {words} al blocco {at}"));

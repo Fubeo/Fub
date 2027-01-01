@@ -81,7 +81,8 @@ const INTERACTIONS = [
     act: (page) => click(page, "#brand-menu"),
     shown: "#context-menu:not([hidden])",
     undo: async (page) => page.keyboard.press("Escape"),
-    gone: "#context-menu",
+    // Chiuso, il menu esce dal documento.
+    gone: "body:not(:has(#context-menu))",
     budget: { first: 100, settled: 300 },
   },
   {
@@ -99,7 +100,12 @@ const INTERACTIONS = [
     title: "Aprire una nota dall'albero",
     scene: "startup",
     // La cartella si apre una volta; poi si apre la nota e si torna indietro.
-    prepare: (page) => click(page, '#sidebar li[role="treeitem"][data-path="Guida"] .chevron'),
+    // Si aspetta che l'apertura finisca: un clic a metà moto cade sulla riga
+    // che in quel momento passa di lì.
+    prepare: async (page) => {
+      await click(page, '#sidebar li[role="treeitem"][data-path="Guida"] .chevron');
+      await quiet(page, `#sidebar .tree-row[data-path="${NOTE}"]`);
+    },
     act: (page) => click(page, `#sidebar .tree-row[data-path="${NOTE}"]`),
     shown: tabOf(NOTE),
     undo: (page) => click(page, '#sidebar .tree-row[data-path="Benvenuto.md"]'),

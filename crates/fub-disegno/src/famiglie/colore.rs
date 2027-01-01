@@ -65,6 +65,7 @@ use super::tracciati::{inchiostro_toccato, sceglie_inchiostro};
 use super::{byte_delle_tabelle, libera_le_tabelle, nodi_scelti, StatoFamiglia, Tradotto};
 use crate::apertura::Copia;
 use crate::campioni::{gruppo_vuoto, TESTO_GRUPPO_VUOTO};
+use crate::lingua::Lingua;
 
 /// Le tabelle del motore che la famiglia fa crescere (patch 0008).
 pub(crate) const TABELLE: &[&str] = &["user_profiles"];
@@ -460,7 +461,12 @@ const FANNO_UN_GRUPPO: [&str; 3] = [
 ];
 
 /// Il nome di un gruppo di colori nuovo senza nome: il motore direbbe «Color Group».
-pub(crate) const NOME_DI_UN_GRUPPO: &str = "Gruppo colori";
+fn nome_di_un_gruppo(lingua: Lingua) -> &'static str {
+    match lingua {
+        Lingua::It => "Gruppo colori",
+        Lingua::En => "Color group",
+    }
+}
 
 /// Un gruppo di colori che il comando nomina nei suoi argomenti (`chiave`) deve essere un gruppo del
 /// file.
@@ -651,13 +657,6 @@ impl StatoFamiglia for Stato {
                 o.insert("unlink".into(), Value::Bool(true));
             } else if matches!(id, "swatch.new" | "swatch.edit" | "swatch.addUsedColors") {
                 o.insert("global".into(), Value::Bool(true));
-            } else if id == "swatch.newGroup"
-                && o.get("name")
-                    .and_then(Value::as_str)
-                    .is_none_or(|n| n.trim().is_empty())
-            {
-                // Senza nome il motore lo chiamerebbe «Color Group».
-                o.insert("name".into(), Value::String(NOME_DI_UN_GRUPPO.into()));
             }
         }
         Ok(argomenti)
@@ -669,7 +668,7 @@ impl StatoFamiglia for Stato {
         id: &str,
         copia: &Copia,
         _selezione: &[String],
-        valore: Value,
+        mut valore: Value,
     ) -> Result<Value, PluginError> {
         let senza_nome = || PluginError::BadArgs("Scegli il campione.".into());
         match id {
@@ -711,6 +710,14 @@ impl StatoFamiglia for Stato {
                     for nome in nomi {
                         let nome = nome.as_str().ok_or_else(senza_nome)?;
                         campione_del_file(copia, nome)?;
+                    }
+                }
+                // Senza nome il motore lo chiamerebbe «Color Group».
+                if let Some(o) = valore.as_object_mut() {
+                    let nome = o.get("name").and_then(Value::as_str);
+                    if nome.is_none_or(|n| n.trim().is_empty()) {
+                        let nome = nome_di_un_gruppo(copia.mappa.lingua);
+                        o.insert("name".into(), Value::String(nome.into()));
                     }
                 }
             }
@@ -895,8 +902,11 @@ impl StatoFamiglia for Stato {
                 dopo, None,
             ))),
             "swatch.resetDefaults" => {
-                let (documento, perdite) =
-                    crate::campioni_predefiniti::porta_i_predefiniti(&copia.documento, dopo);
+                let (documento, perdite) = crate::campioni_predefiniti::porta_i_predefiniti(
+                    &copia.documento,
+                    dopo,
+                    copia.mappa.lingua,
+                );
                 Ok(Some(Tradotto { documento, perdite }))
             }
             _ => Ok(None),

@@ -10,6 +10,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::{DrawingCommandRequest, PluginError};
 use fub_host::{doc_id, Host};
 use serde_json::{json, Value};
+use std::time::{Duration, Instant};
 
 const DISEGNO: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 400 300\" width=\"400\" height=\"300\">\n  <rect id=\"fub-paper\" fub:role=\"paper\" x=\"0\" y=\"0\" width=\"400\" height=\"300\" fill=\"#ffffff\"/>\n</svg>\n";
 
@@ -328,4 +329,113 @@ fn una_scrittura_che_non_riesce_lascia_il_valore_di_prima() {
         json!(3.0)
     );
     assert_eq!(posto.salvato().as_deref(), Some(testo.as_str()));
+}
+
+/// I nomi di ciò che nasce seguono la lingua dell'app, anche se cambia col
+/// disegno aperto.
+#[test]
+fn un_livello_nuovo_ha_il_nome_nella_lingua_dell_app() {
+    let posto = Posto::nuovo();
+    let host = posto.host();
+    let lingua = |quale: &str| {
+        host.set_setting_for_user(
+            posto.vault(),
+            "locale.language",
+            fub_abi::settings::SettingValue::Text(quale.into()),
+        )
+        .expect("la lingua si cambia");
+    };
+    lingua("en-US");
+    let istanza = apri(&host, &posto);
+    let nuovo = || {
+        comando(&host, &posto, &istanza, "disegno.layer.new", json!({}))
+            .expect("il comando risponde")
+            .ops
+            .expect("un passo")
+    };
+    // Un comando non aspetta il vault: mentre un altro lavoro lo tiene (qui
+    // l'indice, dopo la scrittura) il motore parla ancora la lingua di prima,
+    // e il comando seguente la rilegge.
+    let atteso = |nome: &str| {
+        let scadenza = Instant::now() + Duration::from_secs(20);
+        loop {
+            let ops = nuovo();
+            if ops.contains(nome) {
+                break;
+            }
+            assert!(Instant::now() < scadenza, "manca {nome}: {ops}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    atteso("\"Layer ");
+    lingua("it");
+    atteso("\"Livello ");
+}
+
+/// Il perché di un rifiuto, di un comando spento e di una parte che resta com'è escono dall'host
+/// nella lingua dell'app, all'apertura e a ogni risposta.
+#[test]
+fn il_motore_dice_i_perche_nella_lingua_dell_app() {
+    let posto = Posto::nuovo();
+    let host = posto.host();
+    let lingua = |quale: &str| {
+        host.set_setting_for_user(
+            posto.vault(),
+            "locale.language",
+            fub_abi::settings::SettingValue::Text(quale.into()),
+        )
+        .expect("la lingua si cambia");
+    };
+    let testo = DISEGNO.replace(
+        "</svg>",
+        "  <g id=\"g\" fub:role=\"layer\" fub:name=\"A\"><rect id=\"a\" x=\"1\" y=\"1\" width=\"9\" height=\"9\" style=\"mix-blend-mode:banana\" filter=\"url(#manca)\"/></g>\n</svg>",
+    );
+    let sentite = |istanza: &str, aperto: &fub_abi::DrawingOpen| {
+        let spenti: Vec<String> = host
+            .drawing_commands(posto.vault(), istanza, &["a".into()])
+            .expect("i comandi si leggono")
+            .into_iter()
+            .filter_map(|c| match c.disabled_reason {
+                Some(fub_abi::DrawingDisabledReason::Other { text }) => Some(text),
+                _ => None,
+            })
+            .collect();
+        let rifiuto = comando(
+            &host,
+            &posto,
+            istanza,
+            "disegno.swatch.merge",
+            json!({"names": ["Blu"]}),
+        );
+        let perdite: Vec<String> = aperto.losses.iter().map(|l| l.detail.clone()).collect();
+        (spenti, format!("{rifiuto:?}"), perdite)
+    };
+    let apri = || {
+        host.drawing_open(posto.vault(), &doc_id("Disegno.svg").unwrap(), &testo)
+            .expect("si apre")
+    };
+    lingua("it");
+    let aperto = apri();
+    let italiano = sentite(&aperto.instance, &aperto);
+    lingua("en-US");
+    let aperto = apri();
+    let inglese = sentite(&aperto.instance, &aperto);
+    for (detto, spento, rifiuto, perdita) in [
+        (
+            &italiano,
+            "Una tavola resta sempre.",
+            "Scegli due o più campioni da unire.",
+            "il motore non ne fa un oggetto suo",
+        ),
+        (
+            &inglese,
+            "One artboard always stays.",
+            "Choose two or more swatches to merge.",
+            "the drawing engine doesn't make an object of it",
+        ),
+    ] {
+        assert!(detto.0.iter().any(|t| t == spento), "{:#?}", detto.0);
+        assert!(detto.1.contains(rifiuto), "{}", detto.1);
+        assert!(detto.2.iter().any(|t| t == perdita), "{:#?}", detto.2);
+    }
 }

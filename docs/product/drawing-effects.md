@@ -168,7 +168,7 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
   dietro, Dividi, Rifila, Fondi, Ritaglia, Contorno, Miscela intensa, Miscela
   soffice, Trapping: lavorano sugli oggetti dentro un gruppo (o un livello),
   come in VectorCraft, e il gruppo resta modificabile. Anche questi non si
-  applicano se fondendo gli oggetti sparirebbe un collegamento;
+  applicano se fondendo gli oggetti sparirebbe un collegamento, e Fub lo dice;
 - **Regolazioni colore ›** Luminosità/contrasto, Curve, Tonalità/saturazione,
   Livelli tonali, Sposta verso colore, Temperatura/tinta;
 - **Effetti colore ›** Desatura, Bicromia, Esposizione, Inverti colori, Retino

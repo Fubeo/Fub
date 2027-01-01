@@ -80,8 +80,8 @@ chiuse nascono con un riempimento leggero del loro colore («Tinta») e si posso
 passare a Vuoto o Pieno dalla
 [fila delle opzioni dello strumento](drawing-options.md).
 
-Tasto centrale, due dita, rotella e `Spazio` tenuto col mouse sul foglio
-muovono la vista. Ogni gesto si annuncia a chi usa un lettore di schermo.
+Tasto centrale, due dita, rotella e `Spazio` col mouse muovono la vista. Ogni
+gesto si annuncia ai lettori di schermo; se è rifiutato, un avviso dice perché.
 
 Con la selezione gli oggetti scelti stanno in una cornice, con le maniglie
 che li ridimensionano e li ruotano: [Disegni, trasformare](drawing-transform.md).

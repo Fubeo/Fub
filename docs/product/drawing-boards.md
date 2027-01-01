@@ -59,6 +59,7 @@ pannello Tavole di VectorCraft:
   scritti come la farebbe il clic semplice (le misure dell'ultima tavola, 20
   alla sua destra; senza tavole, 20 a destra della pagina). OK la aggiunge e la
   fa attuale, Annulla non aggiunge niente. Il nome di partenza è «Tavola N»
+  («Artboard N» in inglese)
   col primo numero libero: con «Tavola 1», «2» e «4» la nuova è «Tavola 5».
 
 Il colore di fondo di una tavola, il blocco e i segni (centro, mirino, aree

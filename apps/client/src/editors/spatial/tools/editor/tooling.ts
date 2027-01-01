@@ -183,30 +183,30 @@ export function installTooling(ctx: EditorContext): void {
     if (folio !== undefined) {
       const model = ctx.engine.model;
       const to = model === null ? null : folio.destination(model, currentIndex(), ids, (id) => ctx.engine.holder(id) !== null);
-      if (to === null) announce(t("draw.no_page"));
+      if (to === null) ctx.refuse(t("draw.no_page"));
       return to;
     }
     // Con un gruppo isolato, ciò che si disegna entra lì, in cima.
     const group = isolatedUnit();
     if (group !== null) {
       const to = destinationInto(group, ids);
-      if (to === null) announce(t("draw.layer.flat", { name: nameOfNode(group.node) }));
+      if (to === null) ctx.refuse(t("draw.layer.flat", { name: nameOfNode(group.node) }));
       return to;
     }
     const layer = has("layers") ? currentLayer() : null;
     if (layer === null) {
       const to = destination(currentIndex(), ids);
-      if (to === null) announce(t("draw.no_layer"));
+      if (to === null) ctx.refuse(t("draw.no_layer"));
       return to;
     }
     const name = layerTitle(layer);
     const refusal = layerRefusal(layer);
     if (refusal !== null) {
-      announce(t(refusal, { name }));
+      ctx.refuse(t(refusal, { name }));
       return null;
     }
     const to = destinationIn(layer, ids);
-    if (to === null) announce(t("draw.layer.flat", { name }));
+    if (to === null) ctx.refuse(t("draw.layer.flat", { name }));
     return to;
   };
   ctx.target = target;

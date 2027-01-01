@@ -1,0 +1,214 @@
+# Le frasi con cui il disegno dice perché non fa un comando, perché è spento o che cosa non scrive, e il loro inglese. Nel codice sono in italiano: `Disegno` le mette nella lingua dell'app quando escono (src/frasi.rs). `{}` è un pezzo che passa com'è, `{frase}` un pezzo che è a sua volta in questa tabella; i pezzi hanno lo stesso ordine nelle due lingue.
+it	en
+Un gruppo di colori vuoto non si salva: scegli almeno un campione.	An empty color group can't be saved: choose at least one swatch.
+«{}» è una sfumatura: il formato del disegno ha solo colori pieni, e il campione non entra.	“{}” is a gradient: the drawing format only has solid colors, so the swatch is left out.
+I colori CMYK o Lab dei campioni predefiniti si scrivono in RGB (#rrggbb): il formato del disegno non tiene il loro modello.	The CMYK or Lab colors of the default swatches are written as RGB (#rrggbb): the drawing format doesn't keep their model.
+Ciò che è scelto non ha niente da cambiare con questo comando.	There is nothing in the selection for this command to change.
+Prima scegli un comando di selezione, per esempio Uguale o Oggetto.	First choose a selection command, for example Same or Object.
+«{}» non è nel disegno.	“{}” is not in the drawing.
+gli argomenti sono un oggetto	the arguments must be an object
+lo spessore è un numero non negativo	the weight must be a number, 0 or more
+il tratteggio è una lista di lunghezze non negative	the dashes must be a list of lengths, 0 or more
+L'oggetto è nascosto: Riduci ad aspetto di base non lo tocca. Mostralo per ridurlo.	The object is hidden: Reduce to Basic Appearance doesn't touch it. Show it to reduce it.
+Il testo non si cambia ancora nell'aspetto: il suo colore sta nei caratteri.	The appearance of text can't be changed yet: its color belongs to the characters.
+Questa operazione non può scrivere o leggere un file.	This operation can't write or read a file.
+Il formato non c'è: scegli vcswatches, gpl, ase o css.	There is no such format: choose vcswatches, gpl, ase or css.
+La libreria ha bisogno di un nome.	The library needs a name.
+La libreria da caricare non ha un contenuto: scegli di nuovo il file.	The library to load has no content: choose the file again.
+Il contenuto della libreria non si legge: scegli di nuovo il file.	The content of the library can't be read: choose the file again.
+Il file non è una libreria di campioni che Fub legge: sono vcswatches, gpl, ase o acb.	The file is not a swatch library Fub can read: those are vcswatches, gpl, ase or acb.
+La libreria non si è potuta salvare.	The library couldn't be saved.
+Il tema ha bisogno di un nome.	The theme needs a name.
+Scegli il tema da togliere.	Choose the theme to remove.
+C'è già un tema «{}»: scegli un altro nome, o sostituisci quello.	There is already a theme called “{}”: choose another name, or replace that one.
+Non c'è nessun tema «{}».	There is no theme called “{}”.
+Un tema ha da 1 a 5 colori.	A theme has 1 to 5 colors.
+Un colore non è valido: usa la forma #rrggbb.	A color is not valid: write it as #rrggbb.
+Per fare il tema da un colore serve una regola d'armonia.	Making a theme from one color needs a harmony rule.
+Dai i colori del tema, oppure un colore e una regola.	Give the colors of the theme, or one color and a rule.
+«to» è rgb, cmyk, gray o lab.	“to” must be rgb, cmyk, gray or lab.
+«colors» è una lista di colori #rrggbb.	“colors” must be a list of #rrggbb colors.
+«steps» è un numero intero da 1 a 20.	“steps” must be a whole number from 1 to 20.
+«amount» è un numero da 0 a 100.	“amount” must be a number from 0 to 100.
+«variation» è tintsShades, warmCool o vividMuted.	“variation” must be tintsShades, warmCool or vividMuted.
+Il disegno non ha campioni: aggiungine uno in Risorse › Campioni, o scegli «Aggiungi i colori usati», prima di cercare il campione più vicino.	The drawing has no swatches: add one in Resources › Swatches, or choose “Add used colors”, before looking for the nearest swatch.
+Il disegno non ha campioni: aggiungine uno in Risorse › Campioni, o scegli «Aggiungi i colori usati», prima di limitare la guida ai campioni.	The drawing has no swatches: add one in Resources › Swatches, or choose “Add used colors”, before limiting the guide to the swatches.
+Non c'è la libreria di campioni «{}».	There is no swatch library called “{}”.
+«{}» è una libreria di sfumature: il formato del disegno non ha campioni di sfumatura.	“{}” is a gradient library: the drawing format has no gradient swatches.
+Scegli la libreria di campioni da aggiungere.	Choose the swatch library to add.
+Il colore da applicare si sceglie dopo: aggiungi i campioni, poi scegli il colore.	The color to apply comes later: add the swatches, then choose the color.
+«names» è una lista di nomi di campioni.	“names” must be a list of swatch names.
+Non c'è il campione «{}» in «{}».	There is no swatch “{}” in “{}”.
+«{}» non è un colore pieno: il formato del disegno ha solo colori pieni.	“{}” is not a solid color: the drawing format only has solid colors.
+«{}» non è un campione del disegno.	“{}” is not a swatch of the drawing.
+Scegli il gruppo di colori.	Choose the color group.
+«{}» non è un gruppo di colori del disegno.	“{}” is not a color group of the drawing.
+I colori del gruppo sono un elenco di colori, come «#ff0000».	The colors of the group must be a list of colors, such as “#ff0000”.
+«Nessuno» e «Registrazione» non si cambiano e non si tolgono da un gruppo.	“None” and “Registration” can't be changed or removed from a group.
+Scegli il campione.	Choose the swatch.
+Scegli due o più campioni da unire.	Choose two or more swatches to merge.
+Un campione si unisce una volta sola: togli il doppione.	A swatch can be merged only once: remove the duplicate.
+«{}» è usato da un oggetto bloccato: sbloccalo prima di unirlo.	“{}” is used by a locked object: unlock it before merging.
+Sposta campione cambia il posto di un campione, non il suo gruppo: usa «Modifica gruppo colori».	Move Swatch changes the position of a swatch, not its group: use “Edit Color Group”.
+Un campione si sposta una volta sola: togli il doppione.	A swatch can be moved only once: remove the duplicate.
+La posizione è un numero intero, dal primo campione: 0.	The position is a whole number, counted from the first swatch: 0.
+Seleziona almeno due oggetti.	Select at least two objects.
+Seleziona una fusione.	Select a blend.
+Seleziona un gruppo di oggetti sul tracciato.	Select a group of objects on a path.
+Seleziona una fusione e un tracciato.	Select a blend and a path.
+Scegli una forma composta.	Choose a compound shape.
+Scegli un'immagine.	Choose an image.
+Non è un'istanza.	It is not an instance.
+Nel disegno non ci sono maschere di ritaglio.	There are no clipping masks in the drawing.
+Nel disegno non ci sono oggetti di testo.	There are no text objects in the drawing.
+Nel disegno non ci sono punti isolati.	There are no stray points in the drawing.
+Nel disegno non ci sono tracciati aperti.	There are no open paths in the drawing.
+Il nome del livello dev'essere un testo.	The layer name must be text.
+Per unire servono almeno due livelli.	Merging needs at least two layers.
+Per invertire l'ordine servono almeno due righe.	Reversing the order needs at least two rows.
+Per unire servono livelli, non oggetti: scegli dei livelli.	Merging needs layers, not objects: choose some layers.
+Per invertire l'ordine le righe devono stare nello stesso livello o gruppo.	To reverse the order, the rows must be in the same layer or group.
+Nel disegno non ci sono testi di punto.	There is no point type in the drawing.
+I testi di punto sono nascosti o bloccati: il motore non li sceglie.	The point type is hidden or locked: it can't be selected.
+Nel disegno non ci sono testi in area.	There is no area type in the drawing.
+I testi in area sono nascosti o bloccati: il motore non li sceglie.	The area type is hidden or locked: it can't be selected.
+Nel disegno non ci sono testi.	There is no text in the drawing.
+I testi sono nascosti o bloccati: il motore non li sceglie.	The text is hidden or locked: it can't be selected.
+Scegli il carattere da cercare.	Choose the font to look for.
+Lo stile del carattere dev'essere un testo, non vuoto.	The font style must be text, and not empty.
+Nel disegno non ci sono testi con il carattere {frase}.	There is no text in the drawing with the font {frase}.
+I testi con il carattere {frase} sono nascosti o bloccati: il motore non li sceglie.	The text with the font {frase} is hidden or locked: it can't be selected.
+«{}» nello stile «{}»	“{}” in the style “{}”
+«{}» dev'essere vero o falso.	“{}” must be true or false.
+Le tavole vanno indicate con «all» o con un intervallo, per esempio 1, 3-5.	Give the artboards as “all” or as a range, for example 1, 3-5.
+Il colore del {frase} non si legge: scrivilo come #rrggbb.	The {frase} color can't be read: write it as #rrggbb.
+riempimento	fill
+contorno	stroke
+Scegli un colore di riempimento, di contorno o tutti e due.	Choose a fill color, a stroke color or both.
+il livello corrente è l'id di un livello, scritto come testo	the current layer must be the id of a layer, written as text
+Seleziona una quota.	Select a dimension.
+«guides» è un elenco di indici.	“guides” must be a list of indexes.
+«guides»: {} non è una guida del disegno.	“guides”: {} is not a guide of the drawing.
+«{}» non è un livello del disegno.	“{}” is not a layer of the drawing.
+«{}»: il colore, il blocco e i segni di una tavola non si salvano ancora nel file.	“{}”: the color, lock and marks of an artboard are not saved in the file yet.
+Il disegno è ruotato: le misure di una tavola non si portano nel motore.	The drawing is rotated: the measures of an artboard can't be worked out.
+Le carte del file non vanno con le loro tavole.	The papers in the file don't match their artboards.
+Una tavola resta sempre.	One artboard always stays.
+Scegli due tracciati aperti, o un tracciato aperto da chiudere.	Choose two open paths, or one open path to close.
+Il testo non si semplifica: prima crea i profili.	Text can't be simplified: create its outlines first.
+Una forma non si semplifica: prima trasformala in tracciato.	A shape can't be simplified: turn it into a path first.
+Il testo non ha segmenti: prima crea i profili.	Text has no segments: create its outlines first.
+Una forma non ha segmenti: prima trasformala in tracciato.	A shape has no segments: turn it into a path first.
+Il testo non si divide in griglia: prima crea i profili.	Text can't be split into a grid: create its outlines first.
+Una forma non si divide in griglia: prima trasformala in tracciato.	A shape can't be split into a grid: turn it into a path first.
+Quanti punti: un numero intero da 1 a 100.	How many points: a whole number from 1 to 100.
+Quanti punti è un numero, non un testo.	How many points is a number, not text.
+Scegli il raggio dell'angolo, da 0 a 1000000 punti.	Choose the corner radius, from 0 to 1000000 points.
+Il raggio va da 0 a 1000000 punti.	The radius goes from 0 to 1000000 points.
+Il raggio è un numero di punti, non un testo.	The radius is a number of points, not text.
+L'angolo è «round», «invertedRound» o «chamfer».	The corner must be “round”, “invertedRound” or “chamfer”.
+I punti sono numeri interi, dal primo: 0, 1, 2…	The points are whole numbers, counted from the first: 0, 1, 2…
+La griglia vuole le sue misure: righe, colonne e spaziatura.	The grid needs its measures: rows, columns and gutter.
+Le righe vanno da 1 a 500.	The rows go from 1 to 500.
+Le colonne vanno da 1 a 500.	The columns go from 1 to 500.
+La spaziatura va da 0 a 1000000 punti.	The gutter goes from 0 to 1000000 points.
+Le guide non si scrivono più nel disegno: la griglia si fa senza.	Guides are no longer written in the drawing: the grid is made without them.
+`{}` nomina un tracciato del motore, e il comando non li accetta	`{}` names a path of the engine, and this command doesn't take them
+Unisci vuole il suo passo: almeno due punti [x, y].	Join needs its stroke: at least two points [x, y].
+La tolleranza di Unisci va da 1 a 100 punti.	The tolerance of Join goes from 1 to 100 points.
+Il pennello vuole il suo tratto: i punti, e il colore.	The brush needs its stroke: the points, and the color.
+Il pennello dipinge un tratto nuovo: non si passano gli id del motore.	The brush paints a new stroke: it doesn't take ids of the engine.
+Il colore del pennello va scritto come #rrggbb.	The brush color must be written as #rrggbb.
+Il diametro del pennello va da 0,1 a 2500 punti.	The brush diameter goes from 0.1 to 2500 points.
+Il pennello vuole il suo tratto: una lista di punti [x, y].	The brush needs its stroke: a list of points [x, y].
+il parametro `t` è un numero da -0.98 a 0.98: dove va il punto sul tracciato	the parameter `t` must be a number from -0.98 to 0.98: where the point goes on the path
+questo è un estremo di un tracciato aperto: non scorre, non ha dove andare	this is an end of an open path: it has nowhere to slide
+questo tracciato è chiuso: non ha estremi da allungare	this path is closed: it has no ends to extend
+`end` è «start» o «end»: l'estremo da allungare	`end` must be “start” or “end”: the end to extend
+il tracciato è troppo corto per accorciarlo di tanto: resterebbe un punto	the path is too short to shorten it that much: only a point would be left
+Scegli una maschera di ritaglio.	Choose a clipping mask.
+Questo ritaglio è scritto sull'oggetto stesso, non su un gruppo: Rilascia non lo toglie ancora.	This clip is written on the object itself, not on a group: Release can't remove it yet.
+Il tracciato di questa maschera non si modifica da solo: è scritto in un ritaglio di un altro programma o condiviso. Rilascia la maschera e rifalla.	The path of this mask can't be edited on its own: it is written in a clip that is shared or made by another program. Release the mask and make it again.
+Scegli i punti da muovere: senza punti il motore muoverebbe tutti i punti dell'oggetto.	Choose the points to move: without them, all the points of the object would move.
+La gomma vuole il suo tratto: i punti, e il diametro.	The eraser needs its stroke: the points, and the diameter.
+La gomma lavora sugli oggetti scelti: non si passano gli id del motore.	The eraser works on the chosen objects: it doesn't take ids of the engine.
+Il diametro della gomma va da 0,1 a 2500 punti.	The eraser diameter goes from 0.1 to 2500 points.
+La tolleranza della gomma va da 1 a 100.	The eraser tolerance goes from 1 to 100.
+«{}» è vero o falso.	“{}” must be true or false.
+La gomma vuole il suo tratto: una lista di punti [x, y].	The eraser needs its stroke: a list of points [x, y].
+«{}» è un punto: due numeri, [x, y].	“{}” is a point: two numbers, [x, y].
+I due punti della linea sono lo stesso punto: serve una linea.	The two points of the line are the same point: a line is needed.
+Scegli i due punti della linea di taglio.	Choose the two points of the cutting line.
+Il rettangolo di taglio è [x, y, larghezza, altezza].	The cutting rectangle is [x, y, width, height].
+Il rettangolo di taglio ha larghezza e altezza positive.	The width and height of the cutting rectangle must be more than 0.
+I due angoli del rettangolo sono lo stesso punto.	The two corners of the rectangle are the same point.
+Scegli i due angoli opposti del rettangolo di taglio.	Choose the two opposite corners of the cutting rectangle.
+L'asse è «vertical», «horizontal» o «free».	The axis must be “vertical”, “horizontal” or “free”.
+L'asse libero passa per due punti diversi: «from» e «to».	The free axis goes through two different points: “from” and “to”.
+Seleziona una trama sfumatura.	Select a gradient mesh.
+«{}» non è un gruppo della Pittura dinamica.	“{}” is not a Live Paint group.
+Distorci non vale sul testo: crea prima i contorni.	Distort doesn't work on text: create its outlines first.
+Il testo in area resta orizzontale: Ruota, Inclina e Rifletti non valgono su di lui.	Area type stays horizontal: Rotate, Shear and Reflect don't work on it.
+le coordinate degli angoli sono numeri	the corner coordinates must be numbers
+clip e invert sono vero o falso	clip and invert must be true or false
+due elementi hanno lo stesso id	two elements have the same id
+gli angoli sono quattro punti [x, y]	the corners are four points [x, y]
+due angoli coincidono: gli angoli devono formare un quadrilatero	two corners are the same: the corners must make a four-sided shape
+gli angoli sono allineati: non formano un quadrilatero	the corners are in line: they don't make a four-sided shape
+La marionetta non vale su un gruppo: scegli i suoi oggetti.	Puppet Warp doesn't work on a group: choose its objects.
+La marionetta non vale su un rettangolo o un'ellisse primitivi: il file non li deforma.	Puppet Warp doesn't work on a plain rectangle or ellipse: the file can't keep them warped.
+servono gli spilli: `pins` e `moved`, uno per ogni punto, con almeno uno	pins are needed: `pins` and `moved`, one for each point, and at least one
+`pins` e `moved` hanno lunghezze diverse	`pins` and `moved` have different lengths
+il valore è un oggetto	the value must be an object
+gli spilli sono coppie di numeri	the pins are pairs of numbers
+gli spilli sono coppie [x, y]	the pins are pairs [x, y]
+Il modo Dentro non c'è ancora: il file non tiene il gruppo di ritaglio che il motore ne fa.	Draw Inside is not available yet: the file can't keep the clipping group it makes.
+Il modo è normal o behind.	The mode must be normal or behind.
+Scegli il modo: normale o dietro.	Choose the mode: normal or behind.
+Le guide del file sono fuori grammatica: non cambiano.	The guides in the file are not written as Fub writes them: they don't change.
+Il disegno è ruotato o inclinato: le guide non cambiano.	The drawing is rotated or skewed: the guides don't change.
+Il nome del livello è vuoto: scrivi almeno un carattere.	The layer name is empty: write at least one character.
+Il nome del livello è troppo lungo: al massimo 80 caratteri.	The layer name is too long: at most 80 characters.
+Il nome del livello ha un carattere che il file non tiene: togli a capo, tabulazioni e caratteri di controllo.	The layer name has a character the file can't keep: remove line breaks, tabs and control characters.
+un filtro: il motore lo rende con un suo effetto, non uguale; si può solo spostare	a filter: it is redrawn with a similar effect, not the same; it can only be moved
+una maschera: il motore la approssima; si può solo spostare	a mask: it is redrawn approximately; it can only be moved
+un testo su tracciato: il motore lo approssima; si può solo spostare	text on a path: it is redrawn approximately; it can only be moved
+il motore non ne fa un oggetto suo	the drawing engine doesn't make an object of it
+il motore non apre il file	the drawing engine can't open the file
+il motore non apre il file: {}	the drawing engine can't open the file: {}
+non è un disegno di Fub: si guarda soltanto	it is not a Fub drawing: it can only be looked at
+dentro <defs>: una risorsa, non un oggetto del disegno	inside <defs>: a resource, not an object of the drawing
+un'istanza (<use>): il motore la scioglie	an instance (<use>): the drawing engine expands it
+più oggetti del motore con lo stesso nome (un <use> lo ripete)	several objects with the same name (a <use> repeats it)
+la ricetta {frase}: resta com'è, l'oggetto è grafica semplice	the recipe {frase}: it stays as it is, and the object is plain graphics
+la ricetta {frase}	the recipe {frase}
+è doppia: vale la prima, questa cade alla prossima scrittura	is a duplicate: the first one counts, this one goes away at the next save
+è di una versione più nuova ({}): resta com'è	is of a newer version ({}): it stays as it is
+è di una versione più nuova ({})	is of a newer version ({})
+non dice la sua versione: resta com'è, l'oggetto è grafica semplice	doesn't say its version: it stays as it is, and the object is plain graphics
+non si legge (base64 rotto): resta com'è, l'oggetto è grafica semplice	can't be read (broken base64): it stays as it is, and the object is plain graphics
+non vale più: l'elemento è cambiato fuori da Fub, si apre come grafica semplice	no longer applies: the element changed outside Fub, and opens as plain graphics
+vale in parte: l'elemento è cambiato fuori da Fub, e le parti cambiate sono come sono nel file	applies in part: the element changed outside Fub, and the changed parts are as they are in the file
+non trova il suo oggetto nel motore	doesn't find its object
+non trova la transform del suo elemento	doesn't find the transform of its element
+non si legge ({})	can't be read ({})
+non si applica ({})	can't be applied ({})
+porta un'immagine o un file, che una ricetta non può portare	carries an image or a file, which a recipe can't carry
+usa il simbolo «{}», che il disegno non ha	uses the symbol “{}”, which the drawing doesn't have
+usa il motivo «{}», che il disegno non ha	uses the pattern “{}”, which the drawing doesn't have
+il disegno non si legge: {frase}	the drawing can't be read: {frase}
+il motore si è fermato aprendo il disegno: {}	the drawing engine stopped while opening the drawing: {}
+c'è un DOCTYPE	it has a DOCTYPE
+la codifica dichiarata non è UTF-8	its declared encoding is not UTF-8
+fub:version non è un intero positivo	fub:version is not a positive whole number
+fub:version è di una versione più nuova	fub:version is from a newer version
+il file è troppo grande	the file is too large
+il file ha troppi elementi	the file has too many elements
+il disegno ha {} byte, al più {}	the drawing is {} bytes, the most is {}
+il file porta {} ricette, al più {}	the file has {} recipes, the most is {}
+una ricetta è di una versione più nuova del disegno ({}, questa legge fino a {})	a recipe is from a newer version of the drawing ({}, this one reads up to {})
+la carta resta fuori dal motore: i livelli di Fub sono la cima	the paper stays outside the drawing engine: Fub's layers are at the top
+il ritaglio di una maschera, che la maschera riscrive	the clip of a mask, which the mask rewrites
+fa parte del disegno espanso di un oggetto con la ricetta	it is part of the expanded drawing of an object with a recipe
+fa parte della grafica semplice di un oggetto con la ricetta	it is part of the plain graphics of an object with a recipe
+«{}»	“{}”

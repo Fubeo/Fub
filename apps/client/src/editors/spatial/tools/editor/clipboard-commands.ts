@@ -276,7 +276,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
       const docBytes = utf8Length(ctx.engine.text);
       const budget = budgetFor(docBytes, pictures.length);
       if (budget < MIN_ROOM) {
-        announce(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
+        ctx.refuse(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
         return null;
       }
       const limits = limitsFor(pictures.map((picture) => picture.encoded.bytes.length), budget);
@@ -288,7 +288,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
           if (picture.encoded.bytes.length <= limits[i]!) continue;
           const reduced = await reduce(picture.decoded, limits[i]!);
           if (reduced === null) {
-            announce(t("draw.image.failed"));
+            ctx.refuse(t("draw.image.failed"));
             return null;
           }
           picture.encoded = reduced;
@@ -387,7 +387,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (page !== null) ops.push({ op: "page", viewBox: page });
     // Il documento è cambiato mentre si decideva: deve restare modificabile.
     if (utf8Length(ctx.engine.text) + hrefBytes > MAX_EDIT_BYTES) {
-      announce(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
+      ctx.refuse(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
       return;
     }
     if (commit("draw.action.image", asGesture(ops)) === null) return;
@@ -516,14 +516,14 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (data === null) return;
     const units = selectedUnits();
     if (units.length === 0) {
-      announce(t("draw.selected.none"));
+      ctx.refuse(t("draw.selected.none"));
       return;
     }
     if (kind === "cut" && !editable()) return;
     event.preventDefault();
     const svg = selectionSvg(withLabels(units));
     if (svg === null) {
-      announce(t("draw.copy.failed"));
+      ctx.refuse(t("draw.copy.failed"));
       return;
     }
     copyEvent = event;
@@ -842,7 +842,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     }
     if (ctx.disposed) return;
     if (svg === null && foreign === null && images.length === 0) {
-      announce(t("draw.paste.nothing"));
+      ctx.refuse(t("draw.paste.nothing"));
       return;
     }
     if (svg === null && foreign !== null) {
@@ -874,7 +874,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     }
     const carried = carriedBy(event.clipboardData);
     if (carried === null) {
-      announce(t("draw.paste.nothing"));
+      ctx.refuse(t("draw.paste.nothing"));
       return;
     }
     event.preventDefault();
@@ -902,12 +902,12 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (!has("style") || ctx.engine.model === null) return;
     const units = selectedUnits();
     if (units.length === 0) {
-      announce(t("draw.selected.none"));
+      ctx.refuse(t("draw.selected.none"));
       return;
     }
     const style = styleOf(ctx.engine.model, units[0]!);
     if (style === null) {
-      announce(t("draw.style.none"));
+      ctx.refuse(t("draw.style.none"));
       return;
     }
     copiedStyle = style;

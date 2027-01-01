@@ -163,6 +163,15 @@ describe("la pila dei toast", () => {
     expect(bell.querySelector(".titlebar-badge")?.textContent).toBe("1");
   });
 
+  it("un avviso già detto da chi lo chiama si vede e non si legge due volte", () => {
+    notify("Prima", "info");
+    const live = document.querySelector("#notify-live")!;
+    const before = live.textContent;
+    notify("Livello bloccato", "info", undefined, { slot: "draw-refusal", spoken: true });
+    expect(toasts()[toasts().length - 1]!.querySelector(".toast-text")?.textContent).toBe("Livello bloccato");
+    expect(live.textContent).toBe(before);
+  });
+
   it("un posto non si fonde con un avviso uguale senza posto, e chiuso si riapre nuovo", () => {
     notify("Zoom: 110%", "info");
     notify("Zoom: 110%", "info", undefined, { slot: "zoom" });

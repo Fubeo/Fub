@@ -66,7 +66,7 @@ import { t, type DrawKey } from "../strings";
 import { COLONNA_IT } from "../strings/completo";
 // I tasti del motore (K6 T9b): il montaggio sulla radice dell'editor, e il
 // percorso di un comando che fanno partire.
-import { applicaEsito, applicaRisposta, chiama, conValori, etichettaDi, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
+import { applicaEsito, applicaRisposta, chiama, conValori, etichettaDi, eseguiVoce, rifiuto, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
 // Gli appunti del motore (K6 T11): copia, taglia e incolla passano dal motore.
 import { creaAppuntiCompleto } from "./appunti";
 import { creaPortaLivelli, type PortaLivelli } from "./livelli-porta";
@@ -423,7 +423,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     if (chiuso || stato.kind === "pronta") return null;
     const chiave = stato.kind === "errore" && stato.perche === "no-memory" ? "draw.comando.nonPronto.memoria" : "draw.comando.nonPronto";
     const frase = t(chiave, { comando });
-    dipendenze.annuncia(frase);
+    rifiuto(dipendenze)(frase);
     return frase;
   };
   // Un comando dell'indice con altri valori fissi, dal percorso unico (`eseguiVoce`): la
@@ -456,7 +456,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       // L'indice non è arrivato: il clic lo dice, e quello dopo lo richiede.
       if (chiuso) return false;
       const frase = t("draw.completo.indice.failed");
-      dipendenze.annuncia(frase);
+      rifiuto(dipendenze)(frase);
       partito?.(perduta(frase));
       return false;
     }).finally(() => partito?.());
@@ -504,7 +504,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     if (chiuso) return;
     // Senza le parole della famiglia la finestra mostrerebbe i nomi grezzi dei campi.
     if (stato.kind !== "pronta") {
-      dipendenze.annuncia(t("draw.window.failed"));
+      rifiuto(dipendenze)(t("draw.window.failed"));
       return;
     }
     const testi = carica.testi("grafici");
@@ -555,7 +555,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const posto = pile === null ? "nessuno" : postoDel3D(pile);
       if (chiuso) return false;
       if (typeof posto === "string") {
-        dipendenze.annuncia(t(posto === "nessuno" ? "draw.lightingPreset.none" : "draw.lightingPreset.mixed"));
+        rifiuto(dipendenze)(t(posto === "nessuno" ? "draw.lightingPreset.none" : "draw.lightingPreset.mixed"));
         return false;
       }
       voce = { ...voce, chiamata: { ...voce.chiamata, valore: posto } } as VoceIndice;
@@ -777,13 +777,13 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
             return null;
           }
           if (passo.perche === "famiglia") {
-            dipendenze.annuncia(t("draw.testo.facciaMancante", { famiglia: passo.famiglia, faccia: passo.faccia }));
+            rifiuto(dipendenze)(t("draw.testo.facciaMancante", { famiglia: passo.famiglia, faccia: passo.faccia }));
             return null;
           }
           const voce = (await indice()).voci.find((una) => una.id === id);
           if (voce === undefined || chiuso) return null;
           const frase = t("draw.comando.nonPronto", { comando: nomeVoce(voce) });
-          dipendenze.annuncia(frase);
+          rifiuto(dipendenze)(frase);
           return perduta(frase);
         })),
     });
@@ -812,7 +812,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         if (esito === null || esito.refused !== null || dipendenze.vita.closed) return;
         const angoli = formaDa(esito.reading)?.angoli ?? null;
         if (angoli === null) {
-          dipendenze.annuncia(t("draw.forma.finestra.senzaAngoli"));
+          rifiuto(dipendenze)(t("draw.forma.finestra.senzaAngoli"));
           return;
         }
         const scena = { unita: "px", decimali: 2, allaScena: (v: number) => v, dallaScena: (v: number) => v };
@@ -968,6 +968,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     ...(opzioni.tasti?.staccati === undefined ? {} : { staccati: opzioni.tasti.staccati }),
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
     annuncia: opzioni.tasti?.annuncia ?? (() => undefined),
+    rifiuta: opzioni.tasti?.rifiuta ?? opzioni.tasti?.annuncia ?? (() => undefined),
     ...(opzioni.tasti?.diFub === undefined ? {} : { diFub: opzioni.tasti.diFub }),
     lato: {
       leggi: () => latoAttivo.lato,
@@ -996,6 +997,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       motore: ctx.motore,
       vita: ctx.life,
       selezione: dipendenze.selezione,
+      rifiuta: rifiuto(dipendenze),
       applica: (esito, etichetta) => applicaEsito(esito, etichetta, dipendenze),
       applicaEntrato: (esito, etichetta) =>
         applicaEsito(esito, etichetta, {
@@ -1028,13 +1030,13 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     const sessione = ctx.motore === null ? null : await ctx.motore.pronta(ATTESA_MOTORE_FILA_MS);
     if (ctx.life.closed) return null;
     if (sessione === null) {
-      dipendenze.annuncia(t("draw.window.unanswered"));
+      rifiuto(dipendenze)(t("draw.window.unanswered"));
       return perduta(t("draw.window.unanswered"));
     }
     const esito = await sessione.comando({ id, selection: [...dipendenze.selezione()], value: valore });
     if (ctx.life.closed) return null;
     if (esito === null || ("kind" in esito && esito.kind === "assente")) {
-      dipendenze.annuncia(t("draw.window.unanswered"));
+      rifiuto(dipendenze)(t("draw.window.unanswered"));
       return null;
     }
     // Gli argomenti rifiutati si dicono con la frase del motore; lo stato si rilegge lo stesso.
@@ -1120,7 +1122,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
             if (chiuso) return;
             const motivo = motivoDelComando(stato, comando);
             if (motivo === null) propria.esegui();
-            else dipendenze.annuncia(motivo);
+            else rifiuto(dipendenze)(motivo);
           }));
         } else if (propria !== undefined) {
           if (propria.stato() === null) propria.esegui();
@@ -1238,7 +1240,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       // apre e si dice perché (il motivo che la finestra usa già).
       if (clic.sullaSelezione === true) {
         if (dipendenze.selezione().length === 0) {
-          dipendenze.annuncia(t("draw.disabled.no_selection"));
+          rifiuto(dipendenze)(t("draw.disabled.no_selection"));
           return;
         }
         void eseguiVoce(voce, dipendenze);
@@ -1277,6 +1279,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           esegui: (id: string, valore: unknown, etichetta: string) => inViaggio(comandoDellaFila(id, valore, etichetta, ambiente?.rileggi)),
           leggi: (id: string, valore: unknown) => leggiPerLaFila(id, valore),
           annuncia: dipendenze.annuncia,
+          rifiuta: rifiuto(dipendenze),
           opzione: cambia,
         };
         return propria(ambiente?.stato ?? null, azioni, vita);

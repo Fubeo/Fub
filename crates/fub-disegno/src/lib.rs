@@ -39,12 +39,16 @@ mod filtri_scritti;
 mod forma_letta;
 /// `fub:geom` di una forma portato dove la forma è andata.
 mod forma_mossa;
+/// Le frasi del motore nella lingua dell'app.
+pub mod frasi;
 /// I gesti delle forme, della selezione e del testo.
 pub mod gesti;
 /// Le guide del righello di `fub:guides` nel motore.
 mod guide;
 /// Gli identificatori stabili degli elementi del disegno.
 pub mod id;
+/// La lingua dei nomi che il motore dà a ciò che crea.
+pub mod lingua;
 /// La mappa fra gli elementi della scena di Fub e gli oggetti del motore.
 pub mod mappa;
 /// Il motore iscritto in `fub-motori`, costruito alla prima richiesta.

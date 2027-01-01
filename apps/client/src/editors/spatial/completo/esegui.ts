@@ -39,10 +39,16 @@ export interface AzioniEsito {
   readonly commit: (ops: readonly Op[], nome: string) => boolean;
   readonly seleziona: (ids: readonly string[]) => void;
   readonly annuncia: (testo: string) => void;
+  /// Dice perché un comando non si è fatto, anche a chi guarda
+  /// (`ctx.refuse`); senza, lo dice `annuncia`.
+  readonly rifiuta?: (testo: string) => void;
   /// Chiesta prima del `commit`: la funzione che dà, chiamata dopo, dice i
   /// connettori scelti che il comando ha staccato dai loro oggetti, o niente.
   readonly staccati?: () => () => string;
 }
+
+/// Con che cosa si dice un rifiuto: `rifiuta`, o `annuncia` per chi non lo dà.
+export const rifiuto = (azioni: Pick<AzioniEsito, "annuncia" | "rifiuta">): ((testo: string) => void) => azioni.rifiuta ?? azioni.annuncia;
 
 /// La finestra di un comando con parametri: il suo schema e le sue parole, che
 /// dà la famiglia quando è arrivata. `null` se la famiglia non ne ha una.
@@ -230,25 +236,26 @@ export async function chiama(
 /// come per i colori) e non cambia niente. `true` se il comando è andato: le
 /// operazioni sono entrate (o non ce n'erano), senza un rifiuto.
 export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: AzioniEsito): boolean {
+  const rifiuta = rifiuto(azioni);
   if (esito.refused !== null) {
     // La selezione resta quella che c'è: un rifiuto del motore la porta vuota.
     const motivo = motivoDelRifiuto(esito.refused);
     // Un oggetto bloccato nella selezione dice da sé di sbloccarlo o toglierlo (T13).
     if (motivo === "draw.reason.lockedSelection") {
-      azioni.annuncia(t(motivo));
+      rifiuta(t(motivo));
       return false;
     }
-    azioni.annuncia(motivo === null ? t("draw.completo.key.unchanged", { command: etichetta }) : t("draw.rejected", { reason: t(motivo) }));
+    rifiuta(motivo === null ? t("draw.completo.key.unchanged", { command: etichetta }) : t("draw.rejected", { reason: t(motivo) }));
     return false;
   }
   const ops = azioni.leggi(esito.ops);
   if (ops === null) {
-    azioni.annuncia(t("draw.completo.key.failed"));
+    rifiuta(t("draw.completo.key.failed"));
     return false;
   }
   const staccati = azioni.staccati?.();
   if (ops.length > 0 && !azioni.commit(ops, etichetta)) {
-    azioni.annuncia(t("draw.completo.key.failed"));
+    rifiuta(t("draw.completo.key.failed"));
     return false;
   }
   azioni.seleziona(esito.selection);
@@ -268,7 +275,7 @@ export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: A
 /// modificabile. `true` solo se il comando è andato.
 export function applicaRisposta(esito: DrawingOutcome | ArgomentiRifiutati, etichetta: string, azioni: AzioniEsito): boolean {
   if ("kind" in esito) {
-    azioni.annuncia(esito.message);
+    rifiuto(azioni)(esito.message);
     return false;
   }
   return applicaEsito(esito, etichetta, azioni);
@@ -326,7 +333,7 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
     return dipendenze.finestra(voce).then((opzioni) => {
       if (opzioni === null) {
         libera();
-        dipendenze.annuncia(t("draw.completo.key.nowindow"));
+        rifiuto(dipendenze)(t("draw.completo.key.nowindow"));
         return false;
       }
       if (dipendenze.vita.closed) {
@@ -389,7 +396,7 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
   return dipendenze.carica.famiglia(voce.famiglia).then(async (stato) => {
     if (dipendenze.vita.closed) return false;
     if (stato.kind !== "pronta") {
-      dipendenze.annuncia(t("draw.window.failed"));
+      rifiuto(dipendenze)(t("draw.window.failed"));
       partito?.(perduta(t("draw.window.failed")));
       return false;
     }
@@ -399,7 +406,7 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
       const esito = await chiamaConArgomenti(dipendenze, chiesto.id, chiesto.valore, false);
       if (dipendenze.vita.closed) return false;
       if (esito === null) {
-        dipendenze.annuncia(t("draw.window.unanswered"));
+        rifiuto(dipendenze)(t("draw.window.unanswered"));
         return false;
       }
       const andata = applicaRisposta(esito, etichetta, dipendenze);
@@ -412,7 +419,7 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
       if (!dipendenze.vita.closed) dipendenze.annuncia(t("draw.queued"));
     });
     if (andato === null && !dipendenze.vita.closed) {
-      dipendenze.annuncia(t("draw.window.unanswered"));
+      rifiuto(dipendenze)(t("draw.window.unanswered"));
       partito?.(perduta(t("draw.window.unanswered")));
     }
     return andato === true;

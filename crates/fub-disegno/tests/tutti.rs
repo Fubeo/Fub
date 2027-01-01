@@ -32,6 +32,7 @@ mod effetti;
 mod famiglie_inter;
 mod forma_parametrica;
 mod forme_composte;
+mod frasi;
 mod fusione;
 mod generatore_forme;
 mod gesti_forme;
