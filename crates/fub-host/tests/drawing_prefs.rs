@@ -329,3 +329,32 @@ fn una_scrittura_che_non_riesce_lascia_il_valore_di_prima() {
     );
     assert_eq!(posto.salvato().as_deref(), Some(testo.as_str()));
 }
+
+/// I nomi di ciò che nasce seguono la lingua dell'app, anche se cambia col
+/// disegno aperto.
+#[test]
+fn un_livello_nuovo_ha_il_nome_nella_lingua_dell_app() {
+    let posto = Posto::nuovo();
+    let host = posto.host();
+    let lingua = |quale: &str| {
+        host.set_setting_for_user(
+            posto.vault(),
+            "locale.language",
+            fub_abi::settings::SettingValue::Text(quale.into()),
+        )
+        .expect("la lingua si cambia");
+    };
+    lingua("en-US");
+    let istanza = apri(&host, &posto);
+    let nuovo = || {
+        comando(&host, &posto, &istanza, "disegno.layer.new", json!({}))
+            .expect("il comando risponde")
+            .ops
+            .expect("un passo")
+    };
+    let ops = nuovo();
+    assert!(ops.contains("\"Layer "), "{ops}");
+    lingua("it");
+    let ops = nuovo();
+    assert!(ops.contains("\"Livello "), "{ops}");
+}

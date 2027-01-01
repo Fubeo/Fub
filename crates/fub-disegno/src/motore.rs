@@ -290,6 +290,8 @@ pub struct Disegno {
     /// Le preferenze del motore che i comandi hanno cambiato e che l'host
     /// non ha ancora preso ([`Disegno::prendi_le_preferenze_cambiate`]).
     preferenze: crate::preferenze::CambioPreferenze,
+    /// La lingua dei nomi che si danno a ciò che nasce ([`Disegno::parla`]).
+    lingua: crate::lingua::Lingua,
     // Ultima: cade dopo la sessione, e con l'ultima istanza svuota le cache.
     _presa: Presa,
 }
@@ -364,11 +366,19 @@ impl Disegno {
                 banco,
                 servizi,
                 preferenze: Default::default(),
+                lingua: Default::default(),
                 _presa: presa,
             },
             aperto,
             avvisi,
         ))
+    }
+
+    /// La lingua di chi disegna: i livelli, le tavole e i campioni che nascono
+    /// da qui in poi si chiamano così. I nomi già nel file non cambiano.
+    pub fn parla(&mut self, lingua: crate::lingua::Lingua) {
+        self.lingua = lingua;
+        self.copia.mappa.lingua = lingua;
     }
 
     /// L'istanza, come la nomina il contratto.
@@ -420,6 +430,7 @@ impl Disegno {
                     return Err(DrawingRefusal::Unsupported);
                 }
                 self.copia = *copia;
+                self.copia.mappa.lingua = self.lingua;
                 self.sincronia.installata();
                 Ok(())
             }

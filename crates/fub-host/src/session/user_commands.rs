@@ -21,6 +21,21 @@ impl Host {
             .unwrap_or_else(|| self.system_locale.get())
     }
 
+    /// [`speaking_locale`](Self::speaking_locale) senza aspettare: `None` se un
+    /// altro tiene il workspace. Serve a chi la chiede a ogni gesto e ha già
+    /// quella di prima.
+    #[cfg(feature = "engine-drawing")]
+    pub(crate) fn speaking_locale_now(
+        &self,
+        vault: Option<&str>,
+    ) -> Option<fub_abi::locale::Locale> {
+        let workspace = self
+            .with_session(vault, |session| session.workspace.clone())
+            .ok()?;
+        let locale = workspace.try_read()?.locale();
+        Some(locale)
+    }
+
     /// Un valore dell'host nella lingua di chi guarda, col catalogo del core.
     /// Non **aspetta** il workspace: `mount.*` deve finire anche mentre un
     /// altro writer lo tiene, quindi se il lock non è libero — o un vault non

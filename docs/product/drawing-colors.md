@@ -203,7 +203,7 @@ mentre è aperta, e il fuoco resta dov'era.
   un'interfaccia: vogliono i campioni su cui lavorare, e Ctrl+/ non li mostra.
   «Ordina per tipo» non cambia niente, perché ogni campione è un colore.
 - **Nuovo gruppo colori…** (Ctrl+/) apre la finestra «Nuovo gruppo colori»: il nome
-  (senza nome il gruppo si chiama «Gruppo colori») e, con una casella per campione, i
+  (senza nome il gruppo si chiama «Gruppo colori», o «Color group» in inglese) e, con una casella per campione, i
   campioni di colore pieno che ci entrano. OK li mette nel gruppo in un solo passo di
   Annulla. Un gruppo senza campioni non si salva: la finestra lo dice, e non parte
   niente. Gradienti, motivi e «Nessuno» non si mostrano.
