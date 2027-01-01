@@ -542,6 +542,9 @@ export class TextEngine {
     if (this.disposed) return;
     const text = sourceText(this.view.state);
     const pos = byteToNormalizedCharIndices(text, [byteOffset])[0];
+    // Chi riapre una nota rimette prima il posto di ieri: la sua correzione, al
+    // fotogramma dopo, riporterebbe lì la pagina col cursore già qui.
+    this.dropScrollCorrection();
     this.view.dispatch({
       selection: { anchor: pos },
       effects: EditorView.scrollIntoView(pos, { y: "start" }),
@@ -658,8 +661,7 @@ export class TextEngine {
   public destroy(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.scrollEpoch += 1;
-    if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+    this.dropScrollCorrection();
     this.settingsGeneration += 1;
     this.stopSettings();
     this.stopGutterMenu();
@@ -945,8 +947,8 @@ export class TextEngine {
     if (this.disposed || !Number.isSafeInteger(anchor.offset) || !Number.isFinite(anchor.top)) return;
     const doc = this.view.state.doc;
     const offset = Math.max(0, Math.min(doc.length, anchor.offset));
-    const epoch = ++this.scrollEpoch;
-    if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+    this.dropScrollCorrection();
+    const epoch = this.scrollEpoch;
     this.view.dispatch({ effects: EditorView.scrollIntoView(offset, { y: "start", yMargin: 0 }) });
     // CodeMirror applica scrollIntoView dopo le richieste di misura del frame.
     // La correzione in pixel deve quindi avvenire nel frame successivo.
@@ -967,6 +969,13 @@ export class TextEngine {
         },
       });
     });
+  }
+
+  /// La correzione in pixel ancora in attesa non vale più: la vista va altrove.
+  private dropScrollCorrection(): void {
+    this.scrollEpoch += 1;
+    if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = null;
   }
 
   /// Rimpiazza soltanto l'estensione del profilo: la stessa vista conserva

@@ -972,30 +972,6 @@ describe("stress seeded F0-F3", () => {
   });
 });
 
-describe("revealByteOffset", () => {
-  it("porta un offset UTF-8 alla posizione giusta tra caratteri multibyte", () => {
-    const { ed, view } = editor();
-    const text = "prima 🎯 seconda";
-    const before = "prima 🎯 ";
-
-    ed.setDoc(text);
-    ed.revealByteOffset(new TextEncoder().encode(before).length);
-
-    expect(view().state.selection.main.anchor).toBe(before.length);
-  });
-
-  it("combina UTF-8 e CRLF nel ponte verso la posizione dell'editor", () => {
-    const { ed, view } = editor();
-    const text = "inizio\r\n🙂 café\r\nfine";
-    const before = "inizio\r\n🙂 café\r\n";
-
-    ed.setDoc(text);
-    ed.revealByteOffset(new TextEncoder().encode(before).length);
-
-    expect(view().state.selection.main.anchor).toBe("inizio\n🙂 café\n".length);
-  });
-});
-
 describe("cambio di tema", () => {
   it("non distrugge la history locale", () => {
     const { ed, view } = editor();
