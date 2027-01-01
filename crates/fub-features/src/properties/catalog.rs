@@ -539,7 +539,16 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             E_NOT_CHOICE,
             "«{key}» non è una Selezione né uno Stato: le opzioni sono solo per questi due tipi.",
         )
-        .with(E_TYPES_SERIALIZE, "Non ho potuto scrivere il registro dei tipi: {reason}")
+        .with(E_TYPES_SERIALIZE, "Non ho potuto scrivere il registro dei tipi.")
+        .with(E_TYPE_UNKNOWN, "«{value}» non è un tipo di proprietà.")
+        .with(
+            E_VALUE_OTHER_TYPE,
+            "Il valore non va bene per il tipo dichiarato di «{key}»: correggi il valore o cambia il tipo.",
+        )
+        .with(
+            E_EXPECTED_UNREADABLE,
+            "Il valore precedente di «{key}» non si legge: lascialo vuoto, o rileggi la nota e riprova.",
+        )
         .with(E_OPTION_EMPTY, "Il nome dell'opzione è vuoto.")
         .with(E_OPTION_TAKEN, "«{key}» ha già un'opzione «{option}».")
         .with(E_OPTION_MISSING, "«{key}» non ha un'opzione «{option}» da rinominare.")
@@ -662,7 +671,16 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             E_NOT_CHOICE,
             "«{key}» is neither a Select nor a Status: options are only for these two types.",
         )
-        .with(E_TYPES_SERIALIZE, "Could not write the type registry: {reason}")
+        .with(E_TYPES_SERIALIZE, "Could not write the type registry.")
+        .with(E_TYPE_UNKNOWN, "«{value}» is not a property type.")
+        .with(
+            E_VALUE_OTHER_TYPE,
+            "The value does not fit the declared type of «{key}»: correct the value or change the type.",
+        )
+        .with(
+            E_EXPECTED_UNREADABLE,
+            "The previous value of «{key}» cannot be read: leave it empty, or read the note again and retry.",
+        )
         .with(E_OPTION_EMPTY, "The option name is empty.")
         .with(E_OPTION_TAKEN, "«{key}» already has an option «{option}».")
         .with(E_OPTION_MISSING, "«{key}» has no option «{option}» to rename.")

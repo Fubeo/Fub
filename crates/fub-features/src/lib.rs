@@ -146,6 +146,11 @@ pub mod graph;
 pub mod inventory;
 #[cfg(feature = "lavagna")]
 pub mod lavagna;
+// Un file che nasce da un comando, col suo nome: disegni, annotazioni di un
+// PDF, lavagne e Basi; non nomina nessuna feature.
+#[cfg(any(feature = "draw", feature = "lavagna", feature = "base"))]
+#[allow(dead_code)]
+mod new_names;
 // Le righe intere di una nota e ciò che si toglie quando un blocco la lascia:
 // le usano i comandi sui blocchi e la lavagna; non nomina nessuna feature.
 #[cfg(any(

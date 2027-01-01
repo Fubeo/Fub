@@ -1213,4 +1213,32 @@ mod lavagna_nota {
         assert!(ws.read_source(&DocId::new("Elenco.canvas")).is_err());
         assert_eq!(source(&ws, BOARD), BOARD_TEXT);
     }
+
+    /// Chi porta le schede in una nota legge di una nota, non di una lavagna,
+    /// anche quando il nome non va.
+    #[test]
+    fn lavagna_il_nome_rifiutato_di_una_nota_parla_di_una_nota() {
+        let (_vault, mut ws) = with_board();
+        for (name, said) in [
+            ("Note/", "La nota non può chiamarsi «Note/»: manca il nome."),
+            (
+                "../Fuori",
+                "La nota non può chiamarsi «../Fuori.md»: «.» e «..» non sono nomi.",
+            ),
+            (
+                "Diario",
+                "«Diario.md» c'è già: una nota nuova non prende il posto di un file.",
+            ),
+        ] {
+            let error = invoke(
+                &mut ws,
+                CANVAS_TO_NOTE,
+                json!({ "doc": BOARD, "name": name }),
+                InvokeMode::Apply,
+            )
+            .expect_err(name);
+            assert!(format!("{error:?}").contains(said), "{name}: {error:?}");
+        }
+        assert_eq!(source(&ws, BOARD), BOARD_TEXT);
+    }
 }

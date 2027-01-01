@@ -106,6 +106,9 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///   ciò che si toglie quando la lasciano: «Sposta in…» e «Sincronizza»
 ///   (`commands`) e «Porta su una lavagna» (`lavagna`) hanno la stessa regola,
 ///   e due copie avevano già lo stesso difetto; lavora su una stringa.
+/// - `new_names` è la nascita di un file da un comando (nome, rifiuti, esito):
+///   i disegni e le annotazioni (`draw`), le lavagne (`lavagna`) e le Basi
+///   (`base`) avevano la stessa regola in più copie; ognuno porta le sue frasi.
 /// - `frontmatter` dice dove comincia e finisce il frontmatter e quali righe
 ///   sono di quale proprietà: lo chiedono `properties`, `tags`, `commands` (i
 ///   link rinominati) e `template`, e quattro letture diverse perdevano righe;
@@ -127,6 +130,7 @@ const SHARED: &[&str] = &[
     "calendar_grid",
     "counted",
     "source_lines",
+    "new_names",
     "frontmatter",
     "carried",
     "footnotes",

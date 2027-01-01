@@ -25,7 +25,7 @@
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    InvokeMode, ParamKind, ParamSpec, Undo,
+    InvokeMode, ParamKind, ParamSpec,
 };
 use fub_abi::error::PluginError;
 use fub_abi::model::{DocId, DocumentModel};
@@ -36,6 +36,8 @@ use fub_abi::traits::HostApi;
 use fub_abi::FormatProvider;
 use fub_format_svg::{FubannProvider, ANNOTATIONS_FORMAT_ID};
 
+use crate::new_names::{self, one, Said};
+
 /// Apre le annotazioni di un PDF, e le crea se non ci sono.
 pub const PDF_ANNOTATE: &str = "pdf.annotate";
 
@@ -44,9 +46,6 @@ const SUFFIX: &str = ".fubann";
 
 /// L'estensione del documento annotato.
 const PDF: &str = ".pdf";
-
-/// L'inverso di «crea» è «cestina», come per un disegno nuovo.
-const TRASH: &str = "note.trash";
 
 const PARAM: &str = "pdf";
 
@@ -66,6 +65,12 @@ const E_TAKEN: &str = "e_annotations_taken";
 const E_NAME: &str = "e_annotations_name";
 const E_NAME_TOO_LONG: &str = "e_annotations_name_too_long";
 const E_SERIALIZE: &str = "e_annotations_serialize";
+
+const SAID: Said = Said {
+    plan: P_CREATE,
+    done: D_CREATE,
+    undo: U_CREATE,
+};
 
 /// Le stringhe del comando in italiano, aggiunte al catalogo del bundle.
 pub(super) fn in_italian(catalog: StringCatalog) -> StringCatalog {
@@ -191,19 +196,7 @@ pub(super) fn invoke(
         return Err(PluginError::AlreadyExists(one(E_TAKEN, &doc)));
     }
     let source = annotations(&doc)?;
-    if mode.is_dry_run() {
-        let plan = CommandPlan::of_edits(one(P_CREATE, &doc), Vec::new()).with_doc(doc);
-        return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
-    }
-    host.create_document(&doc, &source)?;
-    let undo = Undo::by_command(
-        one(U_CREATE, &doc),
-        TRASH,
-        serde_json::json!({ "doc": doc.as_str() }),
-    );
-    Ok(CommandOutcome::notify(one(D_CREATE, &doc))
-        .undoable(undo)
-        .with_effect(CommandEffect::Navigate { doc }))
+    new_names::create(host, mode, doc, &source, &SAID)
 }
 
 /// Il PDF degli argomenti, dopo i controlli che non scrivono: il vault serve
@@ -278,14 +271,10 @@ fn bad_name(doc: &DocId, fault: &NameFault) -> PluginError {
     PluginError::BadArgs(message)
 }
 
-/// Un messaggio su un documento.
-fn one(key: &str, doc: &DocId) -> Text {
-    Text::message(key, vec![Arg::text("doc", doc.as_str())])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::new_names::TRASH;
     use fub_abi::command::UndoStep;
     use fub_abi::format::{DocumentFormat, FormatCapabilities};
     use fub_abi::locale::Locale;

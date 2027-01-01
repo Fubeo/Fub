@@ -64,7 +64,6 @@ use fub_abi::edit::{EditRequest, Fnv1a, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::model::{DocId, DocumentModel, LinkTarget, Span};
 use fub_abi::rules::folders;
-use fub_abi::rules::path_policy::{self, NameFault, Naming};
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{HostApi, IndexQuery, IndexResult};
 use fub_canvas_core::commit::Core;
@@ -72,6 +71,7 @@ use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 use fub_canvas_core::ops::{compile, AddCardArgs, CanvasOp};
 
 use super::*;
+use crate::new_names::{self, Refusals};
 use crate::source_lines::{
     closed_with, closer_of, content_start, line_range, removal, with_own_id,
 };
@@ -115,6 +115,30 @@ const E_TO_EMPTY: &str = "canvas.to_note.e_empty";
 const E_TO_UNKNOWN: &str = "canvas.to_note.e_unknown";
 const E_TO_AT: &str = "canvas.to_note.e_at";
 const E_TO_BASE: &str = "canvas.to_note.e_base";
+const E_TO_TAKEN: &str = "canvas.to_note.e_taken";
+const E_TO_NAME_EMPTY: &str = "canvas.to_note.e_name_empty";
+const E_TO_NAME_TRAVERSAL: &str = "canvas.to_note.e_name_traversal";
+const E_TO_NAME_MACHINE: &str = "canvas.to_note.e_name_machine";
+const E_TO_NAME_CONTROL: &str = "canvas.to_note.e_name_control";
+const E_TO_NAME_RESERVED: &str = "canvas.to_note.e_name_reserved";
+const E_TO_NAME_DEVICE: &str = "canvas.to_note.e_name_device";
+const E_TO_NAME_TRAILING_DOT: &str = "canvas.to_note.e_name_trailing_dot";
+const E_TO_NAME_HIDDEN: &str = "canvas.to_note.e_name_hidden";
+const E_TO_NAME_TOO_LONG: &str = "canvas.to_note.e_name_too_long";
+
+/// Come si rifiuta il nome di una nota.
+const REFUSALS: Refusals = Refusals {
+    taken: E_TO_TAKEN,
+    empty: E_TO_NAME_EMPTY,
+    traversal: E_TO_NAME_TRAVERSAL,
+    machine: E_TO_NAME_MACHINE,
+    control: E_TO_NAME_CONTROL,
+    reserved: E_TO_NAME_RESERVED,
+    device: E_TO_NAME_DEVICE,
+    trailing_dot: E_TO_NAME_TRAILING_DOT,
+    hidden: E_TO_NAME_HIDDEN,
+    too_long: E_TO_NAME_TOO_LONG,
+};
 
 /// Le frasi di questo modulo: chiave, italiano, inglese. Le legge
 /// [`catalog`](super::catalog).
@@ -330,6 +354,56 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
         "La lavagna «{doc}» è cambiata: scegli di nuovo le schede.",
         "The whiteboard “{doc}” changed: choose the cards again.",
     ),
+    (
+        E_TO_TAKEN,
+        "«{doc}» c'è già: una nota nuova non prende il posto di un file.",
+        "“{doc}” already exists: a new note does not take the place of a file.",
+    ),
+    (
+        E_TO_NAME_EMPTY,
+        "La nota non può chiamarsi «{doc}»: manca il nome.",
+        "The note cannot be called “{doc}”: the name is missing.",
+    ),
+    (
+        E_TO_NAME_TRAVERSAL,
+        "La nota non può chiamarsi «{doc}»: «.» e «..» non sono nomi.",
+        "The note cannot be called “{doc}”: “.” and “..” are not names.",
+    ),
+    (
+        E_TO_NAME_MACHINE,
+        "La nota non può chiamarsi «{doc}»: «{segment}» è il modo in cui il vault è fatto, non ciò che contiene.",
+        "The note cannot be called “{doc}”: “{segment}” is how the vault is made, not what it holds.",
+    ),
+    (
+        E_TO_NAME_CONTROL,
+        "La nota non può chiamarsi «{doc}»: «{segment}» contiene un carattere di controllo.",
+        "The note cannot be called “{doc}”: “{segment}” contains a control character.",
+    ),
+    (
+        E_TO_NAME_RESERVED,
+        "La nota non può chiamarsi «{doc}»: «{segment}» contiene «{ch}», che un filesystem si riserva.",
+        "The note cannot be called “{doc}”: “{segment}” contains “{ch}”, which a filesystem reserves.",
+    ),
+    (
+        E_TO_NAME_DEVICE,
+        "La nota non può chiamarsi «{doc}»: «{segment}» è un nome che Windows si riserva.",
+        "The note cannot be called “{doc}”: “{segment}” is a name Windows reserves.",
+    ),
+    (
+        E_TO_NAME_TRAILING_DOT,
+        "La nota non può chiamarsi «{doc}»: «{segment}» finisce con un punto, che Windows toglie.",
+        "The note cannot be called “{doc}”: “{segment}” ends with a dot, which Windows removes.",
+    ),
+    (
+        E_TO_NAME_HIDDEN,
+        "La nota non può chiamarsi «{doc}»: «{segment}» comincia con un punto, e il vault non lo elencherebbe.",
+        "The note cannot be called “{doc}”: “{segment}” starts with a dot, and the vault would not list it.",
+    ),
+    (
+        E_TO_NAME_TOO_LONG,
+        "La nota non può chiamarsi «{doc}»: «{segment}» è troppo lungo (il massimo è {max} byte).",
+        "The note cannot be called “{doc}”: “{segment}” is too long (at most {max} bytes).",
+    ),
 ];
 
 /// Le chiavi degli errori e degli esiti, per il controllo del catalogo.
@@ -356,6 +430,16 @@ pub(super) const KEYS: &[&str] = &[
     E_TO_UNKNOWN,
     E_TO_AT,
     E_TO_BASE,
+    E_TO_TAKEN,
+    E_TO_NAME_EMPTY,
+    E_TO_NAME_TRAVERSAL,
+    E_TO_NAME_MACHINE,
+    E_TO_NAME_CONTROL,
+    E_TO_NAME_RESERVED,
+    E_TO_NAME_DEVICE,
+    E_TO_NAME_TRAILING_DOT,
+    E_TO_NAME_HIDDEN,
+    E_TO_NAME_TOO_LONG,
 ];
 
 /// Una frase con il nome di pagina di uno o due documenti.
@@ -450,63 +534,11 @@ fn dry_run(plan: &WritePlan, summary: Text) -> CommandOutcome {
     CommandOutcome::done().with_effect(CommandEffect::Plan(command_plan))
 }
 
-/// Un nome nuovo accanto a `beside` (o in `folder`), col nome `name` o, di
-/// serie, il primo libero della famiglia di `stem`. Un nome dato e preso è un
-/// conflitto, mai una sovrascrittura.
-fn new_file(
-    host: &dyn HostApi,
-    beside: &DocId,
-    name: Option<&str>,
-    folder: Option<&str>,
-    stem: &str,
-    extension: &str,
-    fits: impl Fn(&DocId) -> Result<(), PluginError>,
-) -> Result<DocId, PluginError> {
-    let folder = match folder {
-        Some(folder) => folders::normalized(&path_policy::from_outside(folder)).to_string(),
-        None => beside
-            .as_str()
-            .rsplit_once('/')
-            .map(|(folder, _)| folder.to_string())
-            .unwrap_or_default(),
-    };
-    let placed = |name: &str| {
-        if folder.is_empty() || name.contains('/') {
-            name.to_string()
-        } else {
-            format!("{folder}/{name}")
-        }
-    };
-    let checked = |written: &str| -> Result<DocId, PluginError> {
-        path_policy::check(written, Naming::New)
-            .map_err(|fault| create::bad_name(written, &fault))?;
-        Ok(DocId::new(path_policy::normalized(written)))
-    };
-    let given = name
-        .map(path_policy::from_outside)
-        .filter(|name| !name.trim().is_empty());
-    match given {
-        Some(name) => {
-            let written = placed(&name);
-            // «Mappe/» non nomina un file: come in `create`.
-            if written
-                .rsplit('/')
-                .next()
-                .is_some_and(|last| last.trim().is_empty())
-            {
-                return Err(create::bad_name(&written, &NameFault::Empty));
-            }
-            let doc = checked(&crate::formats::with_extension(host, &written, extension))?;
-            fits(&doc)?;
-            if host.free_name(&doc) != doc {
-                return Err(PluginError::AlreadyExists(Text::message(
-                    E_TAKEN,
-                    vec![Arg::text("doc", doc.as_str())],
-                )));
-            }
-            Ok(doc)
-        }
-        None => Ok(host.free_name(&checked(&placed(&format!("{stem}.{extension}")))?)),
+/// La cartella del file nuovo: quella chiesta o, di serie, quella di `beside`.
+fn folder_of(args: &Args<'_>, beside: &DocId) -> String {
+    match args.text(FOLDER) {
+        Some(folder) => new_names::chosen_folder(Some(folder)),
+        None => folders::parent(beside.as_str()).to_string(),
     }
 }
 
@@ -563,13 +595,12 @@ pub(super) fn canvas_from_note(
             if !is_canvas(&*host, &DocId::new("x.canvas")) {
                 return Err(PluginError::BadArgs(Text::key(E_NO_FORMAT)));
             }
-            Landing::New(new_file(
+            Landing::New(new_names::new_file(
                 &*host,
-                &doc,
                 args.text(NAME),
-                args.text(FOLDER),
-                doc.page_name(),
-                "canvas",
+                &folder_of(&args, &doc),
+                (doc.page_name(), "canvas"),
+                &create::REFUSALS,
                 |new| match is_canvas(&*host, new) {
                     true => Ok(()),
                     false => Err(PluginError::BadArgs(about(
@@ -829,13 +860,12 @@ pub(super) fn canvas_to_note(
         Some(to) => Landing::Existing(to),
         None => {
             let extension = crate::formats::new_note_extension(&*host)?;
-            Landing::New(new_file(
+            Landing::New(new_names::new_file(
                 &*host,
-                &doc,
                 args.text(NAME),
-                args.text(FOLDER),
-                doc.page_name(),
-                &extension,
+                &folder_of(&args, &doc),
+                (doc.page_name(), &extension),
+                &REFUSALS,
                 |new| crate::formats::require(&*host, new, PROSE),
             )?)
         }

@@ -22,22 +22,16 @@
 //! Applicato, risponde con `Navigate`, che apre la Base; l'annullamento la
 //! manda nel cestino.
 
-use fub_abi::text::Strings;
+use fub_abi::rules::path_policy;
 
 use super::*;
+use crate::new_names::{self, one, Said};
 
 /// Crea un `.base` con una vista Tabella e lo apre.
 pub const BASE_CREATE: &str = "base.create";
 
 const FOLDER: &str = "folder";
 const EXTENSION: &str = "base";
-
-/// L'inverso di «crea» è «cestina», come per una nota e una lavagna. Id
-/// letterale e non import: i moduli di feature non si nominano fra loro.
-const TRASH: &str = "note.trash";
-
-/// La lingua del nome libero quando chi crea non ne ha detta una.
-const FALLBACK_LANGUAGE: &str = "it";
 
 const N_UNTITLED: &str = "base.create.untitled";
 const N_VIEW: &str = "base.create.view_name";
@@ -49,6 +43,12 @@ const E_NOT_BASE: &str = "base.create.e_not_base";
 const E_TAKEN: &str = "base.create.e_taken";
 const E_VIEW: &str = "base.create.e_view";
 const E_SOURCE: &str = "base.create.e_source";
+
+const SAID: Said = Said {
+    plan: P_CREATE,
+    done: N_CREATED,
+    undo: U_CREATE,
+};
 
 pub(super) fn spec() -> CommandSpec {
     CommandSpec::new(BASE_CREATE, Text::key(format!("{BASE_CREATE}.title")))
@@ -70,18 +70,10 @@ pub(super) fn base_create(
     let view = match args.text(VIEW).map(str::trim) {
         Some("") => return Err(PluginError::BadArgs(Text::key(E_VIEW))),
         Some(view) => view.to_string(),
-        None => phrase(host, N_VIEW),
+        None => new_names::phrase(host, &catalog(), N_VIEW),
     };
     let source = source(&doc, &view)?;
-    if mode.is_dry_run() {
-        let plan = CommandPlan::of_edits(one(P_CREATE, &doc), Vec::new()).with_doc(doc);
-        return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
-    }
-    host.create_document(&doc, &source)?;
-    let undo = Undo::by_command(one(U_CREATE, &doc), TRASH, json!({ "doc": doc.as_str() }));
-    Ok(CommandOutcome::notify(one(N_CREATED, &doc))
-        .undoable(undo)
-        .with_effect(CommandEffect::Navigate { doc }))
+    new_names::create(host, mode, doc, &source, &SAID)
 }
 
 /// Il testo della Base nuova: il filtro sulla cartella in cui nasce (niente
@@ -130,24 +122,21 @@ fn target(
         return Err(PluginError::BadArgs(Text::key(E_NO_FORMAT)));
     }
     let folder = match folder {
-        Some(chosen) => fub_abi::rules::folders::normalized(chosen).to_string(),
+        Some(_) => new_names::chosen_folder(folder),
         None => crate::formats::new_note_folder(host),
     };
-    let placed = |name: &str| match folder.as_str() {
-        "" => name.to_string(),
-        folder if !name.contains('/') => format!("{folder}/{name}"),
-        _ => name.to_string(),
-    };
-    let name = name.map(str::trim).filter(|name| !name.is_empty());
-    let doc = match name {
-        Some(name) => DocId::new(crate::formats::with_extension(
-            host,
-            &placed(name),
-            EXTENSION,
-        )),
+    // Il nome si legge nella forma che `create_document` scriverà, quindi il
+    // piano, `Navigate`, l'annullamento e il filtro sulla cartella nominano il
+    // file che c'è davvero; se il nome non può nascere lo dice lui.
+    let doc = match name.and_then(|name| new_names::placed(name, &folder)) {
+        Some(written) => {
+            let written = crate::formats::with_extension(host, &written, EXTENSION);
+            DocId::new(path_policy::normalized(&written))
+        }
         None => {
-            let stem = phrase(host, N_UNTITLED);
-            host.free_name(&DocId::new(placed(&format!("{stem}.{EXTENSION}"))))
+            let stem = new_names::phrase(host, &catalog(), N_UNTITLED);
+            let first = new_names::placed(&format!("{stem}.{EXTENSION}"), &folder);
+            host.free_name(&DocId::new(first.unwrap_or_default()))
         }
     };
     if !is_base(host, &doc) {
@@ -159,17 +148,6 @@ fn target(
         return Err(PluginError::AlreadyExists(one(E_TAKEN, &doc)));
     }
     Ok(doc)
-}
-
-/// Una frase del catalogo nella lingua di chi crea.
-fn phrase(host: &dyn HostApi, key: &str) -> String {
-    let catalogs = catalog();
-    Strings::new(&catalogs, FALLBACK_LANGUAGE, &host.user_locale()).render(&Text::key(key))
-}
-
-/// Un messaggio sulla Base.
-fn one(key: &str, doc: &DocId) -> Text {
-    Text::message(key, vec![Arg::text(DOC, doc.as_str())])
 }
 
 /// Le frasi del comando: chiave, italiano, inglese.
@@ -237,10 +215,12 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::new_names::{FALLBACK_LANGUAGE, TRASH};
     use fub_abi::command::UndoStep;
     use fub_abi::format::{DocumentFormat, FormatCapabilities, FormatDescriptor};
     use fub_abi::locale::Locale;
     use fub_abi::settings::{SettingKind, SettingSpec, SettingValue};
+    use fub_abi::text::Strings;
     use fub_abi::traits::VaultRead;
     use fub_sdk::testing::MemoryHost;
 
@@ -375,6 +355,43 @@ mod tests {
         assert!(host.read_document(&DocId::new("Appunti.md")).is_err());
         let mut bare = MemoryHost::new();
         assert!(invoke(&mut bare, json!({}), InvokeMode::Apply).is_err());
+    }
+
+    /// Il comando apre, annulla e filtra il file che nasce davvero: il nome si
+    /// legge nella forma che `create_document` scrive.
+    #[test]
+    fn il_nome_detto_e_quello_che_nasce() {
+        for (name, folder, born) in [
+            ("Progetti\\Idee", "", "Progetti/Idee.base"),
+            ("Progetti / Idee", "", "Progetti/Idee.base"),
+            ("/Idee", "", "Idee.base"),
+            ("Idee", "Progetti\\Casa ", "Progetti/Casa/Idee.base"),
+            ("Perche\u{301}", "", "Perch\u{e9}.base"),
+        ] {
+            let mut host = host();
+            let args = json!({ "name": name, "folder": folder });
+            let dry = invoke(&mut host, args.clone(), InvokeMode::DryRun).unwrap();
+            let CommandEffect::Plan(plan) = dry.effect else {
+                panic!("un piano")
+            };
+            assert_eq!(plan.docs, [DocId::new(born)], "{name}");
+            let outcome = invoke(&mut host, args, InvokeMode::Apply).unwrap();
+            assert_eq!(
+                outcome.undo.as_ref().expect("si annulla").steps,
+                [UndoStep::Command {
+                    command: TRASH.to_string(),
+                    args: json!({ "doc": born }),
+                }]
+            );
+            assert_eq!(created(outcome).as_str(), born, "{name}");
+            let text = host.read_document(&DocId::new(born)).unwrap();
+            let inside = born.rsplit_once('/').map(|(folder, _)| folder);
+            assert_eq!(
+                inside.is_some_and(|folder| text.contains(&format!("value: \"{folder}\""))),
+                inside.is_some(),
+                "{text}"
+            );
+        }
     }
 
     #[test]
