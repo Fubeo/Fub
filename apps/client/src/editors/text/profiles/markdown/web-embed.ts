@@ -33,7 +33,7 @@ export interface WebEmbedSite {
 }
 
 /// L'elenco chiuso dei siti che una nota incorpora (D6 A): video, mappe,
-/// disegni. È l'unico posto che lo dice; `docs/product/editor-writing.md` lo
+/// disegni. È l'unico posto che lo dice; `docs/product/editor-links.md` lo
 /// riporta. Un sito entra soltanto se la sua pagina regge da sola nel visore e
 /// se il suo indirizzo dice già che cosa mostra.
 export const WEB_EMBED_SITES: readonly WebEmbedSite[] = [

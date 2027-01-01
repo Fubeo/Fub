@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../../../../i18n/strings";
-import { LINK_TARGET_ICON, linkTargetKind, linkTargetWords, type LinkTargetKind } from "./link-target";
+import { LINK_TARGET_ICON, linkTargetKind, linkTargetWords, namesNote, type LinkTargetKind } from "./link-target";
 import { IT_MENU } from "../../../../i18n/catalog-it-menu";
 import { EN_MENU } from "../../../../i18n/catalog-en-menu";
 
@@ -51,5 +51,15 @@ describe("la specie del destinatario di un link", () => {
     expect(linkTargetWords("image", { embed: true, missing: false }).head).toBe("Immagine incorporata");
     expect(linkTargetWords("sheet", { embed: true, missing: true }).head).toBe("Foglio che manca");
     expect(linkTargetWords("note", { embed: false, missing: false })).toEqual({ head: "Link alla nota", open: "Apri" });
+  });
+});
+
+describe("un link che non trova niente", () => {
+  it.each(["Mostra", "Viaggi/Torino", "Versione 2.1", "Sig. Rossi", "Diario.md"])("«%s» può nascere come nota", (name) => {
+    expect(namesNote(name)).toBe(true);
+  });
+
+  it.each(["", "  ", "foto.png", "Lettera.docx", "Conti.xlsx", "Bando.pdf", "Dati.base", "Schema.svg", "Lettera.rtf", "Modello.dot", "Modello.dotx", "../fuori", "./qui"])("«%s» no", (name) => {
+    expect(namesNote(name)).toBe(false);
   });
 });

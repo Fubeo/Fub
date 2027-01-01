@@ -32,6 +32,15 @@ export function linkTargetKind(written: string, resolved?: string | null): LinkT
   return kindOfName(written, false);
 }
 
+/// Se `name`, che nell'indice non c'è, può essere una nota da creare: un nome
+/// vero, non un file di un'altra specie, né un percorso che esce dalla
+/// cartella. È la regola di ogni «Crea la nota» che nasce da un link.
+export function namesNote(name: string): boolean {
+  if (name.trim() === "" || linkTargetKind(name) !== "note") return false;
+  if (/\.(doc[xm]?|dot[xm]?|rtf|od[tsp]|ot[tsp]|xls[xmb]?|xlt[xm]?|pp[ts][xm]?|pot[xm]?|csv|tsv|canvas|zip)$/i.test(name)) return false;
+  return !name.split(/[\\/]/).some((part) => part === ".." || part === ".");
+}
+
 function kindOfName(name: string, real: boolean): LinkTargetKind {
   const path = withoutSubpath(name);
   const extension = extensionOf(path);

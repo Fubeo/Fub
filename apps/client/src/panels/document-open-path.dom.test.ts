@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 //
 // `openPath`, il collegamento di una scheda della lavagna o di un disegno
-// (`onOpenPath`), sulla shell vera contro l'host finto.
+// (`onOpenPath`), e il clic su un wikilink a un file che manca, sulla shell
+// vera contro l'host finto.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "../host/fake";
 
@@ -65,6 +66,7 @@ vi.mock("pdfjs-dist/build/pdf.min.mjs", () => {
 
 const GUIDA = "Manuali/guida.pdf";
 const ARCHIVIO = "Manuali/dati.zip";
+const NOTA = "Nota.md";
 
 async function settle(rounds = 6): Promise<void> {
   for (let i = 0; i < rounds; i += 1) await Promise.resolve();
@@ -78,7 +80,7 @@ async function quiet(): Promise<void> {
 async function start(): Promise<FakeHost> {
   vi.resetModules();
   const host: FakeHost = createFakeHost({
-    file: { "Benvenuto.md": "# Benvenuto\n" },
+    file: { "Benvenuto.md": "# Benvenuto\n", [NOTA]: "# Nota\n\nVedi [[foto.png]].\n" },
     resources: {
       [GUIDA]: { bytes: new TextEncoder().encode("test"), mime: "application/pdf" },
       [ARCHIVIO]: { bytes: new TextEncoder().encode("test"), mime: "application/zip" },
@@ -135,5 +137,25 @@ describe("il percorso di una scheda, col punto", () => {
       expect(panes()).toHaveLength(1);
       await vi.waitFor(() => expect(document.body.textContent).toContain("Fub non ha un visualizzatore per dati.zip"), 3000);
     }
+  });
+});
+
+describe("un wikilink a un file che manca", () => {
+  it("il clic non crea una nota, e lo dice", async () => {
+    await start();
+    await (await import("./document")).openDocument(NOTA);
+    await quiet();
+    const pane = document.querySelector<HTMLElement>(".pane:not([hidden])")!;
+    pane.querySelector<HTMLButtonElement>(".mode-btn")!.click();
+    await quiet();
+    const modes = [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
+    modes.find((item) => item.querySelector(".menu-label")?.textContent === "Lettura")!.click();
+    const link = () => document.querySelector<HTMLElement>("a.wikilink[data-wikilink-page='foto.png']");
+    await vi.waitFor(() => expect(link()).not.toBeNull(), { timeout: 5000 });
+    link()!.click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Il documento di destinazione non esiste"), { timeout: 5000 });
+    await quiet();
+    // La nota creata si aprirebbe qui.
+    expect((await import("../state/layout")).activeDoc()).toBe(NOTA);
   });
 });

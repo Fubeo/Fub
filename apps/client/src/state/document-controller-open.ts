@@ -3,6 +3,7 @@
 import { type SurfaceDropDocument, type SurfaceDropOffer } from "../editors/core/registry";
 import { pdfIdWithoutFragment, pdfPageFromLink } from "../editors/media/pdf-ids";
 import { mediaKindOfId } from "../editors/media/media-types";
+import { namesNote } from "../editors/text/profiles/markdown/link-target";
 import { Queue } from "../ui/race";
 import { resolvedReference } from "../host/query";
 import { on, setOpeningDoc, state, vaultVisit } from "./store";
@@ -561,6 +562,9 @@ export async function openWikilink(
   // dare alla nota che si creerebbe, e crearla col nome vuoto sarebbe la
   // risposta peggiore di tutte.
   if (!page) return;
+  // Né lo fa un file che manca (`[[foto.png]]`): una nota con quel nome non
+  // sarebbe ciò che il link cerca.
+  if (!namesNote(page)) throw new Error(t("preview.target_missing"));
   const pane = layout.focus;
   const may = leavesFor(null, pane);
   if (may !== true && !await may) return;

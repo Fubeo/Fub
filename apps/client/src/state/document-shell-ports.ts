@@ -1,7 +1,7 @@
 // Ciò che la shell dà ai documenti Word per uscire dal file (`editors/documenti/ports.ts`): le immagini e i
 // disegni del vault, le note e le pagine web dei link.
 import type { DocShellPorts, NoteLink } from "../editors/documenti/ports";
-import { mediaKindOfId } from "../editors/media/media-types";
+import { namesNote } from "../editors/text/profiles/markdown/link-target";
 import { resolvedReference } from "../host/query";
 import { t } from "../i18n/strings";
 import { pageName } from "../rules/organizer";
@@ -32,14 +32,6 @@ async function openNote(link: NoteLink, from: string): Promise<boolean> {
   if (created === null) throw new Error(t("preview.target_missing"));
   await openDocumentBeside(created, "row");
   return true;
-}
-
-/// Se `name` può essere una nota da creare: un nome vero, non un file di un altro tipo, né
-/// un percorso che esce dalla cartella.
-export function namesNote(name: string): boolean {
-  if (name.trim() === "" || mediaKindOfId(name) !== "other") return false;
-  if (/\.(doc[xm]?|dot[xm]?|rtf|od[tsp]|ot[tsp]|xls[xmb]?|xlt[xm]?|pp[ts][xm]?|pot[xm]?|csv|tsv|canvas|zip)$/i.test(name)) return false;
-  return !name.split(/[\\/]/).some((part) => part === ".." || part === ".");
 }
 
 export const documentPorts: DocShellPorts = {
