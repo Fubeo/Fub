@@ -977,6 +977,9 @@ pub(crate) fn elenco(copia: &Copia, selezione: &[String]) -> Vec<fub_abi::Drawin
         .collect()
 }
 
+/// I comandi che mettono gli oggetti scelti negli appunti del motore.
+const PRENDONO: &[&str] = &["edit.copy", "edit.cut", "artboard.copy", "artboard.cut"];
+
 /// Sposta con le frecce: prende anche le guide scelte (`guides`).
 const SPOSTA_CON_LE_FRECCE: &str = "object.nudge";
 
@@ -1174,6 +1177,14 @@ pub(crate) fn esegui(
         fatto
     });
     banco.sessione.paint = stile;
+    // Anche se il comando si ferma dopo: gli appunti del motore sono già questi.
+    if PRENDONO.contains(&riga.id.as_str()) {
+        let presi = &banco.sessione.clipboard.nodes;
+        let di_prima = banco.appunti.as_ref();
+        if matches!(fatto, Ok(Ok(_))) || !di_prima.is_some_and(|a| a.sono_ancora(presi)) {
+            banco.appunti = Some(differenza::Appunti::presi(presi, copia));
+        }
+    }
     let risultato = match fatto {
         Ok(Ok(risultato)) => risultato,
         Ok(Err(EngineError::BadParams { msg, .. })) => {
@@ -1261,8 +1272,13 @@ pub(crate) fn esegui(
     let fa_un_testo = testo::FANNO_UN_TESTO.contains(&riga.id.as_str());
     let scrittore: Option<differenza::Scrittore<'_>> =
         fa_un_testo.then_some(&crate::gesti::strumento::scrivi_testo);
+    let incolla = riga.id.starts_with("edit.paste");
+    let incollati = banco
+        .appunti
+        .as_ref()
+        .filter(|a| incolla && a.sono_ancora(&banco.sessione.clipboard.nodes));
     let differenza = vectorcraft_engine::guard::catch_panic(|| {
-        differenza::differenza(copia, &dopo, scrittore, None, dei_punti)
+        differenza::differenza_incollando(copia, &dopo, scrittore, None, dei_punti, incollati)
     });
     banco.ripristina(copia);
     let differenza = match differenza {

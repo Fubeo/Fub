@@ -571,6 +571,7 @@ impl Lavoro<'_> {
                         id: None,
                     });
                 }
+                self.lega_all_originale(l);
                 self.livello_nuovo(dopo, i)?;
                 // Il contenuto di un livello nuovo: gli oggetti nuovi
                 // (Duplica livello) dentro, dopo il `g`, ciascuno col suo
@@ -613,6 +614,9 @@ impl Lavoro<'_> {
                 return Err(no("il genitore ha una transform che non si inverte"));
             }
             let riscritto = self.riscritti.contains(&nodo.id);
+            if !prima.nodi.contains_key(&nodo.id) {
+                self.lega_all_originale(nodo);
+            }
             if !riscritto && ritagli::ritaglio_nuovo(nodo, prima, &self.assorbiti, &self.riscritti)
             {
                 let pos = self.posto(genitore, &fratelli, i)?;
@@ -745,7 +749,8 @@ impl Lavoro<'_> {
             };
             // Una linea a spessore variabile che il formato sa dire va col suo `fub:shape`, non
             // con la ricetta (`profilo::motore`).
-            let scritto = match crate::profilo::motore::nel_file(nodo, locale) {
+            let spazio = self.spazio_del_tratto(nodo, locale)?;
+            let scritto = match crate::profilo::motore::nel_file(nodo, spazio.locale) {
                 Some((v, colore)) => {
                     let mut attrs = Map::new();
                     attrs.insert("fub:shape".into(), json!("width"));
@@ -755,6 +760,7 @@ impl Lavoro<'_> {
                         "fill".into(),
                         json!(scrivi_colore(&self.riferimenti, Some(colore))?),
                     );
+                    spazio.negli_attributi(&mut attrs);
                     Some(("path".to_string(), attrs))
                 }
                 None if riscritto => None,
@@ -784,7 +790,9 @@ impl Lavoro<'_> {
                     })
                     .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore)))
                     .or_else(|| {
-                        self.forma_semplice_copiata(nodo, locale, self.evenodd_dentro(genitore))
+                        let stirata = spazio.transform.is_some();
+                        let evenodd = self.evenodd_dentro(genitore);
+                        self.forma_semplice_copiata(nodo, locale, stirata, evenodd)
                     }),
             };
             // Un oggetto ricco, o uno riscritto, va con il corpo espanso (la
@@ -805,24 +813,28 @@ impl Lavoro<'_> {
                         posto: self.add.len(),
                         nodo,
                         genitore,
-                        locale,
+                        spazio,
                         id: id.clone(),
                         pezzi,
                     });
                     json!({ "raw": "" })
                 } else {
                     let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo, self.copia.radice));
-                    self.con_la_ricetta(stampo, nodo, genitore, locale, &id, &pezzi)?
+                    self.con_la_ricetta(stampo, nodo, genitore, &spazio, &id, &pezzi)?
                 }
             } else {
                 let (tag, mut attrs) = match scritto {
                     Some(e) => e,
-                    None => elem(
-                        nodo,
-                        locale,
-                        &self.riferimenti,
-                        self.evenodd_dentro(genitore),
-                    )?,
+                    None => {
+                        let (tag, mut attrs) = elem(
+                            nodo,
+                            spazio.locale,
+                            &self.riferimenti,
+                            self.evenodd_dentro(genitore),
+                        )?;
+                        spazio.negli_attributi(&mut attrs);
+                        (tag, attrs)
+                    }
                 };
                 if tag == "text" {
                     self.locali.insert(nodo.id, locale);
@@ -859,7 +871,7 @@ impl Lavoro<'_> {
             let nodo = self.coi_capi_delle_copie(r.nodo, &r.pezzi, &copie);
             let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo, self.copia.radice));
             let corpo =
-                self.con_la_ricetta(stampo, &nodo, r.genitore, r.locale, &r.id, &r.pezzi)?;
+                self.con_la_ricetta(stampo, &nodo, r.genitore, &r.spazio, &r.id, &r.pezzi)?;
             self.add[r.posto]["raw"] = corpo["raw"].clone();
         }
         self.aggancia_le_copie(&copie);
@@ -872,18 +884,19 @@ impl Lavoro<'_> {
         stampo: &mut Stampo,
         nodo: &Node,
         genitore: Option<NodeId>,
-        locale: Affine,
+        spazio: &tratto::Spazio,
         id: &str,
         pezzi: &Riscritti,
     ) -> Result<Value, Rifiuto> {
         let mut raw = stampo
-            .corpo_da_leggere(nodo, locale, id, pezzi, &mut |specie| {
+            .corpo_da_leggere(nodo, spazio.locale, id, pezzi, &mut |specie| {
                 self.id_nuovo(specie).map_err(|e| format!("{e:?}"))
             })
             .map_err(no)?
             .ok_or(Rifiuto::Vuoto)?;
         collegamenti_tenuti(nodo, &raw).map_err(Rifiuto::PerdeCollegamento)?;
         self.pieno_nel_corpo(&mut raw, genitore);
+        spazio.nel_corpo(&mut raw);
         // Riscritto senza più niente che solo il motore sa dire (gli Oggetti
         // sul tracciato espansi: lo stesso gruppo, ora semplice): il corpo
         // basta, e la ricetta di prima cade. Un tracciato che non disegna
@@ -893,7 +906,7 @@ impl Lavoro<'_> {
             || ricetta::non_disegna(nodo)
             || ha_un_testo(nodo)
         {
-            let byte = ricetta::codifica(nodo, locale, &self.simboli).map_err(no)?;
+            let byte = ricetta::codifica(nodo, spazio.locale, &self.simboli).map_err(no)?;
             self.ricette.nuove.push(vectorcraft_svg::recipe_element(
                 id,
                 &ricetta::impronta(&raw),

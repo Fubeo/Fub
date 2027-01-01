@@ -877,8 +877,21 @@ pub(crate) struct Tratto {
     pub geom: Option<String>,
     /// `display="none"`.
     pub nascosto: bool,
+    /// La matrice con cui si dipinge, e vero se la dice il suo `style`; `None` se non si legge.
+    pub propria: (Option<Affine>, bool),
+    /// L'id che un `<use>` ripete.
+    pub usa: Option<String>,
     /// L'id del `clipPath` che lo ritaglia.
     pub ritaglio: Option<String>,
+}
+
+impl Tratto {
+    /// Il suo attributo `class`.
+    pub(crate) fn classi(&self) -> &str {
+        let mut suoi = self.resto.attributi.iter();
+        suoi.find(|a| a.nome == "class")
+            .map_or("", |a| a.valore.as_str())
+    }
 }
 
 /// Il `clipPath` di ogni oggetto di un corpo: `elementi` dà, nell'ordine del documento, di chi
@@ -978,9 +991,24 @@ pub(crate) fn tratti_e_commenti(corpo: &str) -> Option<(Vec<Tratto>, String)> {
             aperti.push((fuori.len(), 0));
             attesa.push(String::new());
         }
+        // Un riquadro che si riempie (`viewBox`) stira ciò che ha dentro.
+        let riempie = matches!(tag, "svg" | "symbol")
+            && (attr.iter())
+                .any(|a| a.nome == "preserveAspectRatio" && a.valore.trim().starts_with("none"));
+        let propria = match crate::trasformazioni_css::dello_stile(&attr) {
+            _ if riempie => (None, true),
+            letta => letta,
+        };
         fuori.push(Tratto {
             percorso,
             tag: tag.to_string(),
+            propria,
+            usa: attr
+                .iter()
+                .find(|a| matches!(a.nome.as_str(), "href" | "xlink:href"))
+                .filter(|_| tag == "use")
+                .and_then(|a| a.valore.strip_prefix('#'))
+                .map(str::to_string),
             nascosto: attr
                 .iter()
                 .any(|a| a.nome == "display" && a.valore == "none"),

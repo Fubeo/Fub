@@ -61,8 +61,8 @@ I sedici modi, coi nomi e nei gruppi di Illustrator e di Photoshop:
   attraverso i livelli: un oggetto in Moltiplica sulla carta bianca resta
   com'è, sopra una foto la scurisce. Mai l'editor o la pagina attorno al
   disegno.
-- **Un gruppo che isola la fusione** tiene le fusioni dei suoi oggetti
-  dentro di lui: si fondono fra loro, e il gruppo si posa intero su ciò che
+- **Un gruppo o un livello che isola la fusione** tiene le fusioni dei suoi
+  oggetti dentro di lui: si fondono fra loro, e lui si posa intero su ciò che
   sta sotto.
 - **Un filtro scritto da un altro programma** si vede e si conserva come gli
   effetti di Fub.

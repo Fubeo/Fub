@@ -11,6 +11,8 @@
 
 use std::collections::HashMap;
 
+use crate::trasformazioni_css::Fogli;
+
 const INKSCAPE: &str = "http://www.inkscape.org/namespaces/inkscape";
 const SODIPODI: &str = "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd";
 
@@ -121,6 +123,26 @@ fn da_tenere(nome: &str) -> bool {
         || (nome.starts_with("data-") && !nome.starts_with("data-vc-"))
 }
 
+/// I fogli di stile di `testo`, uno dopo l'altro.
+pub(crate) fn fogli(testo: &str) -> String {
+    let mut fogli = String::new();
+    let mut resto = testo;
+    while let Some(i) = resto.find("<style") {
+        let dopo = &resto[i..];
+        let da = dopo.find('>').map_or(dopo.len(), |k| k + 1);
+        // `<style/>` non ha niente dentro.
+        let fine = if dopo[..da].ends_with("/>") {
+            da
+        } else {
+            dopo.find("</style>").unwrap_or(dopo.len()).max(da)
+        };
+        fogli.push_str(&dopo[da..fine].replace("<![CDATA[", "").replace("]]>", ""));
+        fogli.push('\n');
+        resto = &dopo[fine..];
+    }
+    fogli
+}
+
 /// Ciò che del file serve a sapere che cosa di un [`Resto`] si rimette.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct DelFile {
@@ -128,6 +150,8 @@ pub(crate) struct DelFile {
     prefissi: HashMap<String, String>,
     /// I fogli di stile, uno dopo l'altro.
     fogli: String,
+    /// Le loro regole che danno una `transform`.
+    pub(crate) trasformati: Fogli,
 }
 
 impl DelFile {
@@ -138,23 +162,30 @@ impl DelFile {
             .into_iter()
             .filter_map(|a| Some((a.nome.strip_prefix("xmlns:")?.to_string(), a.valore)))
             .collect();
-        let mut fogli = String::new();
-        let mut resto = testo;
-        while let Some(i) = resto.find("<style") {
-            let dopo = &resto[i..];
-            let fine = dopo.find("</style>").unwrap_or(dopo.len());
-            fogli.push_str(&dopo[..fine]);
-            fogli.push('\n');
-            resto = &dopo[fine..];
-            if fine == 0 {
-                break;
-            }
+        let fogli = fogli(testo);
+        let trasformati = Fogli::di(&fogli);
+        DelFile {
+            prefissi,
+            fogli,
+            trasformati,
         }
-        DelFile { prefissi, fogli }
     }
 
     pub(crate) fn sicuro(&self, resto: &Resto) -> Resto {
         resto.clone().sicuro(self)
+    }
+
+    /// Vero se cambiare la geometria di `elemento` senza la `transform` ne
+    /// cambierebbe altro: la sua forma sta anche in un attributo che Fub non
+    /// legge (una `fub:shape` sconosciuta, una stella di Inkscape), o un
+    /// ritaglio, una maschera o un filtro, anche di un foglio, sta nel suo
+    /// spazio e resterebbe indietro.
+    pub(crate) fn con_la_transform(&self, elemento: &str) -> bool {
+        const FORMA: [&str; 3] = [":shape=", "sodipodi:type=", ":original-d="];
+        const SPAZIO: [&str; 3] = ["clip-path", "mask", "filter"];
+        let tag = elemento.split_inclusive('>').next().unwrap_or("");
+        FORMA.iter().any(|n| tag.contains(n))
+            || (SPAZIO.iter()).any(|n| tag.contains(n) || self.fogli.contains(n))
     }
 
     /// Vero se un foglio di stile parla della classe `nome`. Un nome con una

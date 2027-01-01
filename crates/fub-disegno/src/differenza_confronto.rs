@@ -41,6 +41,7 @@ impl Lavoro<'_> {
                 return Ok(fatto);
             }
         }
+        self.nessun_foglio_vince(b, a)?;
         // L'opacità, la fusione e l'isolamento che si dicono con gli attributi
         // non fanno riscrivere l'oggetto. Se non si possono scrivere, uno
         // ricco si riscrive e un altro rifiuta.
@@ -402,10 +403,16 @@ impl Lavoro<'_> {
             let id = self.bersaglio(a.id)?;
             // Un `d` su una forma che non è un tracciato vuol dire che la
             // forma è stata deformata e diventa un tracciato ([`Lavoro::foglia`]).
-            let diventa = e.tag != "path" && attrs.contains_key("d");
-            if diventa {
+            // Un cerchio coi raggi diversi è un'ellisse ([`tratto::misure_ferme`]).
+            let diventa = match e.tag {
+                "path" => None,
+                _ if attrs.contains_key("d") => Some("path"),
+                "circle" if attrs.contains_key("rx") => Some("ellipse"),
+                _ => None,
+            };
+            if let Some(tag) = diventa {
                 self.set
-                    .push(json!({ "op": "set", "id": id, "tag": "path", "attrs": attrs }));
+                    .push(json!({ "op": "set", "id": id, "tag": tag, "attrs": attrs }));
             } else if !attrs.is_empty() {
                 self.set
                     .push(json!({ "op": "set", "id": id, "attrs": attrs }));
@@ -589,12 +596,11 @@ impl Lavoro<'_> {
     ) -> Result<AttributiDellaFoglia, Rifiuto> {
         let mut attrs = Map::new();
         let mut nuove = Vec::new();
-        let g = e
-            .ctm_genitore
-            .ok_or_else(|| no("una transform di un antenato non si legge"))?;
-        let t = e
-            .propria
-            .ok_or_else(|| no("la transform dell'elemento non si legge"))?;
+        // Anche se la dice un foglio di stile: la pittura e le misure si
+        // scrivono, e solo una `transform` nuova si rifiuta.
+        let (g, t) = self.copia.mappa.spazi(e);
+        let g = g.ok_or_else(|| no("una transform di un antenato non si legge"))?;
+        let t = t.ok_or_else(|| no("la transform dell'elemento non si legge"))?;
         // Un oggetto bloccato (lui o un antenato) tiene il ripiego di un
         // campione che cambia colore: il riferimento lo ridipinge comunque.
         let bloccato = self.bloccato(e);
@@ -653,7 +659,10 @@ impl Lavoro<'_> {
                 (m, mosso)
             }
         };
-        let geometria_ok = geometrie_vicine(&con_tratti, a);
+        // Se il tratto non segue, la matrice va nella geometria: nella
+        // `transform` stirerebbe anche lui.
+        let fermo = self.tratto_che_non_segue(e, b, a);
+        let geometria_ok = geometrie_vicine(&con_tratti, a) && !fermo;
         let mut t_nuova = t;
         let candidato = if geometria_ok {
             if !vicina_all_identita(m) {
@@ -669,6 +678,12 @@ impl Lavoro<'_> {
                 );
             }
             con_tratti
+        } else if let Some(misure) = fermo.then(|| tratto::misure_ferme(e, m, a)).flatten() {
+            attrs.extend(misure);
+            let mut c = b.clone();
+            c.kind = a.kind.clone();
+            c.bbox_angle = a.bbox_angle;
+            c
         } else if let (
             NodeKind::Path { live: None, .. },
             NodeKind::Path {

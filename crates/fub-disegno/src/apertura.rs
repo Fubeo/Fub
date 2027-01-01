@@ -31,6 +31,7 @@ use crate::campioni::{self, CampioniDelFile};
 use crate::mappa::{Elemento, Mappa};
 use crate::perdite::{self, Perdite};
 use crate::ricetta;
+use crate::trasformazioni_css::Fogli;
 
 /// Il prefisso degli id sintetici della copia per l'import.
 pub const PREFISSO_SINTETICO: &str = "fubtmp-";
@@ -426,6 +427,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         velati: [bool; 2],
     }
     let mut visti: HashMap<Vec<usize>, Visto> = HashMap::new();
+    let fogli = Fogli::di(&crate::resto::fogli(testo));
     for item in items {
         let Item::Element(e) = item else { continue };
         let genitore = e
@@ -445,9 +447,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
             valore(&attr, "fill-rule").map_or(evenodd_genitore, |r| r.trim() == "evenodd");
         let opacita = ["fill-opacity", "stroke-opacity"].map(|k| valore(&attr, k));
         let velati = crate::mappa::velati(opacita, velati);
-        let propria = crate::mappa::propria(&attr);
-        let stile_con_transform = valore(&attr, "style").is_some_and(|s| s.contains("transform"));
-        let propria = if stile_con_transform { None } else { propria };
+        let propria = fogli.propria(e.tag, &attr);
         let ctm = match (ctm_genitore, propria) {
             (Some(g), Some(p)) => Some(g * p),
             _ => None,
@@ -512,7 +512,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     nome: String::new(),
                     livello: None,
                     genitore: Some(k),
-                    propria: crate::mappa::propria(&a),
+                    propria: fogli.propria(tag, &a),
                     ctm_genitore: None,
                     bloccato: false,
                     nascosto: false,

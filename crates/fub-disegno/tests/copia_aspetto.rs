@@ -21,12 +21,12 @@ const DEFS: &str = r##"<defs id="fub-defs">
 </defs>"##;
 
 /// L'oggetto scelto e il livello che lo contiene.
-const SCELTO: &str = "ob2b2b2b2";
-const LIVELLO: &str = "l1a1a1a1a";
+pub(crate) const SCELTO: &str = "ob2b2b2b2";
+pub(crate) const LIVELLO: &str = "l1a1a1a1a";
 
 const TRATTEGGIO: &str =
     r##" stroke="#000000" stroke-width="3" stroke-dasharray="6 4" stroke-dashoffset="3""##;
-const MODI: [&str; 4] = ["duplica", "incolla", "sposta", "livello"];
+pub(crate) const MODI: [&str; 4] = ["duplica", "incolla", "sposta", "livello"];
 
 /// Le forme semplici, con il tag e gli attributi aggiunti `a`.
 fn forme(id: &str, a: &str) -> [(&'static str, String); 4] {
@@ -54,7 +54,7 @@ fn forme(id: &str, a: &str) -> [(&'static str, String); 4] {
     ]
 }
 
-fn foglio(dentro: &str) -> String {
+pub(crate) fn foglio(dentro: &str) -> String {
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 400 300" width="400" height="300">
 {DEFS}
@@ -92,7 +92,7 @@ fn esegui(svg: &str, comandi: &[(&str, &[&str], Value)]) -> DrawingOutcome {
     ultimo.expect("almeno un comando")
 }
 
-fn copia(svg: &str, modo: &str) -> DrawingOutcome {
+pub(crate) fn copia(svg: &str, modo: &str) -> DrawingOutcome {
     let scelto: &[&str] = &[SCELTO];
     match modo {
         "duplica" => esegui(
@@ -133,7 +133,7 @@ fn copiato(svg: &str, modo: &str) -> String {
 }
 
 /// `svg` senza l'elemento `id`.
-fn senza(svg: &str, id: &str) -> String {
+pub(crate) fn senza(svg: &str, id: &str) -> String {
     let da = svg
         .find(&format!(" id=\"{id}\""))
         .and_then(|i| svg[..i].rfind('<'))
@@ -157,7 +157,7 @@ fn senza(svg: &str, id: &str) -> String {
     }
 }
 
-fn pixel_diversi(a: &str, b: &str) -> u64 {
+pub(crate) fn pixel_diversi(a: &str, b: &str) -> u64 {
     let facce = crate::casi::facce();
     let opzioni = Opzioni {
         larghezza: 800,
