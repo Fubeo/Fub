@@ -18,6 +18,9 @@
 // 3. i vicini (ogni altro testo del riquadro) non si muovano;
 // 4. con Esc torni tutto com'era.
 //
+// Nelle schede col codice si guarda anche «Copia codice»: nascosto finché il
+// puntatore non è sul blocco, e poi dentro il blocco.
+//
 // La soglia è quella di `cursore-fermo.mjs`: 2 px, sotto il tratto di una
 // lettera e sopra gli arrotondamenti di mezzo pixel.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -219,6 +222,36 @@ function parole(page) {
   }, [LETTA, APERTA]);
 }
 
+/// «Copia codice» nella scheda letta: nascosto finché il puntatore non è sul
+/// blocco, poi visibile e dentro il blocco, senza spostare il codice.
+async function copiaCodice(page, foto) {
+  const guarda = () => page.evaluate((letta) => {
+    const blocco = document.querySelector(`${letta} pre`);
+    const bottone = blocco?.querySelector(".markdown-code-copy");
+    if (!bottone) return null;
+    const b = bottone.getBoundingClientRect();
+    const r = blocco.getBoundingClientRect();
+    return {
+      opaco: Number(getComputedStyle(bottone).opacity),
+      preme: getComputedStyle(bottone).pointerEvents !== "none",
+      dentro: b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom,
+    };
+  }, LETTA);
+  const fuori = await guarda();
+  if (!fuori) return ["«Copia codice» non c'è"];
+  const difetti = fuori.opaco === 0 ? [] : ["«Copia codice» si vede senza il puntatore sul blocco"];
+  if (fuori.preme) difetti.push("«Copia codice» prende i clic anche nascosto");
+  await page.hover(`${LETTA} pre code`);
+  await page.waitForTimeout(300);
+  const sopra = await guarda();
+  await page.screenshot({ path: join(cartella, `${foto}-copia.png`) });
+  if (!sopra.preme) difetti.push("«Copia codice» non si può premere");
+  if (sopra.opaco !== 1) difetti.push("«Copia codice» non compare col puntatore sul blocco");
+  if (!sopra.dentro) difetti.push("«Copia codice» esce dal blocco");
+  await page.mouse.move(2, 2);
+  return difetti;
+}
+
 async function provaRighe(page, base, { nome, testo, pronta, nota, clic = "capo", width = 300 }, larga) {
   const scheda = nota === undefined ? { type: "text", text: testo } : { type: "file", file: "Compiti.md" };
   const tela = JSON.stringify({ nodes: [{ id: "righe", x: 0, y: 0, width, height: 640, ...scheda }], edges: [] });
@@ -241,12 +274,12 @@ async function provaRighe(page, base, { nome, testo, pronta, nota, clic = "capo"
   const foto = `${larga}-${luce}-${nome.replaceAll(" ", "-")}`;
   await page.screenshot({ path: join(cartella, `${foto}-letta.png`) });
   const prima = await parole(page);
+  const difetti = pronta === "pre" ? await copiaCodice(page, foto) : [];
   await page.mouse.dblclick(prima[clic].x + 6, prima[clic].y);
   await page.waitForSelector(APERTA);
   await fotogrammi(page, 30);
   await page.screenshot({ path: join(cartella, `${foto}.png`) });
   const dopo = await parole(page);
-  const difetti = [];
   for (const [parola, da] of Object.entries(prima)) {
     const a = dopo[parola];
     if (!a) difetti.push(`«${parola}» non si vede più`);
