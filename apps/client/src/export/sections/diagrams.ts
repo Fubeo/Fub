@@ -122,27 +122,27 @@ function styleGrid(context: SectionContext): HTMLElement {
     choice.append(swatch, name);
     choice.addEventListener("click", () => {
       previewing = null;
-      context.change(withStyle(base, style));
+      context.change(withStyle(context.profile, style));
     });
     // Sopra uno stile, le pagine lo mostrano; uscendo dalla griglia tornano
-    // allo stile scelto.
+    // allo stile scelto. È un'anteprima: il profilo resta quello di prima,
+    // col colore che si sta scrivendo in un campo.
     choice.addEventListener("pointerenter", () => {
       if (previewing === style) return;
       previewing = style;
-      context.change(withStyle(base, style), { live: true });
+      context.preview(withStyle(context.profile, style));
     });
     swatches.push([swatch, style]);
     grid.append(choice);
   }
-  const base = context.profile;
   let previewing: ExportDiagramStyle | null = null;
   grid.addEventListener("pointerleave", () => {
     if (previewing === null) return;
     previewing = null;
-    context.change(base, { live: true });
+    context.preview(null);
   });
   const paint = (module: Styles) => {
-    for (const [swatch, style] of swatches) paintSwatch(swatch, swatchPalette(module, style, base));
+    for (const [swatch, style] of swatches) paintSwatch(swatch, swatchPalette(module, style, context.profile));
   };
   if (styles) paint(styles);
   else void loadStyles().then(paint, () => undefined);
