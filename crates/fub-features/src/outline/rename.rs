@@ -51,7 +51,9 @@ use fub_abi::traits::{
     CommandProvider, Excerpts, HostApi, IndexQuery, IndexResult, PropertySelect,
 };
 
+#[cfg(feature = "lavagna")]
 use super::rename_canvas;
+use crate::carried::boards;
 use crate::frontmatter_links::lone_links;
 
 /// Rinomina un titolo di una nota e aggiorna i link che lo nominano.
@@ -346,13 +348,13 @@ fn source_edits(
     renamed: &Heading,
 ) -> Result<Vec<TextEdit>, PluginError> {
     let here = |target: &LinkTarget| resolves_to(host, target, from, doc);
-    if !rename_canvas::is_canvas(host, from) {
+    if !boards::is_canvas(host, from) {
         let mut edits = property_edits(source, outline, index, renamed, here)?;
         edits.extend(link_edits(source, links, outline, index, renamed, here)?);
         return Ok(edits);
     }
     #[cfg_attr(not(feature = "lavagna"), allow(unused_mut))]
-    let mut edits = rename_canvas::edits_in_json(source, links, |text, link| {
+    let mut edits = boards::edits_in_json(source, links, |text, link| {
         let link = std::slice::from_ref(link);
         link_edits(text, link, outline, index, renamed, here)
     })?;
@@ -527,8 +529,8 @@ fn rename_heading(
     }
 
     // Il documento del titolo: il titolo e i suoi link interni in un edit solo.
-    let title = if rename_canvas::is_canvas(host, &doc) {
-        rename_canvas::escaped(&wanted)
+    let title = if boards::is_canvas(host, &doc) {
+        boards::escaped(&wanted)
     } else {
         wanted.clone()
     };

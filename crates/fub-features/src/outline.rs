@@ -18,6 +18,7 @@
 use std::collections::{HashMap, HashSet};
 
 mod rename;
+#[cfg(feature = "lavagna")]
 mod rename_canvas;
 pub use rename::{OutlineCommands, HEADING_RENAME};
 

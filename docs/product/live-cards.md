@@ -221,17 +221,17 @@ torna col suo nome (`[[Mostra#Titolo]]` per `[[#Titolo]]`).
     se non ce l'ha, o se la nota ha già il suo), verso un file un link al
     file, verso un gruppo un link al suo titolo. L'etichetta è il testo del link
     o, per un indirizzo, gli sta accanto. L'avviso conta i fili persi.
-- **I link** portano dove portavano: cambia solo la pagina di quelli che non ci
-  arriverebbero più, anche in ciò che resta (non con una copia). Una lavagna non
-  ha id di blocco: un link al `^id` di un blocco portato si conta nell'avviso.
-- Se la nota o la lavagna è cambiata da quando si sono scelti i blocchi o le
-  schede, non si muove niente e si dice di sceglierli di nuovo.
+- **I link** seguono i blocchi [come in «Sposta in…»](editor-move-to.md), anche
+  in ciò che resta (non con una copia). Una lavagna non ha id di blocco, né
+  parti da mostrare: i link a un `^id` e le schede di file si contano nell'avviso.
+- **Le note a piè di pagina** vanno in fondo alla scheda che le richiama; al
+  ritorno, in fondo alla nota, una volta sola e con un nome libero se serve.
+- Se intanto la nota o la lavagna è cambiata, non si muove niente e lo si dice.
 
 I comandi sono `canvas.from_note` e `canvas.to_note` di
-`crates/fub-features/src/lavagna/note.rs`: le regole stanno lì, e i
-parametri `to`, `at`, `keep` (lasciare dove stava: la copia) e `base` li
-rendono usabili anche da un plugin o da un agente. Il client chiede il
-primo dal menu e dal trascinamento (`blocks/to-board.ts`,
+`crates/fub-features/src/lavagna/note.rs`, con le regole; `to`, `at`, `keep`
+(la copia) e `base` li rendono usabili anche da un plugin o da un agente. Il
+client chiede il primo dal menu e dal trascinamento (`blocks/to-board.ts`,
 `state/board-from-note.ts`); le lavagne a lato le offre il controllore dei
 documenti come bersagli (`SurfaceBoardOffer` in `editors/core/registry.ts`).
 

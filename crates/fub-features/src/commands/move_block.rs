@@ -30,7 +30,8 @@
 
 use super::*;
 use crate::carried::{
-    backlinkers, carried_links, read, request_of, retarget, Arrival, Names, Read,
+    boards::relinked, carried_links, read, references::left_behind, request_of, retarget, Arrival,
+    Names, Read,
 };
 use crate::footnotes::{Carried, Taken};
 use crate::source_lines::{
@@ -912,6 +913,14 @@ fn plan_move(
     );
     let mut moved = notes.leaving.clone();
     moved.push(Span::new(start, end));
+    source_edits.extend(left_behind(
+        host,
+        &request.doc,
+        &from,
+        &moved,
+        &names,
+        &arrival,
+    )?);
     if !names.is_empty() {
         source_edits.extend(retarget(
             host,
@@ -934,21 +943,10 @@ fn plan_move(
             request_of(from.revision.clone(), source_edits),
         );
 
-    // Le altre note che linkano ciò che si sposta.
-    if !names.is_empty() {
-        for linking in backlinkers(host, &request.doc)? {
-            if linking == request.doc || linking == request.to {
-                continue;
-            }
-            if !crate::formats::understands(host, &linking, fub_abi::options::source::PROSE) {
-                continue;
-            }
-            let read = read(host, &linking)?;
-            let edits = retarget(host, &linking, &read, &request.doc, &names, &arrival, &[])?;
-            if !edits.is_empty() {
-                plan = plan.edit(linking, request_of(read.revision, edits));
-            }
-        }
+    // Le altre note, e le lavagne, che nominano ciò che si sposta.
+    for (other, revision, edits) in relinked(host, &request.doc, &names, &arrival, &[&request.to])?
+    {
+        plan = plan.edit(other, request_of(revision, edits));
     }
 
     let where_key = if request.heading.is_some() {
