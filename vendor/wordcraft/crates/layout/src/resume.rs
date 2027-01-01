@@ -16,7 +16,7 @@ use super::cache::{LayoutCache, Totals, env_hash};
 use super::ctx::{Ctx, Pass};
 use super::fields::NoteNum;
 use super::floats::EarlyFloats;
-use super::headers::{begins_section, headers_footers_refer_to_pages};
+use super::headers::{Fill, begins_section, headers_footers_refer_to_pages};
 use super::index::{LineIndex, PageIndex};
 use super::notes::{NoteBox, NoteSeps, SepBox};
 use super::page::PageBuilder;
@@ -82,6 +82,16 @@ impl Globals {
     }
 }
 
+/// Per ogni pagina, che cosa mostrano i campi che in testa e al piede cercano uno stile; niente se
+/// non ce ne sono.
+fn shown_styles(ctx: &mut Ctx, pages: &[Arc<Page>]) -> Vec<u64> {
+    if !headers_use_styleref(ctx.doc) {
+        return Vec::new();
+    }
+    let styles = ctx.cache.style_index(ctx.doc);
+    pages.iter().map(|p| styles.shown(styles.at_page(p))).collect()
+}
+
 /// L'ultima impaginazione e i punti da cui riprenderla ([`LayoutCache::kept`]).
 pub(crate) struct Kept {
     globals: Globals,
@@ -91,6 +101,8 @@ pub(crate) struct Kept {
     pages: Vec<Arc<Page>>,
     index: LineIndex,
     totals: Totals,
+    /// Che cosa mostra ogni pagina dei titoli cercati da testa e piede ([`shown_styles`]).
+    titles: Vec<u64>,
     points: Points,
     /// L'ultimo blocco di ogni sezione.
     ends: Vec<usize>,
@@ -470,6 +482,7 @@ pub(crate) struct Trail {
     points: Points,
     notes: Option<Arc<HashMap<u32, NoteNum>>>,
     totals: Option<Totals>,
+    titles: Vec<u64>,
     /// Numeri d'elenco, equazioni e righe ripetute prima di intestazioni e piè di pagina.
     before_headers: Option<(Counters, u32, usize)>,
     /// Qualcosa conta su tutto il documento: da questa passata non si riprende.
@@ -512,7 +525,19 @@ impl Default for Trail {
 impl Trail {
     fn new(points: Points, old: Option<Old>) -> Trail {
         let starts = old.as_ref().map_or_else(Vec::new, |o| o.kept.starts.clone());
-        Trail { points, notes: None, totals: None, before_headers: None, spoiled: false, old, starts, met: None, bound: false, refilled: None }
+        Trail {
+            points,
+            notes: None,
+            totals: None,
+            titles: Vec::new(),
+            before_headers: None,
+            spoiled: false,
+            old,
+            starts,
+            met: None,
+            bound: false,
+            refilled: None,
+        }
     }
 
     pub(crate) fn start(&self) -> Option<Arc<Point>> {
@@ -627,24 +652,32 @@ impl Trail {
         index
     }
 
-    /// Le pagine a cui mettere intestazioni e piè di pagina: le nuove, e quelle tenute che
-    /// mostrerebbero un numero vecchio. `None` se va rifatto tutto.
-    pub(crate) fn to_fill(&mut self, ctx: &Ctx, found: &Totals, fresh: Range<usize>, pages: usize) -> Option<Range<usize>> {
+    /// Le pagine a cui mettere intestazioni e piè di pagina: le nuove (`fill`), e quelle tenute che
+    /// mostrerebbero un numero o un titolo vecchio. `None` se va rifatto tutto.
+    pub(crate) fn to_fill(&mut self, ctx: &mut Ctx, found: &Totals, pages: &[Arc<Page>], mut fill: Fill) -> Option<Fill> {
         self.totals = Some(found.clone());
         self.before_headers = Some((ctx.counters.clone(), ctx.eq_count, ctx.header_repeats));
-        let Some(old) = &self.old else { return Some(fresh) };
+        self.titles = shown_styles(ctx, pages);
+        let Some(old) = &self.old else { return Some(fill) };
+        let mut all = false;
         if old.kept.totals != *found {
             if shift::body_shows_totals(ctx.doc) {
                 return None;
             }
             if shift::margins_show_totals(ctx.doc) {
                 self.refilled = Some(found.pages);
-                // Le pagine tenute hanno già i margini a specchio: non si girano due volte.
-                return (!ctx.doc.settings.mirror_margins).then_some(0..pages);
+                all = true;
             }
         }
-        let renumbered = self.met.is_some_and(|m| m.shift.pages != 0) && shift::margins_show_numbers(ctx.doc);
-        Some(if renumbered { fresh.start..pages } else { fresh })
+        let moved = self.met.map_or(0, |m| m.shift.pages);
+        let renumbered = moved != 0 && shift::margins_show_numbers(ctx.doc);
+        let stale = |i: usize| {
+            let after = i >= fill.fresh.end;
+            let was = if after { i.checked_add_signed(-moved) } else { Some(i) };
+            all || after && renumbered || self.titles.get(i) != was.and_then(|i| old.kept.titles.get(i))
+        };
+        fill.stale = (0..fill.fresh.start).chain(fill.fresh.end..pages.len()).filter(|&i| stale(i)).collect();
+        Some(fill)
     }
 
     /// Finite intestazioni e piè di pagina. Vero se la passata ne ha ripresa un'altra.
@@ -673,6 +706,7 @@ impl Trail {
             pages: l.pages.clone(),
             index: l.index.clone(),
             totals: self.totals?,
+            titles: self.titles,
             points: self.points,
             ends: section_ends(doc),
             starts: self.starts,
@@ -688,6 +722,7 @@ impl Trail {
         kept.pages.clone_from(&l.pages);
         kept.index.clone_from(&l.index);
         kept.totals = self.totals?;
+        kept.titles = self.titles;
         kept.ends = section_ends(doc);
         let (mut points, mut starts) = (self.points, self.starts);
         if let Some(Met { old, si, shift }) = self.met {
@@ -766,8 +801,6 @@ pub(crate) fn may_resume(doc: &Document, opts: &LayoutOptions) -> bool {
         // I rimandi del corpo mostrano pagine trovate solo alla fine, e così quelli in testata.
         && !opts.output_page_refs
         && !headers_footers_refer_to_pages(doc)
-        // Lo stile in testata si cerca anche nelle pagine prima e dopo.
-        && !headers_use_styleref(doc)
         // Numeri di nota per pagina, e testo che scorre fra caselle: si assestano in più passate.
         && !doc.sections().iter().any(|(_, s)| doc.note_options(s, false).num_restart == NoteRestart::EachPage)
         && !doc.parts.values().any(|p| p.body.next.is_some())

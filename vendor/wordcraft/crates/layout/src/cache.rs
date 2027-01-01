@@ -92,16 +92,19 @@ impl LayoutCache {
         self.kept = None;
     }
 
-    /// The STYLEREF style index for `doc`, rebuilt only when the body or the styles changed.
+    /// The STYLEREF style index for the headers and footers of `doc`, rebuilt only when the body,
+    /// the styles or their fields changed.
     pub(crate) fn style_index(&mut self, doc: &Document) -> Arc<styleref::StyleIndex> {
+        let asked = styleref::margin_instructions(doc);
         if let Some((body, env, ix)) = &self.styleref
             && *env == self.env
             && body.len() == doc.body.len()
             && body.iter().zip(doc.body.iter()).all(|(a, b)| Arc::ptr_eq(a, b))
+            && ix.asked() == asked
         {
             return ix.clone();
         }
-        let ix = Arc::new(styleref::StyleIndex::build(doc));
+        let ix = Arc::new(styleref::StyleIndex::for_margins(doc, asked));
         self.styleref = Some((doc.body.to_vec(), self.env, ix.clone()));
         ix
     }

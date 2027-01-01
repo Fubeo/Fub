@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::ops::Range;
 
 use super::cache::{LayoutCache, Totals, env_hash, hash_of};
 use super::ctx::{Ctx, Pass, with_pct_base};
@@ -7,7 +6,7 @@ use super::fields::{BOOKMARK_NOT_DEFINED, BookmarkPages};
 use super::floats::{EarlyFloats, WrapArea, early_covered, left_out_objects};
 use super::flow::{OutlinePass, place_outline_para, place_para};
 use super::headers::{
-    HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
+    Fill, HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
 };
 use super::index::{LineIndex, PageIndex};
 use super::notes::{MAX_NOTE_PAGES, NoteSeps, note_info, place_endnotes};
@@ -590,7 +589,7 @@ fn uncovered_floats(ctx: &mut Ctx, early: &EarlyFloats) -> Option<EarlyFloats> {
 /// body must be laid out again for them.
 fn fill_headers_footers(
     ctx: &mut Ctx,
-    (pages, fresh): (&mut [Arc<Page>], Range<usize>),
+    (pages, fill): (&mut [Arc<Page>], &Fill),
     sections: &[(usize, &SectionProps)],
     (found, totals, may_repeat): (&Totals, &Totals, bool),
 ) -> Option<Totals> {
@@ -605,11 +604,9 @@ fn fill_headers_footers(
         // The pages are known now: output shows a reference to a missing bookmark as Word does.
         ctx.fields.output = ctx.opts.output_page_refs;
     }
-    headers_footers(ctx, pages, sections, (found, fresh.clone()));
-    if ctx.doc.settings.mirror_margins
-        && let Some(pages) = pages.get_mut(fresh)
-    {
-        mirror_even_pages(pages, sections);
+    headers_footers(ctx, pages, sections, (found, fill));
+    if ctx.doc.settings.mirror_margins {
+        mirror_even_pages(pages, sections, fill);
     }
     None
 }
@@ -752,7 +749,7 @@ pub(crate) fn layout_pass(
     {
         return Pass::Rewrap(found);
     }
-    let mut fresh = done..pages.len();
+    let mut fill = Fill { fresh: done..pages.len(), stale: Vec::new() };
     let index: Vec<_> = pages.iter().skip(done).map(|p| Arc::new(PageIndex::of(p, sections))).collect();
     let index = match &mut trail {
         Some(trail) => trail.join(&mut pages, index),
@@ -760,13 +757,13 @@ pub(crate) fn layout_pass(
     };
     let found = Totals::of(&index, sections.len());
     if let Some(trail) = &mut trail {
-        match trail.to_fill(&mut ctx, &found, fresh, pages.len()) {
-            Some(pages) => fresh = pages,
+        match trail.to_fill(&mut ctx, &found, &pages, fill) {
+            Some(all) => fill = all,
             None => return Pass::Again(totals.clone()),
         }
     }
     if !mode.reflow
-        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, fresh), sections, (&found, totals, may_repeat))
+        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, &fill), sections, (&found, totals, may_repeat))
     {
         return Pass::Again(found);
     }

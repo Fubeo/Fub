@@ -481,18 +481,32 @@ pub(crate) fn marks_key(marks: Option<&fields::BookmarkPages>) -> u64 {
     hash_of(&v).max(1)
 }
 
-/// Mette intestazioni e piè di pagina sulle pagine `fresh`: le altre li hanno già.
-pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fresh): (&Totals, Range<usize>)) {
+/// Le pagine a cui mettere intestazioni e piè di pagina; le altre li hanno già.
+pub(crate) struct Fill {
+    /// Le pagine nuove.
+    pub(crate) fresh: Range<usize>,
+    /// Quelle tenute, già finite, che mostrerebbero un numero o un titolo vecchio, in ordine.
+    pub(crate) stale: Vec<usize>,
+}
+
+impl Fill {
+    fn pages(&self) -> impl Iterator<Item = usize> {
+        self.fresh.clone().chain(self.stale.iter().copied())
+    }
+}
+
+/// Mette intestazioni e piè di pagina sulle pagine di `fill`.
+pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fill): (&Totals, &Fill)) {
     let total = pages.len() as u32;
     let hf = Arc::clone(&ctx.hf);
     let even_odd = ctx.doc.settings.even_odd_headers;
     let styles = styleref::headers_use_styleref(ctx.doc).then(|| ctx.cache.style_index(ctx.doc));
-    let first_of_section: HashSet<usize> = fresh
-        .clone()
+    let first_of_section: HashSet<usize> = fill
+        .pages()
         .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)).map(|p| &**p), p)))
         .collect();
-    for (i, page) in pages.iter_mut().enumerate().take(fresh.end).skip(fresh.start) {
-        let page = Arc::make_mut(page);
+    for i in fill.pages() {
+        let Some(page) = pages.get_mut(i).map(Arc::make_mut) else { continue };
         let Some((_, sect)) = sections.get(page.section) else { continue };
         // Inherit header/footer references from earlier sections (Word's "link to previous").
         page.hf_slot = header_footer_slot(sect, first_of_section.contains(&i), even_odd, page.number);
@@ -506,11 +520,8 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: 
         ctx.fields.section = page.section as u32 + 1;
         // STYLEREF: the body paragraphs on this page.
         ctx.fields.styleref = styles.as_ref().map(|ix| {
-            let paths = page.items.iter().filter_map(|it| match it {
-                Placed::Lines { story: StoryRef::Body, path, .. } => Some(path),
-                _ => None,
-            });
-            (ix.clone(), ix.page_at(paths, page.first_block))
+            let at = ix.at_page(page);
+            (ix.clone(), at)
         });
         let w = sect.text_width();
         let x = sect.margin_left + sect.gutter;
@@ -568,9 +579,10 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: 
 
 /// Mirrored margins: even pages have the inside margin (and gutter) on the right, so their
 /// header, text, notes and footer move to start at the outside margin. Page borders, measured
-/// from the page edge, stay.
-pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)]) {
-    for page in pages.iter_mut().filter(|p| p.number % 2 == 0) {
+/// from the page edge, stay. Delle pagine tenute, già girate, solo intestazione e piè rifatti.
+pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], fill: &Fill) {
+    for i in fill.pages() {
+        let Some(page) = pages.get_mut(i).filter(|p| p.number % 2 == 0) else { continue };
         let Some((_, s)) = sections.get(page.section) else { continue };
         let dx = s.margin_right - s.margin_left - s.gutter;
         if dx.abs() < 0.001 || !dx.is_finite() {
@@ -578,9 +590,12 @@ pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &Se
         }
         let borders = page_border_rules(s).len();
         let page = Arc::make_mut(page);
-        for it in page.items.iter_mut().skip(borders).chain(page.header.iter_mut()).chain(page.footer.iter_mut()) {
+        for it in page.header.iter_mut().chain(page.footer.iter_mut()) {
             it.translate(dx, 0.0);
         }
-        page.body.x += dx;
+        if fill.fresh.contains(&i) {
+            page.items.iter_mut().skip(borders).for_each(|it| it.translate(dx, 0.0));
+            page.body.x += dx;
+        }
     }
 }
