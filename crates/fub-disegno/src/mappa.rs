@@ -526,7 +526,7 @@ pub struct Mappa {
     titoli_degli_estranei: HashMap<String, Vec<Titolo>>,
     /// La lingua dei nomi che si danno a ciò che nasce (un livello, una tavola, un campione di
     /// serie): la dice [`crate::motore::Disegno::parla`], e un import nuovo la riceve da lì.
-    pub(crate) lingua: crate::catalogo::Lingua,
+    pub(crate) lingua: crate::lingua::Lingua,
 }
 
 impl Mappa {
@@ -1103,8 +1103,8 @@ impl Mappa {
         let mut n = livelli.len() + 1;
         let presi: HashSet<&str> = livelli.into_iter().collect();
         let serie = match self.lingua {
-            crate::catalogo::Lingua::It => NOME_DI_SERIE,
-            crate::catalogo::Lingua::En => NOME_DI_SERIE_INGLESE,
+            crate::lingua::Lingua::It => NOME_DI_SERIE,
+            crate::lingua::Lingua::En => NOME_DI_SERIE_INGLESE,
         };
         loop {
             let nome = format!("{serie} {n}");

@@ -23,7 +23,7 @@ use fub_abi::{DrawingLoss, DrawingLossKind};
 use vectorcraft_doc::color::{Color, Paint, Swatch, SwatchGroup};
 use vectorcraft_doc::Document;
 
-use crate::catalogo::Lingua;
+use crate::lingua::Lingua;
 
 /// I nomi dei campioni e dei gruppi di serie del motore (`vectorcraft_color::swatch`), in italiano.
 /// I grigi (`K=90`…) hanno un nome che non si traduce.

@@ -35,9 +35,9 @@ use vectorcraft_doc::{Artboard, Document};
 use vectorcraft_geom::{Affine, Rect};
 
 use crate::apertura::{attributi, leggi_view_box, valore};
-use crate::catalogo::Lingua;
 use crate::differenza::numero;
 use crate::id::Specie;
+use crate::lingua::Lingua;
 
 /// I passi con cui la pagina si allarga, come per un oggetto.
 const PASSO_PAGINA: f64 = 256.0;

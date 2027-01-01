@@ -291,7 +291,7 @@ pub struct Disegno {
     /// non ha ancora preso ([`Disegno::prendi_le_preferenze_cambiate`]).
     preferenze: crate::preferenze::CambioPreferenze,
     /// La lingua dei nomi che si danno a ciò che nasce ([`Disegno::parla`]).
-    lingua: crate::catalogo::Lingua,
+    lingua: crate::lingua::Lingua,
     // Ultima: cade dopo la sessione, e con l'ultima istanza svuota le cache.
     _presa: Presa,
 }
@@ -376,7 +376,7 @@ impl Disegno {
 
     /// La lingua di chi disegna: i livelli, le tavole e i campioni che nascono
     /// da qui in poi si chiamano così. I nomi già nel file non cambiano.
-    pub fn parla(&mut self, lingua: crate::catalogo::Lingua) {
+    pub fn parla(&mut self, lingua: crate::lingua::Lingua) {
         self.lingua = lingua;
         self.copia.mappa.lingua = lingua;
     }

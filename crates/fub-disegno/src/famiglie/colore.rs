@@ -65,7 +65,7 @@ use super::tracciati::{inchiostro_toccato, sceglie_inchiostro};
 use super::{byte_delle_tabelle, libera_le_tabelle, nodi_scelti, StatoFamiglia, Tradotto};
 use crate::apertura::Copia;
 use crate::campioni::{gruppo_vuoto, TESTO_GRUPPO_VUOTO};
-use crate::catalogo::Lingua;
+use crate::lingua::Lingua;
 
 /// Le tabelle del motore che la famiglia fa crescere (patch 0008).
 pub(crate) const TABELLE: &[&str] = &["user_profiles"];

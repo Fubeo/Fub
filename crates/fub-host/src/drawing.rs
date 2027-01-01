@@ -650,8 +650,8 @@ impl Host {
 /// La lingua dei nomi che il motore dà a ciò che nasce. Si rilegge a ogni
 /// comando e a ogni gesto: si può cambiare col disegno aperto.
 #[cfg(feature = "engine-drawing")]
-fn drawing_language(locale: &fub_abi::locale::Locale) -> fub_disegno::catalogo::Lingua {
-    fub_disegno::catalogo::Lingua::della(locale.language_base())
+fn drawing_language(locale: &fub_abi::locale::Locale) -> fub_disegno::lingua::Lingua {
+    fub_disegno::lingua::Lingua::della(locale.language_base())
 }
 
 impl Host {

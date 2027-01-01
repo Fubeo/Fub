@@ -477,8 +477,8 @@ impl Lavoro<'_> {
         let copia = nome.strip_suffix(" copy").and_then(vero);
         copia
             .map(|vero| match self.copia.mappa.lingua {
-                crate::catalogo::Lingua::It => format!("{vero} copia"),
-                crate::catalogo::Lingua::En => format!("{vero} copy"),
+                crate::lingua::Lingua::It => format!("{vero} copia"),
+                crate::lingua::Lingua::En => format!("{vero} copy"),
             })
             .or_else(|| vero(nome).map(str::to_string))
             .unwrap_or_else(|| nome.to_string())
