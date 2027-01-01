@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::ops::Range;
 
 use super::cache::{LayoutCache, Totals, env_hash, hash_of};
 use super::ctx::{Ctx, Pass, with_pct_base};
@@ -8,13 +9,15 @@ use super::flow::{OutlinePass, place_outline_para, place_para};
 use super::headers::{
     HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
 };
+use super::index::{LineIndex, PageIndex};
 use super::notes::{MAX_NOTE_PAGES, NoteSeps, note_info, place_endnotes};
 use super::page::{PageBuilder, body_top_for, foot_top_for, item_bottom};
 use super::placed::Placed;
+use super::resume::{Spot, Trail};
 use super::table_flow::place_table;
 use super::{
-    Arc, Block, Counters, DocLayout, Document, FieldCtx, HashMap, InlineObject, LayoutOptions, Page, Paragraph, Path, SectionProps, SectionStart,
-    StoryRef, TextDirection, ViewMode, balloons, para, textbox, vertical,
+    Arc, Block, Counters, DocLayout, Document, FieldCtx, HashMap, InlineObject, LayoutOptions, Page, Paragraph, SectionProps, SectionStart, StoryRef,
+    TextDirection, ViewMode, balloons, para, textbox, vertical,
 };
 use wordcraft_doc::legacy_form::LegacyForm;
 
@@ -124,6 +127,7 @@ fn new_ctx<'a>(
         alphas: Default::default(),
         header_repeats: 0,
         resolved: Default::default(),
+        seen: Default::default(),
     }
 }
 
@@ -419,7 +423,7 @@ fn start_section_page<'p>(ctx: &mut Ctx, pb: &mut PageBuilder<'p>, hf: &HfLinks<
 fn continue_page(pb: &mut PageBuilder, sect: &SectionProps, block: usize) {
     // Its objects are placed with its own section frame from here down.
     let frame = (pb.sect_idx, Arc::new(sect.clone()));
-    if let Some(page) = pb.pages.last_mut() {
+    if let Some(page) = pb.pages.last_mut().map(Arc::make_mut) {
         page.sect_frames.push(frame);
     }
     pb.close_column_lines();
@@ -450,7 +454,7 @@ fn prepare_section_end(pb: &mut PageBuilder, sections: &[(usize, &SectionProps)]
 }
 
 fn place_block(ctx: &mut Ctx, pb: &mut PageBuilder, outline: &Option<OutlinePass>, block: usize, body_top: f32) {
-    let Some(b) = ctx.doc.body.get(block) else { return };
+    let Some(b) = ctx.body(block) else { return };
     ctx.cache.placed = ctx.cache.placed.saturating_add(1);
     match (&**b, outline) {
         (Block::Para(p), Some(o)) => place_outline_para(ctx, pb, p, block, o),
@@ -464,7 +468,7 @@ fn place_block(ctx: &mut Ctx, pb: &mut PageBuilder, outline: &Option<OutlinePass
 /// After body block `block` is placed: where it ends a section, the lists that start over after
 /// a section break do (#7382). Every pass that places blocks in order calls it.
 fn after_block(ctx: &mut Ctx, block: usize) {
-    if let Some(Block::Para(p)) = ctx.doc.body.get(block).map(|b| &**b)
+    if let Some(Block::Para(p)) = ctx.body(block).map(|b| &**b)
         && p.section.is_some()
     {
         ctx.counters.section_break(&ctx.doc.numbering);
@@ -479,9 +483,17 @@ fn place_section_blocks<'p>(
     outline: &Option<OutlinePass>,
     (mut block, last): (usize, usize),
     (balance, body_top): (bool, f32),
+    mut trail: Option<(&mut Trail, Spot)>,
 ) -> (usize, usize) {
     let mut from = balance.then(|| (block, Snap::take(pb, ctx)));
-    while block <= last && ctx.doc.body.get(block).is_some() {
+    while block <= last && ctx.body(block).is_some() {
+        // Mai bilanciando le colonne: l'ultima pagina torna indietro e si rifà.
+        if !balance
+            && let Some((trail, spot)) = &mut trail
+            && trail.reach(ctx, pb, (block, *spot))
+        {
+            return (block, 0);
+        }
         let before = balance.then(|| (pb.pages.len(), Snap::take(pb, ctx)));
         pb.mark_block();
         place_block(ctx, pb, outline, block, body_top);
@@ -512,8 +524,27 @@ fn section_endnotes(ctx: &mut Ctx, pb: &mut PageBuilder, endnotes: &mut VecDeque
 /// Finish the pages: vertical alignment, the footnotes still continuing after the last page
 /// (each page takes at least a line of the first note, so this ends; the cap is a backstop), and
 /// the turned pages of vertical sections.
-fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionProps)], web: bool) -> Vec<Page> {
+///
+/// Le prime `done` pagine, riprese dall'impaginazione di prima, sono già finite; con `met` lo è
+/// anche l'ultima.
+fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionProps)], (web, done, met): (bool, usize, bool)) -> Vec<Arc<Page>> {
     let mut pb = pb;
+    if !met {
+        finish_last_page(&mut pb, doc);
+    }
+    pb.raise_front();
+    let mut pages = pb.pages;
+    if !web {
+        for p in pages.iter_mut().skip(done).map(Arc::make_mut) {
+            if let Some((_, s)) = sections.get(p.section) {
+                vertical::turn_page(p, s.text_direction, s);
+            }
+        }
+    }
+    pages
+}
+
+fn finish_last_page(pb: &mut PageBuilder, doc: &Document) {
     // Each page is aligned once, before its notes go on it: `finish_page` leaves the page
     // top-aligned after, so a page of continued notes isn't moved down again past the bottom
     // margin when the next one starts.
@@ -528,21 +559,11 @@ fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionPro
         pb.finish_page();
     }
     pb.carry.clear();
-    pb.raise_front();
-    let mut pages = pb.pages;
-    if !web {
-        for p in &mut pages {
-            if let Some((_, s)) = sections.get(p.section) {
-                vertical::turn_page(p, s.text_direction, s);
-            }
-        }
-    }
-    pages
 }
 
 /// The web page is one long page as high as its text.
-fn fit_web_page(pages: &mut [Page]) {
-    let Some(p) = pages.first_mut() else { return };
+fn fit_web_page(pages: &mut [Arc<Page>]) {
+    let Some(p) = pages.first_mut().map(Arc::make_mut) else { return };
     let bottom = p
         .items
         .iter()
@@ -568,13 +589,12 @@ fn uncovered_floats(ctx: &mut Ctx, early: &EarlyFloats) -> Option<EarlyFloats> {
 /// body must be laid out again for them.
 fn fill_headers_footers(
     ctx: &mut Ctx,
-    pages: &mut [Page],
+    (pages, fresh): (&mut [Arc<Page>], Range<usize>),
     sections: &[(usize, &SectionProps)],
-    (totals, may_repeat): (&Totals, bool),
+    (found, totals, may_repeat): (&Totals, &Totals, bool),
 ) -> Option<Totals> {
-    let found = Totals::of(pages, sections);
-    if ctx.uses_totals && may_repeat && found != *totals {
-        return Some(found);
+    if ctx.uses_totals && may_repeat && found != totals {
+        return Some(found.clone());
     }
     ctx.track_totals = false;
     if headers_footers_refer_to_pages(ctx.doc) {
@@ -584,8 +604,10 @@ fn fill_headers_footers(
         // The pages are known now: output shows a reference to a missing bookmark as Word does.
         ctx.fields.output = ctx.opts.output_page_refs;
     }
-    headers_footers(ctx, pages, sections, &found);
-    if ctx.doc.settings.mirror_margins {
+    headers_footers(ctx, pages, sections, (found, fresh.clone()));
+    if ctx.doc.settings.mirror_margins
+        && let Some(pages) = pages.get_mut(fresh)
+    {
         mirror_even_pages(pages, sections);
     }
     None
@@ -607,36 +629,29 @@ fn evict_unused(cache: &mut LayoutCache) {
     }
 }
 
-fn index_lines(pages: &[Page]) -> HashMap<(StoryRef, Path), Vec<(usize, usize)>> {
-    // Room for every item at once: growing as it fills hashes a long document's paths again.
-    let mut index: HashMap<(StoryRef, Path), Vec<(usize, usize)>> = HashMap::with_capacity(pages.iter().map(|p| p.items.len()).sum());
-    for (pi, p) in pages.iter().enumerate() {
-        for (ii, it) in p.items.iter().enumerate() {
-            if let Placed::Lines { story, path, .. } = it {
-                index.entry((*story, path.clone())).or_default().push((pi, ii));
-            }
-        }
-    }
-    index
-}
-
 /// One layout pass, numbering footnotes restarted on each page by `note_pages` ([`note_info`]),
 /// with `totals` assumed for the page totals in the body, `marks` for the pages its `PAGEREF`s
 /// show and `chain_even` for the share-sized linked boxes on even pages
 /// ([`textbox::chain_pages`]). With `may_repeat`, a pass whose body shows totals that turn out different asks to be
 /// done again. Pages start with the wrap areas of the `early` floats; with `may_rewrap`, a pass
-/// that finds others asks to be done again.
+/// that finds others asks to be done again. Un `trail` raccoglie i punti da cui riprendere e, se ne
+/// porta uno, la passata comincia da lì ([`crate::resume`]).
 pub(crate) fn layout_pass(
     doc: &Document,
     cache: &mut LayoutCache,
     opts: &LayoutOptions,
     (note_pages, marks, chain_even): (&HashMap<u32, usize>, Option<&Arc<BookmarkPages>>, &Arc<std::collections::BTreeSet<u32>>),
-    totals: &Totals,
-    may_repeat: bool,
+    (totals, may_repeat): (&Totals, bool),
     (early, may_rewrap): (&EarlyFloats, bool),
+    mut trail: Option<&mut Trail>,
 ) -> Pass {
     reset_cache(doc, cache, opts);
     let mut ctx = new_ctx(doc, cache, opts, (note_pages, marks, totals));
+    if let Some(trail) = &mut trail
+        && !trail.same_notes(&ctx)
+    {
+        return Pass::Again(totals.clone());
+    }
     ctx.chains = textbox::Chains::with_even(Arc::clone(chain_even));
     let hf = Arc::clone(&ctx.hf);
     let sections = &hf.sections;
@@ -655,7 +670,9 @@ pub(crate) fn layout_pass(
     let mut block = 0usize;
     let turned = turned_sections(&mut ctx, sections, mode.web);
     let mut prev_turn = TextDirection::Horizontal;
-    for (si, (end, sect)) in sections.iter().enumerate() {
+    let mut resumed = trail.as_ref().and_then(|t| t.start());
+    let (done, from) = resumed.as_ref().map_or((0, 0), |p| (p.page, p.spot.si));
+    for (si, (end, sect)) in sections.iter().enumerate().skip(from) {
         let page_format = sect.page_num_format;
         let turn = if mode.reflow { TextDirection::Horizontal } else { sect.text_direction };
         let sect: &SectionProps = match turned.get(si) {
@@ -663,44 +680,63 @@ pub(crate) fn layout_pass(
             _ if mode.reflow => sect_ref,
             _ => sect,
         };
-        let start = if si == 0 { SectionStart::NextPage } else { sect.start };
-        if !mode.web && !pb.pages.is_empty() && (start != SectionStart::Continuous || turn != prev_turn) {
-            // The page the section before ends on is finished with its own margins and footnote
-            // separators, before this section's replace them: the footnotes pending on it
-            // belong to the section whose page it is (#5289).
-            pb.finish_page();
-        }
-        // This section's fields and separators, without the previous section's grid, before its
-        // header and footer room is measured; its own grid once that room is known (#4501).
-        begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
-        let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
-        // Measuring the room took the (reflow) section's own number format; the body keeps the
-        // document section's.
-        ctx.fields.page_format = page_format;
-        apply_section_grid(&mut ctx, &mut pb, sect);
-        let sec = Sec { si, sect, page_format, start, tops };
-        if mode.web && si > 0 {
-            // one long page
-        } else if pb.pages.is_empty() || start != SectionStart::Continuous || turn != prev_turn {
-            start_section_page(&mut ctx, &mut pb, &hf, &sec, (mode, block), totals);
+        let (balance, body_top) = if let Some(point) = resumed.take() {
+            // La sezione è già cominciata.
+            pb = point.restore(&mut ctx, (sect, early), trail.as_ref().map_or(&[], |t| t.old_pages()));
+            endnotes.drain(..endnotes.len().saturating_sub(point.spot.endnotes));
+            block = point.block;
+            (false, point.spot.body_top)
         } else {
-            continue_page(&mut pb, sect, block);
-        }
+            let start = if si == 0 { SectionStart::NextPage } else { sect.start };
+            if !mode.web && !pb.pages.is_empty() && (start != SectionStart::Continuous || turn != prev_turn) {
+                // The page the section before ends on is finished with its own margins and footnote
+                // separators, before this section's replace them: the footnotes pending on it
+                // belong to the section whose page it is (#5289).
+                pb.finish_page();
+            }
+            // This section's fields and separators, without the previous section's grid, before its
+            // header and footer room is measured; its own grid once that room is known (#4501).
+            begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
+            let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
+            // Measuring the room took the (reflow) section's own number format; the body keeps the
+            // document section's.
+            ctx.fields.page_format = page_format;
+            apply_section_grid(&mut ctx, &mut pb, sect);
+            let sec = Sec { si, sect, page_format, start, tops };
+            if mode.web && si > 0 {
+                // one long page
+            } else if pb.pages.is_empty() || start != SectionStart::Continuous || turn != prev_turn {
+                start_section_page(&mut ctx, &mut pb, &hf, &sec, (mode, block), totals);
+            } else {
+                continue_page(&mut pb, sect, block);
+            }
+            pb.foot_top = sec.tops.foot;
+            (prepare_section_end(&mut pb, sections, (si, mode.web)), sec.tops.body)
+        };
         prev_turn = turn;
-        pb.foot_top = sec.tops.foot;
         let last = (*end).min(doc.body.len().saturating_sub(1));
-        let balance = prepare_section_end(&mut pb, sections, (si, mode.web));
-        let (next, discarded) = place_section_blocks(&mut ctx, &mut pb, &outline, (block, last), (balance, sec.tops.body));
+        let spot = Spot { si, body_top, endnotes: endnotes.len() };
+        let (next, discarded) =
+            place_section_blocks(&mut ctx, &mut pb, &outline, (block, last), (balance, body_top), trail.as_deref_mut().map(|t| (t, spot)));
         (block, boxes_discarded) = (next, boxes_discarded + discarded);
+        if trail.as_ref().is_some_and(|t| t.met()) {
+            break;
+        }
         section_endnotes(&mut ctx, &mut pb, &mut endnotes, (sect, si, block));
     }
-    if pb.pages.is_empty() {
-        pb.new_page(0, sect_ref.margin_top.abs());
+    let met = trail.as_ref().is_some_and(|t| t.met());
+    if met {
+        // La pagina dell'incontro è quella di prima.
+        pb.drop_last_page();
+    } else {
+        if pb.pages.is_empty() {
+            pb.new_page(0, sect_ref.margin_top.abs());
+        }
+        // The rest of the endnotes after the last paragraph.
+        let rest: Vec<u32> = endnotes.into_iter().map(|(id, _)| id).collect();
+        place_endnotes(&mut ctx, &mut pb, rest, block);
     }
-    // The rest of the endnotes after the last paragraph.
-    let rest: Vec<u32> = endnotes.into_iter().map(|(id, _)| id).collect();
-    place_endnotes(&mut ctx, &mut pb, rest, block);
-    let mut pages = finish_pages(pb, doc, sections, mode.web);
+    let mut pages = finish_pages(pb, doc, sections, (mode.web, done, met));
     if mode.web {
         fit_web_page(&mut pages);
     }
@@ -712,13 +748,28 @@ pub(crate) fn layout_pass(
     {
         return Pass::Rewrap(found);
     }
+    let fresh = done..pages.len();
+    let index: Vec<_> = pages.iter().skip(done).map(|p| Arc::new(PageIndex::of(p, sections))).collect();
+    let index = match &trail {
+        Some(trail) => trail.join(&mut pages, index),
+        None => index,
+    };
+    let found = Totals::of(&index, sections.len());
+    if let Some(trail) = &mut trail
+        && !trail.same_totals(&ctx, &found)
+    {
+        return Pass::Again(totals.clone());
+    }
     if !mode.reflow
-        && let Some(found) = fill_headers_footers(&mut ctx, &mut pages, sections, (totals, may_repeat))
+        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, fresh), sections, (&found, totals, may_repeat))
     {
         return Pass::Again(found);
     }
-    evict_unused(ctx.cache);
-    let mut lay = DocLayout { index: index_lines(&pages), pages, ms: 0.0, text_boxes: 0 };
+    // Una passata ripresa non ha guardato i paragrafi delle pagine tenute.
+    if !trail.as_mut().is_some_and(|t| t.end(&ctx)) {
+        evict_unused(ctx.cache);
+    }
+    let mut lay = DocLayout { index: LineIndex::new(index), pages, ms: 0.0, text_boxes: 0 };
     if opts.comment_balloons && !mode.web {
         balloons::add(&mut ctx, &mut lay);
     }
@@ -771,7 +822,7 @@ impl<'a> Snap<'a> {
         if let Some(f) = front.last_mut() {
             f.retain(|r| r.end <= kept);
         }
-        if let Some(pg) = pages.last_mut() {
+        if let Some(pg) = pages.last_mut().map(Arc::make_mut) {
             let k = behind.last().copied().unwrap_or(0).saturating_sub(self.behind).min(pg.items.len());
             pg.items.drain(..k);
             pg.items.truncate(self.items);
@@ -804,7 +855,7 @@ fn balance_pass<'a>(
     pb.balance = Some((page, h));
     pb.cap_columns();
     for block in first..end {
-        match ctx.doc.body.get(block).map(|b| &**b) {
+        match ctx.body(block).map(|b| &**b) {
             Some(Block::Para(p)) => place_para(ctx, pb, p, block, body_top),
             Some(Block::Table(t)) => place_table(ctx, pb, t, block, body_top),
             None => break,

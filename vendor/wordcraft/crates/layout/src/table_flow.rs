@@ -15,7 +15,7 @@ pub(crate) fn footer_table_wraps(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<WrapAre
     }
     let Some(page) = pb.pages.last() else { return Vec::new() };
     let hf = Arc::clone(&ctx.hf);
-    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1), page);
+    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1).map(|p| &**p), page);
     let key = (page.section, page.number, first);
     if let Some(areas) = ctx.footer_wraps.get(&key) {
         return areas.clone();
