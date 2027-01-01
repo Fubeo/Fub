@@ -745,24 +745,16 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
-  it("un gesto salva prima il .base, annuncia la sua scrittura e offre Annulla", async () => {
+  it("un gesto salva prima il .base e offre Annulla", async () => {
     const order: string[] = [];
-    const withdraw = vi.fn();
-    const documentWrites: BaseDocumentWrites = {
-      flush: vi.fn(async () => { order.push("flush"); return []; }),
-      expect: vi.fn((doc: string) => { order.push(`expect ${doc}`); return withdraw; }),
-    };
+    const documentWrites: BaseDocumentWrites = { flush: async () => { order.push("flush"); return []; } };
     const { host, invokeCommand, deliver, done } = mount({}, { documentWrites });
     notified.length = 0;
     try {
       await ready(host);
       await sortBy(host, "stato");
       await vi.waitFor(() => expect(notified.map((each) => each.message)).toEqual(["sort scritto"]));
-      expect(order).toEqual(["flush", "expect Opere.base"]);
-      // Annunciata prima del comando: il suo evento arriva mentre scrive.
-      expect(vi.mocked(documentWrites.expect).mock.invocationCallOrder[0]!).toBeLessThan(invokeCommand.mock.invocationCallOrder[0]!);
-      // Il comando ha scritto: l'annuncio lo consuma l'evento, non si ritira.
-      expect(withdraw).not.toHaveBeenCalled();
+      expect(order).toEqual(["flush"]);
       const action = notified[0]!.action as NoticeAction;
       expect(action.label).toBe("Annulla");
       expect(action.hint).toBe("Rimetti sort");
@@ -770,7 +762,6 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       await settled(host);
       await action.run();
       expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo", undefined, undefined, [{ kind: "command", command: "base.view.set", args: { key: "sort" } }]);
-      expect(documentWrites.expect).toHaveBeenCalledTimes(2);
     } finally { done(); }
   });
 
@@ -801,15 +792,13 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
-  it("un gesto che non scrive ritira l'annuncio, e uno col .base non salvato non parte", async () => {
-    const withdraw = vi.fn();
+  it("un gesto col .base non salvato non parte", async () => {
     let unsaved: string[] = [];
-    const documentWrites: BaseDocumentWrites = { flush: async () => unsaved, expect: () => withdraw };
+    const documentWrites: BaseDocumentWrites = { flush: async () => unsaved };
     const { host, invokeCommand, done } = mount({}, { documentWrites, unchanged: true });
     try {
       await ready(host);
       await sortBy(host, "stato");
-      await vi.waitFor(() => expect(withdraw).toHaveBeenCalledTimes(1));
       await settled(host);
       unsaved = ["Opere.base"];
       const sets = invokeCommand.mock.calls.length;
@@ -827,7 +816,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     const held = new Promise<void>((resolve) => { release = resolve; });
     let announce: () => void = () => {};
     const reached = new Promise<void>((resolve) => { announce = resolve; });
-    const documentWrites: BaseDocumentWrites = { flush: async () => { announce(); await held; return []; }, expect: () => () => {} };
+    const documentWrites: BaseDocumentWrites = { flush: async () => { announce(); await held; return []; } };
     return { documentWrites, reached, release };
   };
   const addSort = (host: HTMLElement): Promise<void> => sortBy(host, "stato");
@@ -1126,37 +1115,6 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       await settled(host);
       expect(host.querySelector<HTMLElement>(".base-table-viewport")!.scrollTop).toBe(0);
     } finally { done(); }
-  });
-
-  it("Annulla ritira il suo annuncio se l'evento del .base non arriva, e subito se la Base si chiude", async () => {
-    const withdraws: ReturnType<typeof vi.fn>[] = [];
-    const documentWrites: BaseDocumentWrites = {
-      flush: async () => [],
-      expect: () => { const withdraw = vi.fn(); withdraws.push(withdraw); return withdraw; },
-    };
-    const { host, deliver, done } = mount({}, { documentWrites });
-    notified.length = 0;
-    let closed = false;
-    try {
-      await ready(host);
-      await sortBy(host, "stato");
-      await vi.waitFor(() => expect(notified.length).toBe(1));
-      deliver();
-      await settled(host);
-      const action = notified[0]!.action as NoticeAction;
-      // «Annulla» ha annullato un'altra cosa (o niente): nessun evento del
-      // .base, e l'annuncio non resta a zittire un cambio vero.
-      await action.run();
-      expect(withdraws).toHaveLength(2);
-      expect(withdraws[1]).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(withdraws[1]).toHaveBeenCalledTimes(1), { timeout: 4000 });
-      expect(withdraws[0]).not.toHaveBeenCalled();
-      // Chiusa la Base, l'attesa non resta appesa.
-      await action.run();
-      done();
-      closed = true;
-      expect(withdraws[2]).toHaveBeenCalledTimes(1);
-    } finally { if (!closed) done(); }
   });
 });
 

@@ -80,13 +80,6 @@ const TEMPLATE_COMMAND = "note.from_template";
 const WRITE_SETTLE_MS = 4000;
 /// Quante proprietà e quanti valori la barra raccoglie dalle righe.
 const PROPERTY_LIMIT = 200;
-/// Quanto aspetta, dopo la risposta di «Annulla», l'evento della riscrittura
-/// del `.base` prima di ritirarne l'annuncio. L'esito di `vault.undo` non dice
-/// quale file ha riscritto: se non era questo (niente da annullare, o
-/// l'ultima operazione era su un altro file) l'annuncio non resta a zittire
-/// per dieci secondi un cambio vero. L'evento parte mentre il comando scrive,
-/// prima della risposta; uno in ritardo oltre l'attesa si dice soltanto.
-const UNDO_EVENT_GRACE_MS = 1500;
 const SUGGESTION_LIMIT = 50;
 /// Un gesto della barra in volo: il testo di prima, quello che l'host ha
 /// rimandato (prima o dopo la risposta), e se il comando ha risposto e il
@@ -238,8 +231,6 @@ export function mountBaseSurface(
   let creating = false;
   let writing: WriteAttempt | null = null;
   let settleTimer = 0;
-  // Gli annunci di «Annulla» che aspettano il loro evento (`UNDO_EVENT_GRACE_MS`).
-  const undoGraces = new Map<number, () => void>();
   // Le scritture di una cella che aspettano il passaggio del fuoco (il `change`
   // in `editable` le consegna dopo): ciascuna col suo timer. `destroy` le fa
   // partire subito, non le disdice (IMP-124).
@@ -867,21 +858,12 @@ export function mountBaseSurface(
     if (writing && writing.answered && writing.after !== null && writing.planned) settle(true);
   };
   // Con `undoes`, i passi dell'avviso, l'host rifiuta se l'ultima operazione è un'altra.
-  // Senza (il tasto) disfa l'ultima del vault, come la palette; anche la sua riscrittura si annuncia.
+  // Senza (il tasto) disfa l'ultima del vault, come la palette.
   const undoWrite = async (undoes?: readonly UndoStep[]): Promise<void> => {
-    const withdraw = deps.documentWrites?.expect(context.documentId);
     try {
       const outcome = await (undoes ? deps.invokeCommand(COMMANDS.undo, undefined, undefined, undoes) : deps.invokeCommand(COMMANDS.undo));
       if (outcome?.notify) notify(outcome.notify, "info");
-      if (withdraw) {
-        if (destroyed) withdraw();
-        else {
-          const timer = window.setTimeout(() => { undoGraces.delete(timer); withdraw(); }, UNDO_EVENT_GRACE_MS);
-          undoGraces.set(timer, withdraw);
-        }
-      }
     } catch (failure) {
-      withdraw?.();
       notify(t("commands.undo_failed", { reason: errorText(failure) }), "guasto");
     }
   };
@@ -958,7 +940,6 @@ export function mountBaseSurface(
   };
   const run = async (attempt: WriteAttempt, invoke: (base: string | null) => Promise<BaseViewWrite>, quiet: boolean): Promise<void> => {
     const writes = deps.documentWrites;
-    let withdraw: (() => void) | undefined;
     // Un gesto partito va fino in fondo anche se intanto la Base si chiude
     // (#484): il conflitto lo dice la revisione del comando. Un passo che non
     // scrive lo dice sotto la barra, a Base chiusa con un avviso; un passo di
@@ -978,12 +959,7 @@ export function mountBaseSurface(
           return;
         }
       }
-      // Annunciata prima del comando: il suo evento arriva mentre scrive.
-      withdraw = writes?.expect(context.documentId);
       const written = await invoke(deps.revision?.() ?? null);
-      // Nessuna revisione: il file non è cambiato (o l'host non lo dice), e
-      // nessun evento consumerà l'annuncio.
-      if (written.revision === null) withdraw?.();
       if (written.notify && !quiet) {
         notify(written.notify, "info", written.undo
           ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite(written.undo?.steps) }
@@ -1002,7 +978,6 @@ export function mountBaseSurface(
       // conflitto invece di scrivere sopra.
       if (writing === attempt) settleTimer = window.setTimeout(() => { settleTimer = 0; settle(true); }, WRITE_SETTLE_MS);
     } catch (failure) {
-      withdraw?.();
       if (writing !== attempt) return;
       // Niente è stato scritto: il comando ha rifiutato il valore, o il file
       // è cambiato altrove. La vista resta quella del file com'è.
@@ -2362,8 +2337,6 @@ export function mountBaseSurface(
       // a Base chiusa non arriva: finisce, e un gesto di più passi sa com'è andato.
       if (writing?.answered) settle(true);
       window.clearTimeout(settleTimer);
-      for (const [timer, withdraw] of undoGraces) { window.clearTimeout(timer); withdraw(); }
-      undoGraces.clear();
       toolbar.destroy();
       for (const stop of stopEvents) stop();
       for (const [url, timer] of downloads) { window.clearTimeout(timer); URL.revokeObjectURL(url); }

@@ -835,8 +835,8 @@ export async function applyExternalChange(id: string, outcome: ExternalChangeRes
   } else if (outcome.kind === "untracked") {
     return;
   } else if (outcome.kind === "reloaded" && outcome.changed && !outcome.quiet) {
-    // `quiet`: la scrittura di un gesto della barra di una Base, annunciata
-    // con `expectWrite`. Il file nuovo è quello che la persona ha chiesto.
+    // `quiet`: il file nuovo è quello che la persona ha chiesto in Fub, e non
+    // c'è niente da dire.
     addSheetNotice(id, "reloaded");
     drawPaneConflict(id);
   }

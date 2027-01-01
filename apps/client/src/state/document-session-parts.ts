@@ -139,57 +139,6 @@ export class ClosedWrites<Session extends object> {
   }
 }
 
-/// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
-/// suo evento arriva mentre il comando scrive, cioè subito. Oltre, l'annuncio
-/// non zittisce più niente.
-const EXPECTED_WRITE_MS = 10_000;
-
-/// Le scritture che un comando sta per fare su un documento, annunciate da chi
-/// lo lancia. Ognuna è un gettone con la sua scadenza: la consuma il primo
-/// evento dell'utente su quel documento.
-export class ExpectedWrites {
-  readonly #tokens = new Map<string, { deadline: number }[]>();
-
-  /**
-   * Annuncia che un comando lanciato da qui sta per riscrivere `id` (un gesto
-   * della barra di una Base scrive con `base.view.set`). L'evento di quella
-   * scrittura arriva come un cambio dell'utente in un lotto, e senza annuncio
-   * la sessione lo direbbe con «è cambiato su disco ed è stato ricaricato».
-   * Con l'annuncio la sessione ricarica in silenzio. Si annuncia **prima** di
-   * lanciare il comando, perché l'evento parte mentre il comando scrive,
-   * prima che la sua risposta arrivi; e si ritira se il comando non scrive
-   * (rifiutato, o niente da cambiare), o resterebbe a zittire un cambio vero.
-   * Soltanto un evento dell'utente lo consuma: un'altra app (il watcher) e il
-   * kernel avvisano sempre. L'annuncio scade dopo `EXPECTED_WRITE_MS`.
-   *
-   * `graceMs`: chi non sa se il comando ha scritto (un'azione di una view
-   * dichiarata) non ritira subito, perché l'evento può arrivare dopo la
-   * risposta: accorcia la scadenza a `graceMs` da adesso. Senza timer: la
-   * scadenza la legge chi consuma l'annuncio.
-   */
-  expect(id: string): (graceMs?: number) => void {
-    const token = { deadline: Date.now() + EXPECTED_WRITE_MS };
-    this.#tokens.set(id, [...this.#tokens.get(id) ?? [], token]);
-    return (graceMs = 0) => {
-      if (graceMs > 0) token.deadline = Math.min(token.deadline, Date.now() + graceMs);
-      else this.#keep(id, (this.#tokens.get(id) ?? []).filter((each) => each !== token));
-    };
-  }
-
-  consume(id: string): boolean {
-    const now = Date.now();
-    const live = (this.#tokens.get(id) ?? []).filter((each) => each.deadline > now);
-    const taken = live.shift() !== undefined;
-    this.#keep(id, live);
-    return taken;
-  }
-
-  #keep(id: string, tokens: { deadline: number }[]): void {
-    if (tokens.length) this.#tokens.set(id, tokens);
-    else this.#tokens.delete(id);
-  }
-}
-
 /// I documenti sporchi la cui ultima bozza non si è scritta. L'avviso è uno per
 /// tutti: `failed` e `written` dicono vero quando l'insieme si apre e si svuota.
 export class BlindDrafts {

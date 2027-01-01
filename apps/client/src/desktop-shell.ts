@@ -100,7 +100,7 @@ import {
   setEditorTheme,
   synchronize,
 } from "./panels/document";
-import { expectDocumentWrite, flushPendingSave } from "./state/document-session";
+import { flushPendingSave } from "./state/document-session";
 import { watchDocumentWindows, openCurrentInNewWindow } from "./state/document-windows";
 import { mountExplorer } from "./panels/explorer";
 import { mountPageIcons } from "./state/page-icons";
@@ -917,7 +917,7 @@ async function init(): Promise<Teardown> {
   registerMermaidRenderer();
   // Una Base da file incorporata scrive il suo `.base` come una aperta:
   // salva prima e annuncia la scrittura.
-  registerBaseRenderer(async (doc) => void await openDocument(doc), { flush: flushPendingSave, expect: expectDocumentWrite });
+  registerBaseRenderer(async (doc) => void await openDocument(doc), { flush: flushPendingSave });
   // I tre collegamenti iniettati, e la ragione per cui lo sono: il pannello del
   // documento mostra l'anteprima (in Lettura) e l'anteprima apre i documenti;
   // il pannello del documento manda a cercare un tag e la ricerca apre i
