@@ -20,6 +20,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { setDiagnostics, type Action, type Diagnostic } from "@codemirror/lint";
 import type { EditorState, Extension } from "@codemirror/state";
+import type { SyntaxNode } from "@lezer/common";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import {
   PLACEHOLDER,
@@ -37,6 +38,20 @@ import { t } from "../../../../i18n/strings";
 import { errorText } from "../../../../host/errors";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { declaredLanguage, frontmatterRange } from "./render";
+import {
+  commentsDeclared,
+  containerComments,
+  containerHidden,
+  containerMath,
+  footnoteStands,
+  nativeInlines,
+  scanInlineFootnotes,
+  writtenLink,
+} from "./render-inline";
+import { COMMENTS_SYNTAX, mayHaveComments, threadCuts } from "./comments/syntax";
+import { mayHide } from "./comments/hidden";
+import { CALLOUT_HEAD } from "./callout-head";
+import { BOX } from "./card-rows";
 import { ANCHOR_CHAR } from "../../../core/section-anchor";
 
 export { locate, type ProseLocation, type ProsePiece, type ProseSegment };
@@ -59,7 +74,7 @@ const LITERAL_BLOCKS = new Set([
 /// Il markup che sparisce dal segmento senza lasciare niente.
 const MARKS = new Set([
   "HeaderMark", "EmphasisMark", "StrikethroughMark", "QuoteMark", "ListMark", "TaskMarker",
-  "LinkMark", "LinkTitle", "LinkLabel",
+  "LinkMark", "LinkTitle", "LinkLabel", "SubscriptMark", "SuperscriptMark",
 ]);
 /// I segni a inizio riga, che portano via anche lo spazio che li segue.
 const LINE_MARKS = new Set(["HeaderMark", "QuoteMark", "ListMark", "TaskMarker"]);
@@ -68,11 +83,9 @@ const OBJECTS = new Set([
   "InlineCode", "Autolink", "HTMLTag", "Comment", "Entity", "Image", "ProcessingInstruction",
 ]);
 /// Le sintassi dichiarate il cui contenuto è prosa: cadono soltanto i
-/// delimitatori. Il contenuto di ogni altra (un commento `%%…%%`, una sintassi
-/// di terzi di cui non si sa niente) è un segnaposto.
+/// delimitatori. Il contenuto di ogni altra (una sintassi di terzi di cui non
+/// si sa niente) è un segnaposto.
 const PROSE_INLINE = new Set(["fub:highlight"]);
-/// La formula in linea, `$…$`, che Lezer non conosce.
-const INLINE_MATH = /(?<![\\$])\$(?=\S)[^$\n]*?\S\$(?!\d)/g;
 /// Il rimando a una nota, `[^1]`.
 const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
 /// L'id di un blocco a fine riga, ` ^id`.
@@ -137,6 +150,61 @@ function treeCuts(state: EditorState, from: number, to: number): Cut[] {
   return cuts;
 }
 
+/// I tagli che si leggono sul blocco intero, e vincono su tutti gli altri: una
+/// formula e un commento possono attraversare un'enfasi, un escape e un a capo.
+/// Le regole sono quelle della resa (`render-inline.ts`), non una copia.
+function blockCuts(state: EditorState, block: SyntaxNode, forms?: readonly SyntaxForm[]): Cut[] {
+  const text = state.doc.sliceString(block.from, block.to);
+  const cuts: Cut[] = [];
+  const head = headCut(text, block);
+  if (head) cuts.push(head);
+  const formulas = containerMath(text, block).formulas;
+  for (const { from, to } of formulas) cuts.push({ from, to, kind: "object" });
+  const comments = (mayHide(text) || mayHaveComments(text)) && commentsDeclared(forms);
+  if (!comments && !text.includes("^[")) return cuts;
+  const slice = (from: number, to: number) => state.doc.sliceString(from, to);
+  const natives = nativeInlines(block, block.from, block.to, (link) => writtenLink(slice, link), formulas);
+  if (comments) {
+    for (const { from, to } of containerHidden(text, block, natives, formulas)) cuts.push({ from, to, kind: "object" });
+    // Di una discussione resta il passo: un segnaposto al posto del messaggio
+    // toglierebbe il controllo alla parola commentata.
+    for (const thread of containerComments(text, block, natives, formulas)) {
+      for (const { from, to } of threadCuts(thread)) cuts.push({ from, to, kind: "drop" });
+    }
+  }
+  // Una nota in riga si legge come una parentesi, non attaccata alla parola.
+  for (const note of scanInlineFootnotes(text)) {
+    const from = block.from + note.from;
+    const to = block.from + note.to;
+    if (!footnoteStands({ from, to }, natives) || cuts.some((cut) => overlaps(cut, { from, to: from + 2 }))) continue;
+    cuts.push({ from, to: from + 2, kind: "text", text: /\S/.test(text[note.from - 1] ?? " ") ? " (" : "(" });
+    cuts.push({ from: to - 1, to, kind: "text", text: ")" });
+  }
+  return cuts;
+}
+
+/// La testata `[!tipo]` di un riquadro, o la casella di un compito con uno
+/// stato che Lezer non conosce (`[/]`), in testa al blocco.
+function headCut(text: string, block: SyntaxNode): Cut | null {
+  if (block.name !== "Paragraph" || !text.startsWith("[")) return null;
+  const parent = block.parent?.name;
+  let before = block.prevSibling;
+  while (before?.name === "QuoteMark" || before?.name === "ListMark") before = before.prevSibling;
+  if (before !== null) return null;
+  const row = text.split("\n", 1)[0];
+  if (parent === "Blockquote") {
+    const head = CALLOUT_HEAD.exec(row);
+    if (!head) return null;
+    // Senza titolo cade la riga intera.
+    const end = head[3] === "" ? Math.min(row.length + 1, text.length) : row.length - head[3].length;
+    return { from: block.from, to: block.from + end, kind: "drop" };
+  }
+  const box = parent === "ListItem" ? BOX.exec(row) : null;
+  if (!box) return null;
+  const rest = row.slice(box[0].length);
+  return { from: block.from, to: block.from + row.length - rest.trimStart().length, kind: "drop" };
+}
+
 /// I tagli che l'albero non vede, dentro un tratto di testo semplice che
 /// comincia a `offset` nel buffer.
 function textCuts(text: string, offset: number, declared: ReturnType<typeof inlineDelimiters>): Cut[] {
@@ -144,10 +212,8 @@ function textCuts(text: string, offset: number, declared: ReturnType<typeof inli
   const add = (from: number, to: number, kind: "drop" | "object") => {
     cuts.push({ from: offset + from, to: offset + to, kind });
   };
-  for (const pattern of [INLINE_MATH, BARE_URL]) {
-    pattern.lastIndex = 0;
-    for (let m; (m = pattern.exec(text)); ) add(m.index, m.index + m[0].length, "object");
-  }
+  BARE_URL.lastIndex = 0;
+  for (let m; (m = BARE_URL.exec(text)); ) add(m.index, m.index + m[0].length, "object");
   for (const pattern of [BLOCK_ID, LINE_EDGES]) {
     pattern.lastIndex = 0;
     for (let m; (m = pattern.exec(text)); ) add(m.index, m.index + m[0].length, "drop");
@@ -155,6 +221,8 @@ function textCuts(text: string, offset: number, declared: ReturnType<typeof inli
   let lineStart = 0;
   for (const row of text.split("\n")) {
     for (const span of spans(row, declared)) {
+      // I commenti li ha già letti `blockCuts`, sul blocco intero.
+      if (span.name === COMMENTS_SYNTAX) continue;
       if (PROSE_INLINE.has(span.name)) {
         add(lineStart + span.from, lineStart + span.contentFrom, "drop");
         add(lineStart + span.contentTo, lineStart + span.to, "drop");
@@ -206,17 +274,23 @@ function disjoint(cuts: Cut[]): Cut[] {
 
 function segmentOf(
   state: EditorState,
+  block: SyntaxNode,
   from: number,
-  to: number,
   declared: ReturnType<typeof inlineDelimiters>,
+  forms?: readonly SyntaxForm[],
 ): ProseSegment | null {
   const doc = state.doc;
-  const tree = treeCuts(state, from, to);
+  const to = block.to;
+  const whole = blockCuts(state, block, forms);
+  const free = (cut: Cut) => !whole.some((own) => overlaps(own, cut));
+  const tree = treeCuts(state, from, to).filter(free);
   // Una parentesi scritta dentro il codice è codice, e una che ne prende solo
   // un pezzo non è un collegamento: restano gli oggetti che ha dentro interi.
   const brackets = bracketCuts(doc.sliceString(from, to), from)
+    .filter(free)
     .filter((bracket) => !tree.some((cut) => cut.kind === "object" && overlaps(cut, bracket) && !(bracket.from < cut.from && cut.to < bracket.to)));
   const base = [
+    ...whole,
     ...brackets,
     ...tree.filter((cut) => !brackets.some((bracket) => overlaps(cut, bracket))),
   ];
@@ -255,7 +329,7 @@ export function extractProse(
 ): ProseSegment[] {
   const declared = inlineDelimiters(forms);
   const front = frontmatterRange(state.doc);
-  const blocks: { from: number; to: number; listItem: boolean }[] = [];
+  const blocks: SyntaxNode[] = [];
   const seen = new Set<number>();
   for (const range of ranges) {
     syntaxTree(state).iterate({
@@ -266,9 +340,7 @@ export function extractProse(
         if (!PROSE_BLOCKS.has(node.name)) return undefined;
         if (!seen.has(node.from)) {
           seen.add(node.from);
-          // Una voce d'elenco: il suo paragrafo, o il compito, sta nel
-          // `ListItem`; un paragrafo in una citazione dentro la voce no.
-          blocks.push({ from: node.from, to: node.to, listItem: node.node.parent?.name === "ListItem" });
+          blocks.push(node.node);
         }
         return false;
       },
@@ -282,8 +354,10 @@ export function extractProse(
     // nota o un paragrafo che la porta in testa.
     const label = FOOTNOTE_DEFINITION.exec(state.doc.sliceString(block.from, block.to));
     const from = block.from + (label ? label[0].length : 0);
-    const segment = segmentOf(state, from, block.to, declared);
-    if (segment) out.push(block.listItem ? { ...segment, listItem: true } : segment);
+    const segment = segmentOf(state, block, from, declared, forms);
+    // Una voce d'elenco: il suo paragrafo, o il compito, sta nel `ListItem`;
+    // un paragrafo in una citazione dentro la voce no.
+    if (segment) out.push(block.parent?.name === "ListItem" ? { ...segment, listItem: true } : segment);
   }
   return out;
 }
