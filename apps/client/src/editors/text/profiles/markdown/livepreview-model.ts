@@ -357,7 +357,7 @@ export const ATTR_FOOTNOTE = "data-fub-footnote";
 /// marcatori che si nascondono col loro nodo.
 export const INLINE_SYNTAX = new Set([
   "StrongEmphasis", "Emphasis", "Strikethrough", "Superscript", "Subscript", "InlineCode", "URL", "HTMLTag", "Comment",
-  "Image", "Link",
+  "Image", "Link", "Escape", "Entity",
 ]);
 
 export const INLINE_MARKS = new Set(["EmphasisMark", "StrikethroughMark", "SuperscriptMark", "SubscriptMark"]);

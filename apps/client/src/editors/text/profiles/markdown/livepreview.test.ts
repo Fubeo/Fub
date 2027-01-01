@@ -465,6 +465,20 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     expect(ofKind(decorate("x $a$", [1]), "math")).toEqual([]);
   });
 
+  it("dentro una formula aperta la barra di `\\\\`, `\\,` e `&amp;` restano come sono scritti", () => {
+    for (const doc of ["$$\n1 & 2 \\\\ 3 \\, 4 &amp; 5\n$$", "x $a \\, b \\{ c$ y", "> $$\n> a \\\\ b\n> $$"]) {
+      for (const policy of ["mai", "elemento"] as RevealPolicy[]) {
+        const open = state(doc, { anchor: doc.indexOf("$") + 1 });
+        const inside = computeDecorations(open, revealOf(open, policy))
+          .filter((d) => (d.kind === "hide" || d.kind === "entity") && !/^[>\s]*$/.test(doc.slice(d.from, d.to)));
+        expect(inside, `${doc} ${policy}`).toEqual([]);
+      }
+    }
+    // Fuori da una formula la barra si nasconde come prima.
+    const outside = state("a \\# b $x$", { anchor: 0 });
+    expect(ofKind(computeDecorations(outside, revealOf(outside, "elemento")), "hide")).toEqual([{ from: 2, to: 3, kind: "hide" }]);
+  });
+
   it("le formule si leggono per paragrafo, e diventano widget quelle su una riga", () => {
     // `$a…b$` va a capo e resta sorgente; `$5` non si chiude sul `$` dopo.
     const math = ofKind(decorate("$a\nb$ e $c$, costa $5 e\n$d$"), "math");
