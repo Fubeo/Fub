@@ -867,6 +867,25 @@ describe("il gruppo del blocco", () => {
     expect(block.ran).toEqual(["python"]);
   });
 
+  it("da «…» il gesto è del blocco di adesso, anche passando a uno uguale", async () => {
+    const fake = fakeActions(FOLLOW_KNOWN);
+    const block = blockSurface(fake);
+    block.move("task");
+    const bar = mountFollowing(block.surface);
+    // Non entra niente: il gruppo del blocco sta in «…».
+    Object.defineProperty(bar.element, "clientWidth", { configurable: true, get: () => 10 });
+    Object.defineProperty(bar.element, "scrollWidth", { configurable: true, get: () => 100 });
+    bar.update(FOLLOW_SPECS);
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    expect(context(bar).hidden).toBe(true);
+    // Un altro compito: lo stesso gruppo, la barra non si ridisegna.
+    block.move("task");
+    await new Promise((resolve) => setTimeout(resolve, BLOCK_GROUP_PAUSE_MS + 20));
+    bar.element.querySelector<HTMLButtonElement>(".format-bar-overflow")!.click();
+    menuItemsShown().find((item) => item.textContent?.includes("Scadenza"))!.click();
+    expect(block.ran).toEqual(["scadenza@2"]);
+  });
+
   it("al tocco resta nella barra sopra la tastiera: annulla e ripeti scendono in «…» prima di lui", async () => {
     // Una riga finta: ogni pulsante è largo 44 px, il nome del gruppo 60.
     const size = (each: HTMLElement): number => {

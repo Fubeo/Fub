@@ -51,6 +51,28 @@ describe("il blocco sotto il cursore", () => {
     expect(blockAt(stateOf(doc), doc.indexOf("testo"))?.kind).toBe("callout");
   });
 
+  it("dopo un riquadro annidato, la riga è di quello di fuori", () => {
+    const doc = "> [!note] Fuori\n> > [!tip] Dentro\n> > interno\n>\n> esterno\n\n> citata\n> [!tip] in mezzo\n";
+    const startAt = (text: string) => blockAt(stateOf(doc), doc.indexOf(text))?.start;
+    expect(startAt("interno")).toBe(doc.indexOf("> > [!tip]"));
+    expect(startAt("Dentro")).toBe(doc.indexOf("> > [!tip]"));
+    expect(startAt("esterno")).toBe(0);
+    // `[!tipo]` a metà di una citazione è testo, non una testata.
+    expect(blockAt(stateOf(doc), doc.indexOf("in mezzo"))).toBeNull();
+
+    const { host, text } = hostOf(doc, doc.indexOf("esterno"));
+    const type = item(markdownBlockGroup(host, null), "markdown.callout.type");
+    type.items!.find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === "markdown.callout.type.warning")!.run!();
+    expect(text()).toBe(doc.replace("[!note]", "[!warning]"));
+  });
+
+  it("le colonne non hanno un tipo da cambiare, un riquadro dentro sì", () => {
+    const doc = "> [!columns]\n> > [!column]\n> > testo\n> >\n> > > [!tip] Consiglio\n> > > corpo\n";
+    expect(blockAt(stateOf(doc), doc.indexOf("testo"))).toBeNull();
+    expect(blockAt(stateOf(doc), 4)).toBeNull();
+    expect(blockAt(stateOf(doc), doc.indexOf("corpo"))?.start).toBe(doc.indexOf("> > > [!tip]"));
+  });
+
   it("fra due blocchi, su un titolo o in un paragrafo non c'è un gruppo", () => {
     const doc = "- [ ] uno\n\n```js\nx\n```\n## Titolo\ntesto\n";
     expect(blockAt(stateOf(doc), doc.indexOf("\n\n") + 1)).toBeNull();

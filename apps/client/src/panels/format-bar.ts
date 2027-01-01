@@ -1059,11 +1059,11 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
 
   /// Il gruppo con le voci che adesso ci sono, e la sua impronta: si
   /// ridisegna soltanto quando cambia.
-  function contextShape(group: SurfaceBlockGroup | null): { items: [string, MenuItem][]; shape: string } {
+  function contextShape(group: SurfaceBlockGroup | null, anchor?: SurfacePoint): { items: [string, MenuItem][]; shape: string } {
     if (!group) return { items: [], shape: "" };
     const items = group.items.flatMap((entry): [string, MenuItem][] => {
       if (entry === MENU_RULE) return [];
-      const item = surfaceItem(entry);
+      const item = surfaceItem(entry, anchor);
       return item ? [[entryId(entry), item]] : [];
     });
     const cell = group.context === undefined ? "" : "cell|";
@@ -1187,10 +1187,14 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
         if (entries[0]) entries[0] = { ...entries[0], separator: items.length > 0 };
         items.push(...entries);
       });
-      // Il gruppo del blocco che non entra: le sue voci, col suo nome.
-      if (contextShown && contextBox?.hidden && contextGroup) {
-        const name = contextGroup.label;
-        items.push(...contextShape(contextGroup).items.map(([, item]) => ({ ...item, group: name })));
+      // Il gruppo del blocco che non entra: le sue voci, col suo nome. Si
+      // chiede adesso: passando a un blocco uguale (da un riquadro a un altro
+      // dello stesso tipo) la barra non si ridisegna, e il gruppo che tiene
+      // è ancora quello di prima.
+      const block = contextShown && contextBox?.hidden ? host.surface()?.blockGroup?.(null) ?? null : null;
+      if (block) {
+        const box = more.getBoundingClientRect();
+        items.push(...contextShape(block, { x: box.left, y: box.bottom + 6 }).items.map(([, item]) => ({ ...item, group: block.label })));
       }
       openMenu(more, items);
     });
