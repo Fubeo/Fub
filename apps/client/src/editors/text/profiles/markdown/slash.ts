@@ -44,6 +44,7 @@ import { CALLOUT_TYPES, CODE_LANGUAGES } from "./kinds";
 import { reminderTaskAt, reminderTimeOf, writeReminder, type ReminderTime } from "./task-reminder";
 import { composingKey } from "../../../../kit/ime";
 import { withLineBreaks } from "../../line-breaks";
+import { commandFor, placedApart } from "./slash-place";
 
 export { CALLOUT_TYPES, CODE_LANGUAGES };
 
@@ -440,8 +441,6 @@ function slashTooltip(view: EditorView, frame: SlashFrame = tooltipFrame(view)):
   };
 }
 
-/// Apre il pannello su un «/» appena scritto in `pos` (il «+» della
-/// maniglia, che mette un blocco vuoto e ci scrive il «/»).
 /// Il pannello del «/» porta alla palette di tutti i comandi (Ctrl+/): non
 /// nell'editor di una scheda della lavagna (`hosted`).
 export function slashPaletteHere(state: EditorState): boolean {
@@ -453,6 +452,8 @@ export function slashAvailable(state: EditorState): boolean {
   return state.facet(slashMenu)?.enabled() ?? false;
 }
 
+/// Apre il pannello su un «/» appena scritto in `pos` (il «+» della
+/// maniglia, che mette un blocco vuoto e ci scrive il «/»).
 export function openSlashAt(view: EditorView, pos: number): boolean {
   if (!view.state.facet(slashMenu)?.enabled()) return false;
   view.dispatch({ effects: openSlash.of(pos) });
@@ -629,10 +630,11 @@ function onNewLineBelow(command: StateCommand): StateCommand {
       selection: EditorSelection.cursor(line.to - tail + 1),
     });
     let next: Transaction | null = null;
-    if (!command({ state: split.state, dispatch: (tr) => { next = tr; } }) || !next) return false;
-    const after = next as Transaction;
+    if (!command({ state: split.state, dispatch: (tr) => { next = tr; } })) return false;
+    // «Testo» sulla riga nuova non ha altro da scrivere: la riga basta.
+    const after = (next as Transaction | null) ?? split;
     dispatch(state.update({
-      changes: split.changes.compose(after.changes),
+      changes: after === split ? split.changes : split.changes.compose(after.changes),
       ...(after.selection ? { selection: after.selection } : {}),
       effects: after.effects,
       scrollIntoView: true,
@@ -699,8 +701,15 @@ export function runSlashAction(
     return false;
   }
   const lineStart = view.state.doc.lineAt(from).from;
-  const under = BLOCK_ACTIONS.has(id) && (below || slashPlace(view.state, from, to).line === "after-text");
-  const placed = under ? onNewLineBelow(base) : base;
+  const line = view.state.doc.lineAt(from);
+  const left = view.state.doc.sliceString(line.from, from) + view.state.doc.sliceString(to, line.to);
+  const fitted = below || slashPlace(view.state, from, to).line === "after-text" ? "below" : commandFor(id, base, left);
+  if (fitted === "done") {
+    view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.complete" });
+    return true;
+  }
+  const under = BLOCK_ACTIONS.has(id) && fitted === "below";
+  const placed = under ? onNewLineBelow(placedApart(id, base)) : fitted === "below" ? base : fitted;
   const command = id === "markdown.mathblock" && !given ? openingMathBlock(view, placed) : placed;
   const ran = removeThenRun(view, from, to, (target) =>
     markdownActionState(action, target.state).enabled && command(target));
@@ -716,7 +725,7 @@ export function runSlashAction(
           const close = open < 0 ? -1 : head.text.indexOf("]", open);
           return close < 0 ? null : head.from + close;
         })()
-      : /^[\s>]*(?:`{3,}|~{3,})/.test(head.text) ? head.to : null;
+      : /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:`{3,}|~{3,})/.test(head.text) ? head.to : null;
     if (at === null) return true;
     view.dispatch({ selection: EditorSelection.cursor(at) });
   } else if (id !== "markdown.wikilink" && id !== "markdown.embed" && id !== "markdown.diagram" && id !== "markdown.mention" && id !== "markdown.date") {
