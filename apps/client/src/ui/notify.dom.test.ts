@@ -51,6 +51,57 @@ describe("un avviso che parla del campo in cui si scrive", () => {
   });
 });
 
+describe("il fuoco quando un avviso si chiude", () => {
+  afterEach(() => {
+    openHistory(false);
+    clearHistory();
+    document.body.innerHTML = "";
+  });
+
+  const field = (): HTMLInputElement => {
+    document.body.innerHTML = "<input>";
+    const input = document.querySelector("input")!;
+    input.focus();
+    return input;
+  };
+
+  it("torna dov'era, con la crocetta e col gesto", () => {
+    const input = field();
+    for (const button of [".toast-close", ".toast-action"]) {
+      const run = vi.fn(() => expect(document.activeElement).toBe(input));
+      notify("Nota cestinata", "info", { label: "Annulla", run });
+      const target = document.querySelector<HTMLElement>(button)!;
+      target.focus();
+      expect(document.activeElement).toBe(target);
+      target.click();
+      expect(document.activeElement).toBe(input);
+      expect(run).toHaveBeenCalledTimes(button === ".toast-action" ? 1 : 0);
+    }
+  });
+
+  it("torna dov'era anche se il clic lo toglie prima al campo", () => {
+    const input = field();
+    notify("Salvato");
+    const close = document.querySelector<HTMLElement>(".toast-close")!;
+    close.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    input.blur();
+    close.focus();
+    close.click();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("non si muove se l'avviso non lo teneva", () => {
+    const input = field();
+    notify("Salvato");
+    const other = document.body.appendChild(document.createElement("button"));
+    document.querySelector<HTMLElement>(".toast-close")!.focus();
+    other.focus();
+    document.querySelector<HTMLElement>(".toast-close")!.click();
+    expect(document.activeElement).toBe(other);
+    expect(input.isConnected).toBe(true);
+  });
+});
+
 describe("il gesto di un toast", () => {
   afterEach(() => {
     clearHistory();

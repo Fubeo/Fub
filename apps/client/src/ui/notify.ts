@@ -659,12 +659,34 @@ function toastStack(): HTMLElement {
   stack.addEventListener("pointerout", (e) => {
     if (!inside(e.relatedTarget)) holdStack(stack, "pointer", false);
   });
-  stack.addEventListener("focusin", () => holdStack(stack, "focus", true));
+  stack.addEventListener("focusin", (e) => {
+    if (!inside(e.relatedTarget)) rememberFocus(e.relatedTarget);
+    holdStack(stack, "focus", true);
+  });
+  // Il clic può togliere il fuoco a chi lo aveva prima di darlo al pulsante.
+  stack.addEventListener("pointerdown", () => {
+    if (!inside(document.activeElement)) rememberFocus(document.activeElement);
+  }, true);
   stack.addEventListener("focusout", (e) => {
     if (!inside(e.relatedTarget)) holdStack(stack, "focus", false);
   });
   document.body.appendChild(stack);
   return stack;
+}
+
+/// Dove stava il fuoco prima di entrare nella pila: ci torna quando il toast che
+/// lo tiene se ne va, invece di cadere sulla pagina.
+let beforeStack: HTMLElement | null = null;
+
+function rememberFocus(from: EventTarget | null): void {
+  if (from instanceof HTMLElement && from !== document.body) beforeStack = from;
+}
+
+/// Prende ciò che c'era prima della pila, una volta sola; `null` se non c'è più.
+function takeBeforeStack(): HTMLElement | null {
+  const back = beforeStack;
+  beforeStack = null;
+  return back?.isConnected ? back : null;
 }
 
 /// L'avviso appena detto parla del campo che ha il fuoco (una chiusura fermata,
@@ -719,8 +741,9 @@ function drawMore(stack: HTMLElement): void {
   more.textContent = t("notices.more", { count: evicted });
   more.addEventListener("click", () => {
     evicted = 0;
+    const back = takeBeforeStack();
     for (const toast of stack.querySelectorAll<HTMLElement>(".toast:not([data-sole])")) dismissToast(toast);
-    openHistory(true);
+    openHistory(true, back);
   });
   stack.prepend(more);
 }
@@ -761,6 +784,9 @@ function disarm(toast: HTMLElement): void {
 function dismissToast(toast: HTMLElement): void {
   if (!toast.isConnected) return;
   disarm(toast);
+  // Prima di togliere il toast, e prima del gesto: una finestra che il gesto
+  // apre ricorda da dove viene il fuoco, e deve trovarlo al suo posto.
+  if (toast.contains(document.activeElement)) takeBeforeStack()?.focus({ preventScroll: true });
   const stack = toast.parentElement;
   const others = stack ? [...stack.querySelectorAll<HTMLElement>(".toast")].filter((other) => other !== toast) : [];
   // L'immagine sta nel `body`, fuori dalla pila: resta sopra i fogli come la
