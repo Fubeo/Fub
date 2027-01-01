@@ -154,7 +154,9 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
   Cristallizza, Deinterlaccia…), più Bordi luminosi in Stilizza e
   **Rasterizza**: nel file l'oggetto diventa
   un'immagine di come appare, e la ricetta tiene l'oggetto e l'effetto per
-  cambiarlo ancora;
+  cambiarlo ancora. Su un gruppo con dentro un
+  [collegamento](drawing.md#collegamenti) non si applicano: l'immagine lo
+  farebbe sparire dal file;
 - **Distorci e trasforma ›** Contrai e gonfia, Torci, Zig-zag, Irruvidisci,
   Ritocca, Trasforma (con le copie), Distorsione libera;
 - **Tracciato ›** Sposta tracciato, Contorna oggetto, Contorna tratto;
@@ -165,7 +167,8 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
 - **Elaborazione tracciati ›** Aggiungi, Intersezione, Escludi, Sottrai, Meno
   dietro, Dividi, Rifila, Fondi, Ritaglia, Contorno, Miscela intensa, Miscela
   soffice, Trapping: lavorano sugli oggetti dentro un gruppo (o un livello),
-  come in VectorCraft, e il gruppo resta modificabile;
+  come in VectorCraft, e il gruppo resta modificabile. Anche questi non si
+  applicano se fondendo gli oggetti sparirebbe un collegamento;
 - **Regolazioni colore ›** Luminosità/contrasto, Curve, Tonalità/saturazione,
   Livelli tonali, Sposta verso colore, Temperatura/tinta;
 - **Effetti colore ›** Desatura, Bicromia, Esposizione, Inverti colori, Retino

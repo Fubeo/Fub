@@ -1185,6 +1185,15 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-disegno/src/trasparenza.rs::nome_css",
+            (
+                Family::AsciiCase,
+                "non confronta niente: scrive in CSS il nome di una fusione dall'etichetta del \
+                 motore di disegno (`Color Dodge` → `color-dodge`), parole inglesi e ASCII di un \
+                 vocabolario chiuso. Non c'è un nome di nota, di tag o di path da riconoscere.",
+            ),
+        ),
+        (
             "crates/fub-disegno/src/campioni.rs::riferimento",
             (
                 Family::AsciiCase,

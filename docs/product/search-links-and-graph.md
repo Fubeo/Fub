@@ -34,6 +34,7 @@ telefono l'elenco «Vai alla nota», dove la crea anche se qualcosa combacia.
 dell'editor (sostituisci, maiuscole, parola intera, espressioni regolari),
 anche col fuoco fuori dal testo. In Lettura o in un documento Word cerca con il
 motore della ricerca. `Ctrl+Maiusc+F` cerca nel vault.
+`Ctrl+Maiusc+G` apre il grafo; a barra aperta torna al risultato precedente, come `Maiusc+F3`.
 
 Le query salvate stanno in `queries.json`, nello spazio dati di `fub.queries`.
 Un file scritto da una versione più recente di Fub non si usa e non si

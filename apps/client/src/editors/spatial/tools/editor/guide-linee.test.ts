@@ -399,7 +399,7 @@ describe("la scelta delle guide (Seleziona guide di VectorCraft)", () => {
     expect(ctx.guideKey(tasto("Delete"))).toBe(false);
     clic(surface, 50, 150);
     expect(ctx.guideKey(tasto("ArrowRight", { shift: true }))).toBe(true);
-    expect(esegui).toHaveBeenLastCalledWith("object.nudge", { dx: 1, dy: 0, big: true, copy: false, guides: [0] });
+    expect(esegui).toHaveBeenLastCalledWith("object.nudge", { dx: 1, dy: 0, big: true, copy: false, guides: [0] }, false);
     expect(ctx.guideKey(tasto("a"))).toBe(false);
     expect(ctx.guideKey(tasto("Delete"))).toBe(true);
     expect(esegui).toHaveBeenLastCalledWith("guide.remove", { guides: [0] });

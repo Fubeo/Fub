@@ -79,6 +79,7 @@ import { PARTENZE_LETTE } from "./partenze";
 import { montaTasti } from "./montaggio-tasti";
 import { seguiTastiUtente } from "./segui-tasti";
 import { strumentoDelTasto, tastiPremuti, tastoDelComando, tastoStrumento, type ModificheTasti, type Piattaforma, type StrumentoConTasto } from "./tasti";
+import { creaPassiFrecce } from "./passi-frecce";
 export type { GruppoLayout } from "./colonna";
 
 export type { Caricatore, ContestoCompleto, StatoFamiglia, PercheErrore, ModuloFamiglia } from "./carica";
@@ -170,7 +171,8 @@ export interface Completo {
   scritta(tasto: string): string;
   tastiStrumenti(): readonly (readonly [tasto: string, nome: string])[];
   /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
-  eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>): void;
+  /// `tenuto`: una ripetizione del tasto tenuto giù (le frecce, `passi-frecce.ts`).
+  eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>, tenuto?: boolean): void;
   /// Fa partire il comando `id` del motore con la sua finestra, se ne ha una
   /// («Ruota…» del Design, T15 del piano del disegno).
   apriComando(id: string): void;
@@ -488,7 +490,12 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// Il percorso unico dei comandi (`eseguiVoce`), che ricorda l'ultima elaborazione andata.
   // I comandi in volo, per voce, valori e selezione: un secondo clic identico mentre il primo è in
   // volo (il doppio clic) non manda un altro comando al motore, che lo riceverebbe con la stessa copia.
-  // Un comando diverso (altri valori, altra selezione) parte lo stesso.
+  // Un comando diverso (altri valori, altra selezione) parte lo stesso. Le frecce no: ogni pressione
+  // è un passo, e aspetta il suo turno. Una copia di guide sì: la seconda ricopierebbe la prima guida.
+  const ogniVolta = (voce: VoceIndice): boolean => {
+    const valore = (voce.chiamata as { readonly valore?: { readonly copy?: unknown; readonly guides?: unknown } }).valore;
+    return voce.id === "object.nudge" && !(valore?.copy === true && valore.guides !== undefined);
+  };
   const inVolo = new Set<string>();
   /// I Dati del grafico scelto (`grafico-dati-finestra.ts`), con le parole della famiglia
   /// «grafici», che arriva prima di aprire la finestra.
@@ -574,7 +581,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       }
     }
     const chiave = JSON.stringify([voce.id, voce.chiamata, dipendenze.selezione()]);
-    if (inVolo.has(chiave)) return false;
+    if (inVolo.has(chiave) && !ogniVolta(voce)) return false;
     inVolo.add(chiave);
     try {
       // ≡ › Modifica › Cancella con dei punti scelti toglie quei punti, come Canc.
@@ -603,6 +610,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       partito?.();
     }
   };
+  const passoFreccia = creaPassiFrecce((valori) => eseguiPerId("object.nudge", valori, { senzaFinestra: true }), () => dipendenze.selezione());
   // La sezione «Allinea» (T13, giro 2): dall'indice, senza caricare la famiglia `trasforma`,
   // che parte solo al clic di un suo comando.
   registraAllinea(sezioni, eseguiPerId);
@@ -1322,8 +1330,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     gemello(scelto, offerti) {
       return gemelloInColonna(scelto, colonnaDi(offerti));
     },
-    eseguiComando(id, valori = {}) {
-      void eseguiPerId(id, valori, { senzaFinestra: true });
+    eseguiComando(id, valori = {}, tenuto = false) {
+      if (id === "object.nudge") passoFreccia(valori, tenuto);
+      else void eseguiPerId(id, valori, { senzaFinestra: true });
     },
     apriComando(id) {
       void eseguiPerId(id);
