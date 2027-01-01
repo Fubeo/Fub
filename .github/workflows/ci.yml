@@ -76,6 +76,9 @@ jobs:
       # Le aree dell'interfaccia da guardare: `tutte`, `nessuna`, o un elenco
       # (`foglio,nota`).
       aree: ${{ steps.diff.outputs.aree }}
+      # Conformità al prototipo e movimento: sempre su `main`, su una PR solo
+      # se ne tocca il banco.
+      aspetto: ${{ steps.diff.outputs.aspetto }}
       codice: ${{ steps.diff.outputs.codice }}
       motori: ${{ steps.diff.outputs.motori }}
       webview: ${{ steps.diff.outputs.webview }}
@@ -109,6 +112,11 @@ jobs:
       # loro aree. Dicembre 2026: delle ultime 220 PR 98 le avrebbero rifatte
       # tutte, 84 in media 181 su 594, 38 nessuna. Un cambio che si vede in
       # un'altra area lo trova il giro intero di `main`.
+      # La conformità al prototipo e il movimento (`aspetto`) girano dopo
+      # l'unione, su `main`: dal 24 dicembre 2026 al primo gennaio erano rossi
+      # in 3 corse al più su circa 850, e la conformità era il job più lento delle PR
+      # d'interfaccia (fino a 34 minuti). Su una PR girano solo se cambia un
+      # loro banco o questo file, che `main` non deve provare per primo.
       # La WebView vera (`webview`) misura l'app nel motore di Linux: la tocca
       # il codice nativo (i crate, `vendor/`, gli asset, gli esempi, i manifest
       # e la toolchain di Cargo), come si costruisce il client (dipendenze,
@@ -143,6 +151,7 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
             echo "aree=tutte" >> "$GITHUB_OUTPUT"
+            echo "aspetto=true" >> "$GITHUB_OUTPUT"
             echo "motori=true" >> "$GITHUB_OUTPUT"
             echo "webview=true" >> "$GITHUB_OUTPUT"
             echo "rust=true" >> "$GITHUB_OUTPUT"
@@ -169,6 +178,12 @@ jobs:
           aree="$(node apps/client/bench/aree.mjs "$RUNNER_TEMP/cambiati")"
           echo "aree=$aree" >> "$GITHUB_OUTPUT"
           echo "Aree dell'interfaccia da guardare: $aree" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$aree" != nessuna ] &&
+             grep -qE '^(apps/client/bench/(conformita/|mot(ion|o)[^/]*(/|$))|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
+            echo "aspetto=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "aspetto=false" >> "$GITHUB_OUTPUT"
+          fi
           if grep -qE '^(vendor/|\.cargo/|rust-toolchain|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
             echo "motori=true" >> "$GITHUB_OUTPUT"
           else
@@ -925,7 +940,7 @@ jobs:
     # in fila dietro le foto e col riuso delle baseline non si rifanno.
     name: conformità al prototipo (${{ matrix.light }})
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aspetto == 'true'))
     strategy:
       fail-fast: false
       matrix:
@@ -986,13 +1001,6 @@ jobs:
           name: conformita-${{ matrix.light }}-${{ github.sha }}
           path: apps/client/bench/.output/conformita/
           include-hidden-files: true
-      # Lo strato d'avvio copre la finestra prima di ogni modulo, nelle due
-      # luci e sul telefono: senza questa guardia il lampo bianco torna. Prova
-      # le due luci da sé, quindi gira in un job solo.
-      - name: niente lampo all'avvio
-        if: ${{ !cancelled() && matrix.light == 'dark' && steps.bench_conformita.outcome != 'skipped' }}
-        run: npm run bench:lampo
-        working-directory: apps/client
 
   a11y:
     # Ogni luce in due parti, una scena ogni due (`--parte=k/2`): un giro
@@ -1052,9 +1060,18 @@ jobs:
           npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
+        id: bench_a11y
         run: npm run bench:a11y -- --light=${{ matrix.light }} --parte=${{ matrix.parte }}/2 --workers=4 --aree=${{ needs.changes.outputs.aree }}
         env:
           FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
+        working-directory: apps/client
+      # Lo strato d'avvio copre la finestra prima di ogni modulo, nelle due
+      # luci e sul telefono: senza questa guardia il lampo bianco torna. Prova
+      # le due luci da sé, quindi gira in un job solo. Sta qui, e non con
+      # la conformità al prototipo, perché gira anche sulle PR.
+      - name: niente lampo all'avvio
+        if: ${{ !cancelled() && matrix.light == 'dark' && matrix.parte == 1 && steps.bench_a11y.outcome != 'skipped' }}
+        run: npm run bench:lampo
         working-directory: apps/client
       # L'esito della parte e il debito che ha visto, per `a11y-esito`: anche
       # da una parte rossa, che lì conta come rossa. Una parte caduta prima
@@ -1187,7 +1204,7 @@ jobs:
   benches:
     name: banchi del movimento
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aspetto == 'true'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
