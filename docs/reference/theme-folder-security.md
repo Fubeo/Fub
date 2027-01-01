@@ -44,6 +44,16 @@ compromessa con la modalità accesa può al più aprire la finestra di scelta:
 senza il gesto della persona non legge né installa niente, e dopo un «no» non
 sostituisce niente.
 
+La cartella non passa nemmeno con un nome che nessuno leggerebbe
+(`crates/fub-host/src/theme/author.rs`): un CSS nella radice che non è
+`sheet-light.css`, `sheet-dark.css` o `skin.css`, o un campo facoltativo del
+manifest sbagliato di una lettera (`extend` per `extends`). È un rifiuto
+`malformed` che dice il nome sbagliato e quello giusto, perché il tema si
+installerebbe senza fare ciò che l'autore vuole. Un campo che non somiglia a
+nessuno, un CSS in una sottocartella o nascosto restano accettati. La regola
+vale per la cartella installata e per quella collegata, non per i temi già
+installati né per il catalogo.
+
 Prima di scrivere, la shell passa i fasci letti dal cancello del catalogo: un
 tema che la shell rifiuterebbe non arriva in `themes/`. Non è questo il
 presidio: l'host rifà le sue porte sulla sorgente e sulla staging

@@ -58,7 +58,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 - [#555](https://github.com/Fubeo/Fub/issues/555) Editor Markdown sul telefono: conformità al prototipo della cornice
 - [#525](https://github.com/Fubeo/Fub/issues/525) PDF: sfogliare una pagina blocca il thread principale per circa 22 ms
 - [#440](https://github.com/Fubeo/Fub/issues/440), [#254](https://github.com/Fubeo/Fub/issues/254), [#253](https://github.com/Fubeo/Fub/issues/253) Valutare gli aggiornamenti di VectorCraft, WordCraft e GridCraft segnalati ogni settimana
-- [#314](https://github.com/Fubeo/Fub/issues/314) Skin facili da creare: una pelle che eredita da quella di serie
+- [#314](https://github.com/Fubeo/Fub/issues/314) Congelare gli hook dei temi: togliere o rinominare un hook fa fallire un test (quando l'interfaccia è assestata)
 - [#283](https://github.com/Fubeo/Fub/issues/283) S7 nella WebView vera: nessun fotogramma oltre 33 ms, misura su una macchina con la GPU
 
 ## Difetti del collaudo del 10 novembre

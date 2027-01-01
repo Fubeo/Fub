@@ -151,13 +151,14 @@ fn read_present(
 }
 
 /// Lo stato del catalogo rifiutato, il manifest con le porte di
-/// [`ThemeBundle::load`], la serie riservata.
+/// [`ThemeBundle::load`], la serie riservata, i nomi che nessuno leggerebbe.
 fn load_linked(root: &Utf8Path) -> Result<ThemeManifest, ThemeError> {
     reject_catalog_state(root)?;
     let manifest = ThemeBundle::load(root)?.manifest;
     if manifest.id == SERIES_ID {
         return Err(ThemeError::InvalidId(SERIES_ID.to_string()));
     }
+    reject_unread_names(root, &manifest.id)?;
     Ok(manifest)
 }
 

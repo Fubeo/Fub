@@ -1371,5 +1371,14 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  file passano di qui.",
             ),
         ),
+        (
+            "crates/fub-host/src/theme/author.rs::reject_unread_names",
+            (
+                Family::AsciiCase,
+                "riconosce l'estensione `.css` di un file che nessuno leggerebbe, per dirlo a \
+                 chi scrive il tema: `Skin.CSS` è un foglio scritto male quanto `stile.css`. \
+                 Il nome giusto resta confrontato byte per byte, perché Fub apre solo quello.",
+            ),
+        ),
     ]
 }

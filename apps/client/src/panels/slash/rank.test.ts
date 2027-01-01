@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { byUse, editDistanceAtMost1, fold, initials, rank, type RankContext } from "./rank";
+import { editDistanceAtMost1 } from "../../rules/edit-distance";
+import { byUse, fold, initials, rank, type RankContext } from "./rank";
 
 const NONE: RankContext = { recency: () => 0, fits: () => 0 };
 const entry = (label: string, aliases: readonly string[] = []) => ({ id: label, label, aliases });

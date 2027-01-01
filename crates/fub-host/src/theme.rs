@@ -124,6 +124,7 @@ use std::io::{self, Read, Write};
 
 mod aside;
 mod assets;
+mod author;
 mod bundle;
 mod discover;
 mod files;
@@ -136,6 +137,7 @@ mod pointer;
 pub(crate) use aside::restore_set_aside;
 use aside::{discard_set_aside, ASIDE_PREFIX};
 use assets::{asset_inventory, asset_listing, validate_asset_limits, MAX_THEME_ASSET_BYTES};
+use author::reject_unread_names;
 pub use bundle::{series_manifest, DiskCause, ThemeBundle, ThemeError, ThemeInfo, ThemePayload};
 use discover::selected_theme_dir;
 pub use discover::{discover_themes, list_themes, read_theme};
