@@ -513,7 +513,7 @@ describe("Markdown clipboard paste", () => {
           ? '<p>vedi <img src="Risorse/logo [1].png" alt="logo [x]"> e <img src="https://remoto/x.png" alt="r"></p>'
           : type === "text/plain" ? "vedi e" : "",
     } as DataTransfer;
-    expect(await markdownFromClipboard(data)).toBe("vedi ![logo \\[x\\]](<Risorse/logo [1].png>) e");
+    expect(await markdownFromClipboard(data)).toBe("vedi ![logo \\[x\\]](<Risorse/logo [1].png>) e ![r](https://remoto/x.png)");
   });
 
   it("pastes GFM tables, strikethrough and tasks as GFM", async () => {

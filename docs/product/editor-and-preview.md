@@ -54,8 +54,8 @@ interfaccia hanno caratteri propri; corpo, interlinea e misura sono preferenze.
 
 L'editor testuale supporta folding, selezioni multiple e rettangolari,
 indentazione, liste intelligenti, matching e chiusura delle parentesi. L'incolla
-da HTML passa dal sanitizzatore e diventa Markdown, tabelle, barrato ed elenchi
-di attività GFM compresi; testo semplice e Markdown dichiarato restano input
+da HTML passa dal sanitizzatore e diventa Markdown, anche da Google Docs, Word e VS Code: formati, elenchi coi livelli, attività,
+tabelle, codice con rientri e lingua, formule col loro TeX; le immagini remote restano il loro indirizzo; testo semplice e Markdown dichiarato restano input
 autorevole, e ciò che viene da una nota di Fub torna com'era, link interni compresi. Copiare
 o tagliare aggiunge l'HTML della selezione, senza link interni. Un allegato incollato o trascinato si incorpora se la lettura lo sa
 mostrare (immagini, audio, video, PDF), altrimenti diventa un link col suo nome;
