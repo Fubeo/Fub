@@ -107,7 +107,9 @@ nascosto del tutto si sceglie dall'albero degli oggetti.
 ## Con gli altri comandi
 
 - **Duplicare, copiare e incollare** portano il ritaglio e la maschera con
-  l'oggetto, ognuno coi suoi.
+  l'oggetto, ognuno coi suoi. Nel Disegno completo un ritaglio o una maschera
+  scritti da un altro programma su un oggetto solo, senza un gruppo, fanno
+  eccezione ([Appunti](drawing-clipboard.md#nel-disegno-completo)).
 - **Duplicare un livello** porta con la copia il ritaglio, la maschera e il
   filtro, suoi e dei suoi sottolivelli. Una maschera o un filtro di un altro
   programma resta uno solo, usato da tutti e due; uno che Fub non sa leggere fa
