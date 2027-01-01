@@ -685,11 +685,11 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
     shapeOf(row, track, row.span);
   };
   // Una barra che non si sposta (sola lettura, una data che non è della
-  // nota) si apre col clic; quella che si sposta si apre al rilascio senza
-  // trascinare.
+  // nota) si apre col clic; quella che si sposta, e un bordo che si prende, si
+  // aprono al rilascio senza trascinare.
   grid.addEventListener("click", (click) => {
     const mark = click.target instanceof Element ? click.target.closest<HTMLElement>(".base-tl-bar, .base-tl-point") : null;
-    if (!mark || mark.dataset.grip === "move") return;
+    if (!mark || mark.dataset.grip === "move" || (click.target as Element).closest(".base-tl-edge")) return;
     const doc = mark.closest<HTMLElement>(".base-tl-row")?.dataset.doc;
     if (doc !== undefined) input.open(doc);
   });

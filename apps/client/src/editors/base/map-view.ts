@@ -22,6 +22,16 @@ export interface BaseMapTiles {
   readonly openSettings?: (key: string) => void;
 }
 
+/// Il raggio di un segnaposto, nelle misure del disegno.
+const MARKER_RADIUS = 5;
+
+/// Se la riga ha le coordinate della vista, e quindi un segnaposto.
+export function placed(row: BaseRow, config: NonNullable<BasePlan["map"]>): { lat: number; lon: number } | null {
+  const lat = row.values[config.lat_key], lon = row.values[config.lon_key];
+  if (lat?.kind !== "number" || lon?.kind !== "number" || !Number.isFinite(lat.value) || !Number.isFinite(lon.value)) return null;
+  return Math.abs(lat.value) > 90 || Math.abs(lon.value) > 180 ? null : { lat: lat.value, lon: lon.value };
+}
+
 /// Quante tessere una vista chiede insieme.
 const TILES_PER_VIEW = 2;
 
@@ -95,14 +105,16 @@ export function createMapView(options: {
   for (let lon = -150; lon <= 150; lon += 30) grid.append(svg("line", { x1: String((lon + 180) * 2), x2: String((lon + 180) * 2), y1: "0", y2: "360", stroke: "currentColor", opacity: ".25" }));
   for (let lat = -60; lat <= 60; lat += 30) grid.append(svg("line", { x1: "0", x2: "720", y1: String(mercatorY(lat)), y2: String(mercatorY(lat)), stroke: "currentColor", opacity: ".25" }));
   const markers = svg("g", {});
+  let zoom = 1, x = 0, y = 0;
   world.append(grid, markers);
   const place = (page: readonly BaseRow[]): void => markers.replaceChildren(...page.flatMap((row) => {
-    const lat = row.values[config.lat_key], lon = row.values[config.lon_key];
-    if (lat?.kind !== "number" || lon?.kind !== "number" || !Number.isFinite(lat.value) || !Number.isFinite(lon.value) || Math.abs(lat.value) > 90 || Math.abs(lon.value) > 180) return [];
+    const at = placed(row, config);
+    if (!at) return [];
     const name = config.label_key ? cellText(row.values[config.label_key]) || row.doc : row.doc;
-    const marker = svg("circle", { cx: String((lon.value + 180) * 2), cy: String(mercatorY(lat.value)), r: "5", class: "base-map-marker", "data-doc": row.doc, role: "button", tabindex: "0", "aria-label": name });
+    const marker = svg("circle", { cx: String((at.lon + 180) * 2), cy: String(mercatorY(at.lat)), r: String(MARKER_RADIUS / zoom), class: "base-map-marker", "data-doc": row.doc, role: "button", tabindex: "0", "aria-label": name });
+    // Nello stile, non nell'attributo: lì vincerebbe il colore del tema.
     const color = config.color_key ? row.values[config.color_key] : undefined;
-    if (color?.kind === "text" && /^#[0-9a-fA-F]{3,8}$/.test(color.value)) marker.setAttribute("fill", color.value);
+    if (color?.kind === "text" && /^#[0-9a-fA-F]{3,8}$/.test(color.value)) marker.style.setProperty("fill", color.value);
     marker.append(svg("title", {}));
     marker.querySelector("title")!.textContent = name;
     marker.addEventListener("click", () => open(row.doc));
@@ -111,8 +123,19 @@ export function createMapView(options: {
     return [marker];
   }));
   atlas.append(world);
-  let zoom = 1, x = 0, y = 0;
-  const update = () => { world.setAttribute("transform", `translate(${x} ${y}) scale(${zoom})`); };
+  // Il centro della vista resta sul mondo: la mappa non si perde trascinandola.
+  const update = () => {
+    x = Math.max(360 - 720 * zoom, Math.min(360, x));
+    y = Math.max(180 - 360 * zoom, Math.min(180, y));
+    world.setAttribute("transform", `translate(${x} ${y}) scale(${zoom})`);
+  };
+  // Segnaposto e griglia hanno la stessa misura a ogni ingrandimento: se
+  // crescessero con la mappa, due note vicine non si separerebbero mai.
+  const resize = () => {
+    world.style.setProperty("--map-zoom", String(zoom));
+    grid.setAttribute("stroke-width", String(1 / zoom));
+    for (const marker of markers.children) marker.setAttribute("r", String(MARKER_RADIUS / zoom));
+  };
   const provider = config.provider;
   const tileSource = options.tileSource;
   const template = provider?.url_template;
@@ -202,21 +225,25 @@ export function createMapView(options: {
     x = at.x - (at.x - x) * by;
     y = at.y - (at.y - y) * by;
     zoom = next;
+    resize();
     update();
     if (wrapper.dataset.provider !== "offline") void paintTiles();
   };
-  let drag: { x: number; y: number } | null = null;
-  atlas.addEventListener("pointerdown", (event) => { if ((event.target as Element).closest(".base-map-marker")) return; drag = { x: event.clientX, y: event.clientY }; atlas.setPointerCapture(event.pointerId); });
-  atlas.addEventListener("pointermove", (event) => { if (!drag) return; const bounds = atlas.getBoundingClientRect(); x += (event.clientX - drag.x) * 720 / bounds.width; y += (event.clientY - drag.y) * 360 / bounds.height; drag = { x: event.clientX, y: event.clientY }; update(); });
-  atlas.addEventListener("pointerup", () => { drag = null; });
-  atlas.addEventListener("lostpointercapture", () => { drag = null; });
+  let drag: { pointer: number; x: number; y: number } | null = null;
+  atlas.addEventListener("pointerdown", (event) => { if (event.button !== 0 || drag || (event.target as Element).closest(".base-map-marker")) return; drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY }; atlas.setPointerCapture(event.pointerId); });
+  atlas.addEventListener("pointermove", (event) => { if (!drag || event.pointerId !== drag.pointer) return; const bounds = atlas.getBoundingClientRect(); x += (event.clientX - drag.x) * 720 / bounds.width; y += (event.clientY - drag.y) * 360 / bounds.height; drag = { pointer: drag.pointer, x: event.clientX, y: event.clientY }; update(); });
+  atlas.addEventListener("pointerup", (event) => { if (event.pointerId === drag?.pointer) drag = null; });
+  atlas.addEventListener("lostpointercapture", (event) => { if (event.pointerId === drag?.pointer) drag = null; });
   atlas.addEventListener("wheel", (event) => {
     event.preventDefault();
+    // Una rotella mossa solo di lato non ingrandisce e non riduce.
+    if (event.deltaY === 0) return;
     const bounds = atlas.getBoundingClientRect();
     zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2, { x: (event.clientX - bounds.left) * 720 / bounds.width, y: (event.clientY - bounds.top) * 360 / bounds.height });
   }, { passive: false });
   atlas.addEventListener("keydown", (event) => {
-    if (event.target !== atlas) return;
+    // Con Ctrl, Cmd o Alt sono scorciatoie dell'app, non della mappa.
+    if (event.target !== atlas || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "+" || event.key === "=") zoomBy(1.2);
     else if (event.key === "-") zoomBy(1 / 1.2);
     else if (event.key === "ArrowLeft") x += 25;

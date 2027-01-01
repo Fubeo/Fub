@@ -361,6 +361,24 @@ describe("la linea del tempo nella superficie", () => {
     } finally { done(); }
   });
 
+  it("un bordo che si prende, in una barra che non si sposta, non apre la nota quando lo si lascia", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, onOpen, done } = mount({ "Mostra.md": NOTES["Mostra.md"]!.replace("inizio:", "file.mtime:") }, { start: "file.mtime", end: "fine" });
+    try {
+      await ready(host);
+      sized(host);
+      expect(bar(host, "Mostra.md").dataset.grip).toBeUndefined();
+      const edge = bar(host, "Mostra.md").querySelector<HTMLElement>('.base-tl-edge[data-grip="high"]')!;
+      // Il clic che il browser manda dopo il rilascio.
+      edge.click();
+      expect(onOpen).not.toHaveBeenCalled();
+      pointer(edge, "pointerdown", 55);
+      pointer(edge, "pointerup", 55);
+      edge.click();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    } finally { done(); }
+  });
+
   it("dalla tastiera: su e giù fra le note, Invio apre, Maiusc sposta la barra, Alt e Maiusc la fine, meno cambia la scala", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const { host, files, onOpen, done } = mount(NOTES);

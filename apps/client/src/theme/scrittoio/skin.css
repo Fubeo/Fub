@@ -21869,11 +21869,11 @@ input.canvas-toolbar-item {
   cursor: pointer;
   fill: var(--accent);
   stroke: var(--sheet);
-  stroke-width: 2;
+  stroke-width: calc(2px / var(--map-zoom, 1));
 }
 .base-map-marker:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: calc(var(--focus-ring-width) / var(--map-zoom, 1)) solid var(--focus-ring);
+  outline-offset: calc(2px / var(--map-zoom, 1));
 }
 /* Il piede delle schede, dell'elenco, della bacheca e della mappa: le stesse
    parti del piede della tabella, in fila. */
