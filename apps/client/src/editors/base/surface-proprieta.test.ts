@@ -205,6 +205,9 @@ describe("una Base nuova vede le proprietà delle note della sua cartella", () =
   });
 
   it("una data si corregge nella cella: nel campo è ISO, e un testo che non è una data non si scrive", async () => {
+    // Nell'anno della data la cella non scrive l'anno: il giorno è fermo,
+    // perché la larghezza del campo non dipenda da quando gira la prova.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
     const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["uscita"] } }]);
     try {
       await vi.waitFor(() => expect(rowsShown(host)).toHaveLength(3));
@@ -232,7 +235,7 @@ describe("una Base nuova vede le proprietà delle note della sua cartella", () =
       expect(writes()).toEqual([]);
       type("2026-11-30");
       await vi.waitFor(() => expect(writes()).toEqual([JSON.stringify("2026-11-30")]));
-    } finally { done(); }
+    } finally { done(); vi.useRealTimers(); }
   });
 
   it("il filtro propone la data e «minore di» una data tiene le note giuste", async () => {
