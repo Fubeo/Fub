@@ -105,19 +105,19 @@ viene da un UUID v4, dei cui byte si usano i 14 interamente casuali.
 
 L'apertura (`crates/fub-disegno/src/apertura.rs`) legge la scena con
 `fub_scene::read` e importa nel motore una **copia del testo** in cui ogni
-elemento senza id ha `id="fubtmp-<n>"`, le etichette che il motore
-preferirebbe all'id come nome (`data-name`, `aria-label`, `inkscape:label`,
-`serif:id`) sono tolte e i livelli di Fub hanno `data-vc-layer`: nel motore
-sono livelli, e i gruppi (anche i livelli di Inkscape) gruppi. Un elemento (tutti quelli della scena
-tranne `title` e `desc`) è mappato quando nel documento del motore c'è
-esattamente un oggetto con il suo nome; uno dentro `<defs>`, un'istanza
-(`<use>`) o uno che il motore non fa oggetto suo resta fuori, ed è una
-parte `Unmapped`. Il lettore SVG del motore toglie i gruppi vuoti: un
-livello di Fub sotto la radice che l'import non porta (un livello vuoto, come
-quello di un disegno nuovo) diventa un livello vuoto del motore con il suo
-nome, nascosto se lo è, così ci si può disegnare. Un documento che `fub_scene` dice non modificabile si apre
-lo stesso, con una parte `Unsupported` di nome `svg`, e ogni gesto è
-`Unsupported`; un import che il motore rifiuta apre una copia vuota.
+elemento senza id ha `id="fubtmp-<n>"`, le etichette che il motore preferirebbe
+all'id come nome (`data-name`, `aria-label`, `inkscape:label`, `serif:id`) sono
+tolte e i livelli di Fub hanno `data-vc-layer`: nel motore sono livelli, e i
+gruppi (anche i livelli di Inkscape) gruppi. Un elemento (tutti quelli della
+scena tranne `title` e `desc`) è mappato quando nel documento del motore c'è
+esattamente un oggetto con il suo nome; uno dentro `<defs>`, un'istanza (`<use>`)
+o uno che il motore non fa oggetto suo resta fuori, ed è una parte `Unmapped`. Il
+lettore SVG del motore toglie i gruppi vuoti: un livello di Fub sotto la radice
+senza oggetti, come quello di un disegno nuovo, diventa un livello vuoto del
+motore con nome, visibilità, opacità, fusione e isolamento del file, così ci si
+può disegnare. Un documento che `fub_scene` dice non modificabile si apre lo
+stesso, con una parte `Unsupported` di nome `svg`, e ogni gesto è `Unsupported`;
+un import che il motore rifiuta apre una copia vuota.
 
 L'import cuoce tutte le `transform` nella geometria del motore. La differenza
 (`crates/fub-disegno/src/differenza.rs`) le rimette: per ogni elemento conosce

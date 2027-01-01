@@ -38,7 +38,7 @@ fn disegno(piu: &str, sotto: bool) -> String {
     )
 }
 
-fn apri(svg: &str) -> Disegno {
+pub(crate) fn apri(svg: &str) -> Disegno {
     let ds = common::disegni();
     ds.filtra(Filtro::Tutte);
     let (d, aperto) = Disegno::apri_con(&ds, svg).expect("il disegno si apre");
@@ -46,7 +46,7 @@ fn apri(svg: &str) -> Disegno {
     d
 }
 
-fn comando(d: &mut Disegno, id: &str, scelti: &[&str], value: Value) -> DrawingOutcome {
+pub(crate) fn comando(d: &mut Disegno, id: &str, scelti: &[&str], value: Value) -> DrawingOutcome {
     d.comando(DrawingCommandRequest {
         revision: 0,
         id: format!("disegno.{id}"),
@@ -57,14 +57,14 @@ fn comando(d: &mut Disegno, id: &str, scelti: &[&str], value: Value) -> DrawingO
     .expect("il comando risponde")
 }
 
-fn dopo(svg: &str, esito: &DrawingOutcome) -> String {
+pub(crate) fn dopo(svg: &str, esito: &DrawingOutcome) -> String {
     assert!(esito.refused.is_none(), "{:?}", esito.refused);
     let ops = serde_json::from_str(esito.ops.as_ref().expect("un passo")).unwrap();
     applica(svg, &ops).expect("si applica")
 }
 
 /// Ciò che il pannello Trasparenza del motore legge dell'elemento `id`.
-fn trasparenza(svg: &str, id: &str) -> Value {
+pub(crate) fn trasparenza(svg: &str, id: &str) -> Value {
     let esito = comando(&mut apri(svg), "transparency.info", &[id], json!({}));
     serde_json::to_value(esito.reading.expect("la lettura")).unwrap()
 }

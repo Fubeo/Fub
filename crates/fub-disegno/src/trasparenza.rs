@@ -3,6 +3,7 @@
 
 use serde_json::{json, Map, Value};
 use vectorcraft_color::BlendMode;
+use vectorcraft_doc::Node;
 
 use crate::apertura::{valore, Attributo};
 use crate::differenza::numero;
@@ -67,6 +68,14 @@ impl Trasparenza {
             (self.nello_stile("mix-blend-mode")).map_or(Some(BlendMode::Normal), BlendMode::parse),
             isolamento,
         )
+    }
+
+    /// Dà a `nodo` ciò che l'elemento dice; un valore che non si legge lascia quello del nodo.
+    pub(crate) fn sul_nodo(&self, nodo: &mut Node) {
+        let (opacita, fusione, isolamento) = self.valori();
+        nodo.opacity = opacita.map_or(nodo.opacity, |o| o as f32);
+        nodo.blend = fusione.unwrap_or(nodo.blend);
+        nodo.isolate = isolamento.unwrap_or(nodo.isolate);
     }
 
     /// Gli attributi che dicono il `cambio`: `opacity`, e lo `style` con le altre dichiarazioni

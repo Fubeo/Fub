@@ -67,7 +67,11 @@ ancora dal pannello; Modifica contenuto sceglie i pezzi, Modifica maschera la
 forma che ritaglia, anche in un ritaglio dentro un altro. Un pezzo bloccato non
 si cambia, e Fub lo dice. Tutto questo vuole il livello Completo: negli altri un
 pezzo scelto non si cambia, e Fub dice perché. Mentre trascini un pezzo si muove
-la sua cornice; il pezzo la raggiunge quando lasci.
+la sua cornice; il pezzo la raggiunge quando lasci. L'elenco degli oggetti ha i
+pezzi del gruppo, uno per riga, come prima della riscrittura: di lì si scelgono,
+ma non si rinominano, non si spostano, e non si bloccano o nascondono; a chi
+prova a rinominarli o spostarli Fub lo dice. Di un gruppo che tiene cose che Fub
+non sa elencare non si dice quanti oggetti ha.
 
 **Un gruppo ritoccato con un altro programma resta un gruppo.** Se Inkscape o un
 altro programma salva il file scrivendolo in un altro modo, il gruppo si apre

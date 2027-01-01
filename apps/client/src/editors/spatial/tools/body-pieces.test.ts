@@ -5,10 +5,13 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { describe as descrivi, outline, type OutlineNode } from "../describe";
 import { PaintBuilder } from "../painter/paint";
 import { SceneEngine } from "../scene/engine";
 import { ROOT, type Op } from "../scene/ops";
 import { t } from "../strings";
+import { nodeOf } from "./arrange";
+import { bodyItems } from "./body-pieces";
 import { createDrawEditor, type DrawEditor } from "./editor";
 import { SceneIndexer } from "./hit";
 
@@ -140,5 +143,62 @@ describe("i pezzi di un gruppo riscritto dal motore", () => {
         expect(editor.selection).toEqual([id]);
       }
     }
+  });
+});
+
+/// Le ricette come le scrive il motore: solo ciò che l'elenco ne legge.
+function ricetta(node: object, id = "g1a2b3c4d"): string {
+  const testo = btoa(JSON.stringify({ format: "vectorcraft-recipe", version: 1, node: { id: 1, ...node } }));
+  return `<metadata><vectorcraft:recipe xmlns:vectorcraft="urn:vectorcraft:editing" for="${id}" hash="d1a28125d58e22cb" v="1">${testo}</vectorcraft:recipe></metadata>`;
+}
+const RITAGLIATO = ricetta({ kind: { type: "group", children: [], clip: true } });
+const CON_EFFETTO = ricetta({ appearance: {}, kind: { type: "group", children: [] } });
+
+/// L'elenco degli oggetti di `source`, una voce per riga, rientrata.
+function elenco(source: string): string[] {
+  const engine = SceneEngine.open(source);
+  const model = engine.model!;
+  const righe = (nodes: readonly OutlineNode[], depth = 0): string[] =>
+    nodes.flatMap((node) => [`${"  ".repeat(depth)}${descrivi(node, { parts: true })}`, ...righe(node.children, depth + 1)]);
+  return righe(outline(engine.scene(), undefined, (item) => bodyItems(model, nodeOf(model, item), item)));
+}
+
+describe("l'elenco degli oggetti di un gruppo riscritto dal motore", () => {
+  const PEZZI = '<rect id="oa1a1a1a1" x="0" y="0" width="9" height="9" fill="#000000"/><ellipse id="oc3c3c3c3" display="none" cx="5" cy="5" rx="4" ry="4" fill="#000000"/>';
+  const SOTTO = "Rettangolo";
+
+  it("ha i pezzi coi loro figli e il loro stato, senza il `g` del ritaglio", () => {
+    expect(elenco(disegno(gruppo(20), RITAGLIATO))).toEqual([
+      SOTTO,
+      "Gruppo, 2 oggetti",
+      "  Gruppo, 3 oggetti",
+      "    Rettangolo",
+      "    Rettangolo, nascosto",
+      "    Rettangolo, bloccato",
+      "  Rettangolo",
+    ]);
+  });
+
+  it("dice il nome di ogni pezzo, anche di un gruppo", () => {
+    const nomi = gruppo(20)
+      .replace('clip-path="url(#r7lvlsznl)">', 'clip-path="url(#r7lvlsznl)"><title>Ruote</title>')
+      .replace('height="30" fill="#ff0000"/>', 'height="30" fill="#ff0000"><title>Mozzo</title></rect>');
+    expect(elenco(disegno(nomi, RITAGLIATO)).slice(1, 4)).toEqual(["Gruppo, 2 oggetti", "  Gruppo «Ruote», 3 oggetti", "    Rettangolo «Mozzo»"]);
+  });
+
+  it("salta i `g` degli effetti, uno dentro l'altro, e legge i figli che il documento ha già", () => {
+    const filtro = '<defs><filter id="rf1f1f1f1"><feGaussianBlur stdDeviation="2"/></filter></defs>';
+    const dentro = (corpo: string): string => disegno(`<g id="g1a2b3c4d">${filtro}${corpo}</g>`, CON_EFFETTO);
+    const attesi = ["  Rettangolo", "  Ellisse, nascosto"];
+    const uno = `<g id="oe1e1e1e1" filter="url(#rf1f1f1f1)"><g id="oe3e3e3e3">${PEZZI}</g></g>`;
+    expect(elenco(dentro(uno))).toEqual([SOTTO, "Gruppo, 2 oggetti", ...attesi]);
+    expect(elenco(dentro(`<g id="oe2e2e2e2" filter="url(#rf1f1f1f1)">${uno}</g>`))).toEqual([SOTTO, "Gruppo, 2 oggetti", ...attesi]);
+  });
+
+  it("un oggetto solo che il motore ha scritto come gruppo non mostra l'interno, e non dice «0 oggetti»", () => {
+    for (const altra of [ricetta({ appearance: {}, kind: { type: "path" } }), RICETTA, ""]) {
+      expect(elenco(disegno(gruppo(20), altra))).toEqual([SOTTO, "Gruppo"]);
+    }
+    expect(elenco(disegno('<g id="g1a2b3c4d"></g>', ""))).toEqual([SOTTO, "Gruppo, 0 oggetti"]);
   });
 });

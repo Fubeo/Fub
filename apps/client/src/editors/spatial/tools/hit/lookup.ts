@@ -9,7 +9,7 @@ import {
   type ElementPart,
   type LeafNode,
 } from "../../scene/model";
-import { type Body, bodyClipShape, bodyGroupOf, bodyOf, bodyPiece, readBody } from "../body-pieces";
+import { type Body, bodyClipShape, bodyGroups, bodyOf, bodyPiece, readBody } from "../body-pieces";
 import { clipShapeNode, findClipShape } from "../clip-shapes";
 import type { PaintAttr } from "../../painter/paint";
 import { Clip } from "../clips";
@@ -58,6 +58,8 @@ export class Lookup implements Nested {
   private readonly orders = new Map<ContainerNode, Order>();
   /// I gruppi riscritti dal motore che si sono riletti (`body-pieces.ts`).
   private readonly bodies = new Map<ContainerNode, Body | null>();
+  /// Il gruppo riscritto che tiene un id.
+  private readonly bodyGroupOf: (id: string) => ContainerNode | null;
 
   constructor(
     private readonly model: DocumentModel,
@@ -71,11 +73,16 @@ export class Lookup implements Nested {
     /// Le pagine che si annotano: gli altri figli della radice non ci sono.
     private readonly pages: readonly ContainerNode[] | null = null,
     private readonly makeForeign: MakeForeign = () => null,
-  ) {}
+  ) {
+    this.bodyGroupOf = bodyGroups(model);
+  }
 
   resolve(key: string): Unit | null {
     const node = key.startsWith("@") ? this.byPath(key.slice(1)) : this.byId(key);
-    if (node === null && !key.startsWith("@")) return this.clipShape(key) ?? this.inBody(key);
+    if (node === null && !key.startsWith("@")) {
+      const origin = this.bodyGroupOf(key);
+      return origin === null ? this.clipShape(key) : this.inBody(key, origin);
+    }
     if (node === null || !pickable(node) || node.details!.locked === true) return null;
     const parent = node.parent;
     if (parent === null || (this.scope !== null && !within(node, this.scope))) return null;
@@ -106,13 +113,12 @@ export class Lookup implements Nested {
     return unit !== null && unit.key === key ? unit : null;
   }
 
-  /// Il pezzo con l'id `key` di un gruppo che il motore ha riscritto, o la
+  /// Il pezzo con l'id `key` di `origin`, un gruppo che il motore ha riscritto, o la
   /// forma che lo ritaglia (`body-pieces.ts`): si sceglie dove si sceglie il
   /// gruppo, se niente fra loro è bloccato o nascosto. Un pezzo che non si sa
   /// leggere dà il gruppo intero, che si sceglie sempre.
-  private inBody(key: string): Unit | null {
-    const origin = bodyGroupOf(this.model, key);
-    if (origin === null || (this.scope !== null && origin !== this.scope && !within(origin, this.scope))) return null;
+  private inBody(key: string, origin: ContainerNode): Unit | null {
+    if (this.scope !== null && origin !== this.scope && !within(origin, this.scope)) return null;
     let body = this.bodies.get(origin);
     if (body === undefined) this.bodies.set(origin, (body = readBody(origin)));
     if (body === null) return this.resolve(origin.facts.id!);

@@ -15,7 +15,7 @@
 import { pageName } from "../../rules/mirrored";
 import { plural, t, type DrawKey } from "./strings";
 import type { Role } from "./scene/analysis";
-import type { ConnectorFacts, ElementItem, Item } from "./scene/classify";
+import type { ConnectorFacts, ElementItem, ForeignItem, Item } from "./scene/classify";
 import type { ConnectorEnd } from "./scene/connectors";
 import type { Polygonal } from "./scene/parametric";
 import type { Repeat } from "./scene/repeat";
@@ -49,6 +49,9 @@ export interface OutlineNode {
   /// libero, e per ogni altro oggetto.
   readonly joined: Joined | null;
   readonly children: readonly OutlineNode[];
+  /// Vero se tiene elementi che il formato dei disegni conserva senza
+  /// leggerli, e non si sa quali oggetti siano: senza figli non è vuoto.
+  readonly unread?: boolean;
 }
 
 /// I capi di un connettore, le parole già pronte per la frase: il nome
@@ -72,6 +75,11 @@ export interface Joined {
 
 /// Dove porta il collegamento `item`, come [`OutlineNode.target`].
 export type LinkTargets = (item: ElementItem) => string | null;
+
+/// Le voci di ciò che il gruppo `item` tiene e la scena non legge, in ordine
+/// di documento: il percorso di un pezzo è quello del gruppo, un passo che non
+/// è un posto nel documento e poi il suo. Vuoto se non si sa.
+export type GroupPieces = (item: ElementItem) => readonly Item[];
 
 /// Dove portano i collegamenti di una scena letta, dall'indice: un
 /// riferimento e il suo elemento cominciano allo stesso byte.
@@ -213,6 +221,7 @@ interface Building {
   connection: Connection | null;
   joined: Joined | null;
   readonly children: Building[];
+  unread?: boolean;
 }
 
 /// Il nome proprio di `node` fra caporali, o il suo tipo se non ne ha uno.
@@ -311,9 +320,10 @@ function connect(all: readonly Building[], connectors: readonly Building[]): voi
 /// forma, senza un `title`, ha il nome della forma. Un connettore senza
 /// `title` prende il nome dalla sua prima etichetta, e dice a quali oggetti
 /// è agganciato. Un'istanza senza `title` si chiama come il suo simbolo;
-/// con un `title`, il simbolo dice che cosa è al posto del tipo.
-export function outline(items: readonly Item[], targets: LinkTargets = () => null): OutlineNode[] {
-  return outlineAll(items, targets).nodes;
+/// con un `title`, il simbolo dice che cosa è al posto del tipo. `pieces` dà
+/// i figli di un gruppo che il motore ha riscritto.
+export function outline(items: readonly Item[], targets: LinkTargets = () => null, pieces: GroupPieces = () => []): OutlineNode[] {
+  return outlineAll(items, targets, pieces).nodes;
 }
 
 /// L'albero degli oggetti e, per id, quello del contenuto di ogni simbolo,
@@ -332,7 +342,7 @@ function holds(parent: readonly number[], child: readonly number[]): boolean {
 }
 
 /// [`outline`], coi contenuti dei simboli.
-export function outlineAll(items: readonly Item[], targets: LinkTargets = () => null): Outline {
+export function outlineAll(items: readonly Item[], targets: LinkTargets = () => null, pieces: GroupPieces = () => []): Outline {
   const top: Building[] = [];
   const contents = new Map<string, Building[]>();
   // In ordine di documento il genitore di un elemento è l'ultimo visto un
@@ -350,8 +360,9 @@ export function outlineAll(items: readonly Item[], targets: LinkTargets = () => 
     const name = nameOf(item.title ?? "");
     if (name !== null) symbols.set(item.id, name);
   }
-  for (const item of items) {
-    if (item.kind !== "element" || item.path.length === 0) continue;
+  const visit = (item: Item): void => {
+    if (item.kind === "foreign") return inside(item);
+    if (item.kind !== "element" || item.path.length === 0) return;
     const depth = item.path.length;
     open[depth - 1] = null;
     if (item.role === "symbol" && item.id !== null && !contents.has(item.id)) {
@@ -359,11 +370,11 @@ export function outlineAll(items: readonly Item[], targets: LinkTargets = () => 
       const children: Building[] = [];
       contents.set(item.id, children);
       open[depth - 1] = { item, key: keyOf(item), name: null, kind: null, target: null, connection: null, joined: null, children };
-      continue;
+      return;
     }
     const parent = depth === 1 ? null : open[depth - 2] ?? null;
-    if (depth > 1 && (parent === null || !holds(parent.item.path, item.path))) continue;
-    if (NOT_OBJECTS.has(item.role)) continue;
+    if (depth > 1 && (parent === null || !holds(parent.item.path, item.path))) return;
+    if (NOT_OBJECTS.has(item.role)) return;
     const title = nameOf(item.title ?? "");
     const symbol = item.role === "instance" && item.symbol !== undefined ? (symbols.get(item.symbol) ?? null) : null;
     const name = item.role === "layer"
@@ -376,7 +387,25 @@ export function outlineAll(items: readonly Item[], targets: LinkTargets = () => 
     all.push(node);
     if (item.role === "connector") connectors.push(node);
     else if (item.role === "group") groups.push(node);
-  }
+  };
+  /// Un blocco che la scena non legge: se sta in un gruppo del motore, i suoi
+  /// pezzi sono figli del gruppo.
+  const inside = (block: ForeignItem): void => {
+    const path = block.parentPath;
+    const group = path === null || path.length === 0 ? null : open[path.length - 1] ?? null;
+    if (group === null || group.item.role !== "group" || group.unread === true || block.elements[0] === block.elements[1] || group.item.path.some((step, at) => step !== path![at])) return;
+    group.unread = true;
+    const found = pieces(group.item);
+    if (found.length === 0) return;
+    const depth = group.item.path.length;
+    // I pezzi stanno un passo più in giù, ma i figli sono quelli del gruppo.
+    const first = found[0]!;
+    const step = first.kind === "element" ? first.path.slice(0, depth + 1) : first.kind === "foreign" ? first.parentPath ?? [] : [];
+    open[depth] = { ...group, item: { ...group.item, path: step } };
+    for (const item of found) visit(item);
+    open[depth] = null;
+  };
+  for (const item of items) visit(item);
   if (groups.length > 0) nameByLabels(groups);
   if (connectors.length > 0) connect(all, connectors);
   return { nodes: top, symbols: contents };
@@ -412,7 +441,9 @@ export function describe(node: OutlineNode, options: DescribeOptions = {}): stri
   if (item.locked && options.state !== false) parts.push(t("draw.state.locked"));
   if (item.hidden && options.state !== false) parts.push(t("draw.state.hidden"));
   if (options.color) parts.push(options.color);
-  if (options.parts && (item.role === "group" || item.role === "link")) {
+  // Di un gruppo che tiene cose non lette non si sa il numero: «0 oggetti»
+  // direbbe che è vuoto.
+  if (options.parts && (item.role === "group" || item.role === "link") && (node.children.length > 0 || node.unread !== true)) {
     parts.push(plural(node.children.length, "draw.describe.parts.one", "draw.describe.parts.other"));
   }
   return parts.join(", ");

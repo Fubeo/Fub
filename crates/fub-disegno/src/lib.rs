@@ -49,6 +49,8 @@ mod guide;
 pub mod id;
 /// La lingua dei nomi che il motore dà a ciò che crea.
 pub mod lingua;
+/// I livelli senza oggetti, che l'import del motore salta.
+mod livelli_vuoti;
 /// La mappa fra gli elementi della scena di Fub e gli oggetti del motore.
 pub mod mappa;
 /// Il motore iscritto in `fub-motori`, costruito alla prima richiesta.

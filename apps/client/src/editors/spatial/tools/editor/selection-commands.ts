@@ -10,6 +10,7 @@ import { isGroup, nodeOf } from "../arrange";
 import { repenOps, type Repen } from "../repen";
 import { screenBox, toScreen } from "../../view";
 import type { Unit } from "../hit";
+import { outsideTree } from "../hit/unit";
 import { flagged, flagOps, hasLikeness, inverseOf, nodesOf, similarTo, type Flag, type Likeness } from "../selecting";
 import { copiedStyle } from "./clipboard-commands";
 import { COPY_STYLE_BINDING, PASTE_STYLE_BINDING } from "./constants";
@@ -204,6 +205,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
       return;
     }
     if (!has("flags")) return;
+    if (outsideTree(outlined.item)) {
+      announce(t("draw.reason.bodyPiece"));
+      return;
+    }
     const node = nodeOf(model, outlined.item);
     const on = node.details?.[flag] !== true;
     // Il nome senza lo stato di prima: lo stato nuovo lo dice l'annuncio.
