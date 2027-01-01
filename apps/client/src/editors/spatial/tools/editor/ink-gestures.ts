@@ -46,7 +46,7 @@ export interface InkGesturesContext {
 /// Monta i gesti della penna e della gomma.
 export function installInkGestures(ctx: EditorContext): void {
   const {
-    suggestions, painter, currentIndex, grownPage, announce, objects, commit, target, straightened
+    suggestions, painter, currentIndex, grownPage, objects, commit, target, straightened
   } = ctx;
   const eraseAlong = (g: EraseGesture, p: Point): void => {
     const before = g.path[g.path.length - 1] ?? p;
@@ -117,7 +117,7 @@ export function installInkGestures(ctx: EditorContext): void {
     // uscirebbe dai numeri dell'inchiostro non si scrive.
     const built = buildStroke(samples, brush, g.copies.map((m) => compose(to.inverse, compose(m, to.matrix))));
     if (!built.ok) {
-      if (built.reason === "failed") announce(t("draw.ink_failed"));
+      if (built.reason === "failed") ctx.refuse(t("draw.ink_failed"));
       return null;
     }
     const bounds = new BoundsBuilder();

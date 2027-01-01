@@ -76,6 +76,8 @@ export interface DipendenzeAppunti {
   /// Selezione, anche se era preso uno strumento che disegna.
   readonly applicaEntrato: (esito: DrawingOutcome, etichetta: string) => void;
   readonly annuncia: (testo: string) => void;
+  /// Dice perché una copia o un incolla non si è fatto, anche a chi guarda.
+  readonly rifiuta: (testo: string) => void;
 }
 
 /// Una sessione del motore, come la dà `pronta`.
@@ -154,7 +156,7 @@ function problemaSvg(testo: string): DrawKey | null {
 /// chiama dove fa copia, taglia e incolla, mentre il Completo è aperto
 /// (`tools/clipboard.ts`); `esegui.ts` li chiama per il menu e la tavolozza.
 export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompleto {
-  const { motore, vita, applica, applicaEntrato, annuncia } = dipendenze;
+  const { motore, vita, applica, applicaEntrato, annuncia, rifiuta } = dipendenze;
   /// L'SVG che gli appunti del motore e quelli di sistema hanno in comune; `null`
   /// se non c'è niente di sicuro.
   let impronta: string | null = null;
@@ -191,7 +193,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   async function fai(id: string, valore: unknown, selezione: readonly string[] = [], prova = false): Promise<DrawingOutcome | null> {
     const esito = await risposta(id, valore, selezione, prova, prova);
     if (esito !== null && !("kind" in esito)) return esito;
-    if (!vita.closed) annuncia(esito === null ? t("draw.completo.key.failed") : esito.message);
+    if (!vita.closed) rifiuta(esito === null ? t("draw.completo.key.failed") : esito.message);
     return null;
   }
 
@@ -218,7 +220,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   async function copia(tipo: "copy" | "cut"): Promise<void> {
     const selezione = dipendenze.selezione();
     if (selezione.length === 0) {
-      annuncia(t("draw.selected.none"));
+      rifiuta(t("draw.selected.none"));
       return;
     }
     // Finché il motore non ha copiato, gli appunti di sistema non sono più la
@@ -255,7 +257,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
       if (Object.keys(contenuto).length === 0) throw new Error("il motore non dà niente agli appunti");
       await writeClipboardData(contenuto);
     } catch {
-      if (!vita.closed) annuncia(t("draw.copy.failed"));
+      if (!vita.closed) rifiuta(t("draw.copy.failed"));
       return;
     }
     if (vita.closed) return;
@@ -320,10 +322,10 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     try {
       const { pastedDrawing } = await import("../import/paste");
       const fatto = await pastedDrawing(testo);
-      if (fatto.notes.length > 0) annuncia(fatto.notes.join(" "));
+      if (fatto.notes.length > 0) rifiuta(fatto.notes.join(" "));
       return fatto.svg;
     } catch {
-      annuncia(t("draw.paste.foreign.failed"));
+      rifiuta(t("draw.paste.foreign.failed"));
       return null;
     }
   }
@@ -347,7 +349,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     if (svg !== null) {
       const problema = problemaSvg(svg);
       if (problema !== null) {
-        annuncia(t(problema, { limit: limite(MAX_EDIT_BYTES) }));
+        rifiuta(t(problema, { limit: limite(MAX_EDIT_BYTES) }));
         return false;
       }
       if (!(await importa("disegno.clipboard.importSvg", { svg }))) return false;
@@ -359,7 +361,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     const immagine = lettura.immagini[0];
     if (immagine !== undefined) {
       if (immagine.byte.size > MAX_IMAGE_BYTES) {
-        annuncia(t("draw.paste.image_too_large", { limit: limite(MAX_IMAGE_BYTES) }));
+        rifiuta(t("draw.paste.image_too_large", { limit: limite(MAX_IMAGE_BYTES) }));
         return false;
       }
       const dataBase64 = await base64Di(immagine.byte);
@@ -367,12 +369,12 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     }
     if (lettura.testo !== null) {
       if (utf8Length(lettura.testo) > MAX_EDIT_BYTES) {
-        annuncia(t("draw.paste.too_large", { limit: limite(MAX_EDIT_BYTES) }));
+        rifiuta(t("draw.paste.too_large", { limit: limite(MAX_EDIT_BYTES) }));
         return false;
       }
       return importa("disegno.clipboard.importText", { text: lettura.testo });
     }
-    annuncia(lettura.altri.length > 0 ? t("draw.paste.format_unsupported") : t("draw.paste.nothing"));
+    rifiuta(lettura.altri.length > 0 ? t("draw.paste.format_unsupported") : t("draw.paste.nothing"));
     return false;
   }
 
@@ -412,7 +414,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     try {
       voci = await readClipboard();
     } catch {
-      if (!vita.closed) annuncia(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
+      if (!vita.closed) rifiuta(t("draw.paste.keys", { key: displayBinding("Mod-v") }));
       return;
     }
     if (vita.closed) return;

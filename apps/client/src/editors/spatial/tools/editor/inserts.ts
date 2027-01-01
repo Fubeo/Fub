@@ -102,7 +102,7 @@ export function installInserts(ctx: EditorContext): void {
     // Il documento può essere cambiato mentre il dialogo era aperto.
     const fresh = currentIndex().get(unit.key);
     if (fresh === null || noteOf(fresh) === null) {
-      announce(t("draw.rejected", { reason: t("draw.reason.missing_target") }));
+      ctx.refuse(t("draw.rejected", { reason: t("draw.reason.missing_target") }));
       return;
     }
     const ops: Op[] = [];
@@ -178,7 +178,7 @@ export function installInserts(ctx: EditorContext): void {
         const brush = tool.brush(width, { pressure: false, continued: false }, ctx.penId);
         const built = buildStroke(straight([{ x: x1, y: y1, t: 0 }, { x: x2, y: y2, t: 250 }]), brush, []);
         if (!built.ok) {
-          if (built.reason === "failed") announce(t("draw.ink_failed"));
+          if (built.reason === "failed") ctx.refuse(t("draw.ink_failed"));
           return;
         }
         const highlight = ctx.tool === "highlighter";
@@ -202,7 +202,7 @@ export function installInserts(ctx: EditorContext): void {
         return;
       }
       case "select":
-        announce(t("draw.selected.none"));
+        ctx.refuse(t("draw.selected.none"));
         return;
       default:
         return;

@@ -23,32 +23,32 @@ function fingi(scelti: readonly string[]) {
     const node = engine.holder(id)!;
     return { key: id, node, role: node.details!.role };
   });
-  const announce = vi.fn();
+  const refuse = vi.fn();
   const isolate = vi.fn(() => true);
-  const ctx = { engine, selectedUnits: () => units, announce, isolate } as unknown as EditorContext;
-  return { ctx, units, announce, isolate };
+  const ctx = { engine, selectedUnits: () => units, refuse, isolate } as unknown as EditorContext;
+  return { ctx, units, refuse, isolate };
 }
 
 describe("Modifica simbolo", () => {
   it("entra dalla prima istanza scelta, anche fra altri oggetti", () => {
-    const { ctx, units, isolate, announce } = fingi(["oq1", "oi2", "oi1"]);
+    const { ctx, units, isolate, refuse } = fingi(["oq1", "oi2", "oi1"]);
     expect(comandoDiFub(ctx, "disegno.symbol.edit")).toBe(true);
     expect(isolate).toHaveBeenCalledWith(units[1], null);
-    expect(announce).not.toHaveBeenCalled();
+    expect(refuse).not.toHaveBeenCalled();
   });
 
   it("istanze di simboli diversi: lo dice e non entra", () => {
-    const { ctx, isolate, announce } = fingi(["oi1", "oi3"]);
+    const { ctx, isolate, refuse } = fingi(["oi1", "oi3"]);
     comandoDiFub(ctx, "disegno.symbol.edit");
     expect(isolate).not.toHaveBeenCalled();
-    expect(announce).toHaveBeenCalledWith(t("draw.symbol.edit.mixed"));
+    expect(refuse).toHaveBeenCalledWith(t("draw.symbol.edit.mixed"));
   });
 
   it("senza un'istanza scelta: lo dice e non entra", () => {
-    const { ctx, isolate, announce } = fingi(["oq1"]);
+    const { ctx, isolate, refuse } = fingi(["oq1"]);
     comandoDiFub(ctx, "disegno.symbol.edit");
     expect(isolate).not.toHaveBeenCalled();
-    expect(announce).toHaveBeenCalledWith(t("draw.symbol.edit.none"));
+    expect(refuse).toHaveBeenCalledWith(t("draw.symbol.edit.none"));
   });
 });
 

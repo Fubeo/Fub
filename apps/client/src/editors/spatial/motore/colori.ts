@@ -208,14 +208,14 @@ export function installColoriMotore(ctx: EditorContext, scriviDaSe: (id: FieldId
   const applica = (id: CampoDelMotore, value: number | string | boolean, label: DrawKey, keys: string, esito: DrawingOutcome): void => {
     if (esito.refused !== null) {
       const motivo = motivoDelRifiuto(esito.refused);
-      if (motivo !== null) ctx.announce(t("draw.rejected", { reason: t(motivo) }));
+      if (motivo !== null) ctx.refuse(t("draw.rejected", { reason: t(motivo) }));
       rinfresca();
       return;
     }
     const read = opsDellEsito(esito.ops);
     if ("reason" in read) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
-      ctx.announce(t("draw.rejected", { reason: t(read.reason === "limit" ? "draw.reason.limit" : "draw.reason.invalid") }));
+      ctx.refuse(t("draw.rejected", { reason: t(read.reason === "limit" ? "draw.reason.limit" : "draw.reason.invalid") }));
       rinfresca();
       return;
     }

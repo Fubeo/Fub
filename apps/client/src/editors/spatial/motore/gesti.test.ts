@@ -275,7 +275,7 @@ describe("i vettori dei gesti, sul motore finto", () => {
       // Il livello bloccato o nascosto si dice come oggi.
       if (vector.expect.refused === "locked" || vector.expect.refused === "hidden") {
         const name = new RegExp(`<g id="${gesture.layer}"[^>]* fub:layer="([^"]*)"`).exec(vector.input)![1]!;
-        expect(spoken()).toContain(t(vector.expect.refused === "locked" ? "draw.layer.locked_here" : "draw.layer.hidden_here", { name }));
+        for (const detto of [spoken(), document.querySelector("#toasts .toast:last-of-type .toast-text")?.textContent]) expect(detto).toContain(t(vector.expect.refused === "locked" ? "draw.layer.locked_here" : "draw.layer.hidden_here", { name }));
       } else if (vector.expect.refused === "empty" && gesture.tool !== "select") {
         expect(spoken()).toBe(before);
       }
