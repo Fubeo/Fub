@@ -5,7 +5,7 @@ import { on } from "../state/store";
 import { layout } from "../state/layout";
 import { panes } from "../state/document-controller-state";
 import { panesWithDoc } from "../state/document-controller-commands";
-import { onResumed, type ResumedSpot } from "../state/resume";
+import { onResumed, onResumeDropped, type ResumedSpot } from "../state/resume";
 import { onEvent } from "../state/kernel";
 import { settings } from "../host/query";
 import { settingTouches } from "../state/setting-change";
@@ -78,6 +78,11 @@ export function mountResumePill(lifetime: Lifetime, options: ResumePillOptions =
 
     const pillLife = openLifetime();
     activeLife = pillLife;
+    pillLife.add(
+      onResumeDropped((paneId) => {
+        if (paneId === spot.paneId) dismiss(true);
+      }),
+    );
 
     const pill = document.createElement("div");
     pill.className = "rp-pill";

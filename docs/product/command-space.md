@@ -65,7 +65,7 @@ A campo vuoto Tutto mostra le **note recenti** e tre comandi della **nota
 aperta**: esporta, duplica e nuova sottopagina. Se non c'è né una cosa né l'altra,
 lo dice.
 
-Con un testo Tutto mostra tre gruppi, nell'ordine:
+Con un testo Tutto mostra quattro gruppi, nell'ordine:
 
 - **File**: i file il cui nome contiene il testo: i documenti (le note, i
   documenti di Word, i fogli, le lavagne) e gli altri file che Fub sa mostrare
@@ -209,7 +209,10 @@ Cambia con la specie della riga:
   sintassi che lo scrive a inizio riga (o la sua scorciatoia) e dove finisce:
   dov'è il cursore, nella nota aperta;
 - **un'etichetta** dice quante note la portano, **un titolo** il suo livello e
-  la nota in cui sta, una riga d'**aiuto** il tasto.
+  la nota in cui sta, una riga d'**aiuto** il tasto;
+- **un'impostazione** dice che cosa regola, il gruppo in cui sta e il valore
+  che ha ora, con il tasto che la cambia sul posto se è un interruttore;
+  **un workspace** quanti riquadri e quante schede riapre.
 
 Il foglio della nota è rialzato,
 in una colonna di 288 px; sotto il foglio c'è la cartella della nota (niente

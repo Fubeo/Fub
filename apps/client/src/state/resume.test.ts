@@ -137,6 +137,36 @@ describe("state/resume (T9)", () => {
     stop();
   });
 
+  it("un salto arrivato dopo il montaggio ferma la ripresa già in programma, e un altro giro no", () => {
+    const p = fakePane("main", "Note/B.md", { offset: 300, top: 8 });
+    panes.set("main", p.runtime);
+    captureOpenSpots();
+    const notified = vi.fn();
+    onResumed(notified);
+
+    // `openDocument` ha già disegnato: il salto arriva prima del fotogramma.
+    expectArrival("main", "Note/B.md", null);
+    arriveSpots();
+    dropPendingResume("main");
+    vi.advanceTimersByTime(50);
+    expect(p.follow).not.toHaveBeenCalled();
+    expect(notified).not.toHaveBeenCalled();
+    // E non torna a un giro successivo.
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).not.toHaveBeenCalled();
+
+    // Due giri nello stesso fotogramma: la ripresa resta, una volta sola.
+    expectArrival("main", "Note/B.md", null);
+    arriveSpots();
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).toHaveBeenCalledTimes(1);
+    expect(notified).toHaveBeenCalledTimes(1);
+  });
+
   it("dice a che pagina è arrivata una superficie a pagine (il PDF), per «Ripreso a pagina N»", () => {
     const p = fakePane("main", "Libri/C.pdf", { offset: 6, top: 3000 });
     let page = 1;

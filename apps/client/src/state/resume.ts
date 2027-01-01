@@ -29,6 +29,8 @@ export interface ResumedSpot {
 type ResumeMode = "spot" | "top";
 
 const spots = new Map<string, SurfaceScrollPoint>();
+/// La ripresa che un riquadro aspetta: resta finché il fotogramma non la porta a
+/// termine, così un altro giro del disegno non la perde e un salto la ferma.
 const pendingArrival = new Map<string, string>();
 /// I nomi lasciati da un file rinominato o cancellato, col punto di chi è stato
 /// cancellato: il riquadro che se ne va lo leggerebbe ancora, e il punto
@@ -36,6 +38,7 @@ const pendingArrival = new Map<string, string>();
 /// di un file che si apre.
 const gone = new Map<string, SurfaceScrollPoint | null>();
 const listeners = new Set<(spot: ResumedSpot) => void>();
+const droppedListeners = new Set<(paneId: string) => void>();
 
 let resumeMode: ResumeMode = "spot";
 let dirty = false;
@@ -303,8 +306,18 @@ export function expectArrival(
   pendingArrival.set(paneId, doc);
 }
 
+/// Un salto esplicito porta altrove questo riquadro: la ripresa non arriva più, e
+/// chi la stava dicendo smette.
 export function dropPendingResume(paneId: string): void {
   pendingArrival.delete(paneId);
+  for (const fn of droppedListeners) fn(paneId);
+}
+
+export function onResumeDropped(listener: (paneId: string) => void): () => void {
+  droppedListeners.add(listener);
+  return () => {
+    droppedListeners.delete(listener);
+  };
 }
 
 export function arriveSpots(): void {
@@ -325,8 +338,6 @@ export function arriveSpots(): void {
 
     life.add(
       link.onScroll(() => {
-        // Se l'utente scorre intanto, interrompe una ripresa in corso.
-        pendingArrival.delete(paneId);
         debounceLife?.close();
         const dl = openLifetime();
         debounceLife = dl;
@@ -343,11 +354,11 @@ export function arriveSpots(): void {
 
     const expectedDoc = pendingArrival.get(paneId);
     if (expectedDoc !== doc) continue;
-    pendingArrival.delete(paneId);
-    if (resumeMode !== "spot") continue;
-    const target = spots.get(doc);
-    if (!target) continue;
-    if (target.offset === 0 && target.top === 0) continue;
+    const target = resumeMode === "spot" ? spots.get(doc) : undefined;
+    if (!target || (target.offset === 0 && target.top === 0)) {
+      pendingArrival.delete(paneId);
+      continue;
+    }
 
     let tries = 0;
     let cancelled = false;
@@ -359,12 +370,14 @@ export function arriveSpots(): void {
     const attempt = (): void => {
       rafId = 0;
       if (cancelled) return;
+      if (pendingArrival.get(paneId) !== doc) return;
       if (r.shown?.k !== "doc" || r.shown.doc !== doc || r.surface !== surface) return;
       if (!link.point() && tries < MAX_ARRIVE_FRAMES) {
         tries += 1;
         rafId = requestAnimationFrame(attempt);
         return;
       }
+      pendingArrival.delete(paneId);
       link.follow(target);
       const pdfPage = pagedCurrent(surface);
       for (const fn of listeners) {
@@ -385,6 +398,7 @@ export function _resetResumeForTest(mode: ResumeMode = "spot"): void {
   gone.clear();
   names.read();
   listeners.clear();
+  droppedListeners.clear();
   resumeMode = mode;
   dirty = false;
   known = true;
