@@ -31,6 +31,8 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "error.kind.unavailable": "this function is not available",
 "error.kind.internal": "an unexpected problem occurred",
 "commands.failed": "«{command}» failed: {reason}",
+"commands.cursor.block": "Put the cursor in a block of a note you can edit, then try again.",
+"commands.cursor.table": "Click a cell of a table, in a note you can edit, then try again.",
 "app.ok": "OK",
 "dialog.more": "…and {n} more not listed",
 "dialog.more.one": "…and one more not listed",

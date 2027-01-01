@@ -132,6 +132,7 @@ import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
 import { createVaultSession, takeClosedVault, takeNextVault, type OpenOutcome } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
+import { registerCursorCommandForms } from "./state/cursor-command-forms";
 import { creationHost, paletteHost } from "./state/palette-host";
 import { vaultGestures } from "./ui/vault-gestures";
 import { FILES_STARTUP, FILES_STARTUP_NOTE, STARTUP_NEW_NOTE, startupCommand, startupNote } from "./state/startup";
@@ -1218,6 +1219,9 @@ async function init(): Promise<Teardown> {
   pageWindowLifetime.add(
     registerCommandForm(IMPORT_PREPARE, (prefill) => openNoteImport(prefill, paletteHost)),
   );
+  // «Sposta in…», «Blocco sincronizzato…», «Trasforma in foglio»: il gesto
+  // della nota aperta, sul blocco o sulla tabella del cursore.
+  pageWindowLifetime.add(registerCursorCommandForms());
   // «Importa disegno» legge il file e prepara il disegno nella sua finestra,
   // che arriva coi lettori dei due programmi la prima volta che serve.
   pageWindowLifetime.add(

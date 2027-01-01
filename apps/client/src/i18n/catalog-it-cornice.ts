@@ -30,6 +30,8 @@ export const IT_CORNICE = {
 "error.kind.unavailable": "questa funzione non è disponibile",
 "error.kind.internal": "si è verificato un problema imprevisto",
 "commands.failed": "«{command}» non è riuscito: {reason}",
+"commands.cursor.block": "Metti il cursore in un blocco di una nota che puoi modificare, poi riprova.",
+"commands.cursor.table": "Clicca una cella di una tabella, in una nota che puoi modificare, poi riprova.",
 "app.ok": "OK",
 "dialog.more": "…e altre {n} non elencate",
 "dialog.more.one": "…e un'altra non elencata",

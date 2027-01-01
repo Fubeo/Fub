@@ -109,6 +109,13 @@ function mounted(view: EditorView): TableController[] {
   return found;
 }
 
+/// Dove comincia la tabella con la griglia attiva (la cella che ha il fuoco, o
+/// l'ha avuto per ultima); `null` senza griglia attiva, o col testo cambiato.
+export function activeTableFrom(view: EditorView): number | null {
+  const grid = activeGrids.get(view);
+  return (grid && mounted(view).find((each) => each.grid === grid)?.locate()?.from) ?? null;
+}
+
 class TableController {
   readonly grid: TableGrid;
   readonly #view: EditorView;

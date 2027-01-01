@@ -49,7 +49,8 @@ import { animate, halt, liveState, type Motion, motionLevel, onFrame } from "../
 import { markPresence } from "../../../../core/presence";
 import { dropOffers, watchDropOffers } from "../../../../core/registry";
 import { boardTargets, type DropTarget, noteTargets, placeTargets, targetAt } from "./drop-targets";
-import { blockBytes, inOnePiece, moveWithQuestions, registerMoveIcon } from "./move-to";
+import { moveRunTo, syncBlockTo } from "./cursor-gestures";
+import { blockBytes, inOnePiece, registerMoveIcon } from "./move-to";
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
 import { blocksOptions, type BlocksOptions } from "./options";
@@ -968,15 +969,7 @@ class HandlesView {
     const port = options.move;
     const doc = options.document?.()?.documentId;
     if (!port || !doc) return;
-    this.withRun(key, (state, blocks, run) => {
-      // La tratta si legge adesso, col menu: aprendo le finestre la selezione
-      // dei blocchi si spegne. Se intanto il testo cambia, i byte di prima
-      // non dicono più quel blocco: non si sposta niente.
-      const taken = state.doc;
-      const bytes = blockBytes(state, blocks, run);
-      const now = () => (this.view.state.doc === taken ? bytes : null);
-      void moveWithQuestions(port, doc, run.first === run.last, now, (message, tone) => options.notify?.(message, tone));
-    });
+    this.withRun(key, (_state, blocks, run) => moveRunTo(this.view, blocks, run, port, doc, (message, tone) => options.notify?.(message, tone)));
   }
 
   /// «Sincronizza in un'altra nota»: la nota, poi il comando del nucleo. Il
@@ -987,18 +980,9 @@ class HandlesView {
     const port = options.sync;
     const doc = options.document?.()?.documentId;
     if (!port || !doc) return;
-    const say = (message: string, tone: "info" | "guasto") => options.notify?.(message, tone);
     // Il blocco della maniglia, anche dentro una selezione di più blocchi:
     // la trasclusione porta un blocco solo.
-    this.withRun(key, (state, blocks, _run, index) => {
-      const taken = state.doc;
-      const bytes = blockBytes(state, blocks, { first: index, last: index });
-      const now = () => (this.view.state.doc === taken ? bytes : null);
-      void import("./sync-to").then(
-        (sync) => sync.syncWithQuestions(port, doc, now, say),
-        (error: unknown) => say(liveStrings.t("blocks.sync.failed", { reason: errorText(error, "specie") }), "guasto"),
-      );
-    });
+    this.withRun(key, (_state, blocks, _run, index) => syncBlockTo(this.view, blocks, index, port, doc, (message, tone) => options.notify?.(message, tone)));
   }
 
   /// Scrive l'id se manca e copia il link; lo dice col link come codice (e

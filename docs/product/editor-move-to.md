@@ -2,7 +2,8 @@
 
 «Sposta in…» manda il blocco (o i blocchi selezionati) **in un'altra nota**:
 dal menu della maniglia, dallo spazio comandi (Ctrl O, «Sposta
-in…») e trascinandolo su una nota del cassetto. Dal menu le domande sono
+in…», sul blocco del cursore o sulla tabella con la cella attiva, anche in
+Sorgente) e trascinandolo su una nota del cassetto. Dal menu le domande sono
 due: prima la nota, in un elenco per nome che si filtra scrivendo («Cerca
 una nota…»; la nota stessa è l'ultima e dice «questa nota»); poi una finestra «Sposta in
 «Progetto»» con **Dove** («In fondo alla nota», o «In fondo a «Titolo»» per
