@@ -10,6 +10,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::{DrawingCommandRequest, PluginError};
 use fub_host::{doc_id, Host};
 use serde_json::{json, Value};
+use std::time::{Duration, Instant};
 
 const DISEGNO: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 400 300\" width=\"400\" height=\"300\">\n  <rect id=\"fub-paper\" fub:role=\"paper\" x=\"0\" y=\"0\" width=\"400\" height=\"300\" fill=\"#ffffff\"/>\n</svg>\n";
 
@@ -352,11 +353,23 @@ fn un_livello_nuovo_ha_il_nome_nella_lingua_dell_app() {
             .ops
             .expect("un passo")
     };
-    let ops = nuovo();
-    assert!(ops.contains("\"Layer "), "{ops}");
+    // Un comando non aspetta il vault: mentre un altro lavoro lo tiene (qui
+    // l'indice, dopo la scrittura) il motore parla ancora la lingua di prima,
+    // e il comando seguente la rilegge.
+    let atteso = |nome: &str| {
+        let scadenza = Instant::now() + Duration::from_secs(20);
+        loop {
+            let ops = nuovo();
+            if ops.contains(nome) {
+                break;
+            }
+            assert!(Instant::now() < scadenza, "manca {nome}: {ops}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    atteso("\"Layer ");
     lingua("it");
-    let ops = nuovo();
-    assert!(ops.contains("\"Livello "), "{ops}");
+    atteso("\"Livello ");
 }
 
 /// Il perché di un rifiuto, di un comando spento e di una parte che resta com'è escono dall'host
