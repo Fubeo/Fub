@@ -355,6 +355,19 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     });
   }
 
+  /// Chiuso con Esc, il fuoco torna al segno del commento `anchor`: il segno
+  /// da cui si era aperto può essere stato ridisegnato, acceso o con una
+  /// risposta in più. Senza segno torna nel testo.
+  function refocus(anchor: number): void {
+    if (document.activeElement !== document.body) return;
+    const selector = `:is(.cm-fub-comment-sign, .cm-fub-comment-bubble)[data-anchor="${anchor}"]`;
+    const sign = host.mode() === "reading"
+      ? host.reading().querySelector<HTMLElement>(selector)
+      : host.withView((each) => each.dom.querySelector<HTMLElement>(selector));
+    if (sign) sign.focus({ preventScroll: true });
+    else host.focus();
+  }
+
   /// Il riquadro di `found`, con la sua risposta non inviata. Con `gone` il
   /// commento non è più nel testo: resta da mostrare la risposta.
   function show(view: EditorView, found: Discussion, draft: Draft | null, gone: boolean): void {
@@ -389,13 +402,14 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         discard = shown.isField(focus);
         return false;
       },
-      onClose: () => {
+      onClose: (reason) => {
         if (shown.unsent() && !discard) drafts.add({ text: shown.unsent(), spot, discussion: opened.discussion });
         own.close();
         if (current?.handle !== handle) return;
         current = null;
         host.withView((each) => refreshMargin(each, null));
         changed();
+        if (reason === "escape") refocus(opened.anchor);
       },
     });
     const opened: OpenDiscussion = { anchor: discussionAnchor(found.thread), spot, discussion: found, view: shown, handle, life: own, gone };
@@ -493,6 +507,9 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       if (!changes) return;
       const done = write(view, changes, "comment.clear");
       if (done) offerUndo(view, t("comments.panel.cleared"), before, done);
+      // Il pulsante se ne va coi risolti: il fuoco torna nel testo, come dopo
+      // «Risolvi».
+      host.focus();
     });
   }
 

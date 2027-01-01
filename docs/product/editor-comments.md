@@ -123,8 +123,9 @@ Nell'ispettore, accanto agli altri pannelli della nota. Elenca prima i
 commenti aperti, in ordine di testo, con la citazione, chi e quando, il primo
 messaggio e il numero delle risposte; poi «Risolti», le discussioni
 dell'archivio, con la citazione e il numero dei messaggi. Un clic (o Invio)
-su un aperto porta al passo e apre la discussione. «Svuota i risolti»
-toglie l'archivio, ed è un passo d'annullamento. Il pannello legge il testo
+su un aperto porta al passo e apre la discussione; chiusa con Esc, il fuoco
+torna alla scheda. «Svuota i risolti» toglie l'archivio, ed è un passo
+d'annullamento: il fuoco torna nel testo. Il pannello legge il testo
 della nota che si sta scrivendo, senza passare dal kernel, e si aggiorna poco
 dopo l'ultima battuta.
 

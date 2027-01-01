@@ -68,8 +68,14 @@ export function commentsPanel(source: CommentsPanelSource, reveal: (anchor: numb
       const root = document.createElement("div");
       root.className = "cm-fub-comments-panel";
       host.append(root);
+      // Le schede già disegnate, per il punto del loro commento: una scheda
+      // resta lo stesso elemento da un disegno all'altro, così il riquadro
+      // aperto da tastiera, chiudendosi, le può rendere il fuoco.
+      let cards = new Map<number, HTMLElement>();
       const draw = () => {
         const shot = source.snapshot();
+        const focused = root.contains(document.activeElement) ? document.activeElement : null;
+        const drawn = new Map<number, HTMLElement>();
         const parts: HTMLElement[] = [];
         if (shot.open.length === 0) {
           const empty = document.createElement("p");
@@ -86,12 +92,14 @@ export function commentsPanel(source: CommentsPanelSource, reveal: (anchor: numb
           for (const each of shot.open) {
             const anchor = discussionAnchor(each.thread);
             const first = each.messages[0];
-            const card = document.createElement("div");
+            const card = cards.get(anchor) ?? document.createElement("div");
+            drawn.set(anchor, card);
             card.className = "cm-fub-comments-card";
             card.setAttribute("role", "listitem");
             card.tabIndex = 0;
             card.dataset.anchor = String(anchor);
             if (shot.active === anchor) card.dataset.active = "";
+            else delete card.dataset.active;
             const who = document.createElement("div");
             who.className = "cm-fub-comments-who";
             const name = document.createElement("span");
@@ -105,7 +113,7 @@ export function commentsPanel(source: CommentsPanelSource, reveal: (anchor: numb
             }
             const text = document.createElement("p");
             text.textContent = first?.text ?? "";
-            card.append(quoteOf(each.quote), who, text);
+            card.replaceChildren(quoteOf(each.quote), who, text);
             const replies = each.messages.length - 1;
             if (replies > 0) {
               const more = document.createElement("small");
@@ -136,7 +144,10 @@ export function commentsPanel(source: CommentsPanelSource, reveal: (anchor: numb
             parts.push(clear);
           }
         }
+        cards = drawn;
         root.replaceChildren(...parts);
+        // Rimettere una scheda nella pagina le toglie il fuoco.
+        if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
       };
       const go = (target: EventTarget | null) => {
         const card = (target as Element | null)?.closest<HTMLElement>(".cm-fub-comments-card[data-anchor]");
