@@ -34,6 +34,7 @@ mod espansa;
 /// Le famiglie del Disegno completo, ognuna con il suo stato pigro.
 #[cfg(feature = "completo")]
 pub mod famiglie;
+mod filtri_scritti;
 /// Ciò che il file dice di una forma e il motore non tiene.
 mod forma_letta;
 /// `fub:geom` di una forma portato dove la forma è andata.

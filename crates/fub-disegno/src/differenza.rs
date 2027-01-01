@@ -93,6 +93,8 @@ mod testo;
 pub(crate) use righe::righe_scritte;
 use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, TestoRiscritto};
 
+#[path = "differenza_com_e_scritta.rs"]
+mod com_e_scritta;
 #[path = "differenza_confronto.rs"]
 mod confronto;
 #[path = "differenza_copie.rs"]
@@ -246,6 +248,8 @@ pub(crate) fn differenza(
         riferimenti: Riferimenti::default(),
         sfumature: Vec::new(),
         simboli: Default::default(),
+        gemelli: HashMap::new(),
+        coi_capi: Vec::new(),
     };
     // I campioni per primi: gli id dei campioni nuovi servono a chi li usa.
     let dei_campioni = {
@@ -357,6 +361,8 @@ pub(crate) fn differenza(
         ricette: scritte,
         sfumature,
         simboli,
+        gemelli: _,
+        coi_capi: _,
         tracciati_dei_testi,
         ..
     } = lavoro;
@@ -706,6 +712,12 @@ struct Lavoro<'a> {
     /// I simboli del gesto (`crate::simboli`): gli id del file dei simboli
     /// del motore, per le istanze nuove.
     simboli: crate::simboli::ScritturaDeiSimboli,
+    /// Dagli oggetti dentro la copia di un livello a quelli di cui sono la
+    /// copia ([`Lavoro::gemelli_del_livello`]).
+    gemelli: HashMap<NodeId, NodeId>,
+    /// Le copie scritte com'era l'originale che hanno dentro i capi di un
+    /// connettore ([`Lavoro::copia_com_e_scritta`]).
+    coi_capi: Vec<com_e_scritta::ConICapi>,
 }
 
 impl Lavoro<'_> {}

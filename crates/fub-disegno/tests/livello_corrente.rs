@@ -87,6 +87,11 @@ fn riapre_e_annulla(disegni: &Arc<Disegni>, prima: &str, dopo: &str) {
         "nessuna perdita in più: {:?}",
         aperto.losses
     );
+    annulla_al_byte(disegni, prima, dopo);
+}
+
+/// Annulla e Ripeti fra `prima` e `dopo` tornano al byte.
+pub(crate) fn annulla_al_byte(disegni: &Arc<Disegni>, prima: &str, dopo: &str) {
     let (mut d, _) = Disegno::apri_con(disegni, prima).expect("si apre");
     for testo in [dopo, prima, dopo] {
         d.sincronizza(fub_abi::DrawingSync {

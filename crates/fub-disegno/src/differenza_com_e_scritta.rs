@@ -1,0 +1,395 @@
+//! La copia di un oggetto che ha un filtro, o lo ha dentro: un pezzo del file,
+//! non una traduzione di ciò che il motore ne ha letto.
+//!
+//! - Il filtro e tutto il resto restano com'erano scritti; il posto nuovo sta
+//!   nella `transform`, che muove anche la zona del filtro.
+//! - Ogni id è nuovo. Le risorse private si copiano con lui, le altre si
+//!   condividono (formato delle risorse, §7).
+//! - Gli oggetti dentro che hanno la ricetta ne prendono una uguale.
+//! - Ciò che non si sa copiare così si rifiuta, per non perdere il filtro in
+//!   silenzio. Ma un oggetto che il comando ha anche cambiato, come il pezzo di
+//!   un taglio, non è una copia: si scrive come ogni altro nuovo.
+
+use super::copie::{capo_della_copia, copia_mossa, in_un_attributo, Copiato};
+use super::copie::{CAPI, DELL_ORIGINALE};
+use super::*;
+use crate::apertura::attributi;
+use crate::filtri_scritti::elementi;
+use crate::mappa::PITTURE;
+
+/// Un `add` scritto qui che ha dentro i capi di un connettore o di
+/// un'etichetta.
+pub(super) struct ConICapi {
+    posto: usize,
+    nodo: NodeId,
+    originale: Option<String>,
+    /// Dagli id di prima ai nuovi.
+    suoi: HashMap<String, String>,
+}
+
+impl ConICapi {
+    /// Rivolge i capi agli oggetti copiati insieme, o a quelli che `altri` dà
+    /// dall'id di prima; gli altri capi si tolgono.
+    pub(super) fn aggancia<'a>(
+        &'a self,
+        add: &mut [Value],
+        altri: impl Fn(NodeId, &str, &str) -> Option<&'a str>,
+    ) {
+        let Some(Value::String(raw)) = add.get_mut(self.posto).and_then(|op| op.get_mut("raw"))
+        else {
+            return;
+        };
+        let mut cambi = Cambi::new();
+        for e in elementi(raw).into_iter().flatten() {
+            for a in attributi(raw, e.tratto.start).into_iter().flat_map(|x| x.1) {
+                if !CAPI.contains(&a.nome.as_str()) {
+                    continue;
+                }
+                let nuovo = capo_della_copia(&a.nome[4..], &a.valore, |id| {
+                    let suo = self.suoi.get(id).map(String::as_str);
+                    suo.or_else(|| altri(self.nodo, self.originale.as_deref()?, id))
+                });
+                let scritto = nuovo.map(|v| un_attributo(&a.nome, &v));
+                cambi.push((a.da..a.a, scritto.unwrap_or_default()));
+            }
+        }
+        *raw = cambiato(raw, cambi);
+    }
+}
+
+/// I tratti di un testo da cambiare, senza sovrapposizioni.
+type Cambi = Vec<(std::ops::Range<usize>, String)>;
+
+fn cambiato(testo: &str, mut cambi: Cambi) -> String {
+    cambi.sort_by_key(|(t, _)| t.start);
+    let mut fuori = testo.to_string();
+    for (tratto, nuovo) in cambi.into_iter().rev() {
+        fuori.replace_range(tratto, &nuovo);
+    }
+    fuori
+}
+
+/// Dà agli oggetti dentro `copia` l'identità di quelli dentro `prima`.
+fn identici(prima: &Node, copia: &mut Node) {
+    let (Some(a), Some(b)) = (prima.children(), copia.children_mut()) else {
+        return;
+    };
+    if a.len() == b.len() {
+        for (a, b) in a.iter().zip(b) {
+            let b = Arc::make_mut(b);
+            b.id = a.id;
+            identici(a, b);
+        }
+    }
+}
+
+fn un_attributo(nome: &str, valore: &str) -> String {
+    format!(" {nome}=\"{}\"", in_un_attributo(valore))
+}
+
+impl<'a> Lavoro<'a> {
+    /// Lega ogni oggetto del livello nuovo `l`, copia di un livello, a quello
+    /// di cui è la copia: senza un id nel file il nome non lo dice.
+    pub(super) fn gemelli_del_livello(&mut self, l: &Node) -> Result<(), Rifiuto> {
+        fn lega(prima: &Node, nuovo: &Node, gemelli: &mut HashMap<NodeId, NodeId>) {
+            gemelli.insert(nuovo.id, prima.id);
+            if let (Some(a), Some(b)) = (prima.children(), nuovo.children()) {
+                if a.len() == b.len() {
+                    a.iter().zip(b).for_each(|(a, b)| lega(a, b, gemelli));
+                }
+            }
+        }
+        let copia = self.copia;
+        let filtrati = &copia.mappa.effetti_dei_livelli.filtrati;
+        if filtrati.nessuno() {
+            return Ok(());
+        }
+        let suo = self.originale(l).and_then(|e| {
+            let prima = copia.documento.node(e.nodo?)?;
+            Some((prima, e.percorso.clone()))
+        });
+        let Some((prima, percorso)) = suo else {
+            return Ok(());
+        };
+        if filtrati.ne_perde_senza_id(&percorso, prima, &copia.mappa) {
+            return Err(no(
+                "nel livello un oggetto senza id ha un filtro che Fub non legge",
+            ));
+        }
+        lega(prima, l, &mut self.gemelli);
+        Ok(())
+    }
+
+    /// L'oggetto di prima di cui `nodo` è la copia, e il percorso del suo
+    /// elemento.
+    fn scritto_come(&self, nodo: &Node) -> Option<(&'a Node, &'a [usize])> {
+        let copia = self.copia;
+        let mappa = &copia.mappa;
+        let Some(prima) = self.gemelli.get(&nodo.id) else {
+            let e = mappa.elemento(mappa.dell_id(self.nome_di_prima(nodo)?)?)?;
+            return Some((copia.documento.node(e.nodo?)?, &e.percorso));
+        };
+        let prima = copia.documento.node(*prima)?;
+        // Un ritaglio, una maschera o un collegamento stanno, nel motore, in
+        // un gruppo attorno all'oggetto, che viene per ultimo.
+        let mut dentro = prima;
+        loop {
+            let percorso = match mappa.del_nodo(dentro.id) {
+                Some(i) => Some(mappa.elemento(i)?.percorso.as_slice()),
+                None => mappa.dall_estraneo(dentro.id),
+            };
+            if percorso.is_some() {
+                return percorso.map(|p| (prima, p));
+            }
+            dentro = dentro.children()?.last()?;
+        }
+    }
+
+    /// L'XML di `nodo`, nuovo, se è la copia di un oggetto con un filtro; va
+    /// dentro `genitore`, che ha `locale` come inversa della sua matrice, con
+    /// l'`add` che si scrive subito dopo.
+    pub(super) fn copia_com_e_scritta(
+        &mut self,
+        nodo: &Node,
+        genitore: Option<NodeId>,
+        locale: Affine,
+        copie: &mut Vec<Copiato>,
+    ) -> Result<Option<String>, Rifiuto> {
+        let copia = self.copia;
+        let mappa = &copia.mappa;
+        let filtrati = &mappa.effetti_dei_livelli.filtrati;
+        if filtrati.nessuno() {
+            return Ok(None);
+        }
+        let Some((prima, percorso)) = self.scritto_come(nodo) else {
+            return Ok(None);
+        };
+        let Some(scritto) = filtrati.com_e_scritto(percorso) else {
+            return Ok(None);
+        };
+        // Gli oggetti dentro un gruppo nuovo hanno un'identità loro, che
+        // nella copia non conta.
+        let mut stessi = nodo.clone();
+        identici(prima, &mut stessi);
+        let non_si_legge = || no("un oggetto con un filtro non si sa copiare com'è scritto");
+        let Some((m, con_tratti)) = copia_mossa(prima, &stessi) else {
+            // Cambiato: il motore ne scrive i filtri, se li ha letti.
+            return match filtrati.ne_perde(percorso, prima, mappa) {
+                true => Err(non_si_legge()),
+                false => Ok(None),
+            };
+        };
+        if !con_tratti {
+            return Err(no(
+                "la copia di un oggetto con un filtro non si scala tenendo gli spessori",
+            ));
+        }
+        let scritti = elementi(scritto).ok_or_else(non_si_legge)?;
+        let (dopo_il_nome, radice) = attributi(scritto, 0).ok_or_else(non_si_legge)?;
+
+        // Il posto: il genitore di prima e la sua matrice.
+        let sopra = &percorso[..percorso.len().saturating_sub(1)];
+        let (di_prima, ctm_genitore) = if sopra.is_empty() {
+            (None, Some(copia.radice))
+        } else {
+            let e = mappa.elementi().iter().find(|e| e.percorso == sopra);
+            let e = e.ok_or_else(non_si_legge)?;
+            (e.nodo, e.ctm())
+        };
+        let propria = crate::mappa::propria(&radice);
+        let (Some(ctm_genitore), Some(propria)) = (ctm_genitore, propria) else {
+            return Err(no("una transform dell'originale non si legge"));
+        };
+        let t = locale * m * ctm_genitore * propria;
+        if !t.is_finite() {
+            return Err(non_si_legge());
+        }
+
+        // Gli id, prima di ciò che li nomina.
+        let mut nuovi: HashMap<String, String> = HashMap::new();
+        let mut letti = Vec::new();
+        for e in &scritti {
+            let (fine, attr) = attributi(scritto, e.tratto.start).ok_or_else(non_si_legge)?;
+            if scritto[e.tratto.start + 1..fine].contains(':') {
+                return Err(no(
+                    "un oggetto con un filtro ha dentro parti di un altro programma",
+                ));
+            }
+            if let Some(id) = crate::apertura::valore(&attr, "id") {
+                let risorsa = id.starts_with('r') && mappa.dell_id(id).is_none();
+                let specie = if risorsa {
+                    Specie::Risorsa
+                } else {
+                    Specie::Oggetto
+                };
+                let nuovo = self.id_nuovo(specie)?;
+                if !e.percorso.is_empty() && mappa.dell_id(id).is_some() {
+                    copie.push(Copiato {
+                        nodo: nodo.id,
+                        originale: id.to_string(),
+                        posto: None,
+                        id: Some(nuovo.clone()),
+                    });
+                }
+                nuovi.insert(id.to_string(), nuovo);
+            }
+            letti.push((e.percorso.is_empty(), attr));
+        }
+        let di_prima_id = crate::apertura::valore(&radice, "id").map(str::to_string);
+        let id = match di_prima_id.as_ref().and_then(|id| nuovi.get(id)) {
+            Some(id) => id.clone(),
+            None => self.id_nuovo(Specie::Oggetto)?,
+        };
+
+        let mut in_testa = un_attributo("id", &id);
+        for (nome, valore) in
+            self.ereditati(&scritto[1..dopo_il_nome], sopra, di_prima, genitore)?
+        {
+            if crate::apertura::valore(&radice, nome).is_none() {
+                in_testa.push_str(&un_attributo(nome, &valore));
+            }
+        }
+        if matrici_vicine(t, propria) {
+            if let Some(t) = crate::apertura::valore(&radice, "transform") {
+                in_testa.push_str(&un_attributo("transform", t));
+            }
+        } else if !vicina_all_identita(t) {
+            let t = scrivi_trasformazione(t, locale.inverse(), nodo, 0.01);
+            in_testa.push_str(&un_attributo("transform", &t));
+        }
+        if e_guida(nodo) {
+            in_testa.push_str(&un_attributo("fub:guide", "true"));
+        }
+        if e_guida(nodo) || !nodo.visible {
+            in_testa.push_str(&un_attributo("display", "none"));
+        }
+        if nodo.locked {
+            in_testa.push_str(&un_attributo("fub:locked", "true"));
+        }
+
+        let mut cambi: Cambi = vec![(dopo_il_nome..dopo_il_nome, in_testa)];
+        let mut copiate = nuovi.clone();
+        let mut capi = false;
+        for (e_la_radice, attr) in &letti {
+            for a in attr {
+                let nome = match a.nome.as_str() {
+                    n if *e_la_radice && DELL_ORIGINALE.contains(&n) => "",
+                    "xlink:href" if crate::apertura::valore(attr, "href").is_none() => "href",
+                    n if !n.contains(':') || n.starts_with("fub:") || n.starts_with("xml:") => n,
+                    // Un prefisso può essere legato solo lì.
+                    _ => "",
+                };
+                if nome.is_empty() {
+                    cambi.push((a.da..a.a, String::new()));
+                    continue;
+                }
+                capi |= CAPI.contains(&nome);
+                let valore = if nome == "id" {
+                    nuovi.get(&a.valore).cloned().unwrap_or_default()
+                } else {
+                    self.con_le_sue_risorse(nome, &a.valore, &mut copiate)?
+                };
+                if valore != a.valore || nome != a.nome {
+                    cambi.push((a.da..a.a, un_attributo(nome, &valore)));
+                }
+            }
+        }
+        let raw = cambiato(scritto, cambi);
+        self.ricette_dentro(&raw, &nuovi)?;
+        if capi {
+            self.coi_capi.push(ConICapi {
+                posto: self.add.len(),
+                nodo: nodo.id,
+                originale: di_prima_id,
+                suoi: nuovi,
+            });
+        }
+        if matches!(nodo.kind, NodeKind::Text(_)) {
+            self.locali.insert(nodo.id, locale);
+        }
+        self.ids.insert(nodo.id, id);
+        Ok(Some(raw))
+    }
+
+    /// La pittura che l'originale, un `tag` dentro `sopra`, eredita e che nel
+    /// posto nuovo sarebbe un'altra.
+    fn ereditati(
+        &self,
+        tag: &str,
+        sopra: &[usize],
+        di_prima: Option<NodeId>,
+        genitore: Option<NodeId>,
+    ) -> Result<Vec<(&'static str, String)>, Rifiuto> {
+        let mappa = &self.copia.mappa;
+        let genitore = genitore.filter(|g| !mappa.e_radice(*g));
+        if di_prima == genitore {
+            return Ok(Vec::new());
+        }
+        let filtrati = &mappa.effetti_dei_livelli.filtrati;
+        let mut corrente = genitore;
+        let mut qui = None;
+        while let Some(g) = corrente {
+            if let Some(e) = mappa.del_nodo(g).and_then(|i| mappa.elemento(i)) {
+                qui = filtrati.stile_da(&e.percorso);
+                break;
+            }
+            corrente = self.gruppi_nuovi.get(&g).copied().flatten();
+        }
+        let mut fuori = Vec::new();
+        for (i, voce) in PITTURE.iter().enumerate() {
+            let ereditava = self.pittura_dentro(di_prima, i);
+            if ereditava != self.pittura_dentro(genitore, i) {
+                let valore = ereditava.unwrap_or(voce.predefinito);
+                fuori.push((voce.nome, valore.to_string()));
+            }
+        }
+        // Un'istanza non ha una pittura sua.
+        if filtrati.stile_da(sopra) != qui || (tag == "use" && !fuori.is_empty()) {
+            return Err(no(
+                "un oggetto con un filtro prende colori o stile dal gruppo in cui sta",
+            ));
+        }
+        if tag == "image" {
+            fuori.clear();
+        }
+        Ok(fuori)
+    }
+
+    /// Le ricette degli oggetti dentro `raw`, una copia con gli id `nuovi`.
+    /// Ciò che tengono è nello spazio del loro elemento, che non è cambiato.
+    fn ricette_dentro(
+        &mut self,
+        raw: &str,
+        nuovi: &HashMap<String, String>,
+    ) -> Result<(), Rifiuto> {
+        let copia = self.copia;
+        let (mappa, ricette) = (&copia.mappa, &copia.mappa.ricette);
+        let con_ricetta: HashMap<&str, &str> = nuovi
+            .iter()
+            .filter(|(prima, _)| ricette.applicata(prima))
+            .map(|(prima, nuovo)| (nuovo.as_str(), prima.as_str()))
+            .collect();
+        if con_ricetta.is_empty() {
+            return Ok(());
+        }
+        for e in elementi(raw).into_iter().flatten() {
+            let attr = attributi(raw, e.tratto.start).map(|x| x.1);
+            let id = attr.as_ref().and_then(|a| crate::apertura::valore(a, "id"));
+            let Some((id, prima)) = id.and_then(|id| Some((id, *con_ricetta.get(id)?))) else {
+                continue;
+            };
+            let coi_capi = mappa
+                .dell_id(prima)
+                .and_then(|i| copia.documento.node(mappa.elemento(i)?.nodo?))
+                .is_none_or(copie::ha_capi);
+            let ricetta = ricette.per_la_copia(prima, id, &raw[e.tratto.clone()]);
+            let Some(ricetta) = ricetta.filter(|_| !coi_capi) else {
+                return Err(no(
+                    "un gruppo con un filtro ha dentro un oggetto che non si sa copiare",
+                ));
+            };
+            self.ricette.nuove.push(ricetta);
+        }
+        Ok(())
+    }
+}
