@@ -69,7 +69,7 @@ describe("il fuoco quando un avviso si chiude", () => {
     const input = field();
     for (const button of [".toast-close", ".toast-action"]) {
       const run = vi.fn(() => expect(document.activeElement).toBe(input));
-      notify("Nota cestinata", "fatto", { label: "Annulla", run });
+      notify("Nota cestinata", "info", { label: "Annulla", run });
       const target = document.querySelector<HTMLElement>(button)!;
       target.focus();
       expect(document.activeElement).toBe(target);
