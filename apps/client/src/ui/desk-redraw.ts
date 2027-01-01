@@ -98,11 +98,13 @@ function heldFocus(root: HTMLElement): HeldFocus | null {
   // Una nota, un giorno del mese o le frecce che lo girano.
   const own = ([[".d-row, .d-card", "doc"], [".cal [data-day]", "day"], [".cal [data-cal-nav]", "calNav"]] as const)
     .find(([selector]) => active.matches(selector));
+  // Un tasto che ha girato il mese ha già scelto il giorno dove arrivare.
+  const wanted = own && (own[1] === "day" && active.dataset.dayNext || active.dataset[own[1]]);
   return {
     tile,
     gone,
     find: (el) => (own
-      ? [...el.querySelectorAll<HTMLElement>(own[0])].find((each) => each.dataset[own[1]] === active.dataset[own[1]]) ?? null
+      ? [...el.querySelectorAll<HTMLElement>(own[0])].find((each) => each.dataset[own[1]] === wanted) ?? null
       : null),
   };
 }

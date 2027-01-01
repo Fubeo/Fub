@@ -7,6 +7,7 @@ import { plural, t, type Key } from "../i18n/strings";
 import { animate } from "../moto/animate";
 import { activeDoc } from "../state/layout";
 import { on } from "../state/store";
+import { focusLost } from "./a11y";
 import { registerCustomRenderer, type OnAction } from "./custom";
 import { iconEl, registerIcon } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
@@ -124,11 +125,30 @@ export function acceptsCalendar(payload: unknown): payload is CalendarPayload {
   );
 }
 
-// Stato per host del giorno scelto e del moto al cambio mese.
-const selectedByHost = new WeakMap<HTMLElement, string>();
-let pendingSlideDir = 0;
-let pendingFocusHost: HTMLElement | null = null;
-let pendingPopIso: string | null = null;
+/// Un cambio di mese chiesto e non ancora arrivato: da che parte, e il giorno
+/// da scegliere all'arrivo (`null`: lo stesso di prima, se nel mese nuovo c'è).
+interface MonthMove {
+  readonly dir: number;
+  readonly iso: string | null;
+}
+
+/// Ciò che il calendario sa e il payload no. Un payload nuovo arriva in un
+/// elemento nuovo (`ui/node.ts`): chi se ne va lo lascia a chi viene dopo.
+interface CalendarMemory {
+  readonly payload: CalendarPayload;
+  readonly sel: string;
+  readonly move: MonthMove | null;
+  /// Il giorno la cui nota si sta creando: il foglietto salta quando compare.
+  readonly pop: string | null;
+  /// Dov'era il fuoco: nel mese, su un bottone che lo gira (il suo passo), o su
+  /// una riga dell'agenda (il suo posto).
+  readonly focus: "month" | { readonly nav: string } | { readonly row: number } | null;
+}
+
+const calendars = new WeakMap<Element, (from: CalendarMemory) => void>();
+
+/// Quanto un tasto aspetta il mese che ha già chiesto, prima di richiederlo.
+const MONTH_WAIT_MS = 1000;
 
 function parseIso(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
@@ -145,12 +165,20 @@ function addDays(iso: string, delta: number): string {
   return formatIso(d);
 }
 
-function addMonthsClamped(iso: string, delta: number): string {
+/// Lo stesso numero di giorno a `delta` mesi dal mese mostrato, o l'ultimo che
+/// quel mese ha.
+function sameDayIn(iso: string, shown: CalendarPayload, delta: number): string {
   const d = parseIso(iso);
-  const target = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+  const target = new Date(shown.year, shown.month - 1 + delta, 1);
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(d.getDate(), lastDay));
   return formatIso(target);
+}
+
+/// Quanti mesi dal mese mostrato al giorno `iso`: negativo se viene prima.
+function monthsAway(iso: string, shown: CalendarPayload): number {
+  const d = parseIso(iso);
+  return monthKey(d.getFullYear(), d.getMonth() + 1) - monthKey(shown.year, shown.month);
 }
 
 function isoDow(iso: string): number {
@@ -219,6 +247,8 @@ export interface CalendarGridOptions {
   readonly selected?: string;
   readonly onSelect?: (iso: string, focusGrid: boolean) => void;
   readonly keyPrefix?: string;
+  /// Il mese sta per cambiare: lo dice prima dell'azione che lo chiede.
+  readonly onMove?: (move: MonthMove) => void;
   readonly slideDir?: number;
   readonly popIso?: string | null;
   /// Il clic apre anche un giorno del mese senza nota: chi riceve l'azione la
@@ -265,8 +295,7 @@ export function calendarGrid(
   const prevSvg = iconEl("caret-left");
   if (prevSvg) prevBtn.append(prevSvg);
   lifetime.listen(prevBtn, "click", () => {
-    pendingSlideDir = -1;
-    pendingFocusHost = root.parentElement;
+    options.onMove?.({ dir: -1, iso: null });
     onAction(payload.prev, []);
   });
   head.append(prevBtn);
@@ -278,10 +307,8 @@ export function calendarGrid(
   nowBtn.textContent = t("calendario.oggi");
   setTooltip(nowBtn, t("calendario.tornaOggi"));
   lifetime.listen(nowBtn, "click", () => {
-    if (root.parentElement) selectedByHost.set(root.parentElement, payload.today);
-    pendingSlideDir = -1;
-    pendingFocusHost = root.parentElement;
-    options.onSelect?.(payload.today, false);
+    if (monthsAway(payload.today, payload) === 0) options.onSelect?.(payload.today, true);
+    else options.onMove?.({ dir: -1, iso: payload.today });
     onAction(payload.today_action, []);
   });
   head.append(nowBtn);
@@ -295,8 +322,7 @@ export function calendarGrid(
   const nextSvg = iconEl("caret-right");
   if (nextSvg) nextBtn.append(nextSvg);
   lifetime.listen(nextBtn, "click", () => {
-    pendingSlideDir = 1;
-    pendingFocusHost = root.parentElement;
+    options.onMove?.({ dir: 1, iso: null });
     onAction(payload.next, []);
   });
   head.append(nextBtn);
@@ -388,12 +414,9 @@ export function calendarGrid(
       }
 
       lifetime.listen(btn, "click", () => {
-        if (root.parentElement) selectedByHost.set(root.parentElement, day.date);
         if (day.out) {
-          const d = parseIso(day.date);
-          const dir = monthKey(d.getFullYear(), d.getMonth() + 1) > monthKey(payload.year, payload.month) ? 1 : -1;
-          pendingSlideDir = dir;
-          pendingFocusHost = root.parentElement;
+          const dir = monthsAway(day.date, payload) > 0 ? 1 : -1;
+          options.onMove?.({ dir, iso: day.date });
           onAction(dir > 0 ? payload.next : payload.prev, []);
         } else {
           options.onSelect?.(day.date, true);
@@ -410,51 +433,47 @@ export function calendarGrid(
   }
 
   // Navigazione da tastiera nella griglia
+  let askedAt: number | null = null;
   lifetime.listen(grid, "keydown", (e) => {
     const target = e.target instanceof Element ? e.target.closest<HTMLButtonElement>(".cal-day") : null;
-    if (!target) return;
-    const current = target.dataset.day;
-    if (!current) return;
+    const current = target?.dataset.day;
+    if (!target || !current) return;
 
-    let nextIso: string | null = null;
-    let dir = 0;
-    if (e.key === "ArrowLeft") {
-      nextIso = addDays(current, -1);
-      dir = -1;
-    } else if (e.key === "ArrowRight") {
-      nextIso = addDays(current, 1);
-      dir = 1;
-    } else if (e.key === "ArrowUp") {
-      nextIso = addDays(current, -7);
-      dir = -1;
-    } else if (e.key === "ArrowDown") {
-      nextIso = addDays(current, 7);
-      dir = 1;
-    } else if (e.key === "PageUp") {
-      nextIso = addMonthsClamped(current, -1);
-      dir = -1;
-    } else if (e.key === "PageDown") {
-      nextIso = addMonthsClamped(current, 1);
-      dir = 1;
-    } else if (e.key === "Home" || e.key === "End") {
-      const offset = (isoDow(current) - payload.first_dow + 7) % 7;
-      nextIso = addDays(current, e.key === "Home" ? -offset : 6 - offset);
-    } else {
-      return;
+    const offset = (isoDow(current) - payload.first_dow + 7) % 7;
+    let nextIso: string;
+    switch (e.key) {
+      case "ArrowLeft": nextIso = addDays(current, -1); break;
+      case "ArrowRight": nextIso = addDays(current, 1); break;
+      case "ArrowUp": nextIso = addDays(current, -7); break;
+      case "ArrowDown": nextIso = addDays(current, 7); break;
+      case "PageUp": nextIso = sameDayIn(current, payload, -1); break;
+      case "PageDown": nextIso = sameDayIn(current, payload, 1); break;
+      case "Home": nextIso = addDays(current, -offset); break;
+      case "End": nextIso = addDays(current, 6 - offset); break;
+      default: return;
     }
 
     e.preventDefault();
     e.stopPropagation();
-    if (root.parentElement) selectedByHost.set(root.parentElement, nextIso);
+    // Il mese chiesto non è ancora arrivato: un tasto tenuto premuto lo
+    // chiederebbe di nuovo, e se ne salterebbe uno.
+    if (askedAt !== null && (e.repeat || performance.now() - askedAt < MONTH_WAIT_MS)) return;
 
-    const d = parseIso(nextIso);
-    const sameMonth = d.getFullYear() === payload.year && d.getMonth() + 1 === payload.month;
-    if (!sameMonth && dir !== 0) {
-      pendingSlideDir = dir;
-      pendingFocusHost = root.parentElement;
-      onAction(dir > 0 ? payload.next : payload.prev, []);
+    const away = monthsAway(nextIso, payload);
+    // Inizio e Fine restano nella settimana che si vede.
+    if (away !== 0 && e.key !== "Home" && e.key !== "End") {
+      askedAt = performance.now();
+      target.dataset.dayNext = nextIso;
+      options.onMove?.({ dir: Math.sign(away), iso: nextIso });
+      onAction(away > 0 ? payload.next : payload.prev, []);
+    } else if (options.onSelect) {
+      options.onSelect(nextIso, true);
     } else {
-      options.onSelect?.(nextIso, true);
+      // Chi non tiene un giorno scelto (la Scrivania) sposta solo il fuoco.
+      const cell = dayButtons.get(nextIso)?.btn;
+      if (!cell) return;
+      for (const { btn } of dayButtons.values()) btn.tabIndex = btn === cell ? 0 : -1;
+      cell.focus({ preventScroll: true });
     }
   });
 
@@ -502,6 +521,7 @@ function buildAgenda(
   sel: string,
   onAction: OnAction,
   lifetime: Lifetime,
+  onCreate: (iso: string) => void,
 ): HTMLElement {
   const container = document.createElement("div");
   container.className = "cal-agenda";
@@ -563,7 +583,7 @@ function buildAgenda(
     name.textContent = t("calendario.creaNota");
     row.append(name);
     const activate = () => {
-      pendingPopIso = sel;
+      onCreate(sel);
       onAction(dayInfo.open_action, []);
     };
     lifetime.listen(row, "click", activate);
@@ -632,7 +652,9 @@ function buildAgenda(
   const nextTasks: CalendarTask[] = [];
   const pushIfNew = (task: CalendarTask) => {
     if (task.done || task.day <= sel) return;
-    const key = `${task.doc}:${task.day}:${task.text}`;
+    // Il posto nella nota distingue due compiti con le stesse parole.
+    const at = (task.toggle.payload as { at?: unknown } | null)?.at;
+    const key = JSON.stringify([task.doc, task.day, task.text, at]);
     if (seen.has(key)) return;
     seen.add(key);
     nextTasks.push(task);
@@ -695,19 +717,16 @@ export function renderCalendar(
     notify(t(key), "guasto");
   }
 
-  const outerLife = openLifetime();
   let innerLife: Lifetime | null = null;
-  let currentSel = selectedByHost.get(host) ?? payload.today;
-  selectedByHost.set(host, currentSel);
+  const inGrid = (iso: string): boolean => payload.weeks.some((w) => w.days.some((d) => d.date === iso));
+  // L'agenda dice solo dei giorni che il mese porta: se quello scelto non c'è,
+  // vale lo stesso giorno del mese mostrato.
+  const shown = (iso: string): string => (inGrid(iso) ? iso : sameDayIn(iso, payload, 0));
+  let currentSel = shown(payload.today);
+  let move: MonthMove | null = null;
+  let pop: string | null = null;
 
-  const restoreFocus = pendingFocusHost === host;
-  const slideDir = pendingSlideDir;
-  const popIso = pendingPopIso;
-  pendingSlideDir = 0;
-  pendingFocusHost = null;
-  pendingPopIso = null;
-
-  const mount = (focusGrid: boolean, slide: number, pop: string | null): void => {
+  const mount = (focusGrid: boolean, slide: number, popIso: string | null): void => {
     innerLife?.close();
     innerLife = openLifetime();
     host.replaceChildren();
@@ -717,13 +736,15 @@ export function renderCalendar(
       lifetime: innerLife,
       selected: currentSel,
       slideDir: slide,
-      popIso: pop,
+      popIso,
+      onMove: (asked) => { move = asked; },
       onSelect: (iso, shouldFocus) => {
         currentSel = iso;
+        move = null;
         mount(shouldFocus, 0, null);
       },
     });
-    const agenda = buildAgenda(payload, currentSel, onAction, innerLife);
+    const agenda = buildAgenda(payload, currentSel, onAction, innerLife, (iso) => { pop = iso; });
     host.append(cal, agenda);
 
     if (focusGrid) {
@@ -734,13 +755,67 @@ export function renderCalendar(
     }
   };
 
-  mount(restoreFocus, slideDir, popIso);
+  mount(false, 0, null);
 
-  outerLife.add(() => {
+  const agendaRows = (): HTMLElement[] =>
+    [...host.querySelectorAll<HTMLElement>('.cal-agenda [role="treeitem"]')];
+
+  const memory = (): CalendarMemory => {
+    const active = document.activeElement;
+    const held = active && host.contains(active) ? active : null;
+    const row = held?.closest<HTMLElement>('[role="treeitem"]');
+    const nav = held?.closest<HTMLElement>("[data-cal-nav]")?.dataset.calNav;
+    return {
+      payload,
+      sel: currentSel,
+      move,
+      pop,
+      focus: !held ? null : row ? { row: agendaRows().indexOf(row) } : nav !== undefined ? { nav } : "month",
+    };
+  };
+
+  const adopt = (from: CalendarMemory): void => {
+    const arrived = from.payload.year !== payload.year || from.payload.month !== payload.month;
+    let slide = 0;
+    if (from.move && arrived) {
+      currentSel = shown(from.move.iso ?? from.sel);
+      slide = from.move.dir;
+    } else {
+      // Il mese chiesto deve ancora arrivare: questo è un altro ridisegno.
+      move = from.move;
+      // Chi stava su oggi ci resta anche dopo mezzanotte.
+      currentSel = shown(from.sel === from.payload.today ? payload.today : from.sel);
+    }
+    const born = from.pop !== null
+      && payload.weeks.some((w) => w.days.some((d) => d.date === from.pop && d.note !== null));
+    if (!born) pop = from.pop;
+    // Chi nel frattempo è andato altrove ci resta.
+    const focus = focusLost() ? from.focus : null;
+    mount(focus === "month", slide, born ? from.pop : null);
+    if (focus === null || focus === "month") return;
+    if ("nav" in focus) {
+      host.querySelector<HTMLElement>(`[data-cal-nav="${focus.nav}"]`)?.focus({ preventScroll: true });
+    } else {
+      const rows = agendaRows();
+      const row = rows[Math.min(focus.row, rows.length - 1)];
+      for (const each of rows) each.tabIndex = each === row ? 0 : -1;
+      row?.focus({ preventScroll: true });
+    }
+  };
+  calendars.set(host, adopt);
+
+  return () => {
+    const scope = host.isConnected ? host.parentElement : null;
+    const left = scope && memory();
     innerLife?.close();
     innerLife = null;
-  });
-  return () => outerLife.close();
+    if (!scope || !left) return;
+    // Chi smonta sostituisce `host` subito dopo, nello stesso giro.
+    queueMicrotask(() => {
+      const next = [...scope.querySelectorAll(".ui-custom")].find((el) => el !== host && calendars.has(el));
+      if (next) calendars.get(next)!(left);
+    });
+  };
 }
 
 export function registerCalendarRenderer(): void {
