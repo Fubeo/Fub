@@ -8,7 +8,7 @@ use super::pass::section_tops;
 use super::placed::Placed;
 use super::resume::Point;
 use super::{Anchor, Block, Document, FloatAlign, Page, Paragraph, Path, SectionStart, StoryRef};
-use wordcraft_doc::para::{RelSize, SizeFrom};
+use wordcraft_doc::para::{RelSize, SizeFrom, Wrap};
 use wordcraft_doc::{NoteSeparators, ParaProps, PartKind, Table};
 
 /// Di quanto si spostano i blocchi da `from` in poi, e le pagine dall'incontro in poi.
@@ -165,18 +165,19 @@ pub(crate) fn margins_show_numbers(doc: &Document) -> bool {
 }
 
 /// Se una pagina con un altro numero può essere diversa anche nel testo, e non solo in testa e al
-/// piede: il testo mostra il numero, o qualcosa sta dalla parte interna o esterna del foglio.
+/// piede: il testo mostra il numero, o qualcosa sta dalla parte interna o esterna del foglio. Coi
+/// margini a specchio il testo si gira a pagina fatta ([`super::headers::mirror_even_pages`]), ma
+/// dove va un oggetto mobile lo decide già il lato.
 pub(crate) fn bound_to_numbers(doc: &Document) -> bool {
-    let s = &doc.settings;
+    let mirror = doc.settings.mirror_margins;
     let sheet = |p: &ParaProps| {
         p.mirror_indents == Some(true)
-            || p.frame.as_ref().is_some_and(|f| [&f.x_align, &f.y_align].into_iter().flatten().any(|a| a == "inside" || a == "outside"))
+            || p.frame.as_ref().is_some_and(|f| mirror || [&f.x_align, &f.y_align].into_iter().flatten().any(|a| a == "inside" || a == "outside"))
     };
-    let side = |p: &Paragraph| sheet(&p.props) || p.objects.iter().any(|o| o.frame().is_some_and(|(_, _, f)| sided(f)));
-    let table = |t: &Table| t.props.float.is_some_and(|f| [f.h_align, f.v_align].into_iter().any(inner));
-    s.mirror_margins
-        || s.even_odd_headers
-        || sheet(&doc.styles.default_para)
+    let side =
+        |p: &Paragraph| sheet(&p.props) || p.objects.iter().any(|o| o.frame().is_some_and(|(_, _, f)| sided(f) || mirror && placed_on_page(f)));
+    let table = |t: &Table| t.props.float.is_some_and(|f| mirror || [f.h_align, f.v_align].into_iter().any(inner));
+    sheet(&doc.styles.default_para)
         || doc.styles.styles.iter().any(|s| sheet(&s.para))
         || body_shows(doc, &has_page_number_fields)
         || any(doc.body.iter().chain(doc.parts.values().flat_map(|p| &p.blocks)), &side, &table)
@@ -193,6 +194,16 @@ fn sided(f: &super::Float) -> bool {
     let anchor = |a: Anchor| matches!(a, Anchor::InsideMargin | Anchor::OutsideMargin);
     let size = |r: Option<RelSize>| r.is_some_and(|r| matches!(r.from, SizeFrom::InsideMargin | SizeFrom::OutsideMargin));
     anchor(f.h_rel) || anchor(f.v_rel) || inner(f.h_align) || inner(f.v_align) || size(f.rel_w) || size(f.rel_h)
+}
+
+/// Se `f` è fuori dal testo, o prende la misura dalla pagina.
+fn placed_on_page(f: &super::Float) -> bool {
+    f.wrap != Wrap::Inline || f.rel_w.is_some() || f.rel_h.is_some()
+}
+
+/// Se una pagina che cambia lato cambia in testa e al piede, o si gira.
+pub(crate) fn margins_know_sides(doc: &Document) -> bool {
+    doc.settings.mirror_margins || doc.settings.even_odd_headers
 }
 
 /// Se una sezione dopo la `si` riparte da un suo numero o vuole un lato del foglio.

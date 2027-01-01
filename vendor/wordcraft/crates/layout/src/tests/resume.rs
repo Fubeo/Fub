@@ -115,7 +115,7 @@ fn beside(y: f32) -> Float {
 }
 
 /// Un documento per ogni cosa che lega le pagine fra loro.
-fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
+pub(super) fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
     let mut all: Vec<(&'static str, Document, LayoutOptions)> = Vec::new();
     let mut add = |name, d| all.push((name, d, LayoutOptions::default()));
 
@@ -1067,10 +1067,17 @@ fn una_pagina_in_piu_rifa_quello_che_ne_mostra_il_numero() {
                 if words == 60 {
                     assert!(layout(&d, &mut cache, &opts).pages.len() > before, "{name}: nessuna pagina in più");
                 }
-                assert!(
-                    short || !["niente", "numero al piede", "totale al piede", "rimando", "sezioni con la prima pagina diversa"].contains(&name),
-                    "{name}: rifatto tutto"
-                );
+                let free = [
+                    "niente",
+                    "margini a specchio",
+                    "margini a specchio e totale",
+                    "testate pari e dispari",
+                    "numero al piede",
+                    "totale al piede",
+                    "rimando",
+                    "sezioni con la prima pagina diversa",
+                ];
+                assert!(short || !free.contains(&name), "{name}: rifatto tutto");
                 // Ancora pagine: si conta da quelle di adesso.
                 typed(&mut d, at, &"Tante parole nuove che vanno a capo. ".repeat(words));
                 check(&d, &mut cache, &opts, &format!("{name}, altre {words} al blocco {at}"));

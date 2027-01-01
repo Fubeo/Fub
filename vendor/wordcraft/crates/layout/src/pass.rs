@@ -6,7 +6,8 @@ use super::fields::{BOOKMARK_NOT_DEFINED, BookmarkPages};
 use super::floats::{EarlyFloats, WrapArea, early_covered, left_out_objects};
 use super::flow::{OutlinePass, place_outline_para, place_para};
 use super::headers::{
-    Fill, HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
+    Fill, HfLinks, Unturned, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages,
+    section_side,
 };
 use super::index::{LineIndex, PageIndex};
 use super::notes::{MAX_NOTE_PAGES, NoteSeps, note_info, place_endnotes};
@@ -592,6 +593,7 @@ fn fill_headers_footers(
     (pages, fill): (&mut [Arc<Page>], &Fill),
     sections: &[(usize, &SectionProps)],
     (found, totals, may_repeat): (&Totals, &Totals, bool),
+    unturned: &mut Vec<Unturned>,
 ) -> Option<Totals> {
     if ctx.uses_totals && may_repeat && found != totals {
         return Some(found.clone());
@@ -606,7 +608,7 @@ fn fill_headers_footers(
     }
     headers_footers(ctx, pages, sections, (found, fill));
     if ctx.doc.settings.mirror_margins {
-        mirror_even_pages(pages, sections, fill);
+        mirror_even_pages(pages, sections, fill, unturned);
     }
     None
 }
@@ -749,7 +751,7 @@ pub(crate) fn layout_pass(
     {
         return Pass::Rewrap(found);
     }
-    let mut fill = Fill { fresh: done..pages.len(), stale: Vec::new() };
+    let mut fill = Fill { fresh: done..pages.len(), stale: Vec::new(), turned: 0..0 };
     let index: Vec<_> = pages.iter().skip(done).map(|p| Arc::new(PageIndex::of(p, sections))).collect();
     let index = match &mut trail {
         Some(trail) => trail.join(&mut pages, index),
@@ -757,13 +759,15 @@ pub(crate) fn layout_pass(
     };
     let found = Totals::of(&index, sections.len());
     if let Some(trail) = &mut trail {
-        match trail.to_fill(&mut ctx, &found, &pages, fill) {
+        match trail.to_fill(&mut ctx, &found, &mut pages, fill) {
             Some(all) => fill = all,
             None => return Pass::Again(totals.clone()),
         }
     }
+    let (mut spare, trail_unturned) = (Vec::new(), trail.as_mut().map(|t| &mut t.unturned));
+    let unturned = trail_unturned.unwrap_or(&mut spare);
     if !mode.reflow
-        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, &fill), sections, (&found, totals, may_repeat))
+        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, &fill), sections, (&found, totals, may_repeat), unturned)
     {
         return Pass::Again(found);
     }
