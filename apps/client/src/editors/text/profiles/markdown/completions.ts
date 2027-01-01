@@ -346,7 +346,16 @@ export function wikilinkSource(
     // Dopo `#` si scrive un titolo e dopo `|` l'alias, non il nome della nota:
     // una nota scelta qui li cancellerebbe. I titoli e i blocchi li completano
     // le loro sorgenti.
-    if (/[|#]/.test(before.slice(match.from)) || vaultBlockContext(before)) return null;
+    const typed = before.slice(match.from);
+    if (/[|#]/.test(typed) || vaultBlockContext(before)) {
+      // Il `#` può anche far parte del nome, come in «C #»: restano le note che
+      // si chiamano proprio come si sta scrivendo.
+      if (!/^[^|#]+#/.test(typed) || typed.includes("|")) return null;
+      const named = (await searchNotes(typed)).filter((doc) => pageName(doc).toLowerCase().startsWith(typed.toLowerCase()));
+      if (named.length === 0) return null;
+      const { to, closed } = fieldEnd(ctx);
+      return { from: line.from + match.from, to, options: noteCompletions(named, closed, false), filter: false };
+    }
     const { to, closed } = fieldEnd(ctx);
     const docs = await searchNotes(match.query);
     return {
@@ -704,7 +713,10 @@ export function tagSource(listTags: CompletionSources["listTags"]): CompletionSo
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = tagContext(ctx.state.doc.sliceString(line.from, ctx.pos));
+    const before = ctx.state.doc.sliceString(line.from, ctx.pos);
+    // In un link aperto il `#` comincia un titolo, o fa parte del nome.
+    if (wikilinkContext(before)) return null;
+    const match = tagContext(before);
     if (!match) return null;
     const tags = await listTags();
     return {

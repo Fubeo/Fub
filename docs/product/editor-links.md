@@ -16,7 +16,8 @@ cursore, e il testo dopo il cursore resta. Dopo `|` si scrive l'alias, e non
 si propone niente.
 
 Un nome con `#`, `^`, `|` o una quadra non si può scrivere fra `[[` e `]]`: il
-link porterebbe altrove. Scelta una nota così (`C #`), al posto del `[[` Fub
+link porterebbe altrove. La nota (`C #`) resta fra le proposte anche scritto il
+`#`, e non si propongono tag. Scelta una nota così, al posto del `[[` Fub
 scrive un link Markdown a `/Corsi/C%20%23.md`. Lo stesso fanno le voci che
 copiano un link o un'immagine da incorporare, da note, basi, PDF, immagini e
 lavagne (`editors/media/vault-link.ts`).
