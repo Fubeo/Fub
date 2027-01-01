@@ -34,7 +34,7 @@ import { concentrating } from "../../../../../state/concentration";
 import { armTabExit } from "../../../tab-exit";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { pinnedHeadCount } from "./header-guard";
-import { breaks, type Gone } from "./pieces";
+import { breaks, closerOf, type Gone } from "./pieces";
 import { type BlockRun, gapBetween, goneRanges, runParts, runText, siblingsOf } from "./move";
 import { sealed } from "./seams";
 import { modelOf } from "./transform";
@@ -238,11 +238,14 @@ export function duplicateRun(state: EditorState, blocks: readonly Block[], run: 
   ].find((gap) => gap !== null && gap.trim() === "") ?? (blocks[run.first]!.parent >= 0 ? "\n" : "\n\n");
   const gap = gapBetween(blocks[run.last]!, blocks[run.first]!, near);
   const { text, place } = copyRun(state, blocks, run);
-  const plain = state.changes({ from: span.to, insert: withLineBreaks(state, gap + text) });
+  // Un blocco lasciato aperto in fondo alla nota si chiude, o la copia sarebbe sua.
+  const closer = closerOf(state, blocks[run.last]!);
+  const before = (closer && `\n${closer}`) + gap;
+  const plain = state.changes({ from: span.to, insert: withLineBreaks(state, before + text) });
   const { changes, put } = sealed(state, plain, "input.duplicate");
-  const from = put(span.to + gap.length);
-  const to = put(span.to + gap.length + text.length);
-  const value: BlockSelection = { anchor: from, head: put(span.to + gap.length + place(blocks[run.last]!.from)), depth: blocks[run.first]!.depth };
+  const from = put(span.to + before.length);
+  const to = put(span.to + before.length + text.length);
+  const value: BlockSelection = { anchor: from, head: put(span.to + before.length + place(blocks[run.last]!.from)), depth: blocks[run.first]!.depth };
   return {
     changes,
     selection: EditorSelection.single(from, to),

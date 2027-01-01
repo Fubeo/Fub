@@ -4,6 +4,7 @@
 // blocchi, e un gesto sulle sottovoci li lascia dove sono. La regola: un gesto
 // toglie o sposta soltanto il testo dei blocchi scelti e le righe vuote fra
 // loro (`move.ts`, `selection.ts`).
+import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Text } from "@codemirror/state";
 import type { Block, BlockKind } from "./model";
 
@@ -63,6 +64,30 @@ export function layoutOf(state: EditorState, blocks: readonly Block[], sibs: rea
 /// Le righe vuote fra il pezzo `k` e il successivo; `null` dopo l'ultimo.
 export function gapAfter(state: EditorState, pieces: readonly Piece[], k: number): string | null {
   return k >= 0 && k + 1 < pieces.length ? state.doc.sliceString(pieces[k]!.to, pieces[k + 1]!.from) : null;
+}
+
+/// La riga che chiude l'ultimo blocco della nota, se chi scrive non l'ha chiuso
+/// (un codice senza la recinzione in fondo, un commento senza `-->`): finché è
+/// l'ultimo finisce con la nota, ma ciò che un gesto gli mette dopo sarebbe
+/// suo. Vuota se non serve; in una voce o in una citazione lo chiudono loro.
+export function closerOf(state: EditorState, block: Block | null): string {
+  if (!block || block.parent !== -1 || isListItem(block)) return "";
+  if (/\S/.test(state.doc.sliceString(block.to, state.doc.length))) return "";
+  const line = state.doc.lineAt(block.from);
+  const indent = /^\s*/.exec(line.text)![0];
+  const node = syntaxTree(state).resolveInner(line.from + indent.length, 1);
+  for (let up: typeof node | null = node; up; up = up.parent) {
+    if (up.name === "FencedCode") {
+      const marks = up.getChildren("CodeMark");
+      return marks.length === 1 ? indent + state.doc.sliceString(marks[0]!.from, marks[0]!.to) : "";
+    }
+    if (up.name === "CommentBlock") return state.doc.sliceString(up.from, up.to).includes("-->") ? "" : "-->";
+    if (up.name === "HTMLBlock") {
+      const tag = /^<(pre|script|style|textarea)(?=[\s>]|$)/i.exec(line.text.slice(indent.length))?.[1];
+      return tag && !/<\/(?:pre|script|style|textarea)>/i.test(state.doc.sliceString(up.from, up.to)) ? `</${tag}>` : "";
+    }
+  }
+  return "";
 }
 
 /// Quanti a capo ha un intervallo fra due blocchi.
