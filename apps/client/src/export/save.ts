@@ -12,7 +12,7 @@
 
 import type { CommandOutcome, InvokeMode } from "../host/contract";
 import { asPluginError, errorText } from "../host/errors";
-import { t } from "../i18n/strings";
+import { plural, t } from "../i18n/strings";
 import { platformSupports } from "../platform/capabilities";
 import type { JobTeller } from "../panels/activity";
 import type { NoticeAction, Tone } from "../ui/notify";
@@ -160,6 +160,37 @@ export async function savePdf(build: () => Promise<PdfToWrite | null>, deps: Sav
   }
 }
 
+/// La fine di un PDF scritto: dove sta e, se il core ha dovuto lasciare fuori
+/// qualcosa che le pagine mostrano, che cosa. Gli altri avvisi (una tabella
+/// senza intestazione, un collegamento che il PDF non apre) non tolgono niente
+/// di ciò che si legge, e qui tacciono.
+export function savedText(path: string, warnings: readonly unknown[] = []): string {
+  const fields = (kind: string, field: string) =>
+    warnings.flatMap((raw) => {
+      const warning = raw as Record<string, unknown> | null;
+      return warning?.["avviso"] === kind ? [String(warning[field] ?? "")] : [];
+    });
+  const images = [...fields("immagine_mancante", "file"), ...fields("immagine_troppo_grande", "file")];
+  const drawings = fields("vettore_illeggibile", "motivo").length;
+  const letters = [...new Set(fields("lettere_mancanti", "lettere").join(""))];
+  const fonts = [...new Set(["mancante", "illeggibile", "non_incorporabile"].flatMap((why) => fields(`carattere_${why}`, "famiglia")))];
+  const lost = [
+    ...(images.length > 0 ? [plural(images.length, "pdf_export.save.lost.image.one", "pdf_export.save.lost.image.other", { files: listed(images) })] : []),
+    ...(drawings > 0 ? [plural(drawings, "pdf_export.save.lost.drawing.one", "pdf_export.save.lost.drawing.other")] : []),
+    ...(letters.length > 0 ? [t("pdf_export.save.lost.letters", { letters: listed(letters, " ") })] : []),
+    ...(fonts.length > 0 ? [t("pdf_export.save.lost.fonts", { fonts: listed(fonts) })] : []),
+    ...(fields("struttura_mancante", "avviso").length > 0 ? [t("pdf_export.save.lost.structure")] : []),
+  ];
+  if (lost.length === 0) return t("pdf_export.save.done", { path });
+  return t("pdf_export.save.done_lost", { path, lost: lost.join("; ") });
+}
+
+/// I primi nomi di un elenco, e «…» se ce ne sono altri.
+function listed(names: readonly string[], between = ", "): string {
+  const shown = names.slice(0, 3).join(between);
+  return names.length > 3 ? `${shown}…` : shown;
+}
+
 /// Il lavoro è accodato: il centro attività lo mostra col nome del file, e la
 /// sua fine si dice con le parole di chi l'ha chiesto.
 function queued(outcome: CommandOutcome, asked: string, replace: boolean, deps: SavePdfDeps): void {
@@ -179,7 +210,7 @@ function queued(outcome: CommandOutcome, asked: string, replace: boolean, deps: 
       return { text: t(key, { path, reason: end.reason }), tone: "guasto" };
     }
     return {
-      text: t("pdf_export.save.done", { path }),
+      text: savedText(path, end.warnings),
       tone: "info",
       actions: [
         // «Mostra nella cartella» solo dove c'è un file manager da aprire:

@@ -785,6 +785,50 @@ describe("lo spazio «Esporta in PDF»", () => {
     }
   });
 
+  it("«Stampa…» aspetta ciò che il Contenuto ha chiesto e non è ancora arrivato", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    let arrive: (entries: { key: string; value: unknown }[]) => void = () => {};
+    const entries = new Promise<{ key: string; value: unknown }[]>((resolve) => {
+      arrive = resolve;
+    });
+    const { space } = open({ properties: () => entries });
+    try {
+      space.setProfile({ ...space.profile, contenuto: { ...space.profile.contenuto, proprieta: "tutte" } });
+      await settle();
+      expect(space.paginator.result?.final).toBe(true);
+      const printing = space.print();
+      await settle();
+      expect(print).not.toHaveBeenCalled();
+      expect(space.element.querySelector(".export-band-info")?.textContent).toBe(t("pdf_export.band.waiting"));
+      arrive([{ key: "stato", value: "bozza" }]);
+      await printing;
+      expect(print).toHaveBeenCalledOnce();
+      expect(document.querySelector(".print-host")?.textContent).toContain("bozza");
+      window.dispatchEvent(new Event("afterprint"));
+    } finally {
+      space.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("chiudere lo spazio mentre si aspetta il Contenuto conclude «Stampa…» senza stampare", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    const { space } = open({ properties: () => new Promise(() => {}) });
+    try {
+      await settle();
+      const printing = space.print();
+      await settle();
+      space.close();
+      await printing;
+      expect(print).not.toHaveBeenCalled();
+    } finally {
+      space.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("chiudere lo spazio mentre «Stampa…» aspetta conclude la promessa senza stampare", async () => {
     const print = vi.fn();
     vi.stubGlobal("print", print);

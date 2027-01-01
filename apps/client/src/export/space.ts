@@ -158,8 +158,6 @@ export interface ExportSpaceOptions {
   /// lì, e «Vai al blocco nella nota» ci porta. Il libro non la dà, e senza
   /// non ci sono nemmeno i blocchi lasciati fuori.
   readonly note?: ExportNote;
-  /// Lo spazio della prima resa, per chi vuole aspettarla (il banco, i test).
-  readonly onReady?: (result: SlicedResult) => void;
 }
 
 export interface ExportSpace {
@@ -225,8 +223,9 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   let closed = false;
   let latest: SlicedResult | null = null;
   let stalled = false;
+  /// Le proprietà chieste per il frontespizio e la testata, finché arrivano.
+  let coverArriving: Promise<void> | null = null;
   const finals: ((result: SlicedResult | null) => void)[] = [];
-  let readyTold = false;
   /// I blocchi lasciati fuori col clic sulla pagina (T76), per questa nota.
   const exclusions = new BlockExclusions();
   const settingsOf = (shown: ExportProfile): PrintSettings => printSettingsOf(shown, options.note ? exclusions.ids : []);
@@ -513,13 +512,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     pages.show(result, paginator.host, settings.layout, decor);
     updateBand(result, decor);
     toolbar.setZoom(pages.zoom);
-    if (result.final) {
-      for (const resolve of finals.splice(0)) resolve(result);
-      if (!readyTold) {
-        readyTold = true;
-        options.onReady?.(result);
-      }
-    }
+    if (result.final) for (const resolve of finals.splice(0)) resolve(result);
   }
 
   function onError(error: unknown): void {
@@ -609,7 +602,23 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   lifetime.add(() => fonts.dispose());
   loadFonts(profile);
 
-  function whenFinal(): Promise<SlicedResult | null> {
+  /// L'impaginazione finale con tutto ciò che il Contenuto e il frontespizio
+  /// hanno chiesto fuori dalla resa: quando arriva qualcosa si misura da capo,
+  /// e vale quella nuova. `null` se non c'è, o se lo spazio si chiude prima.
+  async function whenFinal(): Promise<SlicedResult | null> {
+    for (;;) {
+      const result = await nextFinal();
+      if (closed || result === null) return null;
+      const arriving = coverArriving ?? content.arriving();
+      if (!arriving) return result;
+      band.status(t("pdf_export.band.waiting"));
+      // Chi chiude lo spazio (o una resa che fallisce) non lascia in attesa.
+      await Promise.race([arriving, new Promise<void>((resolve) => finals.push(() => resolve()))]);
+      if (!closed) redecorate();
+    }
+  }
+
+  function nextFinal(): Promise<SlicedResult | null> {
     if (closed) return Promise.resolve(null);
     // Guarda l'impaginatore, non `latest`: durante una nuova impaginazione
     // `paginator.result` è nullo o non finale e chi aspetta prende i fogli nuovi.
@@ -854,7 +863,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     if (!closed) {
       content.refresh();
       void paginator.reload();
-      void loadProperties();
+      loadProperties();
     }
   }
 
@@ -862,7 +871,13 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   /// vecchia arrivata dopo una nuova si scarta, un errore lascia quelle di
   /// prima.
   let propertiesAsked = 0;
-  async function loadProperties(): Promise<void> {
+  function loadProperties(): void {
+    const loading = readProperties().finally(() => {
+      if (coverArriving === loading) coverArriving = null;
+    });
+    coverArriving = loading;
+  }
+  async function readProperties(): Promise<void> {
     if (!options.properties) return;
     const asked = ++propertiesAsked;
     let read: readonly { readonly key: string; readonly value: unknown }[];
@@ -1033,6 +1048,6 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
   root.focus({ preventScroll: true });
   void paginator.open();
-  void loadProperties();
+  loadProperties();
   return space;
 }

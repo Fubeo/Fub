@@ -87,7 +87,7 @@ export const IT_TELEFONO = {
 "document.export.pdf": "PDF",
 "document.export.pdf.desc": "Le pagine come usciranno, nello spazio «Esporta in PDF»: tema, colori e carta si regolano dal vivo.",
 "document.export.started": "«{doc}» come {what}: quando il file è pronto lo salvi dal centro attività.",
-"document.export.unsaved": "«{doc}» non si è salvato, e l'esportazione userebbe il testo di prima. Riprova quando è salvato.",
+"document.export.unsaved": "«{doc}» non si è salvato, e uscirebbe col testo di prima. Riprova quando è salvato.",
 "document.export.failed": "Esportazione non riuscita: {reason}",
 "document.reveal_unavailable": "Questa vista di {doc} non sa portare a quel punto.",
 "media.open_external": "Apri con un'altra app",

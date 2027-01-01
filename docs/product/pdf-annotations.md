@@ -106,12 +106,12 @@ segno mostra il colore che hanno in quel momento, come starà sulla carta (di
 notte il nero di serie schiarisce).
 
 La Selezione prende un segno con un clic e lo sposta, senza farlo uscire dalla
-pagina; il Lazo prende tutti quelli che il giro racchiude e apre accanto a loro
+pagina; il Lazo prende tutti quelli che il giro racchiude, tranne i foglietti, e apre accanto a loro
 una barretta per ricolorarli, trasformare un tratto nella forma che somiglia,
 rivedere come sono stati scritti e toglierli. `Esc` lascia i segni presi,
 `Canc` li toglie; ogni gesto è un passo d'annulla. La Gomma toglie i segni
 interi, e una passata è un passo solo anche su più pagine: di una forma vuota conta il bordo, non l'interno. `Maiusc` tiene la
-penna dritta e le forme regolari, e la penna tenuta ferma alla fine di un
+penna dritta e le forme regolari (non la Copertura), e la penna tenuta ferma alla fine di un
 tratto lo cambia nella forma che somiglia. Un dito sposta sempre la pagina.
 
 In fondo alla finestrella della Penna e dell'Evidenziatore stanno le **penne
@@ -317,7 +317,8 @@ vede sul foglio: un avviso li conta, e la sorgente li mostra.
 
 ## Esportare
 
-«Esporta…», nella palette e nel menu del riquadro, fa uno di due file. Nessuno
+Con le annotazioni aperte nella lavagna (dal visore ci porta «Apri nella
+lavagna»), «Esporta…», nella palette e nel menu del riquadro, fa uno di due file. Nessuno
 dei due tocca il PDF del vault.
 
 - **PDF annotato**: l'originale, identico byte per byte, con un aggiornamento

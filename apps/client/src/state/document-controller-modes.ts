@@ -55,6 +55,7 @@ import { writeClipboardText } from "../platform/clipboard";
 import { Pane, panes, view } from "./document-controller-state";
 import { notePeek, peekSurfaceIn, commandTarget, cardEditors, attachmentDeposit } from "./document-controller-ports";
 import { synchronize } from "./document-controller-draw";
+import { unsavedForPrint } from "./document-controller-export";
 import { insertAttachmentLinks } from "./document-controller-surfaces";
 import { openDocument } from "./document-controller-open";
 import { showSourceView } from "./document-controller-save";
@@ -387,7 +388,11 @@ export async function presentPrint(r: Pane, doc: string): Promise<void> {
   try {
     // La resa di stampa il kernel la legge dal disco: ciò che il buffer ha e
     // il disco non ancora ci arriva prima.
-    await documentSessions.flush(doc);
+    const unsaved = await unsavedForPrint([doc]);
+    if (unsaved !== null) {
+      notify(unsaved, "guasto");
+      return;
+    }
     // La resa dell'host non marca i recinti che il vault dichiara: senza,
     // un diagramma si stamperebbe come codice.
     const declared = await syntaxForms(doc).then(

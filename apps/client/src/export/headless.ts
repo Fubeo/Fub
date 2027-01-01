@@ -23,6 +23,7 @@ import type { CommandOutcome, InvokeMode } from "../host/contract";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import type { PrintRenderer } from "../editors/media/print-view";
+import type { JobTeller } from "../panels/activity";
 import type { PdfPagesPorts } from "./content/pdf-pages";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import type { measureSheets } from "./probe";
@@ -94,8 +95,9 @@ export interface HeadlessDeps {
   /// Si iscrive agli eventi `custom` del core; torna lo smontaggio.
   readonly listen: (handler: (topic: string, payload: unknown) => void) => () => void;
   readonly notify: (message: string, kind: "info" | "guasto") => void;
-  /// Il lavoro accodato: la shell gli dà un nome nel centro attività.
-  readonly queued?: (jobId: string, request: ExportRequest) => void;
+  /// Il lavoro accodato: la shell gli dà un nome nel centro attività; `tell`
+  /// ne dice la fine se il PDF è uscito senza qualcosa che le pagine hanno.
+  readonly queued?: (jobId: string, request: ExportRequest, tell: JobTeller) => void;
   /// Il CSS delle regole `@font-face` del tema di adesso (vedi `ProbeOptions`).
   readonly fontFaces?: () => readonly string[];
   /// I caratteri del vault per la stampa, come allo spazio (T72).
