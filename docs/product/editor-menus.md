@@ -137,7 +137,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Link alla nota | Apri, Apri a lato, Sbircia (Alt Invio), Anteprima; Copia il link, Modifica il link…, Togli il link |
 | Link a un file (PDF, immagine, foglio, documento, disegno, lavagna, file qualunque) | la testata dice la specie («Link al PDF», «Immagine incorporata») e la prima voce la apre («Apri il PDF», «Apri l'immagine»); poi le voci del link alla nota |
 | Link a una nota che non c'è ancora | testata «Nota che non c'è ancora»; Crea la nota (Alt Invio), Cerca nel vault; Copia il link, Modifica il link…, Togli il link |
-| Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: il clic creerebbe una nota col nome del file |
+| Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: non c'è niente da aprire, e il clic non crea una nota col nome del file |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Modifica il link…, Togli il link. Un indirizzo scritto da solo non ha un link da togliere |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
@@ -147,7 +147,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Valore dal foglio | Apri il foglio su questa cella, Copia il valore, Ferma il valore com'è adesso (diventa testo e non segue più il foglio) |
 | Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
 | Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
-| Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
+| Titolo (anche sottolineato da `===` o `---`) | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
 | Elenco e attività | sull'attività Segna come fatta e Scadenza… (il calendario); Aumenta o Riduci il rientro, solo quando si può; Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸ (il titolo e le righe segnate restano), «Togli il blocco, tieni il testo» in fondo. In una citazione o in un elenco il codice si copia senza i `>` e i rientri |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
@@ -377,13 +377,13 @@ nel cestino) come quella della palette.
 | Tela (`.canvas`) | sulla carta: modifica, apri, colore, duplica, ordine, allinea e distribuisci, inquadra, elimina; sull'arco: colore, inverti, elimina; sul vuoto: aggiungi qui (testo, file, link, gruppo) nel punto cliccato, inquadra, zoom |
 | Base (`.base`) | sulla riga o la scheda: apri la nota, sbircia (la nota nella sbirciata, solo nel riquadro della Base), copia il link `[[ ]]`, copia la riga; sulla cella: copia il valore, cerca questo valore, svuota la cella; sull'intestazione: raggruppa per la colonna, copia la colonna; in fondo la vista, la nota nuova e il CSV |
 | Immagini | copia l'immagine, zoom, il link `![[ ]]`, apri con un'altra app, mostra nell'esploratore |
-| PDF | copia e copia con la citazione `[[file.pdf#page=N]]` del testo scelto, copia il link alla pagina, annota, il link `![[ ]]`, apri esterno |
+| PDF | copia e copia con la citazione `[[file.pdf#page=N]]` del testo scelto, copia il link alla pagina, mostra le annotazioni, annota, apri nella lavagna (se ha già annotazioni), il link `![[ ]]`, apri esterno |
 | Audio e video | sul lettore il menu del sistema; attorno, il link `![[ ]]` e apri esterno |
 
 In Scrittura la maniglia di un blocco apre il suo menu col clic e col
 tasto destro. In cima, al posto della testata, il campo «Cerca un'azione…»
 col fuoco; sotto, quieto, il nome del blocco («Testo», «Riquadro», «3
-blocchi»); poi Trasforma in ▸, Colore ▸ (Testo e Fondo, coi nove colori), Duplica (Ctrl D), Copia il link al blocco, ed Elimina (Canc) per
+blocchi»); poi le [voci del blocco](editor-blocks.md), da Trasforma in ▸ a Elimina (Canc), per
 ultimo; in fondo il piede «↵ sceglie · → apre · Esc chiude». La prima voce è
 accesa, e scrivendo nel campo l'elenco si filtra e si accende la prima
 trovata: Invio sceglie l'accesa, ↓ va alla voce dopo, ↑ dalla prima torna al

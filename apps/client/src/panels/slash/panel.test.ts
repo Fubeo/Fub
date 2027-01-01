@@ -25,7 +25,6 @@ function panel(transform?: SlashTransform, notes: SlashPanelDeps["notes"] = asyn
       this.dismissed++;
     },
     active: (id) => void active.push(id),
-    outline: () => [{ level: 1, text: "Statistica" }],
     palette(query) {
       this.palettes.push(query);
     },

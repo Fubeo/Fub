@@ -25,6 +25,7 @@ import { TYPES_FOLDER_SETTING } from "../../../../state/note-type-commands";
 import { NO_TYPES, parsePropertyTypes, sameTypes, type PropertyTypes } from "./page/properties/kind";
 import { api } from "../../../../host/ipc";
 import { keepTitle, retitleIn, retitleWaiting } from "./page/title";
+import { headingAt } from "./heading-at";
 import { selectBlockThenAll, selectBody } from "./blocks/keys";
 import { TRANSFORM_CHORDS } from "./blocks/transform";
 import { openBlockMenu } from "./blocks/menu-from";
@@ -112,11 +113,8 @@ import type { ProofPorts } from "../../../core/proof-ports";
 import { forEachDiagnostic, type Diagnostic } from "@codemirror/lint";
 import {
   codeBlockAt,
-  headingLevelAt,
-  headingText,
   linkAt,
   listItemAt,
-  sectionAt,
   tableRowAt,
   tagAt,
   taskAt,
@@ -345,26 +343,6 @@ const RTL_KEY = "editor.rtl";
 /// Il registro dei tipi delle proprietà del vault (`fub-kernel`, `TYPES`).
 const PROPERTY_TYPES_KEY = "properties.types";
 
-/// I titoli della pagina, fuori dai blocchi di codice: l'anteprima
-/// dell'Indice nel «/» mostra questi.
-export function outlineOf(state: EditorState): { level: number; text: string }[] {
-  const out: { level: number; text: string }[] = [];
-  let fence: string | null = null;
-  for (let n = 1; n <= state.doc.lines; n++) {
-    const text = state.doc.line(n).text;
-    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(text)?.[1];
-    if (mark) {
-      if (fence === null) fence = mark[0]!;
-      else if (mark[0] === fence) fence = null;
-      continue;
-    }
-    if (fence !== null) continue;
-    const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(text);
-    if (heading) out.push({ level: heading[1]!.length, text: heading[2]! });
-  }
-  return out;
-}
-
 /// Il prima e il dopo di «Trasforma»: le righe scelte e come diventano con
 /// un'azione, provata su una copia dello stato.
 export function transformOf(state: EditorState): SlashTransform {
@@ -456,7 +434,6 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       slashHost.enabled() && !readOnly && mode !== "reading" && (hosted || opts.slash?.currentDoc() === docId()) && !tableGrid,
     panel: (events, transform) => slashHost.panel({
       ...events,
-      outline: () => engine.readState(outlineOf),
       ...(hosted ? {} : { palette: (query: string) => slashHost.palette(query, parent, engine.anchorBox()) }),
       ...(transform ? { transform: engine.readState(transformOf) } : {}),
     }, (id) => editorActions.has(id) && editorActions.state(id).enabled, { commands: !hosted }),
@@ -2241,12 +2218,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ],
       };
     }
-    const level = engine.readState((state) => headingLevelAt(state, pos));
-    if (level !== null) {
-      const section = engine.readState((state) => sectionAt(state, pos));
+    const title = engine.readState((state) => headingAt(state, pos));
+    if (title) {
       return {
         ...common,
-        target: { kind: "heading", label: t("editor_menu.heading", { level }), icon: `fmt-h${level}`, name: engine.readState((state) => headingText(state, pos)) },
+        target: { kind: "heading", label: t("editor_menu.heading", { level: title.level }), icon: `fmt-h${title.level}`, name: title.name },
         context: [
           anchorItem(t("editor_menu.anchor_heading")),
           {
@@ -2254,18 +2230,18 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
             label: t("editor_menu.heading.fold"),
             icon: "fmt-details",
             run: () => void engine.runViewCommand((view) => {
-              const line = view.state.doc.lineAt(pos);
+              const line = view.state.doc.lineAt(title.from);
               const span = foldable(view.state, line.from, line.to);
               return span !== null && toggleFold(view, span);
             }),
           },
-          ...(writable && section ? [{
+          ...(writable ? [{
             id: "markdown.heading.extract",
             label: t("editor_menu.heading.extract"),
             icon: "notes",
             slash: "note.extract",
             run: () => void engine.runViewCommand((view) => {
-              view.dispatch({ selection: { anchor: section.from, head: section.to } });
+              view.dispatch({ selection: { anchor: title.from, head: title.to } });
               return true;
             }),
           }] : []),

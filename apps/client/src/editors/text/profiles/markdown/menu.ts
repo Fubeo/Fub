@@ -1,5 +1,5 @@
 // Cosa sta sotto il puntatore in una nota Markdown, per il menu del tasto
-// destro: un link, un tag, una casella, una voce di lista, un titolo, un
+// destro: un link, un tag, una casella, una voce di lista, un
 // blocco di codice, una riga di tabella. Letture pure dello stato: le voci le
 // compone la superficie.
 import { syntaxTree } from "@codemirror/language";
@@ -80,8 +80,6 @@ export function linkAt(state: EditorState, pos: number): MarkdownLinkAt | null {
   return bare && { kind: "link", embed: false, form: "address", url: bare.url, text: bare.url, from: line.from + bare.from, to: line.from + bare.to };
 }
 
-const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
-
 /// La casella della voce di lista sulla riga di `pos`: dove sta il suo
 /// simbolo e se è segnata. La regola è quella della sintassi (`listItem`): in
 /// `- [A](https://…)` non c'è una casella, e la `A` è del collegamento. Un
@@ -91,11 +89,6 @@ export function taskAt(state: EditorState, pos: number): { readonly symbol: numb
   const item = listItem(line.text);
   if (!item || item.symbol === null) return null;
   return { symbol: line.from + item.boxFrom + 1, checked: item.symbol !== " " };
-}
-
-/// La riga di `pos` è una voce di lista.
-export function listAt(state: EditorState, pos: number): boolean {
-  return LIST.test(state.doc.lineAt(pos).text);
 }
 
 const LIST_ITEM = /^(\s*)(?:([-*+])|\d+[.)])\s+(\[[^\]\r\n]\]\s)?/;
@@ -124,41 +117,6 @@ export function listItemAt(state: EditorState, pos: number): {
     indent: above !== null && above[1]!.replace(/\t/g, "    ").length >= depth,
     dedent: depth > 0,
   };
-}
-
-/// Il livello del titolo sulla riga di `pos`, o `null`.
-export function headingLevelAt(state: EditorState, pos: number): number | null {
-  const match = /^(#{1,6})\s/.exec(state.doc.lineAt(pos).text);
-  return match ? match[1]!.length : null;
-}
-
-/// La riga di `pos` è un titolo.
-export function headingAt(state: EditorState, pos: number): boolean {
-  return headingLevelAt(state, pos) !== null;
-}
-
-/// Il testo del titolo sulla riga di `pos`, senza i cancelletti.
-export function headingText(state: EditorState, pos: number): string {
-  return state.doc.lineAt(pos).text.replace(/^#{1,6}\s+/, "").replace(/\s+#+\s*$/, "").trim();
-}
-
-/// La sezione del titolo sulla riga di `pos`: dal titolo fino al prossimo
-/// dello stesso livello o di uno più alto, fuori dai blocchi di codice.
-export function sectionAt(state: EditorState, pos: number): { readonly from: number; readonly to: number } | null {
-  const level = headingLevelAt(state, pos);
-  if (level === null) return null;
-  const start = state.doc.lineAt(pos);
-  let to = state.doc.length;
-  for (let n = start.number + 1; n <= state.doc.lines; n++) {
-    const line = state.doc.line(n);
-    const next = /^(#{1,6})\s/.exec(line.text);
-    if (next && next[1]!.length <= level && codeBlockAt(state, line.from) === null) {
-      to = line.from;
-      break;
-    }
-  }
-  while (to > start.to && /\s/.test(state.doc.sliceString(to - 1, to))) to--;
-  return { from: start.from, to };
 }
 
 /// Il `#tag` che contiene `pos`, col suo posto (UTF-16 del testo normalizzato).
