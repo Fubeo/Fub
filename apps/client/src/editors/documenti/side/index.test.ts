@@ -845,6 +845,54 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
       expect(officePopNow()!.querySelector("textarea")!.value).toBe("Quasi pronto");
     });
 
+    it("«Risolvi» con una risposta a metà non chiude il filo: le parole restano nel campo", async () => {
+      const { settle, open, fake, fire, tick } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      write("Quasi pronto");
+      press("done");
+      await settle();
+      expect(fake.cmds[fake.cmds.length - 1]).toMatchObject({ command: "review.resolveComment", params: { id: 7, value: true } });
+      fake.comments = fake.comments.map((one) => ({ ...one, resolved: true }));
+      fire(false);
+      await tick();
+      const field = officePopNow()!.querySelector("textarea")!;
+      expect(field.value).toBe("Quasi pronto");
+      expect(document.activeElement).toBe(field);
+      expect(officePopNow()!.querySelector('[data-x="done"]')!.textContent).toBe(docSideText("reopen"));
+      // Senza parole il filo si chiude, come prima.
+      field.value = "";
+      press("done");
+      expect(officePopNow()).toBeNull();
+    });
+
+    it("«Elimina» con una risposta a metà: le parole si ritrovano con «Commento», rifiutato restano nel campo", async () => {
+      const { context, settle, open, fake, fire, tick } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      const field = write("Quasi pronto");
+      refuse(context, "review.deleteComment");
+      press("rm");
+      await settle();
+      expect(officePopNow()!.contains(field)).toBe(true);
+      expect(field.value).toBe("Quasi pronto");
+      press("rm");
+      fake.comments = [];
+      fire(false);
+      await settle();
+      await tick();
+      expect(officePopNow()).toBeNull();
+      expect(host.notify).toHaveBeenCalledWith(docSideText("replyOrphan"), "guasto");
+      context.pane.setSelection({ anchor: at(4), focus: at(9) });
+      context.bus.emit("comment:new");
+      await settle();
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Quasi pronto");
+    });
+
     it("in sola lettura il modulo che mostra le parole non le invia, e le tiene per la risposta", async () => {
       const { context, settle, open, fake } = setup();
       const { el } = open(DX_SIDE_PANELS.comments);
