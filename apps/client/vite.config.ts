@@ -489,7 +489,8 @@ export default defineConfig({
             return "drawing-styles";
           }
           // I comandi dei disegni senza DOM: l'indice degli oggetti che gli
-          // strumenti toccano, con la parte che se ne vede, e ciò che fa di
+          // strumenti toccano, con la parte che se ne vede e i pezzi dei gruppi
+          // riscritti dal motore, e ciò che fa di
           // una scelta dei passi sul documento: disporre, il contorno,
           // l'aspetto, i tracciati, le trasformazioni, le booleane, i tagli,
           // lo spessore variabile, i livelli, la selezione avanzata, il gruppo
@@ -512,7 +513,7 @@ export default defineConfig({
           // ritagli e gli stili: senza una regola Rollup li metteva nel chunk
           // `styles`, in ciclo con questo.
           // Dipendono dal formato e dalla geometria, e l'editor li chiama.
-          if (/\/src\/editors\/spatial\/(tools\/(hit|hit\/[a-z-]+|clips|edit|palette|arrange|outline|transform|topath|look|look\/[a-z-]+|apply|inkshape|paths|width|combine|nodable|scissors|builder|place|layers|selecting|naming|trace-ops|rich|wrap|measure|text-path|boards|swatches|gradients|tips|crop|masks|effects|hatches|patterns|connectors|connector-ops|connector-copies|label-hosts|labels|follow|repeat-ops|symmetry|clipboard|clipboard\/[a-z-]+|history|audit|attributes|quantity|export-plan|frame|reshape|eyedropper|guides|grid|symbol-library|symbol-libraries|bezier|bar|order-changes|resources|symbols|box-tree|clip-shapes|styles)|describe)\.ts$/.test(id)) {
+          if (/\/src\/editors\/spatial\/(tools\/(hit|hit\/[a-z-]+|body-pieces|clips|edit|palette|arrange|outline|transform|topath|look|look\/[a-z-]+|apply|inkshape|paths|width|combine|nodable|scissors|builder|place|layers|selecting|naming|trace-ops|rich|wrap|measure|text-path|boards|swatches|gradients|tips|crop|masks|effects|hatches|patterns|connectors|connector-ops|connector-copies|label-hosts|labels|follow|repeat-ops|symmetry|clipboard|clipboard\/[a-z-]+|history|audit|attributes|quantity|export-plan|frame|reshape|eyedropper|guides|grid|symbol-library|symbol-libraries|bezier|bar|order-changes|resources|symbols|box-tree|clip-shapes|styles)|describe)\.ts$/.test(id)) {
             return "drawing-commands";
           }
           // I pannelli dei disegni: le proprietà coi loro campi e coi colori
