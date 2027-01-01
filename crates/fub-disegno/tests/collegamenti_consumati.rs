@@ -211,7 +211,7 @@ fn scritto(testo: &str, esito: &DrawingOutcome) -> String {
 fn rifiutato(esito: &DrawingOutcome, che: &str) {
     assert_eq!(
         (esito.refused, esito.ops.is_some(), esito.preview.is_some()),
-        (Some(DrawingRefusal::Unsupported), false, false),
+        (Some(DrawingRefusal::LosesLink), false, false),
         "{che}: {esito:?}"
     );
 }

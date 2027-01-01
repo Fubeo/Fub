@@ -1161,6 +1161,8 @@ pub enum DrawingRefusal {
     NoPreview,
     /// Lo strumento del motore non c'è nel suo catalogo.
     UnknownTool,
+    /// L'esito perderebbe un collegamento degli oggetti toccati.
+    LosesLink,
 }
 
 /// Perché un comando è spento sulla selezione di adesso: il client lo dice

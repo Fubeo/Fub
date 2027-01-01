@@ -1233,7 +1233,7 @@ pub(crate) fn esegui(
     }
     if collegamenti::perso(&riga.id, &copia.documento, &dopo) {
         banco.ripristina(copia);
-        return Ok(rifiuta(DrawingRefusal::Unsupported));
+        return Ok(rifiuta(DrawingRefusal::LosesLink));
     }
     // Ispeziona documento porta anche il riquadro della selezione del pannello Trasforma, che
     // il motore sa con le sue preferenze (`nucleo::riquadro_della_selezione`), e le proprietà

@@ -1665,8 +1665,8 @@ describe("mirror TS↔Rust", () => {
         case "locked":
         case "hidden":
         case "no_memory":
-        case "no_preview":
-        case "unknown_tool":
+        case "no_preview": case "unknown_tool":
+        case "loses_link":
           return r;
         default:
           return assertNever(r);
@@ -1806,7 +1806,7 @@ describe("mirror TS↔Rust", () => {
     expect(new Set(outcomes.flatMap((o) => (o.refused === null ? [] : [refusal(o.refused)])))).toEqual(
       new Set([
         "stale", "unmapped", "empty", "unsupported", "too_large", "closed", "not_ready", "locked", "hidden",
-        "no_memory", "no_preview", "unknown_tool",
+        "no_memory", "no_preview", "unknown_tool", "loses_link",
       ]),
     );
     const previews = outcomes.flatMap((o) => (o.preview === null ? [] : [o.preview]));

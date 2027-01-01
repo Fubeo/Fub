@@ -44,6 +44,9 @@ export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: Draw
     case "unsupported":
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.foreign") }));
       return;
+    case "loses_link":
+      ctx.announce(t("draw.rejected", { reason: t("draw.reason.link") }));
+      return;
     case "too_large":
     case "no_memory":
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.limit") }));

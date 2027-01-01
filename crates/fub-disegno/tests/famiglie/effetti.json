@@ -3707,7 +3707,7 @@
         "params": {}
       },
       "atteso": {
-        "rifiuto": "unsupported"
+        "rifiuto": "loses_link"
       }
     }
   ]

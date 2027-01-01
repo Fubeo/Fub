@@ -189,8 +189,8 @@ impl Stampo {
     }
 
     /// Come [`Stampo::corpo`], senza guardare se i collegamenti ci sono
-    /// tutti: per riconoscere i pezzi di un corpo già scritto, mai per
-    /// scriverne uno.
+    /// tutti: per riconoscere i pezzi di un corpo già scritto. Chi ne scrive
+    /// uno chiama poi [`collegamenti_tenuti`].
     pub(crate) fn corpo_da_leggere(
         &mut self,
         n: &Node,
@@ -339,7 +339,7 @@ impl Stampo {
 /// foratura del gruppo scioglie i gruppi interni e un effetto a pixel li cuoce in
 /// un'immagine, e la destinazione resterebbe soltanto nella ricetta, dove gli
 /// altri programmi e la ricerca del vault non la leggono.
-fn collegamenti_tenuti(n: &Node, corpo: &str) -> Result<(), String> {
+pub(crate) fn collegamenti_tenuti(n: &Node, corpo: &str) -> Result<(), String> {
     fn raccogli<'a>(n: &'a Node, fuori: &mut HashMap<&'a str, usize>) {
         if let Some(url) = n.url() {
             *fuori.entry(url).or_default() += 1;

@@ -21,6 +21,8 @@ export function motivoDelRifiuto(refused: DrawingRefusal): DrawKey | null {
     case "unmapped":
     case "unsupported":
       return "draw.reason.foreign";
+    case "loses_link":
+      return "draw.reason.link";
     case "too_large":
     case "no_memory":
       return "draw.reason.limit";

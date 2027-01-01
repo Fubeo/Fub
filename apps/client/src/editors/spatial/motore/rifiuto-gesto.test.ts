@@ -48,4 +48,8 @@ describe("rifiutaGesto", () => {
     expect(detto("no_preview")).toEqual(rifiutato(t("draw.reason.invalid")));
     expect(detto("unknown_tool")).toEqual(rifiutato(t("draw.reason.invalid")));
   });
+
+  it("un collegamento che sparirebbe si nomina", () => {
+    expect(detto("loses_link")).toEqual(rifiutato(t("draw.reason.link")));
+  });
 });
