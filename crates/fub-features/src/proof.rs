@@ -49,6 +49,7 @@
 //! ([`empty_dictionaries`]).
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
@@ -308,8 +309,44 @@ pub struct CheckResult {
     pub segments: Vec<Vec<ProofIssue>>,
 }
 
+/// Lascia cadere i dizionari letti se quello di `lang`, che il motore ricorda
+/// come mancante, adesso sta sulla macchina: la domanda dopo lo legge. `true`
+/// se c'è qualcosa di nuovo da leggere.
+///
+/// Un file si prova una volta sola: uno guasto, o senza parole, resta mancante
+/// e non deve far rileggere i dizionari a ogni domanda.
+fn arrived(lang: ProofLang) -> bool {
+    static TRIED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    let found = wordcraft_proof::installed_dictionaries()
+        .into_iter()
+        .find_map(|(each, path)| path.filter(|_| each == lang));
+    let Some(path) = found else {
+        return false;
+    };
+    let mut tried = TRIED.lock().unwrap_or_else(PoisonError::into_inner);
+    if tried.contains(&path) {
+        return false;
+    }
+    tried.push(path);
+    wordcraft_proof::release_dictionaries();
+    true
+}
+
 impl ProofIndex {
+    /// Cosa si può fare in `lang` adesso. Un dizionario installato dopo la
+    /// prima domanda si legge senza riavviare.
     fn support(&self, lang: ProofLang) -> LanguageSupport {
+        let support = self.support_as_loaded(lang);
+        if self.dictionaries == Dictionaries::Machine
+            && support.missing_dictionary.is_some()
+            && arrived(lang)
+        {
+            return self.support_as_loaded(lang);
+        }
+        support
+    }
+
+    fn support_as_loaded(&self, lang: ProofLang) -> LanguageSupport {
         let code = lang.code();
         let hunspell = |installed: fn() -> bool, name: &'static str| {
             let spelling = self.dictionaries == Dictionaries::Machine && installed();

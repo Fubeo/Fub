@@ -66,7 +66,8 @@ portano l'etichetta «senza dizionario» e una frase che nomina la lingua di
 serie del correttore, il dizionario da installare e che cosa resta (la
 grammatica, non i refusi). La pagina lo chiede al motore ogni volta che si
 apre e a ogni lettura dei componenti, con una sola domanda alla route. Un
-dizionario installato con Fub aperto si legge dopo un riavvio.
+dizionario installato con Fub aperto si legge al controllo dopo, cioè alla
+prima modifica del testo, senza riavviare.
 
 Fub porta con sé soltanto i dizionari inglesi (SCOWL, per le grafie
 americana, britannica, canadese e australiana) e non ne legge altri di

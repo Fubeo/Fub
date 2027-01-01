@@ -210,6 +210,22 @@ describe("ProofClient", () => {
     client.dispose();
   });
 
+  it("una lettura fallita delle impostazioni non lo spegne: la domanda dopo ci riprova", async () => {
+    let broken = true;
+    const { ports, checks } = host({
+      settings: async () => {
+        if (broken) throw new Error("canale interrotto");
+        return [...SETTINGS];
+      },
+    });
+    const client = new ProofClient(ports);
+    expect(await client.check(["uno"])).toBeNull();
+    broken = false;
+    expect(await client.check(["uno"])).not.toBeNull();
+    expect(checks).toHaveLength(1);
+    client.dispose();
+  });
+
   it("spezza le richieste entro i limiti della route", async () => {
     const { ports, checks } = host();
     const client = new ProofClient(ports);
