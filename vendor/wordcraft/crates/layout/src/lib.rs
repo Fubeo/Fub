@@ -69,6 +69,7 @@ mod pass;
 mod placed;
 mod resolved;
 mod resume;
+mod shift;
 mod strict;
 mod substituted;
 mod table_flow;
