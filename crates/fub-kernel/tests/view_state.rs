@@ -17,7 +17,7 @@ use fub_abi::traits::{
     CommandProvider, HostApi, ReadApi, ViewInstance, ViewProvider, ViewSpec, ViewSurface,
 };
 use fub_abi::ui::{UiAction, UiKind, UiNode, ViewUpdate};
-use fub_abi::PluginError;
+use fub_abi::{DocId, PluginError};
 use fub_kernel::{ViewStates, Workspace};
 use fub_testkit::{Bench, Mounted};
 
@@ -251,5 +251,46 @@ fn the_same_panel_in_two_vaults_remembers_two_things() {
         drawn(&two, VIEW),
         "nothing",
         "the vault root is the first key: two vaults, two states"
+    );
+}
+
+/// Ciò che la shell ricorda di un documento lo segue quando cambia nome, e le
+/// chiavi che non parlano di lui restano dove sono.
+#[test]
+fn what_the_shell_remembers_of_a_document_follows_its_new_name() {
+    use fub_kernel::viewstate::SHELL_OWNER;
+    let mut ws = Bench::new()
+        .with_file("a.txt", "one")
+        .with_file("a.txt.txt", "two")
+        .mounts();
+    let n = |v: i32| Some(serde_json::json!(v));
+    for (owner, key, value) in [
+        (SHELL_OWNER, "view:a.txt", 1),
+        (SHELL_OWNER, "group:a.txt:Table", 2),
+        (SHELL_OWNER, "view:a.txt.txt", 3),
+        (SHELL_OWNER, "sheet", 4),
+        // Di un file che si chiamava così e non c'è più.
+        (SHELL_OWNER, "group:b.txt:Old", 5),
+        ("plugin", "view:a.txt", 6),
+    ] {
+        ws.set_view_state(owner, "window", key, n(value))
+            .expect("writes");
+    }
+
+    ws.rename_document(&DocId::new("a.txt"), &DocId::new("b.txt"))
+        .expect("renames");
+
+    let shell = |key: &str| ws.view_state(SHELL_OWNER, "window", key);
+    assert_eq!(shell("view:b.txt"), n(1));
+    assert_eq!(shell("group:b.txt:Table"), n(2));
+    assert_eq!(shell("view:a.txt"), None);
+    assert_eq!(shell("group:a.txt:Table"), None);
+    assert_eq!(shell("view:a.txt.txt"), n(3), "another document");
+    assert_eq!(shell("sheet"), n(4));
+    assert_eq!(shell("group:b.txt:Old"), None, "of a file that is gone");
+    assert_eq!(
+        ws.view_state("plugin", "window", "view:a.txt"),
+        n(6),
+        "a plugin's keys are opaque"
     );
 }

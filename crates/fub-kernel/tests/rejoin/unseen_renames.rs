@@ -50,6 +50,36 @@ fn a_rename_nobody_told_is_recognized_at_the_next_opening() {
     }
 }
 
+/// Anche come si guardava ogni file: in una catena ognuno tiene il suo.
+#[test]
+fn a_chain_nobody_told_moves_what_the_shell_remembers() {
+    use fub_kernel::viewstate::SHELL_OWNER;
+    let (f, ws) = three_notes();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        ws.set_view_state(
+            SHELL_OWNER,
+            "window",
+            &format!("view:{name}"),
+            Some(name.into()),
+        )
+        .unwrap();
+    }
+    let states = ws.view_states();
+    f.rename("c.txt", "d.txt");
+    f.rename("b.txt", "c.txt");
+    f.rename("a.txt", "b.txt");
+    close(ws);
+    let mut ws = f.mounted().with_view_states(states);
+    ws.reindex().unwrap();
+    for (was, is) in [("a.txt", "b.txt"), ("b.txt", "c.txt"), ("c.txt", "d.txt")] {
+        assert_eq!(
+            ws.view_state(SHELL_OWNER, "window", &format!("view:{is}")),
+            Some(was.into()),
+            "{was} is now {is}"
+        );
+    }
+}
+
 #[test]
 fn a_chain_nobody_told_moves_every_note() {
     let (f, ws) = three_notes();
