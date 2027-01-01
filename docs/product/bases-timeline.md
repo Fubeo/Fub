@@ -7,13 +7,13 @@ passa da `apps/client/src/editors/base/surface.ts`.
 
 Ogni nota è una riga: il nome a sinistra, e a destra una barra dal giorno
 d'inizio al giorno di fine, compreso, con le due date scritte dentro. Una
-nota senza la fine è un punto nel giorno d'inizio. Il giorno è quello
+nota con una data sola, l'inizio o la fine, è un punto in quel giorno. Il giorno è quello
 scritto, e l'ora non lo sposta. Una nota con la fine prima dell'inizio si
 disegna fra le due date con il bordo tratteggiato del rosso, e chi legge con
 la voce sente «la fine viene prima dell'inizio». Una nota che cade fuori dai
 giorni mostrati ha al bordo una data con la freccia, che porta i giorni fin
-lì. Le note senza l'inizio non hanno riga: a destra della testata c'è quante
-sono.
+lì. Le note senza nessuna delle due date non hanno riga: a destra della
+testata c'è quante sono.
 
 Sopra le righe ci sono i giorni mostrati, i due passi, il pulsante che torna
 al giorno corrente e lo zoom: **Settimane** (otto colonne di una settimana,

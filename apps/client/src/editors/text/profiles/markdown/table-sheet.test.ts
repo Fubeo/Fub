@@ -62,6 +62,20 @@ describe("readNumberLook", () => {
   });
 });
 
+describe("i codici fatti di cifre", () => {
+  it("restano testo: da numero perderebbero zeri, «+» o le ultime cifre", () => {
+    for (const code of ["00184", "007", "+393331234567", "4539148803436467", "12345678901234567,5"]) {
+      expect(readNumberLook(code, "it"), code).toBeNull();
+    }
+  });
+
+  it("non tolgono i numeri veri", () => {
+    for (const [text, value] of [["0", 0], ["0,5", 0.5], ["+5", 5], ["-12", -12], ["05,50 €", 5.5], ["123456789012345", 123456789012345]] as const) {
+      expect(readNumberLook(text, "it")?.number, text).toBe(value);
+    }
+  });
+});
+
 describe("sheetCells", () => {
   it("tiene l'intestazione testo e legge il corpo nella lingua della nota", () => {
     const parsed = parseTable("| Voce | 2025 |\n| --- | ---: |\n| **Luce \\| gas** | 1.240,50 |\n| A<br>capo |  |")!;

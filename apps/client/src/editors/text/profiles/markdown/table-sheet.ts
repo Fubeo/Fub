@@ -70,12 +70,28 @@ function separatorsOf(locale: string): { readonly group: string; readonly decima
   };
 }
 
+/// Le cifre che un foglio tiene esatte: oltre, le ultime diventerebbero zeri.
+const MAX_EXACT_DIGITS = 15;
+/// Dopo un «+», tante cifre di fila sono un numero di telefono.
+const PHONE_DIGITS = 8;
+
+/// `text`, che si legge come numero, è un codice fatto di cifre: un CAP o una
+/// matricola che comincia per zero («00184»), un telefono («+393331234567»),
+/// un numero di carta. Da numero perderebbe lo zero, il «+» o le ultime cifre.
+function isDigitCode(text: string, decimals: number): boolean {
+  const digits = text.replace(/\D/gu, "");
+  const significant = digits.replace(/^0+/u, "");
+  if (significant.length > MAX_EXACT_DIGITS) return true;
+  return decimals === 0 && (/^[-−+]?0\d+$/u.test(text) || (/^\+\d+$/u.test(text) && digits.length >= PHONE_DIGITS));
+}
+
 /// Il numero che `text` scrive nella lingua `locale`, con il suo aspetto;
-/// `null` se è testo.
+/// `null` se è testo, o un codice da tenere cifra per cifra.
 export function readNumberLook(text: string, locale: string): SheetNumber | null {
   const read = readShownNumber(text, locale);
   if (read === null) return null;
   const body = text.trim();
+  if (isDigitCode(body, read.decimals)) return null;
   const digits = body.replace(/[€$£¥%()+\-−\s]/gu, "");
   const { group, decimal } = separatorsOf(locale);
   // Le migliaia ci sono se il separatore sta fra le cifre intere: con lo
