@@ -594,7 +594,7 @@ export function installGuideLines(ctx: EditorContext): void {
     } else if (freccia !== undefined) {
       const prima = (ctx.scene.root.guides ?? []).length;
       const gruppo = scelte;
-      c.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey, guides: gruppo });
+      c.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey, guides: gruppo }, event.repeat);
       if (event.altKey) sceglie(gruppo.map((_, k) => prima + k), prima + gruppo.length);
     } else return false;
     disegnato = "";

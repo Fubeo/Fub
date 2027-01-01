@@ -40,7 +40,8 @@ export interface CompletoMotore {
   /// Avvisa quando `conMotore` può essere cambiato (il motore arriva o si spegne). Il ritorno smette.
   ascoltaColonna?(ascolto: () => void): () => void;
   /// Fa partire il comando del motore `id` coi suoi valori, senza la sua finestra (le frecce: `object.nudge`).
-  eseguiComando?(id: string, valori?: Readonly<Record<string, unknown>>): void;
+  /// `tenuto`: il tasto che lo chiede è una ripetizione di quello tenuto giù.
+  eseguiComando?(id: string, valori?: Readonly<Record<string, unknown>>, tenuto?: boolean): void;
   /// Fa partire il comando del motore con la sua finestra («Ruota…» del Design).
   apriComando?(id: string): void;
   fila(

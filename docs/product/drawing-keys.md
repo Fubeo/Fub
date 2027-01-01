@@ -92,7 +92,10 @@ nessun tasto è mostrato.
 Col motore presente i tasti senza `Ctrl` o `Alt` sono quelli di VectorCraft:
 
 - le frecce spostano la selezione (`Maiusc` per il passo grande, `Alt` per
-  spostare una copia), col comando Sposta leggermente del motore;
+  spostare una copia), col comando Sposta leggermente del motore. Ogni
+  pressione è un passo, anche quando si preme in fretta; tenute giù, le frecce
+  continuano finché il tasto non si lascia, e con `Alt` lasciano una copia per
+  volta;
 - `Canc` e `Backspace` cancellano la selezione (o i punti scelti con la
   Selezione diretta);
 - `D` riempimento e contorno predefiniti, `X` scambia il lato attivo,
