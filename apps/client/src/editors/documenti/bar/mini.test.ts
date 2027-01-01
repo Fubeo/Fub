@@ -15,7 +15,7 @@ const box = (left: number, top: number, width: number, height: number): DOMRect 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
 /** La mini-barra sopra un riquadro finto di 800×600, con la scelta disegnata a `rect`. */
-function setup(over: { minibar?: string; rect?: DOMRect; comments?: false } = {}) {
+function setup(over: { minibar?: string; rect?: DOMRect; comments?: false; unread?: true } = {}) {
   ensureOfficeIcons();
   const app = document.createElement("div");
   app.id = "app";
@@ -41,7 +41,8 @@ function setup(over: { minibar?: string; rect?: DOMRect; comments?: false } = {}
 
   let selection: DocSelection | null = sel(0, 0);
   let state = { mode: "pagina", readonly: false, broken: false, tool: null, selectedObject: null } as unknown as DxStateValue;
-  let cmd = { format: {}, disabled: [], selection: true, blank: false, link: null } as unknown as DocCommandState;
+  const first = { format: {}, disabled: [], selection: true, blank: false, link: null } as unknown as DocCommandState;
+  let cmd: DocCommandState | null = over.unread ? null : first;
   let focused = true;
   const pane = new Set<() => void>();
   const states = new Set<() => void>();
@@ -61,7 +62,7 @@ function setup(over: { minibar?: string; rect?: DOMRect; comments?: false } = {}
   const stop = mountMini(ctx, {
     source: { read: () => ({ cmd, readonly: state.readonly, broken: false, zoom: 1, chosen: null }), fresh: () => true, refresh, subscribe: on(reads) },
     colors: textColors(send),
-    editable: () => state.mode !== "lettura" && !state.readonly,
+    editable: () => state.mode !== "lettura" && !state.readonly && cmd !== null,
     send,
     ...(over.comments === false ? {} : { comment }),
     link,
@@ -90,7 +91,7 @@ function setup(over: { minibar?: string; rect?: DOMRect; comments?: false } = {}
       emit(pane);
     },
     engine: (next: Partial<DocCommandState>) => {
-      cmd = { ...cmd, ...next };
+      cmd = { ...(cmd ?? first), ...next };
       emit(reads);
     },
     set: (next: Partial<DxStateValue>) => {
@@ -157,6 +158,20 @@ describe("la mini-barra del documento", () => {
     t.pick(sel(2, 2));
     t.pointer("pointerup");
     t.engine({});
+    await frame();
+    expect(t.bar()).toBeNull();
+    t.pick(sel(0, 5));
+    t.engine({});
+    await frame();
+    expect(t.bar()).not.toBeNull();
+  });
+
+  it("appena aperto il documento aspetta la prima risposta del motore", async () => {
+    const t = setup({ unread: true });
+    t.pointer("pointerdown");
+    t.pick(sel(2, 2));
+    t.pointer("pointerup");
+    t.set({ hf: true } as Partial<DxStateValue>);
     await frame();
     expect(t.bar()).toBeNull();
     t.pick(sel(0, 5));

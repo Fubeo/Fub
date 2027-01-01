@@ -177,6 +177,8 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     if (selection === before) return;
     const s = ctx.state.get();
     const cmd = deps.source.read().cmd;
+    // Appena aperto il documento lo stato non è ancora arrivato: non è un no, e la barra lo aspetta.
+    if (cmd === null) return;
     if (!deps.editable() || !ctx.pane.focused() || s.tool !== null || s.selectedObject !== null) {
       off();
       return;
@@ -187,7 +189,7 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     }
     const first = content.querySelector<HTMLElement>(".dx-sels")?.firstElementChild;
     // Un riquadro del vassoio aperto, una scelta di soli spazi: la barra torna quando c'è di nuovo posto per lei.
-    if (!first || !cmd || cmd.blank || officePopNow() !== null || !wantedHere(root)) {
+    if (!first || cmd.blank || officePopNow() !== null || !wantedHere(root)) {
       drop();
       return;
     }
