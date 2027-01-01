@@ -421,7 +421,11 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     // Il nome si risolve dalla nota che contiene il link (una sbirciata, una
     // scheda della lavagna), non dal riquadro col fuoco.
     onOpenWikilink: (page, heading, block, from) =>
-      openWikilink(page, heading ?? undefined, block ?? undefined, from, { gesture: true }),
+      openWikilink(page, heading ?? undefined, block ?? undefined, from, { gesture: true })
+        // Menu, tabelle, schede: nessuno di loro guarda l'esito, lo si dice qui.
+        .catch((error: unknown) => {
+          notify(t("preview.open_failed", { page, reason: errorText(error) }), "guasto");
+        }),
     onPeekLink: (link, from) =>
       peekLink({ link, from }).catch((error: unknown) => {
         notify(errorText(error), "guasto");
