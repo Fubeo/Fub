@@ -20,6 +20,7 @@ use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 use vectorcraft_geom::Affine;
 
 use crate::apertura::{attributi, valore};
+use crate::effetti_dei_livelli::EffettiDeiLivelli;
 use crate::espansa::Tratto;
 use crate::resto::{DelFile, Resto};
 
@@ -516,6 +517,8 @@ pub struct Mappa {
     /// Ciò che il motore non tiene degli elementi della scena, per percorso.
     resti: HashMap<Vec<usize>, Resto>,
     del_file: DelFile,
+    /// La maschera e il filtro dei livelli, com'erano scritti.
+    pub(crate) effetti_dei_livelli: EffettiDeiLivelli,
     /// I titoli di ogni estraneo con un id, anche di quelli che il motore ripete: nel motore l'id
     /// è un nome, che la copia porta con sé e che non è una parola di chi disegna.
     titoli_degli_estranei: HashMap<String, Vec<Titolo>>,
@@ -605,6 +608,7 @@ impl Mappa {
             tratti_estranei: BTreeMap::new(),
             resti: HashMap::new(),
             del_file: DelFile::default(),
+            effetti_dei_livelli: EffettiDeiLivelli::default(),
             titoli_degli_estranei: HashMap::new(),
         }
     }
@@ -680,6 +684,7 @@ impl Mappa {
             };
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
+        self.effetti_dei_livelli = EffettiDeiLivelli::leggi(testo, items);
         self.testi_bloccati(testo, items, doc);
         self.lega_i_commenti(commenti, items);
         let mut con_id = HashMap::new();

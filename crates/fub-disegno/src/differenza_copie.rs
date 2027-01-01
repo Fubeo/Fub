@@ -66,7 +66,7 @@ pub(super) struct Rimandato<'a> {
 impl Lavoro<'_> {
     /// L'elemento di Fub di cui `nodo`, nuovo, è una copia: il motore gli
     /// lascia il nome, che è l'id del file.
-    fn originale(&self, nodo: &Node) -> Option<&Elemento> {
+    pub(super) fn originale(&self, nodo: &Node) -> Option<&Elemento> {
         let mappa = &self.copia.mappa;
         mappa.elemento(mappa.dell_id(self.nome_di_prima(nodo)?)?)
     }

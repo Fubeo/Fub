@@ -268,6 +268,7 @@ impl Lavoro<'_> {
     pub(super) fn matrice_del_genitore(&self, nodo: Option<NodeId>) -> Result<Affine, Rifiuto> {
         match nodo {
             Some(g) if self.copia.mappa.e_radice(g) => Ok(self.copia.radice),
+            Some(g) if self.spazi_dei_nuovi.contains_key(&g) => Ok(self.spazi_dei_nuovi[&g]),
             Some(g) if self.gruppi_nuovi.contains_key(&g) => {
                 self.matrice_del_genitore(self.gruppi_nuovi[&g])
             }
@@ -574,13 +575,11 @@ impl Lavoro<'_> {
                 // Il contenuto di un livello nuovo: gli oggetti nuovi
                 // (Duplica livello) dentro, dopo il `g`, ciascuno col suo
                 // `add`; quelli di prima (Raccogli in un nuovo livello) con un
-                // `move` ([`Lavoro::ordine`]). Il livello nuovo sta alla radice
-                // e non ha una transform.
-                if let Some(figli) = l.children().filter(|f| !f.is_empty()) {
+                // `move` ([`Lavoro::ordine`]). Il livello nuovo sta alla radice.
+                if l.children().is_some_and(|f| !f.is_empty()) {
                     self.gruppi_nuovi.insert(l.id, None);
                     // La forma di un livello che ritaglia è nel suo `clipPath`.
-                    let figli: Vec<&Arc<Node>> =
-                        figli.iter().skip(usize::from(l.clips())).collect();
+                    let figli = self.figli_del_livello_nuovo(l);
                     if !self.figli_di_prima(&figli, prima)? {
                         nuovi.extend((0..figli.len()).map(|j| (Some(l.id), figli.clone(), j)));
                     }
@@ -625,10 +624,7 @@ impl Lavoro<'_> {
             // c'erano già ci vanno con un `move` ([`Lavoro::ordine`]), quelli
             // nuovi dopo, ciascuno col suo `add`.
             if !riscritto && nodo.is_layer() {
-                let figli: Vec<&Arc<Node>> = nodo
-                    .children()
-                    .map(|f| f.iter().skip(usize::from(nodo.clips())).collect())
-                    .unwrap_or_default();
+                let figli = self.figli_del_livello_nuovo(nodo);
                 let di_prima = self.figli_di_prima(&figli, prima)?;
                 let attrs = self.attributi_del_livello(nodo, genitore)?;
                 self.gruppi_nuovi.insert(nodo.id, genitore);

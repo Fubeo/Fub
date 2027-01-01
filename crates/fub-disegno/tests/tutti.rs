@@ -21,6 +21,7 @@ mod comandi;
 #[allow(unused_imports)]
 mod common;
 mod contagocce;
+mod copia_livello_maschera;
 mod copie_delle_forme;
 mod differenza;
 mod disegno_intatto;

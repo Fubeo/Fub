@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 400 300" width="400" height="300">
+<defs id="fub-defs">
+<linearGradient id="rg1g1g1g1" fub:role="private" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></linearGradient>
+<mask id="rm1m1m1m1" fub:role="private" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><title>Mezza &amp; tonda</title><rect id="rn1n1n1n1" x="0" y="0" width="45" height="100" fill="url(#rg1g1g1g1)"/></mask>
+<filter id="rf1f1f1f1" fub:role="private" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="300" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="3"/></filter>
+<clipPath id="tondo"><circle cx="40" cy="30" r="15"/></clipPath>
+</defs>
+<rect id="fub-paper" fub:role="paper" x="0" y="0" width="400" height="300" fill="#ffffff"/>
+<g id="l1a2b3c4d" fub:layer="Sfondo">
+<rect id="oa1a1a1a1" x="10" y="10" width="40" height="40" fill="#56b4e9"/>
+<g id="l2b3c4d5e" fub:layer="Mascherato" clip-path="url(#tondo)" mask="url(#rm1m1m1m1)" filter="url(#rf1f1f1f1)" transform="rotate(10)">
+<rect id="ob2b2b2b2" x="20" y="10" width="40" height="40" fill="#e69f00"/>
+</g>
+</g>
+</svg>
