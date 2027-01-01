@@ -751,6 +751,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "canvas.card.chart_unavailable": "The chart can't be drawn here: open it in the sheet",
  "canvas.card.show_preview": "Show preview",
  "canvas.card.open": "Open",
+ "canvas.card.image": "Image",
  "canvas.card.document_more": "The document goes on: open it to read the rest.",
  "canvas.card.board_count": "{n} cards",
  "canvas.card.board_count.one": "one card",

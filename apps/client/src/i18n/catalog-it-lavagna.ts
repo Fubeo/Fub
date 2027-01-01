@@ -761,6 +761,7 @@ export const IT_LAVAGNA = {
   "canvas.card.chart_unavailable": "Il grafico non si può disegnare qui: aprilo nel foglio",
   "canvas.card.show_preview": "Mostra l'anteprima",
   "canvas.card.open": "Apri",
+  "canvas.card.image": "Immagine",
   "canvas.card.document_more": "Il documento continua: il resto si legge aprendolo.",
   "canvas.card.board_count": "{n} schede",
   "canvas.card.board_count.one": "una scheda",
