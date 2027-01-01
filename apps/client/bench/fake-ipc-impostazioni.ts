@@ -379,7 +379,7 @@ export const SETTINGS: SettingEntry[] = [
     spec: {
       key: "appearance.theme-id",
       label: "Tema installato",
-      description: "L'id del tema montato; si sceglie dal catalogo dei temi.",
+      description: "Il tema in uso; si sceglie dal catalogo dei temi.",
       group: "Aspetto",
       scope: "machine",
       kind: { kind: "text", default: "fub.serie" },

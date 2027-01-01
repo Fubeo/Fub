@@ -482,7 +482,7 @@ fn a_refusal_is_said_in_plain_words() {
                 .invoke_command(command, args, InvokeMode::Apply, Actor::User)
                 .expect_err(types);
             assert!(
-                format!("{error:?}").contains("è illeggibile o di una versione più nuova"),
+                format!("{error:?}").contains("non si leggono o vengono da un Fub più nuovo"),
                 "{command}: {error:?}"
             );
         }
