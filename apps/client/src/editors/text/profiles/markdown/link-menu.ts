@@ -6,12 +6,15 @@
 // senso: creare la nota, cercare il nome nel vault, correggere il link.
 // Niente «Apri» né «Sbircia» su un file che manca: il clic creerebbe una nota
 // col nome del file.
+import type { EditorView } from "@codemirror/view";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../../core/editor-menu";
 import { t } from "../../../../i18n/strings";
 import type { PeekLink } from "./link-gesture";
-import { decodeHref } from "./link-syntax";
+import { isAllowedLink } from "../../../../ui/sanitize";
+import { decodeHref, routeHref } from "./link-syntax";
 import { LINK_TARGET_ICON, linkTargetKind, linkTargetWords } from "./link-target";
 import type { MarkdownLinkAt } from "./menu";
+import { followAnchor } from "./open-link";
 
 /// Ciò che il menu chiede alla superficie: lo stato della nota e i gesti.
 export interface LinkMenuHost {
@@ -30,6 +33,8 @@ export interface LinkMenuHost {
   /// L'anteprima del link sotto il puntatore, dove si può.
   readonly preview?: () => void;
   openPath(path: string): void;
+  /// Un gesto sull'editor della nota: portare il cursore a un suo titolo.
+  command(run: (view: EditorView) => boolean): void;
   openWeb(url: string): void;
   copy(text: string): void;
   /// Toglie il link e lascia il suo testo.
@@ -130,6 +135,23 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
       target: { kind: "link", name: site },
       context: [
         { id: "markdown.link.web", label: t("editor_menu.link.browser"), chord: "Alt-Enter", run: () => host.openWeb(link.url) },
+        { id: "markdown.link.copy", label: t("editor_menu.link.copy_url"), icon: "copy", run: () => host.copy(link.url) },
+        ...edit,
+        ...remove,
+      ],
+      note,
+    };
+  }
+  // Un titolo di questa nota, o un indirizzo che il clic non segue
+  // (`//esempio.it`, senza protocollo): non sono file da cercare nel vault.
+  const route = routeHref(link.url);
+  if (route.kind !== "path") {
+    return {
+      target: { kind: "link", name: link.text || link.url },
+      context: [
+        ...(route.kind === "fragment" && isAllowedLink(link.url)
+          ? [{ id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...chord, run: () => host.command((view) => followAnchor(view, route.id)) }]
+          : []),
         { id: "markdown.link.copy", label: t("editor_menu.link.copy_url"), icon: "copy", run: () => host.copy(link.url) },
         ...edit,
         ...remove,

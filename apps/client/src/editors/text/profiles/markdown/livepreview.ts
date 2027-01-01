@@ -1,14 +1,9 @@
 // Inactive blocks share their HTML renderer with Reading. Active blocks keep
 // source coordinates, native selections and the existing inline decorations.
 import {
-  StateEffect,
-  type EditorState,
-  type Extension,
-  type Range,
-  type Text,
-  type Transaction,
+  EditorSelection, Facet, Prec, RangeSet, RangeValue, StateEffect, StateField,
+  type EditorState, type Extension, type Range, type SelectionRange, type Text, type Transaction,
 } from "@codemirror/state";
-import { EditorSelection, Facet, Prec, RangeSet, RangeValue, type SelectionRange, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -139,11 +134,13 @@ import {
   type CardTarget,
   INLINE_MARKS,
   INLINE_SYNTAX,
+  LIVE_SHAPE,
   type LiveDeco,
   type LiveDecoKind,
   type LivePreviewCallbacks,
   NOTE_HOLD_DELAY_MS,
   type Reveal,
+  crossesLine,
   footnoteLabelsField,
   footnoteLabelsOf,
   lineReveal,
@@ -151,6 +148,7 @@ import {
   pageIconsChanged,
   revealOf,
   touchesFootnoteLine,
+  wholeLines,
 } from "./livepreview-model";
 import {
   HEADING_LINES,
@@ -588,9 +586,9 @@ export function computeDecorations(
           const pair = inlineHtmlPartner((a, b) => doc.sliceString(a, b), node.node);
           if (!pair) return;
           const close = pair.close;
-          // Un tag su due righe non può essere nascosto da un replace del plugin: restano visibili entrambi.
-          const signs = doc.lineAt(node.from).to < node.to || doc.lineAt(close.from).to < close.to || reveal.marks(node.from, close.to, node.from) ? "near" : "hide";
-          out.push({ from: node.from, to: node.to, kind: signs }, { from: close.from, to: close.to, kind: signs });
+          // Un tag che va a capo si vede, e il compagno con lui (`wholeLines`).
+          const kind = reveal.marks(node.from, close.to, node.from) || crossesLine(doc, node) || crossesLine(doc, close) ? "near" : "hide";
+          out.push({ from: node.from, to: node.to, kind }, { from: close.from, to: close.to, kind });
           if (node.to < close.from) out.push({ from: node.to, to: close.from, kind: "html", data: pair.classes ? `${pair.name} ${pair.classes}` : pair.name });
           return;
         }
@@ -938,6 +936,7 @@ export function computeDecorations(
     }
   }
 
+  wholeLines(doc, out);
   keepPunctuation(doc, out);
   for (const entity of entities) if (isFree(entity.from, entity.to)) out.push(entity);
   out.push(...wholePills(pills, out));
@@ -1555,9 +1554,7 @@ export function livePreview(
         } else {
           const range = decoration.range(item.from, item.to);
           out.decorations.push(range);
-          if (item.kind === "hide" || item.kind === "hr" || item.kind === "checkbox" || item.kind === "math" || item.kind === "entity"
-            || item.kind === "image" || item.kind === "cell-value" || item.kind === "embed-icon" || item.kind === "link-pill" || item.kind === "footnote-back" || item.kind === "task-reminder"
-            || item.kind === "code-header" || item.kind === "fence-close" || item.kind === "callout-name" || item.kind === "column-label") out.atomic.push(range);
+          if (LIVE_SHAPE[item.kind] === "replace") out.atomic.push(range);
           // Le righe dei recinti nascosti: la testata, e la chiusura raccolta.
           if (item.kind === "code-header") out.decorations.push(codeHeaderLine.range(state.doc.lineAt(item.from).from));
           if (item.kind === "fence-close") out.decorations.push(fenceCloseLine.range(item.from));
@@ -1729,7 +1726,7 @@ export function livePreview(
         const back = target?.closest<HTMLElement>(".cm-fub-footnote-back");
         if (back && event.button === 0) {
           event.preventDefault();
-          const at = firstFootnoteReference(view.state.doc, back.getAttribute(ATTR_FOOTNOTE) ?? "");
+          const at = firstFootnoteReference(view.state, back.getAttribute(ATTR_FOOTNOTE) ?? "");
           if (at !== null) view.dispatch({ selection: { anchor: at }, userEvent: "select.pointer", scrollIntoView: true });
           return true;
         }
@@ -1752,7 +1749,7 @@ export function livePreview(
         // coordinate testo e decide la mappa per coordinate.
         // La casella di un compito si spunta e basta: il cursore portato lì
         // la farebbe tornare `[ ]` prima del clic.
-        if (target?.matches(".cm-fub-checkbox") || (root && interactiveTarget(target, event))) return handleClick(event, view, callbacks);
+        if (target?.matches(".cm-fub-checkbox") || (root && interactiveTarget(target, event))) return handleClick(event, view);
         if (!root) return false;
         if (event.button !== 0) return false;
         event.preventDefault();
@@ -1784,7 +1781,7 @@ export function livePreview(
         }
         return true;
       },
-      click(event, view) { return handleClick(event, view, callbacks); },
+      click(event, view) { return handleClick(event, view); },
       // La composizione finita libera la rivelazione: se non ha cambiato il
       // testo, nessuna transazione lo direbbe al plugin.
       compositionend(_event, view) {

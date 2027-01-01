@@ -10,7 +10,7 @@ import { EditorView } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
 import { liveReveal } from "../../../live-reveal";
-import { propertiesDisplay } from "../../../properties-display";
+import { propertiesDisplay, type PropertiesDisplay } from "../../../properties-display";
 import { propertyBlock } from "../properties";
 import { blocksMode, type BlocksOptions } from "../blocks/index";
 import { pageData } from "../blocks/page";
@@ -31,13 +31,14 @@ afterEach(() => {
   takeFreshTitle("Nota.md");
 });
 
-function mount(doc: string, options: BlocksOptions = {}): EditorView {
+function mount(doc: string, options: BlocksOptions = {}, display: PropertiesDisplay = "source"): EditorView {
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({
       doc,
       extensions: [
         history(),
+        propertiesDisplay.of(display),
         markdown({ base: markdownGrammar }),
         livePreview({ openWikilink() {}, searchTag() {} }),
         Prec.highest(liveReveal.of("mai")),
@@ -169,6 +170,25 @@ describe("il titolo da `title:` (UX-413)", () => {
       "guasto",
     );
     expect(title(view).value).toBe("Uno");
+  });
+
+  it("rifiutato da Invio, le proprietà restano aperte sulla voce da correggere", () => {
+    const view = mount("---\ntitle: Uno # mio\n---\nTesto", { notify: vi.fn() }, "visible");
+    const field = title(view);
+    field.focus();
+    field.value = "Mio";
+    key(field, "Enter");
+    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe("title: Uno # mio");
+  });
+
+  it("rifiutato mentre si chiude, il testo battuto passa al campo ridisegnato", async () => {
+    const view = mount("---\ntitle: Uno # mio\n---\nTesto", { notify: vi.fn() }, "visible");
+    const field = title(view);
+    field.focus();
+    field.value = "Mio";
+    expect(await commitFields()).toHaveLength(1);
+    expect(title(view).value).toBe("Mio");
+    expect(fieldsHold()).toBe(true);
   });
 
   it("un rifiuto senza ridisegno della testata rimette il titolo di prima e avvisa una volta", () => {

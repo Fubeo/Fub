@@ -37,7 +37,8 @@ import { diagnose, explain, type MathFix } from "./errors";
 import { unwrapFormula } from "./paste";
 import { holesOf, mapFormula, placeAt, snap, type Span } from "./points";
 import { describePlace } from "./describe";
-import { commandName, propose, proposalsAddNothing, symbolName, typedPiece, type MathSymbol } from "./symbols";
+import { finishPending, handCell, inCell, pendingStep, type PendingRules } from "./pending";
+import { commandName, propose, proposalsAddNothing, symbolName, type MathSymbol } from "./symbols";
 import { composingKey } from "../../../../../kit/ime";
 
 /// Perché il cursore lascia la formula. `close` è la chiusura scritta a mano
@@ -680,6 +681,7 @@ export class MathEditor {
   /// Il clic o il tocco in `x`, `y`: il cursore nel punto più vicino, o con
   /// `extend` la scelta fin lì. Torna il punto, o `null` se non ce n'è.
   private pointAt(x: number, y: number, extend: boolean): number | null {
+    this.writeDollar();
     this.finishPending(true);
     const at = nearestPoint(markersIn(this.surface), x, y);
     if (at === null) return null;
@@ -721,7 +723,9 @@ export class MathEditor {
       if (next.tex === this.state.tex) this.schedule();
     }
     if (record && next.tex !== this.state.tex) {
-      this.undoStack.push(this.state);
+      // Un comando per nome ha già il suo passo, da prima della `\`.
+      const top = this.undoStack[this.undoStack.length - 1];
+      if (top?.tex !== this.state.tex || top.caret !== this.state.caret) this.undoStack.push(this.state);
       if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
       this.redoStack.length = 0;
     }
@@ -1079,7 +1083,9 @@ export class MathEditor {
       }
       event.preventDefault();
       this.quickUndo = null;
-      this.finishPending();
+      this.writeDollar();
+      // Incollato in un nome che non conosco, il testo se ne andrebbe con lui.
+      if (this.finishPending() === "kept") return;
       const pasted = unwrapped ? unwrapped.tex : text;
       // Ciò che si incolla prende il posto del pezzo scelto, in un passo solo
       // dell'annulla. Un LaTeX che non si legge non entra, e il pezzo resta.
@@ -1233,12 +1239,7 @@ export class MathEditor {
     // Un tasto modificatore da solo (Maiusc premuto prima di ←) non fa niente:
     // né lascia la scelta né chiude la scrittura veloce.
     if (MODIFIER_KEYS.has(event.key)) return;
-    // La prima `$` di un blocco non seguita dalla seconda era un segno: entra
-    // come prima, `\$`, e il tasto fa il suo.
-    if (this.dollar && event.key !== "$") {
-      this.dollar = false;
-      this.apply(rules.typeChar(this.state, "$", { inTable: this.options.inTable }));
-    }
+    if (event.key !== "$") this.writeDollar();
     // L'esponente appena aperto vale soltanto per il tasto che segue.
     const script = this.freshScript;
     this.freshScript = false;
@@ -1394,6 +1395,7 @@ export class MathEditor {
         return;
       case " ": {
         handled();
+        if (this.pending !== null && pendingStep(this.state, this.pending, " ", this.pendingRules) === "more") return this.type(" ");
         if (this.finishPending() !== "none") return;
         // Una parola finita (`alpha`, `sin`) diventa il suo comando.
         if (!this.textRole()) {
@@ -1409,7 +1411,8 @@ export class MathEditor {
             return;
           }
         }
-        this.apply(rules.space(this.state));
+        // Nelle celle scritte a mano lo spazio non ne esce: `a & b`.
+        if (!this.handTex || !inCell(this.state)) this.apply(rules.space(this.state));
         return;
       }
       default:
@@ -1545,7 +1548,8 @@ export class MathEditor {
     if (this.mode === "visual") {
       if (this.pending === null) return null;
       const name = rules.pendingName(this.state, this.pending);
-      return name === null ? null : { name, from: this.pending };
+      // `\begin{c` o `\sqrt[n`: ciò che segue il nome non è da proporre.
+      return name === null || /[^a-zA-Z]/.test(name) ? null : { name, from: this.pending };
     }
     if (this.help === "spente") return null;
     const match = /\\([a-zA-Z]*)$/.exec(this.state.tex.slice(0, this.state.caret));
@@ -1644,11 +1648,8 @@ export class MathEditor {
     if (from === null) return false;
     const outcome = rules.insertSymbol(this.state, symbol.template, from, (tex) => this.reads(tex), { inTable: this.options.inTable });
     if (outcome.kind === "none") return false;
-    this.pending = null;
     this.dismissed = false;
-    // Il TeX prima della `\`: quello che si torna ad avere con Ctrl Z.
-    this.state = rules.withoutPending(this.state, from);
-    this.apply(outcome);
+    this.enter(from, outcome);
     // Il posto si ridice: «numeratore, spazio vuoto».
     this.said = "";
     this.announce();
@@ -1656,44 +1657,36 @@ export class MathEditor {
   }
 
   private leave(reason: LeaveReason): void {
-    // Una `$` sola prima di uscire con un altro gesto era un segno.
-    if (this.dollar) {
-      this.dollar = false;
-      this.apply(rules.typeChar(this.state, "$", { inTable: this.options.inTable }));
-    }
+    this.writeDollar();
     this.dropPending();
     this.options.onLeave(reason);
   }
 
-  /// Un segno scritto: dentro un comando per nome le lettere lo allungano.
-  /// `quick` falso per il testo dell'IME, che entra com'è.
   /// Un testo che arriva senza tasti (l'IME, AltGr): prende il posto del pezzo
   /// scelto (T66), poi entra un segno alla volta.
   private typeText(data: string, quick: boolean): void {
     const piece = this.piece;
     if (piece && !this.applyToPiece(rules.removePiece(this.state.tex, piece))) return;
+    if (data !== "$") this.writeDollar();
     for (const ch of data) this.type(ch, quick);
   }
 
+  /// Un segno scritto; `quick` falso per il testo dell'IME, che entra com'è.
   private type(ch: string, quick = true, script = false, spaced = false): void {
     if (this.pending !== null) {
-      if (rules.growsPending(this.state, this.pending, ch)) {
+      const step = pendingStep(this.state, this.pending, ch, this.pendingRules);
+      if (step === "stay") return;
+      if (step === "more") {
         this.dismissed = false;
         this.commit(rules.grown(this.state, ch), false);
         return;
       }
-      // Una `\` seguita da un segno: un simbolo come `\{` o `\,`.
-      if (this.state.caret - this.pending === 1) {
-        const { tex, caret } = this.state;
-        const symbol: MathState = { tex: tex.slice(0, caret) + ch + tex.slice(caret), caret: caret + 1 };
-        if (this.reads(symbol.tex)) {
-          this.pending = null;
-          // Il passo dell'annulla c'è già, da prima della `\`.
-          this.commit(symbol, false);
-        }
-        return;
+      if (step !== "end") {
+        // Un ambiente scritto a mano ha le sue `&` a mano.
+        if (ch === "}") this.handTex = true;
+        return this.enter(this.pending, step);
       }
-      if (["kept", "eaten"].includes(this.finishPending(false, ch))) return;
+      if (this.finishPending(false, ch) === "kept") return;
     }
     if (ch === "\\") {
       const outcome = rules.typeChar(this.state, ch, { inTable: this.options.inTable });
@@ -1723,6 +1716,8 @@ export class MathEditor {
       // `x^{`: l'esponente si chiude con la sua graffa, non con un segno.
       if (script) this.keyedScript = false;
     }
+    const cell = quick && !text && ch === "&" && this.handTex ? handCell(this.state, (tex) => this.reads(tex)) : null;
+    if (cell) return this.commit(cell);
     if (quick && !text && this.keyedScript) {
       const out = rules.leaveScript(this.state, ch);
       if (out !== null) {
@@ -1808,37 +1803,42 @@ export class MathEditor {
     this.noteQuick({ state: outcome.state, undo: { at: outcome.state.caret, from: before.caret, replaced, literal: "\"" } });
   }
 
-  /// Finisce il comando in sospeso: `none` se non ce n'era, `done` se è
-  /// entrato (o, con `drop`, se ne è andato), `kept` se resta in sospeso perché
-  /// non lo conosco, `eaten` se `next`, il segno dopo, ne fa parte (`\left[`).
-  private finishPending(drop = false, next = ""): "none" | "done" | "kept" | "eaten" {
+  /// Finisce il comando in sospeso davanti al segno `next`: `none` se non ce
+  /// n'era, `done` se è entrato (con `drop`, anche se se n'è andato), `kept` se
+  /// resta perché non lo conosco: il tasto si ferma lì.
+  private finishPending(drop = false, next = ""): "none" | "done" | "kept" {
     const from = this.pending;
     if (from === null) return "none";
-    // Un pezzo del catalogo entra coi suoi spazi vuoti (`\sum_{}^{}`), anche con le proposte chiuse.
-    const name = rules.pendingName(this.state, from);
-    const piece = name ? typedPiece(name, next) : undefined;
-    if (piece && this.choose(piece.symbol)) return piece.eats ? "eaten" : "done";
-    const out = rules.leaveFence(this.state, from, next);
-    if (out) {
-      this.pending = null;
-      this.commit(out, false);
-      return "eaten";
-    }
-    const outcome = rules.finishCommand(this.state, from, (tex) => this.reads(tex));
+    const outcome = finishPending(this.state, from, next, this.pendingRules);
     if (!outcome) {
       if (drop) {
         this.dropPending();
         return "done";
       }
-      this.status.textContent = liveStrings.t("live.math.unknown", { name: name ?? "" });
+      this.status.textContent = liveStrings.t("live.math.unknown", { name: this.state.tex.slice(from + 1, this.state.caret) });
       this.said = "";
       return "kept";
     }
+    this.enter(from, outcome);
+    return "done";
+  }
+
+  /// Il comando in sospeso da `from` entra. Il TeX prima della `\`, quello che
+  /// si torna ad avere con Ctrl Z, è già nell'annulla.
+  private enter(from: number, outcome: Outcome): void {
     this.pending = null;
-    // Il TeX prima della `\`: quello che si torna ad avere con Ctrl Z.
     this.state = rules.withoutPending(this.state, from);
     this.apply(outcome);
-    return "done";
+  }
+
+  private get pendingRules(): PendingRules { return { reads: (tex) => this.reads(tex), inTable: this.options.inTable }; }
+
+  /// La prima `$` di un blocco che un altro gesto non fa diventare `$$` era un
+  /// segno: entra dov'è stata scritta, prima che il cursore si sposti.
+  private writeDollar(): void {
+    if (!this.dollar) return;
+    this.dollar = false;
+    this.apply(rules.typeChar(this.state, "$", { inTable: this.options.inTable }));
   }
 
   private dropPending(): void {

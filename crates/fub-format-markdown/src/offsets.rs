@@ -153,6 +153,23 @@ mod tests {
         assert_eq!(or.byte(2, 3), 6);
     }
 
+    /// Fuori dalla riga o a metà di un carattere l'offset resta affettabile.
+    #[test]
+    fn every_offset_falls_on_a_character() {
+        for source in [
+            "",
+            "\u{feff}\tx\r\ny\tz\rw",
+            "  \t \t   \tè🎉\tfine\n\n\t\n",
+        ] {
+            let or = Offsets::new(source);
+            for line in 0..=or.line_starts.len() + 1 {
+                for column in 0..source.len() + 12 {
+                    assert!(source.is_char_boundary(or.byte(line, column)));
+                }
+            }
+        }
+    }
+
     /// Le colonne di comrak sono byte: una tabulazione ne vale una sola, in testa
     /// alla riga e in mezzo.
     #[test]

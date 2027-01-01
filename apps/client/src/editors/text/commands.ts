@@ -14,9 +14,9 @@ export const duplicating = (copyOf: (state: EditorState, from: number, to: numbe
     state.update(
       state.changeByRange((range) => {
         const first = state.doc.lineAt(range.from);
-        const nextLine = range.to < state.doc.length ? state.doc.lineAt(range.to) : null;
-        let toLine = nextLine?.number ?? first.number;
-        if (!range.empty && nextLine && range.to === nextLine.from) toLine -= 1;
+        const lastLine = state.doc.lineAt(range.to);
+        let toLine = lastLine.number;
+        if (!range.empty && range.to === lastLine.from) toLine -= 1;
         const last = state.doc.line(toLine);
         // La copia si conta con "\n": la sua lunghezza è in posizioni.
         const { text, place } = copyOf(state, first.from, last.to);

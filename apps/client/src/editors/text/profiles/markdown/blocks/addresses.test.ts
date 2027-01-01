@@ -43,6 +43,12 @@ describe("«Copia il link al blocco»", () => {
     }
   });
 
+  it("nell'indirizzo di un titolo i segni che un link non sa scrivere non ci sono", () => {
+    expect(link("# Con [[Nota]] dentro", "#")).toEqual({ fragment: "Con Nota dentro", doc: null });
+    expect(link("# Prima | dopo", "#")).toEqual({ fragment: "Prima dopo", doc: null });
+    expect(link("# Con [1] nota", "#")).toEqual({ fragment: "Con 1 nota", doc: null });
+  });
+
   it("di una voce staccata dalle sottovoci scrive l'id nel testo, non sulla riga vuota", () => {
     expect(link("- padre\n\n  - figlio", "- padre")).toEqual({ fragment: "^i00000", doc: "- padre ^i00000\n\n  - figlio" });
     expect(link("- padre ^p\n\n  - figlio", "- padre")).toEqual({ fragment: "^p", doc: null });

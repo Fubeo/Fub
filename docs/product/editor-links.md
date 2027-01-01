@@ -84,7 +84,13 @@ celle delle tabelle e sulle schede (`link-gesture.ts`):
   il clic semplice;
 - in un blocco reso della Scrittura (una tabella, un embed) il clic semplice
   entra nel blocco e Ctrl/Cmd col clic segue il link, come sul testo;
-- Alt col clic sbircia sempre; «Apri» del menu del link apre sempre.
+- Alt col clic sbircia sempre; «Apri» del menu del link apre sempre;
+- anche un indirizzo web, un link a un titolo della nota (`#titolo`) e un
+  tag si seguono, sul testo che si scrive, con Ctrl/Cmd col clic; non hanno
+  una sbirciata, e Alt col clic resta del cursore. Il menu di un link a un
+  titolo della nota offre di andarci; un indirizzo senza protocollo
+  (`//sito.it`) non si apre, e il menu offre soltanto di copiarlo, cambiarlo o
+  toglierlo.
 
 ### La scheda al passaggio
 

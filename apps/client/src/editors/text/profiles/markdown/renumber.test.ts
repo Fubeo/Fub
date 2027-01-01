@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
+import { markdown } from "@codemirror/lang-markdown";
+import { markdownGrammar } from "./grammar";
 import { renumberLists } from "./renumber";
 
 // La rinumerazione dopo una cancellazione o uno spostamento (D4).
@@ -50,6 +52,34 @@ describe("rinumerare gli elenchi", () => {
   it("uno spostamento rinumera; una battuta no", () => {
     expect(after("1. b\n2. a", 0, 9, "2. a\n1. b", "move.line")).toBe("1. a\n2. b");
     expect(after("1. a\n2. b", 9, 9, "x", "input.type")).toBe("1. a\n2. bx");
+  });
+
+  it.each([
+    ["un recinto", "```\n1. uno\nz\n5. due\n9. tre\n```"],
+    ["un recinto non chiuso", "```\n1. uno\nz\n5. due\n9. tre"],
+    ["un recinto citato", "> ```\n> 1. uno\n> z\n> 5. due\n> 9. tre\n> ```"],
+    ["un valore delle proprietà", "---\nnota: |\n  1. uno\n  z\n  5. due\n  9. tre\n---\ntesto"],
+    ["un commento", "<!--\n1. uno\nz\n5. due\n9. tre\n-->"],
+  ])("dentro %s i numeri sono di chi li ha scritti", (_where, doc) => {
+    const at = doc.indexOf("z");
+    const state = EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), renumberLists] });
+    for (const [from, to] of [[at, at + 1], [doc.indexOf("5. "), doc.indexOf("9. ")]] as const) {
+      const next = state.update({ changes: { from, to }, userEvent: "delete.backward" }).state.doc.toString();
+      expect(next).toBe(doc.slice(0, from) + doc.slice(to));
+    }
+    // Togliere la riga che apre non fa del suo testo un elenco da contare.
+    const opened = doc.indexOf("1. ");
+    const cut = doc.lastIndexOf("\n", opened) + 1;
+    expect(state.update({ changes: { from: 0, to: cut }, userEvent: "delete.backward" }).state.doc.toString()).toBe(doc.slice(cut));
+  });
+
+  it("un recinto incollato tiene i suoi numeri, un elenco accanto si conta", () => {
+    const code = "```\n1. uno\n5. due\n```\n";
+    expect(after("testo\n", 6, 6, code, "input.paste")).toBe(`testo\n${code}`);
+    const doc = "```\nx\n```\n1. a\n2. b\n3. c";
+    const state = EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), renumberLists] });
+    const from = doc.indexOf("2. b");
+    expect(state.update({ changes: { from, to: from + 5 }, userEvent: "delete.backward" }).state.doc.toString()).toBe("```\nx\n```\n1. a\n2. c");
   });
 
   it("tocca soltanto le cifre che cambiano, anche in una citazione", () => {

@@ -27,7 +27,7 @@ import { openLifetime } from "../../../../../ui/lifetime";
 import { softCursor } from "../../../soft-cursor";
 import { BORN, blockGesture, type BlockGesture } from "../block-gesture";
 import { liveStrings } from "../strings";
-import { blockModel, kindName, type Block } from "./model";
+import { blockModel, innermostAt, kindName, type Block } from "./model";
 import { sectionAt, siblingsOf } from "./move";
 import { blockSelection, runOfSelection } from "./selection";
 
@@ -232,26 +232,9 @@ function originOf(update: ViewUpdate, ranges: readonly Changed[], gesture: Block
   return update.changes.invertedDesc.mapPos(pos, 1);
 }
 
-/// Il blocco più interno che contiene `pos`, per bisezione sui blocchi di
-/// primo livello e poi giù fra i figli.
+/// Il blocco più interno che contiene `pos`.
 export function blockAt(blocks: readonly Block[], pos: number): Block | null {
-  let lo = 0;
-  let hi = blocks.length - 1;
-  let found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (blocks[mid]!.from <= pos) {
-      found = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  // `found` è l'ultimo che comincia prima di `pos`: lui o un suo antenato.
-  for (let i = found; i >= 0; i = blocks[i]!.parent) {
-    if (pos <= blocks[i]!.to) return blocks[i]!;
-  }
-  return null;
+  return blocks[innermostAt(blocks, pos)] ?? null;
 }
 
 /// C'è un a capo nel testo che le modifiche inseriscono, o in quello che tolgono.

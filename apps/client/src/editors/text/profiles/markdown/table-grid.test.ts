@@ -488,6 +488,14 @@ describe("le celle scelte per la somma della banda (T55)", () => {
     expect(shownCellText("`a` e `b`")).toBe("`a` e `b`");
   });
 
+  it("due tratti formattati non sono uno solo: il testo fra i due resta com'è", () => {
+    expect(shownCellText("**A** e **B**")).toBe("**A** e **B**");
+    expect(shownCellText("*A* e *B*")).toBe("*A* e *B*");
+    expect(shownCellText("`A` e `B`")).toBe("`A` e `B`");
+    expect(shownCellText("~~10~~ e ~~20~~")).toBe("~~10~~ e ~~20~~");
+    expect(shownCellText("====")).toBe("====");
+  });
+
   it("il testo barrato non è un valore: non conta", () => {
     expect(shownCellText("~~100~~")).toBe("");
     expect(shownCellText("**~~1.240~~**")).toBe("");

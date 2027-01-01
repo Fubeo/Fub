@@ -25,6 +25,17 @@ function drawn(tex: string, display = false): string {
 const after = (state: MathState, outcome: Outcome): MathState => outcome.kind === "edit" ? outcome.state
   : outcome.kind === "move" ? { tex: state.tex, caret: outcome.caret } : state;
 
+describe("il comando in sospeso", () => {
+  it("si disegna a ogni segno, anche con quelli che TeX legge per sé", () => {
+    for (const command of ["\\begin{cases", "\\left\\lfl", "\\left\\", "\\begin{align*", "\\sqrt[a_1^2 %$#&~"]) {
+      for (let to = 1; to <= command.length; to++) {
+        const tex = `x+${command.slice(0, to)}`;
+        expect(() => drawn(instrument(tex, { from: 2, to: tex.length })), tex).not.toThrow();
+      }
+    }
+  });
+});
+
 describe("il corpus", () => {
   it("ogni formula del corpus si legge con le regole della lettura", () => {
     for (const { tex, display } of CORPUS) expect(reads(tex, display), tex).toBe(true);

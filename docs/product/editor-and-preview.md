@@ -141,8 +141,7 @@ heading e block id, tabelle, note a piè di pagina etichettate e inline. Nelle i
 suffisso dell'alt `|larghezza` o `|larghezzaxaltezza` è una dimensione, non testo alternativo. I
 [commenti `%%…%%`](../reference/note-conventions.md#i-commenti-), con tutto ciò che hanno dentro, restano nel file, non nella resa; in Scrittura si vedono, attenuati, col cursore dentro o al bordo (con `mai` e `riga`, sulla sua riga). Dei
 [commenti con la discussione](../reference/note-conventions.md) la resa mostra il passo, non i messaggi.
-Gli evidenziati non attraversano link, wikilink, tag, codice, enfasi,
-formule o note in riga; una nota attraversata si perde.
+Gli evidenziati non attraversano link, wikilink, tag, codice, enfasi, formule o note in riga; una nota attraversata si perde.
 
 `editor.live-reveal` dice quanto si vede dei segni. Con `elemento`, il predefinito,
 tornano a vista quelli dell'elemento del cursore, attenuati, e con `riga` quelli di
@@ -152,7 +151,8 @@ premuti, il cursore si ferma due volte al bordo, Backspace cancella oltre i segn
 prefisso. Un link ha una pastiglia col dominio: Mod-k o un clic aprono il riquadro del link;
 col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta (un wikilink, un tag, un codice o una formula attorno, mai dentro), al bordo
 aprono una coppia nascosta che sparisce se il cursore esce o con Esc prima di scrivere,
-in un elemento lo tolgono e alla fine ne escono. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
+in un elemento lo tolgono e alla fine ne escono. Formato e colore prendono intero un collegamento, un indirizzo, un tag, un rimando, una formula in riga o del codice toccati a metà (del testo di un link solo quello scelto), e lasciano
+com'è un'immagine, un embed o una formula grande soli nella riga, le proprietà e i blocchi di codice. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
 un taglio a metà elemento ne tiene i segni, e lo spazio chiude apice e pedice (Backspace lo annulla). Queste correzioni valgono solo con `mai`: a vista, i segni li
 cambia chi scrive. `~x~` è pedice (ADR 0228); un rimando `[^nota]` definito è un apice e la
 definizione ha un ↩. La guida (`editor.live-guide`) dà lo stile al testo dopo un segno

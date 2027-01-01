@@ -1648,7 +1648,6 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     blockMenu: (below, closed) => editable() && engine.runViewCommand((view) => openBlockMenu(view, below, closed)),
   };
 
-
   /// I gesti di formato del menu: gli stessi id della barra, divisi come in
   /// un elaboratore di testi fra il carattere e il blocco.
   const FORMAT_IDS = [
@@ -1861,6 +1860,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       ...(opts.onPeekLink ? { peek: (peek: PeekLink) => void opts.onPeekLink!(peek, docId()) } : {}),
       ...(shown && canPreviewLink() ? { preview: () => void previewLink(shown) } : {}),
       openPath: (path) => void Promise.resolve(opts.onOpenPath(path, docId())).catch(() => {}),
+      command: (run) => void engine.runViewCommand(run),
       openWeb: (url) => openWebLink(url, false),
       copy: (text) => copyText(text, t("editor_menu.copied")),
       removeLink: () => void engine.applyUserEdit(link.from, link.to, link.text),

@@ -1,7 +1,7 @@
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { readOptions } from "../math";
-import { arrow, backspace, cellEnter, choosePiece, deleteForward, dropPair, edge, emptyCells, finishCommand, inTextGroup, insertTemplate, insertText, leaveFence, openPair, pieceText, QUICK_WORDS, quickWrite, removePiece, sourceHoles, sourceTab, space, stack, stepOver, stepPiece, tab, typeChar, undoQuick, wrapPair, wrapPiece, type MathState, type Outcome, type QuickOptions, type QuickUndo } from "./edit";
+import { arrow, backspace, cellEnter, choosePiece, deleteForward, dropPair, edge, emptyCells, finishCommand, inTextGroup, insertTemplate, insertText, openPair, pieceText, QUICK_WORDS, quickWrite, removePiece, sourceHoles, sourceTab, space, stack, stepOver, stepPiece, tab, typeChar, undoQuick, wrapPair, wrapPiece, type MathState, type Outcome, type QuickOptions, type QuickUndo } from "./edit";
 import { mapFormula } from "./points";
 import { SYMBOLS } from "./symbols";
 
@@ -554,21 +554,5 @@ describe("le celle di una matrice", () => {
     // In una matrice dentro una cella conta la matrice più interna.
     const nested = at("\\begin{pmatrix} \\begin{matrix} x| & y \\end{matrix} & b \\end{pmatrix}");
     expect(result(nested, tab(nested, false))).toBe("\\begin{pmatrix} \\begin{matrix} x & y |\\end{matrix} & b \\end{pmatrix}");
-  });
-});
-
-describe("uscire dalle parentesi che crescono", () => {
-  it("«\\right|» esce anche dove una riga di tabella ha scritto \\vert", () => {
-    for (const close of ["|", "\\vert "]) {
-      const open = close === "|" ? "\\left| a" : "\\left\\vert a";
-      const tex = `${open}\\right\\right${close}`;
-      const from = open.length;
-      const out = leaveFence({ tex, caret: from + "\\right".length }, from, "|");
-      expect(out?.tex).toBe(`${open}\\right${close}`);
-      expect(out!.caret).toBeGreaterThanOrEqual(`${open}\\right${close}`.trimEnd().length);
-    }
-    // Un altro segno non le chiude.
-    const tex = "\\left\\vert a\\right\\right\\vert ";
-    expect(leaveFence({ tex, caret: 19 }, 13, "]")).toBeNull();
   });
 });

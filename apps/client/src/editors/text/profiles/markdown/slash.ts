@@ -336,8 +336,10 @@ function slashTooltip(view: EditorView, frame: SlashFrame = tooltipFrame(view)):
       if (!open) return;
       const to = open.transform ? open.from : open.from + 1 + open.query.length;
       view.dispatch({ effects: closeSlash.of({ dismiss: false }) });
-      menu.choose(view, choice, open.from, to, open.transform);
+      // Il fuoco prima della voce: una che apre un suo campo (la formula) lo tiene.
       view.focus();
+      // Diventata di sola lettura col pannello aperto, la nota resta com'è.
+      if (!view.state.readOnly) menu.choose(view, choice, open.from, to, open.transform);
     },
     dismiss() {
       view.dispatch({ effects: closeSlash.of({ dismiss: true }) });
@@ -616,7 +618,7 @@ const BLOCK_ACTIONS = new Set([
 ]);
 
 /// `command` su una riga nuova sotto quella del cursore: la riga perde gli
-/// spazi in coda, e la nuova eredita il rientro dell'elenco o della citazione.
+/// spazi in coda, e la nuova comincia a colonna 0, fuori da elenchi e citazioni.
 function onNewLineBelow(command: StateCommand): StateCommand {
   return ({ state, dispatch }) => {
     const line = state.doc.lineAt(state.selection.main.head);
@@ -998,11 +1000,7 @@ interface NewFileKind {
 /// l'embed non è entrato nella nota.
 async function createFileHere(view: EditorView, from: number, to: number, port: NewBasePort, kind: NewFileKind): Promise<number | null> {
   const { extension } = kind;
-  const id = ++baseIds;
-  if (view.state.field(pendingBases, false) === undefined) {
-    view.dispatch({ effects: StateEffect.appendConfig.of(pendingBases) });
-  }
-  view.dispatch({ effects: trackBase.of({ id, from, to }) });
+  const tracked = trackSlashRange(view, from, to);
   try {
     const cut = port.note.lastIndexOf("/");
     const folder = cut < 0 ? "" : port.note.slice(0, cut);
@@ -1028,7 +1026,7 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
         continue;
       }
       const page = await linkPage(port, doc, extension);
-      const range = view.state.field(pendingBases, false)?.get(id);
+      const range = tracked.range();
       if (!range || !port.writable()) {
         port.notify(kind.orphan(stemOf(doc, extension)));
         return null;
@@ -1047,7 +1045,7 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
     }
   } finally {
     // Anche su un editor già chiuso: CodeMirror allora aggiorna solo lo stato.
-    view.dispatch({ effects: trackBase.of({ id, drop: true }) });
+    tracked.drop();
   }
 }
 
@@ -1092,10 +1090,9 @@ export async function createCanvasHere(view: EditorView, from: number, to: numbe
 
 /// Il tipo di un callout che si sta scrivendo: `> [!` e la parola fino al
 /// cursore, con la `]` dopo o ancora da scrivere.
-export function calloutTypeContext(before: string, after: string): ContextMatch | null {
+export function calloutTypeContext(before: string): ContextMatch | null {
   const match = /^([\s>]*>\s*\[!)([A-Za-z-]*)$/.exec(before);
-  if (!match || !/^[A-Za-z-]*\]?/.test(after)) return null;
-  return { from: match[1]!.length, query: match[2]! };
+  return match ? { from: match[1]!.length, query: match[2]! } : null;
 }
 
 /// Dopo un callout appena scritto il tipo è scelto (`note`), ed è il
@@ -1103,7 +1100,7 @@ export function calloutTypeContext(before: string, after: string): ContextMatch 
 export function calloutTypeSource(): CompletionSource {
   return (ctx) => {
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = calloutTypeContext(ctx.state.doc.sliceString(line.from, ctx.pos), ctx.state.doc.sliceString(ctx.pos, line.to));
+    const match = calloutTypeContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match || (match.query === "" && !ctx.explicit)) return null;
     const from = line.from + match.from;
     const word = /^[A-Za-z-]*/.exec(ctx.state.doc.sliceString(ctx.pos, line.to))![0];
