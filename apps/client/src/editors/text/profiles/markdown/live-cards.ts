@@ -67,6 +67,7 @@ import { pdfPassage, type PdfPassage } from "./media";
 import { icon as iconMarkup, registerIcon } from "../../../../ui/icons";
 import { liveStrings } from "./strings";
 import { cellShownAsValue } from "./cell-value";
+import { missingCard } from "./live-card-missing";
 import { composingKey } from "../../../../kit/ime";
 import { armTabExit } from "../../tab-exit";
 import {
@@ -153,8 +154,6 @@ export function liveCardPick(
 export interface LiveCardKit {
   readonly registry: CardRegistry;
   readonly snapshots: CardSnapshots;
-  /// Avvisa quando il file `path` cambia, sparisce o torna.
-  watch(path: string, changed: () => void): () => void;
   readonly editors?: CardEditorPort;
   /// La specie del file `path` (`cardKindOf` dell'ospite).
   kindOf(path: string): CardKind;
@@ -183,6 +182,9 @@ export interface LiveCardsPort {
   load(): Promise<LiveCardKit | null>;
   /// Il file del vault che il nome scritto nella nota `from` nomina, o `null`.
   resolve(page: string, from: string): Promise<string | null>;
+  /// Avvisa quando nel vault può essere comparso un file: una scheda «File
+  /// mancante» riprova il suo nome.
+  arrivals(arrived: () => void): () => void;
   /// «Apri»: il file nella sua linguetta, alla parte che l'embed nomina.
   open(path: string, subpath: string | null): void;
   /// «Ritrova…»: un file del vault scelto dalla persona, i suoi omonimi per
@@ -802,7 +804,7 @@ export class LiveCard {
       },
     };
     // Il file cambiato si rimostra dalla specie, che lo ascolta da sé; uno
-    // che torna dopo essere mancato si rimonta da qui.
+    // che torna dopo essere mancato lo rimonta `missingCard`.
     let view: CardView;
     try {
       view = renderer.mount(node, body, "snapshot", context);
@@ -888,38 +890,25 @@ export class LiveCard {
     this.#bodyLife = life;
     this.#setState("missing");
     delete this.root.dataset.cardMode;
-    const box = element("div", "live-card-missing");
-    const message = element("div", "live-card-message", liveStrings.t("live_card.missing", { name: this.embed.page }));
-    message.title = message.textContent ?? "";
-    const hint = element("div", "live-card-hint", liveStrings.t("live_card.missing_hint"));
-    box.append(message, hint);
-    if (this.#owner.host.editable()) {
-      const actions = element("div", "live-card-actions");
-      const pick = this.#owner.host.port.pick;
-      if (pick) {
-        const relink = element("button", "kit-button", liveStrings.t("live_card.relink"));
-        relink.type = "button";
-        relink.dataset.kind = "primary";
-        relink.dataset.liveCardAction = "relink";
-        life.listen(relink, "click", (event: MouseEvent) => {
-          event.stopPropagation();
-          void pick(fileName(this.embed.page)).then((chosen) => {
-            if (chosen !== null && !life.closed) this.#owner.relink(this, chosen);
-          }, () => {});
-        });
-        actions.append(relink);
-      }
-      const remove = element("button", "kit-button", liveStrings.t("live_card.remove"));
-      remove.type = "button";
-      remove.dataset.liveCardAction = "remove";
-      life.listen(remove, "click", (event: MouseEvent) => {
-        event.stopPropagation();
-        this.#owner.remove(this);
-      });
-      actions.append(remove);
-      box.append(actions);
-    }
-    body.append(box);
+    const { host } = this.#owner;
+    const pick = host.port.pick;
+    body.append(missingCard({
+      page: this.embed.page,
+      life,
+      resolve: () => host.port.resolve(this.embed.page, host.hostDoc()),
+      arrivals: (arrived) => host.port.arrivals(arrived),
+      back: () => {
+        // Il fuoco era su un pulsante che se ne va: resta sulla scheda.
+        if (body.contains(body.ownerDocument.activeElement)) this.root.focus({ preventScroll: true });
+        life.close();
+        void this.#start();
+      },
+      actions: host.editable() ? {
+        ...(pick ? { pick: () => pick(fileName(this.embed.page)) } : {}),
+        relink: (path) => void this.#owner.relink(this, path),
+        remove: () => void this.#owner.remove(this),
+      } : null,
+    }));
     if (this.#owner.activeCard() === this) this.#owner.leave(this, { choose: false });
     this.#owner.refreshLive();
   }

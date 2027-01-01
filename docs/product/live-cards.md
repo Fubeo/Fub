@@ -288,7 +288,7 @@ intervallo, un nome o un foglio intero restano la scheda.
 - **Il clic** apre il foglio nella sua linguetta, sulla cella. Il cursore che
   arriva con le frecce mostra l'embed scritto, come per un'immagine.
 - **Segue il file**: quando il foglio cambia (salvato da Fub, da un'altra
-  app, rinominato o tolto) il valore si rilegge, per evento e mai a tempo.
+  app, rinominato, tolto o rimesso) il valore si rilegge, per evento e mai a tempo.
   Il valore è quello salvato nel file: aprire la nota non ricalcola e non
   scrive; un valore che Fub non ha ricalcolato lo dice al passaggio.
 - **I casi limite**: una cella vuota mostra «—»; un errore di formula il suo
@@ -427,7 +427,7 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
   [quante, quanto pesano, in Obsidian](live-cards-measures.md).
 - Un file che non c'è dice «File mancante: …», con **Ritrova…** (un file del
   vault al suo posto: l'embed lo nomina, con la parte e il testo dopo la
-  barra) e **Togli dalla nota**.
+  barra) e **Togli dalla nota**; se il file arriva, la scheda lo mostra da sé.
 - Un formato senza vista (un componente spento, un plugin che manca) dice la
   specie e il percorso, con **Apri**.
 - Il file è lo stesso che si apre nella sua linguetta: le modifiche fatte da
