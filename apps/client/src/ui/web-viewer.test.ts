@@ -157,6 +157,17 @@ describe("visore web", () => {
     expect(p.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it("un indirizzo che nessun programma ha preso si dice, e non tocca la pagina mostrata", async () => {
+    const p = ports(true);
+    mountWebViewer(openLifetime(), document.body, p);
+    await settle();
+    fake.heard!({ kind: "not_opened", url: "https://esempio.it/" });
+    await settle();
+    expect(p.notify).toHaveBeenCalledWith(expect.stringContaining("https://esempio.it/"), "guasto");
+    expect(p.confirm).not.toHaveBeenCalled();
+    expect(fake.open).not.toHaveBeenCalled();
+  });
+
   it("un no non apre niente e non ricorda niente", async () => {
     const p = ports(false);
     const viewer = mountWebViewer(openLifetime(), document.body, p);

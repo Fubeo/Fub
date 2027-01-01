@@ -730,11 +730,14 @@ pub enum ViewerEvent {
     Blocked { url: String },
     /// La finestra si è chiusa.
     Closed,
+    /// La shell voleva portare `url` fuori dall'app (`link_esterni.rs`), e
+    /// nessun programma del sistema l'ha preso.
+    NotOpened { url: String },
 }
 
 /// L'evento va soltanto alla finestra principale con un'origine locale: mai a
 /// una pagina remota, nemmeno se la principale fosse stata portata altrove.
-fn tell_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: ViewerEvent) {
+pub(crate) fn tell_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: ViewerEvent) {
     use tauri::{Emitter, Manager};
     if let Some(main) = app.get_webview_window("main") {
         if main.url().is_ok_and(|url| is_local_origin(url.as_str())) {

@@ -74,6 +74,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "viewer.close": "Close",
 "viewer.failed": "The viewer did not answer: {reason}",
 "viewer.save_failed": "Page not saved: {reason}",
+"viewer.not_opened": "No program on this computer opened {url}.",
 "viewer.blocked": "The viewer does not open {url}: https pages only.",
 "viewer.remember_failed": "{site} opens, but it was not remembered among the approved sites: {reason}",
 "viewer.consent.title": "Open a site in the viewer?",

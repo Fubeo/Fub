@@ -463,7 +463,9 @@ export const COMMANDS = {
 export type ViewerEvent =
   | { kind: "navigated"; url: string }
   | { kind: "blocked"; url: string }
-  | { kind: "closed" };
+  | { kind: "closed" }
+  /** Nessun programma del sistema ha preso un indirizzo uscito dall'app. */
+  | { kind: "not_opened"; url: string };
 
 /** I gesti della barra del visore (`viewer_control`). */
 export type ViewerAction = "back" | "forward" | "reload" | "close" | "focus";
