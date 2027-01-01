@@ -42,12 +42,6 @@ const LANGUAGES: Readonly<Record<string, string>> = {
 
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
-/// `YYYY-MM-DD` del giorno locale.
-export function isoOf(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /// La data per esteso, nella lingua dell'interfaccia: «venerdì 30 ottobre».
 export function longDay(date: Date): string {
   return new Intl.DateTimeFormat(t("slash.locale"), { weekday: "long", day: "numeric", month: "long" }).format(date);
