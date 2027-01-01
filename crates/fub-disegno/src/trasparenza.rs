@@ -139,6 +139,6 @@ fn frazione(v: &str) -> Option<f64> {
 }
 
 /// Il nome di una fusione in CSS: l'etichetta del motore minuscola, coi trattini.
-fn nome_css(f: BlendMode) -> String {
+pub(crate) fn nome_css(f: BlendMode) -> String {
     f.label().to_ascii_lowercase().replace(' ', "-")
 }

@@ -14,6 +14,7 @@ mod campioni_ordine;
 #[cfg(feature = "completo")]
 #[allow(unused_imports)]
 mod casi;
+mod collegamenti_consumati;
 mod collegamenti_tenuti;
 mod colore;
 mod colore_campioni_legati;
@@ -22,6 +23,7 @@ mod comandi;
 mod common;
 mod contagocce;
 mod copia_aspetto;
+mod copia_livello_maschera;
 mod copie_delle_forme;
 mod differenza;
 mod disegno_intatto;
@@ -43,6 +45,7 @@ mod librerie_colore;
 mod linea_trasformata;
 mod livelli_carta;
 mod livello_corrente;
+mod livello_isolato;
 mod lunghezze_della_scena;
 mod maglia;
 mod marionetta_riapre;

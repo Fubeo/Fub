@@ -2396,7 +2396,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     redo: () => engine.redo(),
     focus: () => {
       if (mode === "reading") reading.focus();
-      else engine.focus();
+      else (tableGrid ?? engine).focus();
     },
     reveal: ({ span }) => {
       // In lettura la selezione di scrittura non si tocca: scorre il DOM reso, convertendo i byte UTF-8 del testo

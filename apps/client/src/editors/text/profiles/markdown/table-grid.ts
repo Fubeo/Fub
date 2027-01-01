@@ -13,14 +13,16 @@
 // e l'uscita dalla tabella: dalla prima riga la freccia su esce, dall'ultima
 // la freccia giù, Escape torna al testo dopo la tabella.
 import type { EditorActionState } from "../../../core/editor-actions";
-import { displayBinding, keyboardPlatform } from "../../../../ui/commands";
+import { displayBinding, keyboardPlatform, matchesBinding } from "../../../../ui/commands";
 import { fieldHistoryStep, runFieldHistory } from "../../../../ui/field-history";
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
 import { notify } from "../../../../ui/notify";
 import { t, type Key } from "../../../../i18n/strings";
 import { TABLE_SHEET_ACTION } from "./cursor-actions";
 import { liveStrings } from "./strings";
+import { TABLE_CHORDS } from "./table-chords";
 import { setSanitizedHtml } from "../../../../ui/sanitize";
+import { composingKey } from "../../../../kit/ime";
 import { readClipboard, writeClipboardText } from "../../../../platform/clipboard";
 import type { TableAlign, TableCaps, TableEdit, TableMenuEntry } from "../../../../tabella/adapter";
 import type { TableTarget } from "../../../../tabella/commands";
@@ -104,6 +106,8 @@ export interface TableChartAction {
 /// Le azioni dell'editor che la griglia sa fare sulle proprie celle, quando
 /// è lei ad avere il fuoco (la barra di formattazione).
 export interface TableGridActions {
+  /// Riprende il fuoco sulla cella scelta, o nel campo di quella aperta.
+  focus(): void;
   actionState(id: string): EditorActionState;
   runAction(id: string): boolean;
   /// Le celle scelte, una volta ciascuna e senza l'intestazione, col testo che
@@ -362,6 +366,23 @@ export class TableGrid implements TableGridActions {
       focused: () => host.focused(),
       changed: () => host.changed(),
     }, "markdown-rendered");
+    this.element.addEventListener("keydown", (event) => this.#chord(event));
+  }
+
+  /// Le scorciatoie di righe e colonne: la griglia non è testo dell'editor, e
+  /// la sua tastiera non le riceve. AltGr, che su Windows arriva come Ctrl+Alt,
+  /// scrive un carattere.
+  #chord(event: KeyboardEvent): void {
+    if (event.defaultPrevented || composingKey(event)) return;
+    if (event.key.length === 1 && event.getModifierState("AltGraph")) return;
+    const platform = keyboardPlatform(navigator.platform);
+    for (const [id, chord] of Object.entries(TABLE_CHORDS)) {
+      if (!matchesBinding(event, chord, platform)) continue;
+      event.preventDefault();
+      event.stopPropagation();
+      this.runAction(id);
+      return;
+    }
   }
 
   get element(): HTMLElement {

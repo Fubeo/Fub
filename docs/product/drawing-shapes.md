@@ -229,3 +229,21 @@ La sezione «Allinea», nella scheda Design dell'ispettore, offre gli allineamen
 e le distribuzioni del motore. Alla selezione servono due oggetti; con «alla
 tavola» ne basta uno per allineare. Un pulsante spento dice perché. La famiglia
 `trasforma` si carica al primo clic di un pulsante, non prima.
+
+## Fusioni e collegamenti
+
+Il risultato di una fusione prende il posto degli oggetti scelti, e
+l'indirizzo di un [collegamento](drawing.md#collegamenti) fra loro se ne
+andrebbe con lui. Per questo non partono, e il file non cambia:
+
+- le voci di Elaborazione tracciati, **Crea** di Tracciato composto, Forma
+  composta e Pittura dinamica, **Converti in tavole** e la sostituzione di un
+  collegamento con una copia di un altro oggetto;
+- il Generatore forme, il Secchiello pittura dinamica e lo strumento Unisci.
+
+Per fondere quelle forme si scelgono dentro il collegamento, e il risultato
+resta lì, oppure si toglie prima il collegamento (`Ctrl+Maiusc+K`). Se la
+forma più alta sta in un collegamento e le altre fuori, il risultato di
+Elaborazione tracciati va nel collegamento. Elimina, Separa e una Gomma che
+copre tutto tolgono anche il collegamento. La regola è
+`crates/fub-disegno/src/collegamenti.rs`.
