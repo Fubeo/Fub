@@ -2,11 +2,11 @@
 //! nota diventano schede di una lavagna, e le schede di una lavagna blocchi di
 //! una nota.
 //!
-//! Sono sempre due file con un annulla solo: la nota da cui i blocchi partono
-//! (o in cui arrivano) e la lavagna. Il comando li consegna in un
-//! [`WritePlan`] (A-10, T32a), che controlla ogni revisione e ogni nome libero
-//! prima di scrivere e disfa all'indietro se un passo cade; l'annullamento è
-//! una voce sola ([`AppliedPlan::undo`]), che rimette i due file o, se uno è
+//! Sono più file con un annulla solo: la nota da cui i blocchi partono (o in
+//! cui arrivano), la lavagna e le note di cui cambia un link. Il comando li
+//! consegna in un [`WritePlan`] (A-10, T32a), che controlla ogni revisione e
+//! ogni nome libero prima di scrivere e disfa all'indietro se un passo cade;
+//! l'annullamento è una voce sola ([`AppliedPlan::undo`]), che rimette ogni file o, se uno è
 //! cambiato dopo, non tocca niente e lo dice.
 //!
 //! # Dalla nota alla lavagna (`canvas.from_note`)
@@ -25,7 +25,8 @@
 //! - un embed da solo nel suo blocco (`![[Contratto.pdf#page=3|640x300]]`) è
 //!   una scheda di file sullo **stesso** file, con la parte e la misura
 //!   dell'embed; un embed che non si risolve resta testo;
-//! - il resto è una scheda di testo, col suo Markdown com'è scritto.
+//! - il resto è una scheda di testo, col suo Markdown: cambia soltanto la
+//!   pagina dei link che dalla lavagna non arriverebbero più.
 //!
 //! Senza `to` nasce una lavagna accanto alla nota, col nome della nota (o
 //! `name` in `folder`); con `to` le schede vanno in quella lavagna, a destra di
@@ -47,14 +48,23 @@
 //! ha già diventa un id nuovo, e un recinto di codice lasciato aperto si chiude,
 //! perché non prenda i blocchi che lo seguono.
 //! Due voci di elenco una dopo l'altra restano un elenco solo. Così andata e
-//! ritorno danno lo stesso testo.
+//! ritorno danno lo stesso testo, salvo il nome della nota che un link a ciò che
+//! era rimasto là (`[[#Titolo]]`) ha preso all'andata: resta.
 //!
 //! Senza `to` nasce una nota accanto alla lavagna, col nome della lavagna; con
 //! `to` i blocchi vanno in quella nota, all'inizio della riga `at` (di serie in
 //! fondo; mai prima delle proprietà). Le schede lasciano la lavagna (coi fili che le toccano); con `keep`
 //! restano.
+//!
+//! # I link
+//!
+//! Nei due versi valgono le regole di [`carried`](crate::carried): un testo si
+//! porta dietro i suoi link, e senza `keep` le note e le schede che nominano un
+//! titolo spostato lo nominano dov'è arrivato. Un blocco (`^id`) in una lavagna
+//! non è un punto a cui un link arriva: quei link restano com'erano, e l'esito
+//! li conta.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use fub_abi::command::{
     AppliedPlan, Args, CommandEffect, CommandOutcome, CommandPlan, InvokeMode, Reversal, Undo,
@@ -62,7 +72,7 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Fnv1a, Revision, TextEdit};
 use fub_abi::error::PluginError;
-use fub_abi::model::{DocId, DocumentModel, LinkTarget, Span};
+use fub_abi::model::{DocId, LinkTarget, Span};
 use fub_abi::rules::folders;
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{HostApi, IndexQuery, IndexResult};
@@ -71,15 +81,20 @@ use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 use fub_canvas_core::ops::{compile, AddCardArgs, CanvasOp};
 
 use super::*;
+use crate::carried::{
+    backlinkers, carried_links, read, request_of, resolves_to, retarget, Arrival, Names, Read,
+};
 use crate::new_names::{self, Refusals};
 use crate::source_lines::{
     closed_with, closer_of, content_start, line_range, removal, with_own_id,
 };
 
+mod cards;
 mod column;
 mod ranges;
 
-use column::note_text;
+use cards::Cards;
+use column::{file_reference, note_text};
 use ranges::{chosen_spans, context_ranges, groups};
 
 /// La capacità di una nota in prosa: si tagliano e si incollano righe.
@@ -96,6 +111,10 @@ pub(super) const KEEP: &str = "keep";
 const P_FROM_NOTE: &str = "canvas.from_note.p_plan";
 const N_FROM_NOTE_MOVED: &str = "canvas.from_note.n_moved";
 const N_FROM_NOTE_MOVED_ONE: &str = "canvas.from_note.n_moved.one";
+const N_FROM_NOTE_LOST: &str = "canvas.from_note.n_moved_lost";
+const N_FROM_NOTE_LOST_LINK: &str = "canvas.from_note.n_moved_lost.link";
+const N_FROM_NOTE_LOST_ONE: &str = "canvas.from_note.n_moved_lost.one";
+const N_FROM_NOTE_LOST_ONE_LINK: &str = "canvas.from_note.n_moved_lost.one_link";
 const N_FROM_NOTE_COPIED: &str = "canvas.from_note.n_copied";
 const N_FROM_NOTE_COPIED_ONE: &str = "canvas.from_note.n_copied.one";
 const U_FROM_NOTE: &str = "canvas.from_note.u_undo";
@@ -209,6 +228,26 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
         N_FROM_NOTE_MOVED_ONE,
         "Portato sulla lavagna «{to}»: una scheda.",
         "Brought onto the whiteboard “{to}”: one card.",
+    ),
+    (
+        N_FROM_NOTE_LOST,
+        "Portato sulla lavagna «{to}»: {count} schede. {lost} link ai loro blocchi (^id) non ci arrivano più: per riaverli, annulla.",
+        "Brought onto the whiteboard “{to}”: {count} cards. {lost} links to their blocks (^id) no longer get there: undo to get them back.",
+    ),
+    (
+        N_FROM_NOTE_LOST_LINK,
+        "Portato sulla lavagna «{to}»: {count} schede. Un link a un loro blocco (^id) non ci arriva più: per riaverlo, annulla.",
+        "Brought onto the whiteboard “{to}”: {count} cards. One link to one of their blocks (^id) no longer gets there: undo to get it back.",
+    ),
+    (
+        N_FROM_NOTE_LOST_ONE,
+        "Portato sulla lavagna «{to}»: una scheda. {lost} link ai suoi blocchi (^id) non ci arrivano più: per riaverli, annulla.",
+        "Brought onto the whiteboard “{to}”: one card. {lost} links to its blocks (^id) no longer get there: undo to get them back.",
+    ),
+    (
+        N_FROM_NOTE_LOST_ONE_LINK,
+        "Portato sulla lavagna «{to}»: una scheda. Un link a un suo blocco (^id) non ci arriva più: per riaverlo, annulla.",
+        "Brought onto the whiteboard “{to}”: one card. One link to one of its blocks (^id) no longer gets there: undo to get it back.",
     ),
     (
         N_FROM_NOTE_COPIED,
@@ -412,6 +451,10 @@ pub(super) const KEYS: &[&str] = &[
     P_FROM_NOTE,
     N_FROM_NOTE_MOVED,
     N_FROM_NOTE_MOVED_ONE,
+    N_FROM_NOTE_LOST,
+    N_FROM_NOTE_LOST_LINK,
+    N_FROM_NOTE_LOST_ONE,
+    N_FROM_NOTE_LOST_ONE_LINK,
     N_FROM_NOTE_COPIED,
     N_FROM_NOTE_COPIED_ONE,
     U_FROM_NOTE,
@@ -453,37 +496,16 @@ fn named(key: &str, pairs: &[(&str, &DocId)]) -> Text {
     )
 }
 
-/// Una nota letta per il piano: la revisione su cui si calcola, il testo e il
-/// modello. Prima la revisione, poi il testo: se la nota cambia in mezzo, la
-/// modifica ha una base vecchia e la scrittura è un conflitto.
-struct Note {
-    revision: Revision,
-    source: String,
-    model: DocumentModel,
-}
-
-fn read_note(host: &dyn HostApi, doc: &DocId) -> Result<Note, PluginError> {
-    let revision = host.document_revision(doc)?;
-    let source = host.read_document(doc)?;
-    let model = host.read_model(doc)?;
-    Ok(Note {
-        revision,
-        source,
-        model,
-    })
-}
-
 /// Una lavagna letta per il piano.
 struct Board {
-    revision: Revision,
+    read: Read,
     core: Core,
 }
 
 fn read_board(host: &dyn HostApi, doc: &DocId) -> Result<Board, PluginError> {
-    let revision = host.document_revision(doc)?;
-    let source = host.read_document(doc)?;
-    let core = Core::open(source).map_err(|error| opening(doc, &error))?;
-    Ok(Board { revision, core })
+    let read = read(host, doc)?;
+    let core = Core::open(read.source.clone()).map_err(|error| opening(doc, &error))?;
+    Ok(Board { read, core })
 }
 
 /// Il file nuovo, o quello che c'è: dove arriva ciò che si porta.
@@ -562,7 +584,7 @@ pub(super) fn canvas_from_note(
     };
     let keep = args.flag(KEEP, false);
 
-    let note = read_note(&*host, &doc)?;
+    let note = read(&*host, &doc)?;
     let chosen = match args.numbers(AT) {
         Some(at) => {
             let (start, end) = given_bytes(&at)?;
@@ -584,11 +606,6 @@ pub(super) fn canvas_from_note(
     if spans.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_FROM_NOTHING)));
     }
-    let cards: Vec<AddCardArgs> = spans
-        .iter()
-        .map(|&(start, end)| card_of(&*host, &doc, &note, start, end))
-        .collect::<Result<_, _>>()?;
-
     let landing = match to {
         Some(to) => Landing::Existing(to),
         None => {
@@ -614,10 +631,10 @@ pub(super) fn canvas_from_note(
     };
 
     // La lavagna di prima (vuota, se nasce) e le schede in colonna.
-    let (mut core, revision) = match &landing {
+    let (mut core, before) = match &landing {
         Landing::Existing(to) => {
             let board = read_board(&*host, to)?;
-            (board.core, Some(board.revision))
+            (board.core, Some(board.read))
         }
         Landing::New(new) => (
             Core::open(create::empty_source(new)?).map_err(|error| opening(new, &error))?,
@@ -626,24 +643,79 @@ pub(super) fn canvas_from_note(
     };
     let seed =
         Fnv1a::hash(format!("{}\u{0}{}", note.revision.0, landing.doc().as_str()).as_bytes());
-    let mut ops: Vec<CanvasOp> = cards.into_iter().map(CanvasOp::AddCard).collect();
+    // Una copia non porta via niente: gli id restano nella nota, e là si
+    // nominano.
+    let mut names = Names::none(&note.model);
+    for &(start, end) in &spans {
+        names.add(&note.model, start, end);
+    }
+    if keep {
+        names = names.split().1;
+    }
+    let reference = note_reference(&*host, &doc, &landing)?;
+    let arrival = Arrival {
+        doc: landing.doc(),
+        page: "",
+        copy: keep,
+    };
+    let mut ops = spans
+        .iter()
+        .map(|&span| {
+            card_of(&*host, &doc, &note, span, &names, &reference, &arrival).map(CanvasOp::AddCard)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     // Le note di ciò che le misure hanno corretto non servono qui: le schede
     // nascono con le misure dei loro file.
     let _ = prepare_ops(&*host, core.canvas(), &mut ops);
+    // I link verso ciò che lascia la nota, scritti nel resto della nota, nelle
+    // altre note e sulle schede che c'erano.
+    let cuts: Vec<Span> = groups(&note.source, &spans)
+        .into_iter()
+        .map(|(start, end)| {
+            let (from, until) = removal(&note.source, start, end);
+            Span::new(from, until)
+        })
+        .collect();
+    let (mut kept, mut others, mut lost) = (Vec::new(), Vec::new(), 0);
+    if !keep && !names.is_empty() {
+        let (ids, headings) = names.split();
+        let page = board_reference(&*host, &landing)?;
+        let away = Arrival {
+            doc: landing.doc(),
+            page: &page,
+            copy: false,
+        };
+        kept = retarget(&*host, &doc, &note, &doc, &headings, &away, &cuts)?;
+        // Un `^id` in una lavagna non è un punto a cui un link arriva: quei
+        // link, anche delle schede appena fatte, restano come sono e si contano.
+        lost += retarget(&*host, &doc, &note, &doc, &ids, &away, &[])?.len();
+        for (other, read) in linking_notes(&*host, &doc, &[])? {
+            lost += retarget(&*host, &other, &read, &doc, &ids, &away, &[])?.len();
+            let edits = retarget(&*host, &other, &read, &doc, &headings, &away, &[])?;
+            others.push((other, read.revision, edits));
+        }
+        if let (Landing::Existing(to), Some(board)) = (&landing, &before) {
+            let cards = Cards::of(to, board, core.canvas())?;
+            for (_, read) in cards.reads(|_| true) {
+                lost += retarget(&*host, to, read, &doc, &ids, &away, &[])?.len();
+            }
+            ops.extend(cards.retargeted(&*host, to, |_| true, &doc, &headings, &arrival)?);
+        }
+    }
     let compiled = compile(core.canvas(), &ops, seed).map_err(apply::operation)?;
     let committed = core
         .commit(&compiled.patches)
         .map_err(|error| apply::committing(landing.doc(), error))?;
 
     let mut plan = WritePlan::new();
-    plan = match revision {
+    plan = match before {
         None => plan.create(landing.doc().clone(), committed.source),
-        Some(revision) => {
+        Some(board) => {
             let edit = committed.edit;
             plan.edit(
                 landing.doc().clone(),
                 EditRequest::new(
-                    revision,
+                    board.revision,
                     vec![TextEdit::replace(
                         Span::new(edit.start, edit.end),
                         edit.text,
@@ -653,15 +725,10 @@ pub(super) fn canvas_from_note(
         }
     };
     if !keep {
-        let cuts = groups(&note.source, &spans)
-            .into_iter()
-            .map(|(start, end)| {
-                let (from, until) = removal(&note.source, start, end);
-                TextEdit::delete(Span::new(from, until))
-            })
-            .collect();
-        plan = plan.edit(doc.clone(), EditRequest::new(note.revision.clone(), cuts));
+        kept.extend(cuts.into_iter().map(TextEdit::delete));
+        plan = plan.edit(doc.clone(), request_of(note.revision.clone(), kept));
     }
+    plan = with_edits(plan, others);
 
     let target = landing.doc().clone();
     if mode.is_dry_run() {
@@ -673,15 +740,20 @@ pub(super) fn canvas_from_note(
     let applied = plan.apply(host).map_err(PluginError::from)?;
     let undo = undo_of(&applied, named(U_FROM_NOTE, &[("to", &target)]));
     let notice = Text::message(
-        match (keep, spans.len()) {
-            (false, 1) => N_FROM_NOTE_MOVED_ONE,
-            (false, _) => N_FROM_NOTE_MOVED,
-            (true, 1) => N_FROM_NOTE_COPIED_ONE,
-            (true, _) => N_FROM_NOTE_COPIED,
+        match (keep, spans.len(), lost) {
+            (true, 1, _) => N_FROM_NOTE_COPIED_ONE,
+            (true, _, _) => N_FROM_NOTE_COPIED,
+            (false, 1, 0) => N_FROM_NOTE_MOVED_ONE,
+            (false, _, 0) => N_FROM_NOTE_MOVED,
+            (false, 1, 1) => N_FROM_NOTE_LOST_ONE_LINK,
+            (false, 1, _) => N_FROM_NOTE_LOST_ONE,
+            (false, _, 1) => N_FROM_NOTE_LOST_LINK,
+            (false, _, _) => N_FROM_NOTE_LOST,
         },
         vec![
             Arg::text("to", target.page_name()),
             Arg::int("count", i64::try_from(spans.len()).unwrap_or(i64::MAX)),
+            Arg::int("lost", i64::try_from(lost).unwrap_or(i64::MAX)),
         ],
     );
     let outcome = CommandOutcome::notify(notice).undoable(undo);
@@ -689,6 +761,94 @@ pub(super) fn canvas_from_note(
         Landing::New(doc) => outcome.with_effect(CommandEffect::Navigate { doc }),
         Landing::Existing(_) => outcome,
     })
+}
+
+/// Le altre note che linkano `doc`, lette, senza `doc` e quelle di `but`.
+fn linking_notes(
+    host: &dyn HostApi,
+    doc: &DocId,
+    but: &[&DocId],
+) -> Result<Vec<(DocId, Read)>, PluginError> {
+    backlinkers(host, doc)?
+        .into_iter()
+        .filter(|other| other != doc && !but.contains(&other))
+        .filter(|other| crate::formats::understands(host, other, PROSE))
+        .map(|other| read(host, &other).map(|read| (other, read)))
+        .collect()
+}
+
+/// Il piano con le modifiche delle altre note; una senza modifiche non c'entra.
+fn with_edits(plan: WritePlan, others: Vec<(DocId, Revision, Vec<TextEdit>)>) -> WritePlan {
+    others
+        .into_iter()
+        .filter(|(_, _, edits)| !edits.is_empty())
+        .fold(plan, |plan, (other, revision, edits)| {
+            plan.edit(other, request_of(revision, edits))
+        })
+}
+
+/// Nessun file risponde, oggi, al nome `page`?
+fn is_free(host: &dyn HostApi, page: &str) -> Result<bool, PluginError> {
+    match host.query_index(IndexQuery::Resolve {
+        target: LinkTarget::wiki(page),
+        from: None,
+    }) {
+        Ok(found) => Ok(!matches!(found, IndexResult::Resolved(Some(_)))),
+        Err(PluginError::Unserved(_)) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// Il nome con cui un link wiki porta alla lavagna d'arrivo: con l'estensione,
+/// perché il nome solo è di una nota.
+fn board_reference(host: &dyn HostApi, landing: &Landing) -> Result<String, PluginError> {
+    match landing {
+        Landing::Existing(board) => file_reference(host, board),
+        Landing::New(board) => {
+            let path = board.as_str();
+            let name = path.rsplit('/').next().unwrap_or(path);
+            let free = is_free(host, name)?;
+            Ok(if free { name } else { path }.to_string())
+        }
+    }
+}
+
+/// Il nome con cui una scheda nomina la nota `doc` da cui parte. Una lavagna
+/// nuova con lo stesso nome in un'altra cartella può prendersi il nome solo:
+/// allora vale il percorso.
+fn note_reference(
+    host: &dyn HostApi,
+    doc: &DocId,
+    landing: &Landing,
+) -> Result<String, PluginError> {
+    if let Landing::New(board) = landing {
+        let elsewhere = folders::parent(board.as_str()) != folders::parent(doc.as_str());
+        if elsewhere && resolves_to(host, board.page_name(), doc, doc)? {
+            let path = doc.as_str();
+            let stem = path.rsplit_once('.').map_or(path, |(stem, _)| stem);
+            let whole = resolves_to(host, stem, doc, doc)?;
+            return Ok(if whole { stem } else { path }.to_string());
+        }
+    }
+    crate::formats::link_reference(host, doc)
+}
+
+/// Il nome con cui un link wiki porta alla nota in cui le schede di `board`
+/// arrivano. Una nota nuova prende il nome solo se è libero, o se è della
+/// lavagna stessa: a parità di posto il nome solo è della nota.
+fn landing_reference(
+    host: &dyn HostApi,
+    board: &DocId,
+    landing: &Landing,
+) -> Result<String, PluginError> {
+    let note = match landing {
+        Landing::Existing(note) => return crate::formats::link_reference(host, note),
+        Landing::New(note) => note,
+    };
+    let name = note.page_name();
+    let beside = folders::parent(note.as_str()) == folders::parent(board.as_str());
+    let short = is_free(host, name)? || (beside && resolves_to(host, name, board, board)?);
+    Ok(if short { name } else { note.as_str() }.to_string())
 }
 
 fn is_canvas(host: &dyn HostApi, doc: &DocId) -> bool {
@@ -716,18 +876,31 @@ fn given_bytes(at: &[f64]) -> Result<(usize, usize), PluginError> {
 }
 
 /// La scheda di un tratto della nota: un file per un embed da solo, il testo
-/// per il resto. Il posto lo dà il nucleo: una sotto l'altra.
+/// per il resto, coi link che dalla lavagna portano alle stesse cose. Il posto
+/// lo dà il nucleo: una sotto l'altra.
 fn card_of(
     host: &dyn HostApi,
     doc: &DocId,
-    note: &Note,
-    start: usize,
-    end: usize,
+    note: &Read,
+    (start, end): (usize, usize),
+    names: &Names,
+    reference: &str,
+    arrival: &Arrival<'_>,
 ) -> Result<AddCardArgs, PluginError> {
-    let text = &note.source[start..end];
-    if let Some(card) = embedded_file(host, doc, note, start, end)? {
+    let leaving = (!arrival.copy).then_some(names);
+    if let Some(card) = embedded_file(host, doc, note, start, end, leaving)? {
         return Ok(card);
     }
+    let text = carried_links(
+        host,
+        doc,
+        note,
+        (start, end),
+        names,
+        reference,
+        arrival,
+        &[],
+    )?;
     Ok(AddCardArgs {
         text: Some(text.replace("\r\n", "\n")),
         ..AddCardArgs::default()
@@ -737,14 +910,15 @@ fn card_of(
 /// La scheda di file di un embed wiki da solo nel suo tratto, sullo stesso
 /// file, con la parte (`#page=3`, `#Titolo`, `#^id`) e la misura
 /// (`|640x300`, `|640`) dell'embed. `None` se il tratto non è un embed solo,
-/// se è una parte della nota stessa (`![[#Titolo]]`) o se non si risolve: resta
-/// testo.
+/// se è una parte della nota stessa (`![[#Titolo]]`, o col suo nome una che se ne
+/// va, in `leaving`) o se non si risolve: resta testo.
 fn embedded_file(
     host: &dyn HostApi,
     doc: &DocId,
-    note: &Note,
+    note: &Read,
     start: usize,
     end: usize,
+    leaving: Option<&Names>,
 ) -> Result<Option<AddCardArgs>, PluginError> {
     let text = &note.source[start..end];
     let lead = text.len() - text.trim_start().len();
@@ -780,6 +954,9 @@ fn embedded_file(
         Ok(_) | Err(PluginError::Unserved(_)) => return Ok(None),
         Err(error) => return Err(error),
     };
+    if found == *doc && leaving.is_some_and(|names| names.moves(&link.target)) {
+        return Ok(None);
+    }
     let subpath = match (block, heading) {
         (Some(block), _) => Some(format!("#^{block}")),
         (None, Some(heading)) => Some(format!("#{heading}")),
@@ -850,7 +1027,7 @@ pub(super) fn canvas_to_note(
 
     let mut board = read_board(&*host, &doc)?;
     if let Some(base) = args.text(BASE) {
-        if Revision::new(base) != board.revision {
+        if Revision::new(base) != board.read.revision {
             return Err(PluginError::Conflict(named(E_TO_BASE, &[("doc", &doc)])));
         }
     }
@@ -874,16 +1051,57 @@ pub(super) fn canvas_to_note(
     // La nota che c'è si legge prima dei testi: un id di blocco nuovo non deve
     // essere già suo.
     let existing = match &landing {
-        Landing::Existing(to) => Some(read_note(&*host, to)?),
+        Landing::Existing(to) => Some(read(&*host, to)?),
         Landing::New(_) => None,
     };
+    let cards = Cards::of(&doc, &board.read, board.core.canvas())?;
+    let names = cards.names(&chosen);
+    let here = file_reference(&*host, &doc)?;
+    let arrival = Arrival {
+        doc: &target,
+        page: "",
+        copy: keep,
+    };
+    let mut leaving = board.core.canvas().clone();
+    let mut texts = HashMap::new();
+    for (id, read) in cards.reads(|id| chosen.contains(id)) {
+        let whole = (0, read.source.len());
+        let text = carried_links(&*host, &doc, read, whole, &names, &here, &arrival, &[])?;
+        texts.insert(id, text);
+    }
+    for node in &mut leaving.nodes {
+        if let Some(text) = texts.remove(node.id.as_str()) {
+            node.text = Some(text);
+        }
+    }
     let column = note_text(
         &*host,
         &target,
-        board.core.canvas(),
+        &leaving,
         &chosen,
         existing.as_ref().map_or("", |note| note.source.as_str()),
     )?;
+
+    // I link verso i titoli che lasciano la lavagna, scritti nella nota
+    // d'arrivo, nelle altre note e sulle schede che restano.
+    let (mut arrived, mut others, mut ops) = (Vec::new(), Vec::new(), Vec::new());
+    if !keep && !names.is_empty() {
+        let page = landing_reference(&*host, &doc, &landing)?;
+        let away = Arrival {
+            doc: &target,
+            page: &page,
+            copy: false,
+        };
+        if let Some(note) = &existing {
+            arrived = retarget(&*host, &target, note, &doc, &names, &arrival, &[])?;
+        }
+        for (other, read) in linking_notes(&*host, &doc, &[&target])? {
+            let edits = retarget(&*host, &other, &read, &doc, &names, &away, &[])?;
+            others.push((other, read.revision, edits));
+        }
+        let stays = |id: &str| !chosen.contains(id);
+        ops = cards.retargeted(&*host, &doc, stays, &doc, &names, &away)?;
+    }
 
     let mut plan = WritePlan::new();
     match (&landing, existing) {
@@ -908,18 +1126,17 @@ pub(super) fn canvas_to_note(
             let closer = closer_of(&note.source, &note.model.body, 0, note.source.len())
                 .filter(|_| at == note.source.len());
             let insert = inserted(&note.source, at, &column.text, closer.as_deref());
-            plan = plan.edit(
-                to.clone(),
-                EditRequest::new(note.revision, vec![TextEdit::insert(at, insert)]),
-            );
+            arrived.push(TextEdit::insert(at, insert));
+            plan = plan.edit(to.clone(), request_of(note.revision, arrived));
         }
     }
     if !keep {
         let ids: Vec<String> = chosen.iter().cloned().collect();
+        ops.push(CanvasOp::Remove { ids });
         let compiled = compile(
             board.core.canvas(),
-            &[CanvasOp::Remove { ids }],
-            Fnv1a::hash(board.revision.0.as_bytes()),
+            &ops,
+            Fnv1a::hash(board.read.revision.0.as_bytes()),
         )
         .map_err(apply::operation)?;
         let committed = board
@@ -930,7 +1147,7 @@ pub(super) fn canvas_to_note(
         plan = plan.edit(
             doc.clone(),
             EditRequest::new(
-                board.revision.clone(),
+                board.read.revision.clone(),
                 vec![TextEdit::replace(
                     Span::new(edit.start, edit.end),
                     edit.text,
@@ -938,6 +1155,7 @@ pub(super) fn canvas_to_note(
             ),
         );
     }
+    plan = with_edits(plan, others);
 
     if mode.is_dry_run() {
         return Ok(dry_run(

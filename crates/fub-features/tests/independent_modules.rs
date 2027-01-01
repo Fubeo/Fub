@@ -115,8 +115,9 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///   lavora su una stringa e non nomina nessuna feature.
 /// - `carried` riscrive i link di un testo che cambia nota e quelli che lo
 ///   nominano; `footnotes` ne elenca le note a piè di pagina. «Sposta in…»
-///   (`commands`), l'estrazione e l'unione (`template`) e il pannello
-///   (`outline`) hanno la stessa regola.
+///   (`commands`), l'estrazione e l'unione (`template`), il pannello
+///   (`outline`) e, per i link, «Porta su una lavagna» (`lavagna`) hanno la
+///   stessa regola.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.

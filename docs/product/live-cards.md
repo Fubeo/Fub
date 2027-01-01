@@ -184,10 +184,11 @@ da attiva. La pelle sta nella sezione T47 di `theme/scrittoio/skin/live-cards.cs
 
 ## Dalla nota alla lavagna, e ritorno
 
-Blocchi e schede passano da una nota a una lavagna e indietro. Sono sempre due
-file con **un annulla solo**: la nota e la lavagna si scrivono tutte e due o
-nessuna, e l'annulla le rimette com'erano tutte e due (se uno dei due è cambiato
-dopo, non tocca niente e lo dice). Andata e ritorno danno lo stesso testo.
+Blocchi e schede passano da una nota a una lavagna e indietro, con **un annulla
+solo**: la nota, la lavagna e le note che le linkano si scrivono tutte o nessuna,
+e l'annulla le rimette com'erano (o, se una è cambiata dopo, lo dice). Andata e
+ritorno danno lo stesso testo; solo un link a ciò che era rimasto nella nota
+torna col suo nome (`[[Mostra#Titolo]]` per `[[#Titolo]]`).
 
 - **«Porta su una lavagna»** nel menu di una scheda viva (o di una scelta di
   blocchi che ne ha una), e nella palette sulla selezione o sul blocco del
@@ -201,29 +202,28 @@ dopo, non tocca niente e lo dice). Andata e ritorno danno lo stesso testo.
   - Un embed da solo nel suo blocco è una scheda di file sullo **stesso**
     file, con la parte e la misura dell'embed: niente si copia. Un embed che
     non si risolve resta una scheda di testo.
-  - Il resto è una scheda di testo col suo Markdown com'è scritto.
+  - Il resto è una scheda di testo col suo Markdown (i link: più sotto).
   - Un blocco toccato dalla selezione va intero (non quello di una riga al cui
     inizio finisce), fra due selezioni resta; l'avviso conta le schede.
-  - Un `^id` da solo sulla riga sotto il blocco (o più d'uno, di fila) va nella
-    sua scheda, che è allora di testo anche per un embed. L'id di un elenco è
-    dell'elenco intero: va con l'ultima voce se si scelgono tutte, anche una
-    per una, altrimenti resta lì.
-  - Se fra i byte della scelta ora c'è altro, non si porta niente e lo dice.
-- **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a
-  destra di ciò che la lavagna ha: il riquadro si accende col bordo
-  dell'accento e il cartellino dice «Porta sulla lavagna «…»». Con
-  Ctrl al rilascio il blocco si copia e resta anche nella nota.
+  - Un `^id` da solo sulla riga sotto il blocco va nella sua scheda, che è
+    allora di testo anche per un embed. L'id di un elenco va con l'ultima voce
+    se si scelgono tutte, altrimenti resta lì.
+- **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a destra di
+  ciò che ha: il riquadro si accende e il cartellino dice «Porta sulla lavagna
+  «…»». Con Ctrl al rilascio il blocco si copia e resta anche nella nota.
 - **«Porta in una nota»** dalla palette, sulla lavagna aperta, fa il contrario:
   crea una nota accanto alla lavagna col suo nome, con le schede in colonna da
   in alto a sinistra a in basso a destra, e le schede lasciano la lavagna.
-  - Le schede di un gruppo stanno insieme, sotto il nome del gruppo scritto
-    come titolo.
+  - Le schede di un gruppo stanno insieme, sotto il suo nome come titolo.
   - Una scheda di testo dà il testo, una di file l'embed, una di link l'indirizzo.
   - I fili diventano link, in una riga `→ …` sotto la scheda da cui partono:
     verso una scheda di testo un link al blocco (`[[#^id]]`, che le dà l'id
     se non ce l'ha, o se la nota ha già il suo), verso un file un link al
     file, verso un gruppo un link al suo titolo. L'etichetta è il testo del link
     o, per un indirizzo, gli sta accanto. L'avviso conta i fili persi.
+- **I link** portano dove portavano: cambia solo la pagina di quelli che non ci
+  arriverebbero più, anche in ciò che resta (non con una copia). Una lavagna non
+  ha id di blocco: un link al `^id` di un blocco portato si conta nell'avviso.
 - Se la nota o la lavagna è cambiata da quando si sono scelti i blocchi o le
   schede, non si muove niente e si dice di sceglierli di nuovo.
 

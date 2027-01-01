@@ -43,11 +43,11 @@ passano al blocco di sopra. L'id di un elenco è dell'elenco intero, e una voce
 sola lo lascia lì.
 
 **I link seguono il blocco.** Un id (`^abc123`) e un titolo restano col
-blocco, e i link wiki che li nominano nella nota di partenza, in quella
+blocco, e i link che li nominano nella nota di partenza, in quella
 d'arrivo e nelle note che linkano la partenza (`[[Riunione#^abc123]]`,
 `[[#^abc123]]`, `[[Riunione#Titolo]]`) puntano alla nota nuova: cambia solo
-il nome della pagina, alias e frammento restano. Un link Markdown
-(testo fra quadre e il percorso `Riunione.md#^abc123` fra tonde) resta com'è.
+il nome della pagina, alias e frammento restano. Vale anche per un link
+Markdown (testo fra quadre e il percorso `Riunione.md#^abc123` fra tonde).
 I link dentro il blocco spostato puntano ancora dove puntavano: un
 `[[#Titolo]]` o un `[[#^id]]` verso ciò che resta nella partenza diventa
 `[[Riunione#Titolo]]`; uno verso ciò che si sposta col blocco resta com'è, e
