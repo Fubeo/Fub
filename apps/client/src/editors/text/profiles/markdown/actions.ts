@@ -538,10 +538,12 @@ function enclosingMathFence(state: EditorState): Fence | null {
 
 /// Avvolge le righe della selezione in un recinto, o lo toglie se il cursore
 /// ci sta già dentro. Su una riga vuota apre un recinto vuoto col cursore in
-/// mezzo.
+/// mezzo. `apart`: un recinto che a filo di altro testo non varrebbe (`$$`)
+/// nasce con le righe vuote che mancano.
 function toggleFence(
   fence: (content: string) => string,
   find: (state: EditorState) => Fence | null,
+  apart = false,
 ): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
@@ -561,18 +563,21 @@ function toggleFence(
     const content = state.doc.sliceString(first.from, last.to);
     const mark = fence(content);
     const nl = "\n";
+    const text = (number: number) => number >= 1 && number <= state.doc.lines && state.doc.line(number).text.trim() !== "";
+    const before = apart && text(first.number - 1) ? nl : "";
+    const after = apart && text(last.number + 1) ? nl : "";
     if (lines.length === 1 && content.trim() === "") {
       dispatch(state.update({
-        changes: { from: first.from, to: first.to, insert: withLineBreaks(state, `${mark}${nl}${nl}${mark}`) },
-        selection: EditorSelection.cursor(first.from + mark.length + nl.length),
+        changes: { from: first.from, to: first.to, insert: withLineBreaks(state, `${before}${mark}${nl}${nl}${mark}${after}`) },
+        selection: EditorSelection.cursor(first.from + before.length + mark.length + nl.length),
         scrollIntoView: true,
         userEvent: "input",
       }));
       return true;
     }
     const changes = state.changes([
-      { from: first.from, insert: withLineBreaks(state, `${mark}${nl}`) },
-      { from: last.to, insert: withLineBreaks(state, `${nl}${mark}`) },
+      { from: first.from, insert: withLineBreaks(state, `${before}${mark}${nl}`) },
+      { from: last.to, insert: withLineBreaks(state, `${nl}${mark}${after}`) },
     ]);
     // La selezione resta sul contenuto: dentro l'apertura, prima della chiusura.
     const map = (pos: number) => changes.mapPos(pos, pos >= last.to ? -1 : 1);
@@ -639,7 +644,7 @@ function calloutOf(type: string): StateCommand {
   };
 }
 /// Nel codice i `$$` sono testo: il blocco di formula non li tocca.
-const toggleMathBlock = prose(toggleFence(() => "$$", enclosingMathFence));
+const toggleMathBlock = prose(toggleFence(() => "$$", enclosingMathFence, true));
 
 // ── Inserimenti ──────────────────────────────────────────────────────────────
 
