@@ -4,10 +4,12 @@
 //! Una passata intera lascia ogni tante pagine un [`Point`]: lo stato di chi impagina prima di un
 //! blocco. La successiva confronta il documento con quello di prima: se è cambiato solo il corpo
 //! riparte dall'ultimo punto che non aveva ancora guardato i blocchi cambiati e, passati quelli,
-//! si ferma al primo punto di prima in cui ha di nuovo lo stesso stato. Nel dubbio rinuncia, e
+//! si ferma al primo punto di prima in cui ha di nuovo lo stesso stato, anche con dei blocchi o
+//! delle pagine in più o in meno ([`super::shift`]). Nel dubbio rinuncia, e
 //! [`layout`](super::layout) fa la passata intera.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use super::cache::{LayoutCache, Totals, env_hash};
@@ -20,12 +22,13 @@ use super::notes::{NoteBox, NoteSeps, SepBox};
 use super::page::PageBuilder;
 use super::pass::layout_pass;
 use super::placed::Placed;
+use super::shift::{self, Shift};
 use super::styleref::headers_use_styleref;
 use super::{Arc, Block, Blocks, Counters, DocLayout, Document, HashMap, LayoutOptions, Page, SectionProps, ViewMode, para};
 use wordcraft_doc::section::{NoteRestart, NumFormat};
 use wordcraft_doc::{NoteSeparators, Part, Settings};
 
-/// Quanti punti si tengono al più: oltre, resta un punto ogni due.
+/// Quanti punti si tengono al più: oltre, se ne tolgono e si fanno più radi.
 const MAX_POINTS: usize = 256;
 
 /// Una pagina che al primo confine di blocco ha già più pezzi di così non fa da punto.
@@ -41,6 +44,10 @@ struct Globals {
     separators: [NoteSeparators; 2],
     /// Le sezioni, in ordine: dove finiscono lo dicono i blocchi.
     sections: Vec<SectionProps>,
+}
+
+fn section_ends(doc: &Document) -> Vec<usize> {
+    doc.sections().into_iter().map(|(end, _)| end).collect()
 }
 
 fn same_blocks(a: &[Arc<Block>], b: &[Arc<Block>]) -> bool {
@@ -85,6 +92,10 @@ pub(crate) struct Kept {
     index: LineIndex,
     totals: Totals,
     points: Points,
+    /// L'ultimo blocco di ogni sezione.
+    ends: Vec<usize>,
+    /// Il numero di pagina che c'era cominciando ogni sezione.
+    starts: Vec<u32>,
     /// Le voci di `LayoutCache` usate dall'ultima passata intera, la sola che toglie le vecchie.
     used: usize,
 }
@@ -107,24 +118,25 @@ pub(crate) struct Spot {
 }
 
 /// Lo stato di chi impagina prima di un blocco, sulla pagina `page`.
+#[derive(Clone)]
 pub(crate) struct Point {
     pub(crate) page: usize,
     pub(crate) block: usize,
     pub(crate) spot: Spot,
     /// Senza pagine, e con sezione e oggetti in anticipo finti: [`Point::restore`] mette i veri.
-    pb: PageBuilder<'static>,
+    pub(crate) pb: PageBuilder<'static>,
     /// La pagina, fin dove è arrivata.
-    partial: Arc<Page>,
+    pub(crate) partial: Arc<Page>,
     behind: usize,
-    front: Vec<std::ops::Range<usize>>,
+    front: Vec<Range<usize>>,
     counters: Arc<Counters>,
     eq_count: u32,
     header_repeats: usize,
     /// Pagina, formato, sezione e pagine della sezione che i campi mostrano.
-    fields: (u32, NumFormat, u32, u32),
+    pub(crate) fields: (u32, NumFormat, u32, u32),
     grid: para::Grid,
     /// Il blocco più avanti guardato fin qui ([`Ctx::body`]).
-    seen: usize,
+    pub(crate) seen: usize,
 }
 
 static NO_SECTION: LazyLock<SectionProps> = LazyLock::new(SectionProps::default);
@@ -423,7 +435,7 @@ impl Point {
     }
 }
 
-/// I punti, uno al più per pagina e solo sulle pagine multiple di `stride`.
+/// I punti, uno ogni `stride` pagine o poco meno.
 #[derive(Clone)]
 struct Points {
     list: Vec<Arc<Point>>,
@@ -432,13 +444,23 @@ struct Points {
 
 impl Points {
     fn wants(&self, page: usize) -> bool {
-        page.is_multiple_of(self.stride) && self.list.last().is_none_or(|p| p.page < page)
+        self.list.last().is_none_or(|p| p.page + self.stride <= page)
     }
 
     fn thin(&mut self) {
+        // Dove due tratti si uniscono i punti possono essere più fitti: prima si tolgono quelli.
         while self.list.len() > MAX_POINTS {
-            self.stride *= 2;
-            self.list.retain(|p| p.page.is_multiple_of(self.stride));
+            let mut last = None;
+            self.list.retain(|p| {
+                let keep = last.is_none_or(|last| last + self.stride <= p.page);
+                if keep {
+                    last = Some(p.page);
+                }
+                keep
+            });
+            if self.list.len() > MAX_POINTS {
+                self.stride *= 2;
+            }
         }
     }
 }
@@ -453,15 +475,32 @@ pub(crate) struct Trail {
     /// Qualcosa conta su tutto il documento: da questa passata non si riprende.
     spoiled: bool,
     old: Option<Old>,
-    /// La pagina da cui le vecchie tornano buone.
-    met: Option<usize>,
+    /// Il numero di pagina che c'è cominciando ogni sezione.
+    starts: Vec<u32>,
+    met: Option<Met>,
+    /// Le pagine dopo sono legate ai loro numeri: con una in più o in meno non si ritrovano.
+    bound: bool,
+    /// Le intestazioni di tutte le pagine sono rifatte per questo totale.
+    refilled: Option<u32>,
+}
+
+/// Dove le pagine di prima, spostate, tornano buone.
+#[derive(Clone, Copy)]
+struct Met {
+    /// La prima pagina buona fra quelle di prima.
+    old: usize,
+    /// La sezione dell'incontro.
+    si: usize,
+    shift: Shift,
 }
 
 struct Old {
     kept: Box<Kept>,
     start: Option<Arc<Point>>,
     /// Il primo blocco da cui le pagine possono tornare quelle di prima.
-    same_from: Option<usize>,
+    same_from: usize,
+    /// Di quanto si spostano i blocchi dopo la modifica.
+    shift: Shift,
 }
 
 impl Default for Trail {
@@ -472,7 +511,8 @@ impl Default for Trail {
 
 impl Trail {
     fn new(points: Points, old: Option<Old>) -> Trail {
-        Trail { points, notes: None, totals: None, before_headers: None, spoiled: false, old, met: None }
+        let starts = old.as_ref().map_or_else(Vec::new, |o| o.kept.starts.clone());
+        Trail { points, notes: None, totals: None, before_headers: None, spoiled: false, old, starts, met: None, bound: false, refilled: None }
     }
 
     pub(crate) fn start(&self) -> Option<Arc<Point>> {
@@ -487,6 +527,16 @@ impl Trail {
         self.met.is_some()
     }
 
+    /// La sezione `si` comincia, e nei campi la pagina è ancora la `page`.
+    pub(crate) fn section(&mut self, si: usize, page: u32) {
+        if self.starts.len() <= si {
+            self.starts.resize(si + 1, page);
+        }
+        if let Some(start) = self.starts.get_mut(si) {
+            *start = page;
+        }
+    }
+
     /// Se le note del corpo hanno i numeri di prima: li mostrano anche le pagine tenute.
     pub(crate) fn same_notes(&mut self, ctx: &Ctx) -> bool {
         self.notes = Some(Arc::clone(&ctx.fields.notes));
@@ -495,47 +545,118 @@ impl Trail {
 
     /// Prima di `block`: prende un punto se la pagina ne vuole uno. Vero se da qui in poi le
     /// pagine sono quelle di prima.
-    pub(crate) fn reach(&mut self, ctx: &Ctx, pb: &PageBuilder, at: (usize, Spot)) -> bool {
-        let Some(page) = pb.pages.len().checked_sub(1).filter(|p| self.points.wants(*p)) else { return false };
+    pub(crate) fn reach(&mut self, ctx: &mut Ctx, pb: &PageBuilder, at: (usize, Spot)) -> bool {
+        let Some(page) = pb.pages.len().checked_sub(1) else { return false };
+        let wanted = self.points.wants(page);
+        let old = self.old.as_ref().and_then(|o| o.at(at.0));
+        if !wanted && old.is_none() {
+            return false;
+        }
         // Una pagina ancora vuota può essere tolta da una sezione che comincia.
         let items = pb.pages.last().map_or(0, |p| p.items.len());
         if items <= pb.page_items_start || items > MAX_POINT_ITEMS {
             return false;
         }
         let Some(point) = Point::take(ctx, pb, at, self.points.list.last().map(|p| &**p)) else { return false };
-        if self.old.as_ref().is_some_and(|o| o.meets(ctx, pb, &point)) {
-            self.met = Some(page);
+        if let Some(old) = old
+            && self.meets(ctx, pb, &point, &old)
+        {
             return true;
         }
-        self.points.list.push(Arc::new(point));
-        self.points.thin();
+        if wanted {
+            self.points.list.push(Arc::new(point));
+            self.points.thin();
+        }
         false
     }
 
-    /// Le pagine e la loro parte di indice, con quelle di prima dopo l'incontro.
-    pub(crate) fn join(&self, pages: &mut Vec<Arc<Page>>, fresh: Vec<Arc<PageIndex>>) -> Vec<Arc<PageIndex>> {
-        let Some(Old { kept, start, .. }) = &self.old else { return fresh };
-        let from = self.met.unwrap_or(usize::MAX);
-        pages.extend(kept.pages.iter().skip(from).cloned());
-        let old = &kept.index.pages;
-        old.iter().take(start.as_ref().map_or(0, |p| p.page)).cloned().chain(fresh).chain(old.iter().skip(from).cloned()).collect()
+    /// Se da `point` in poi le pagine sono quelle di prima dopo `old`, a parte i numeri.
+    fn meets(&mut self, ctx: &mut Ctx, pb: &PageBuilder, point: &Point, old: &Point) -> bool {
+        let Some(Old { kept, shift, .. }) = &self.old else { return false };
+        let shift = Shift { pages: point.page.cast_signed() - old.page.cast_signed(), ..*shift };
+        let same = if shift.nothing() {
+            point.same(old)
+        } else {
+            let mut moved = old.clone();
+            shift.point(&mut moved);
+            // I primi due blocchi si posano in modo loro.
+            (shift.blocks == 0 || point.block.min(old.block) > 1) && point.same(&moved)
+        };
+        // L'intestazione della pagina dipende anche da quella prima.
+        let before = |pages: &[Arc<Page>], page: usize| page.checked_sub(1).and_then(|i| pages.get(i)).cloned();
+        let begins = |sections: &[(usize, &SectionProps)], pages: &[Arc<Page>], p: &Point| {
+            begins_section(sections, before(pages, p.page).as_deref(), &p.partial)
+        };
+        let sections = || kept.ends.iter().copied().zip(&kept.globals.sections).collect::<Vec<_>>();
+        if !same || begins(&ctx.hf.sections, &pb.pages, point) != begins(&sections(), &kept.pages, old) {
+            return false;
+        }
+        if shift.pages != 0 {
+            let si = point.spot.si;
+            self.bound = self.bound
+                || shift::bound_to_numbers(ctx.doc)
+                || shift::numbered_again(ctx.doc, si)
+                || !shift::same_tops(ctx, &kept.starts, si, shift.pages);
+            if self.bound {
+                return false;
+            }
+        }
+        self.met = Some(Met { old: old.page, si: point.spot.si, shift });
+        true
     }
 
-    /// Se le pagine, in tutto e per sezione, sono quante prima: intestazioni e piè di pagina
-    /// tenuti le mostrano. Un corpo che le mostra chiede di rifare la passata, e non si riprende.
-    pub(crate) fn same_totals(&mut self, ctx: &Ctx, found: &Totals) -> bool {
+    /// Le pagine e la loro parte di indice, con quelle di prima dopo l'incontro.
+    pub(crate) fn join(&mut self, pages: &mut Vec<Arc<Page>>, fresh: Vec<Arc<PageIndex>>) -> Vec<Arc<PageIndex>> {
+        let Some(Old { kept, start, .. }) = &mut self.old else { return fresh };
+        // Se la passata non riesce, quella intera non usa niente di quanto si consuma qui.
+        let mut index = std::mem::take(&mut kept.index.pages);
+        let after = self.met.map_or(Vec::new(), |m| index.split_off(m.old.min(index.len())));
+        index.truncate(start.as_ref().map_or(0, |p| p.page));
+        index.extend(fresh);
+        index.extend(after);
+        if let Some(Met { old, shift, .. }) = self.met {
+            let at = pages.len();
+            pages.extend(kept.pages.drain(old.min(kept.pages.len())..));
+            if !shift.nothing() {
+                pages.iter_mut().skip(at).for_each(|p| shift.page(Arc::make_mut(p)));
+            }
+            if shift.blocks != 0 {
+                index.iter_mut().skip(at).for_each(|p| shift.index(Arc::make_mut(p)));
+            }
+        }
+        index
+    }
+
+    /// Le pagine a cui mettere intestazioni e piè di pagina: le nuove, e quelle tenute che
+    /// mostrerebbero un numero vecchio. `None` se va rifatto tutto.
+    pub(crate) fn to_fill(&mut self, ctx: &Ctx, found: &Totals, fresh: Range<usize>, pages: usize) -> Option<Range<usize>> {
         self.totals = Some(found.clone());
         self.before_headers = Some((ctx.counters.clone(), ctx.eq_count, ctx.header_repeats));
-        self.old.as_ref().is_none_or(|o| o.kept.totals == *found)
+        let Some(old) = &self.old else { return Some(fresh) };
+        if old.kept.totals != *found {
+            if shift::body_shows_totals(ctx.doc) {
+                return None;
+            }
+            if shift::margins_show_totals(ctx.doc) {
+                self.refilled = Some(found.pages);
+                // Le pagine tenute hanno già i margini a specchio: non si girano due volte.
+                return (!ctx.doc.settings.mirror_margins).then_some(0..pages);
+            }
+        }
+        let renumbered = self.met.is_some_and(|m| m.shift.pages != 0) && shift::margins_show_numbers(ctx.doc);
+        Some(if renumbered { fresh.start..pages } else { fresh })
     }
 
     /// Finite intestazioni e piè di pagina. Vero se la passata ne ha ripresa un'altra.
-    pub(crate) fn end(&mut self, ctx: &Ctx) -> bool {
+    pub(crate) fn end(&mut self, ctx: &mut Ctx) -> bool {
         // Un'intestazione che conta (elenchi, equazioni, righe ripetute) dipende da quelle prima,
         // e le figure decodificate dalle altre del documento.
         let counted =
             self.before_headers.as_ref().is_none_or(|(c, eq, repeats)| (c, *eq, *repeats) != (&ctx.counters, ctx.eq_count, ctx.header_repeats));
         self.spoiled |= counted || !ctx.alphas.untouched();
+        if let Some(pages) = self.refilled {
+            ctx.cache.forget_totals(pages);
+        }
         self.old.is_some()
     }
 
@@ -553,6 +674,8 @@ impl Trail {
             index: l.index.clone(),
             totals: self.totals?,
             points: self.points,
+            ends: section_ends(doc),
+            starts: self.starts,
             used,
         })
     }
@@ -564,30 +687,36 @@ impl Trail {
         kept.opts.clone_from(opts);
         kept.pages.clone_from(&l.pages);
         kept.index.clone_from(&l.index);
-        let mut points = self.points;
-        if let Some(met) = self.met {
-            let after = kept.points.list.drain(..).filter(|p| p.page >= met && p.page.is_multiple_of(points.stride));
-            points.list.extend(after);
+        kept.totals = self.totals?;
+        kept.ends = section_ends(doc);
+        let (mut points, mut starts) = (self.points, self.starts);
+        if let Some(Met { old, si, shift }) = self.met {
+            starts.iter_mut().skip(si + 1).for_each(|n| shift.number(n));
+            let last = points.list.last().map(|p| p.page);
+            for mut p in kept.points.list.drain(..).filter(|p| p.page >= old) {
+                if !shift.nothing() {
+                    shift.point(Arc::make_mut(&mut p));
+                }
+                if last.is_none_or(|last| last < p.page) {
+                    points.list.push(p);
+                }
+            }
             points.thin();
         }
-        kept.points = points;
+        (kept.points, kept.starts) = (points, starts);
         Some(kept)
     }
 }
 
 impl Old {
-    fn meets(&self, ctx: &Ctx, pb: &PageBuilder, point: &Point) -> bool {
-        if self.same_from.is_none_or(|from| point.block < from) {
-            return false;
+    /// Il punto di prima che corrisponde al blocco `block` di ora.
+    fn at(&self, block: usize) -> Option<Arc<Point>> {
+        if block < self.same_from {
+            return None;
         }
+        let was = block.checked_add_signed(-self.shift.blocks)?;
         let points = &self.kept.points.list;
-        let Some(old) = points.binary_search_by_key(&point.block, |p| p.block).ok().and_then(|i| points.get(i)) else { return false };
-        // L'intestazione della pagina dipende anche da quella prima.
-        let begins = |pages: &[Arc<Page>]| {
-            let prev = point.page.checked_sub(1).and_then(|i| pages.get(i)).map(|p| &**p);
-            begins_section(&ctx.hf.sections, prev, &point.partial)
-        };
-        point.same(old) && begins(&pb.pages) == begins(&self.kept.pages)
+        points.binary_search_by_key(&was, |p| p.block).ok().and_then(|i| points.get(i)).cloned()
     }
 }
 
@@ -665,16 +794,13 @@ pub(crate) fn resumed(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOpti
         return Some(l);
     };
     let start = kept.points.list.iter().rposition(|p| p.block <= edit.first && p.seen < edit.first);
-    // Con un blocco in più o in meno i percorsi dei paragrafi dopo cambiano tutti. Il blocco dopo
-    // l'ultimo cambiato guarda ancora lui.
-    let same_from = (edit.old_end == edit.new_end).then_some(edit.new_end + 1);
-    if start.is_none() && same_from.is_none() {
-        return None;
-    }
+    // Il blocco dopo l'ultimo cambiato guarda ancora lui.
+    let same_from = edit.new_end + 1;
+    let shift = Shift { from: edit.old_end, blocks: edit.new_end.cast_signed() - edit.old_end.cast_signed(), pages: 0 };
     let list = kept.points.list.iter().take(start.map_or(0, |i| i + 1)).cloned().collect::<Vec<_>>();
     let points = Points { stride: kept.points.stride, list };
     let start = points.list.last().cloned();
-    let mut trail = Trail::new(points, Some(Old { kept, start, same_from }));
+    let mut trail = Trail::new(points, Some(Old { kept, start, same_from, shift }));
     let totals = Totals::first_guess(doc.sections().len());
     let nothing = (&HashMap::new(), None, &Arc::default());
     match layout_pass(doc, cache, opts, nothing, (&totals, true), (&EarlyFloats::new(), true), Some(&mut trail)) {

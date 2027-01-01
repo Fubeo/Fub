@@ -492,7 +492,11 @@ impl Ctx<'_> {
         fitted: &[(usize, f32)],
     ) -> (Key, u32) {
         let WrapAreas { exclusions, space_before } = wrap;
-        let page = if has_page_fields(p) { Some(self.fields.page_key()) } else { None };
+        let page = has_page_fields(p).then(|| match self.fields.page_key() {
+            // Quante sono le pagine conta solo per chi lo mostra.
+            (page, _, _, section, marks, format) if !has_total_fields(p) => (page, 0, 0, section, marks, format),
+            key => key,
+        });
         if self.track_totals && !self.uses_totals && has_total_fields(p) {
             self.uses_totals = true;
         }
