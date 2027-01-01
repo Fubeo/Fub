@@ -203,4 +203,26 @@ describe("settleImages", () => {
     const without = await settleImages(diagramOf([image(uri("image/png", png(300)))]), null, 200);
     expect(without.notes).toEqual([{ kind: "image", count: 1, sample: "image/png" }]);
   });
+
+  it("un'immagine rimpicciolita due volte, per i 5 MiB e poi per il tetto del disegno, si conta una volta", async () => {
+    /// Un JPEG vero all'inizio, come quello del browser: al secondo giro si riconosce.
+    const browser = pictures();
+    const codec: Pictures["codec"] = {
+      async decode(blob) {
+        const decoded = await browser.codec.decode(blob);
+        return decoded === null ? null : { ...decoded, encode: async (_type, scale) => {
+          const bytes = new Uint8Array(Math.round(400 * scale * scale));
+          bytes.set([0xff, 0xd8, 0xff, 0xda]);
+          return bytes;
+        } };
+      },
+    };
+    const once = await settleImages(diagramOf([image(uri("image/png", png(300))), image(uri("image/png", png(100)))]), { ...browser, codec }, 200);
+    const twice = await settleImages(once, { ...browser, codec }, 100);
+    const sizes = (diagram: Diagram): number[] => settledOf(diagram).map((node) => decoded64(node.href).length);
+    const before = sizes(once);
+    expect(sizes(twice)).toHaveLength(2);
+    expect(sizes(twice).every((size, i) => size < before[i]!)).toBe(true);
+    expect(twice.notes).toEqual([{ kind: "reduced", count: 2, sample: "" }]);
+  });
 });

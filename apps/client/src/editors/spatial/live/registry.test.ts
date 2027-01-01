@@ -65,7 +65,7 @@ describe("il registro della sessione live", () => {
     const gc = collector();
     let held: WeakRef<object> | null = null;
     (() => {
-      const stage = { root: document.createElement("div"), stage: {} as DrawStage, visible: () => true };
+      const stage = { root: document.createElement("div"), stage: {} as DrawStage, visible: () => true, editable: () => true };
       held = new WeakRef(stage);
       fresh.offerStage("a.svg", stage)();
     })();

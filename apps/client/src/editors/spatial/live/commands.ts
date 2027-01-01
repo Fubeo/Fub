@@ -10,7 +10,7 @@
 import { api } from "../../../host/ipc";
 import { platformSupports } from "../../../platform/capabilities";
 import { registerShellCommand } from "../../../ui/commands";
-import { liveFor, liveSessions, type LiveHandle } from "./registry";
+import { editableHere, liveFor, liveSessions, type LiveHandle } from "./registry";
 
 export interface LiveCommandTargets {
   /// Il documento della scheda a fuoco, qualunque sia la vista.
@@ -36,7 +36,7 @@ export function registerLiveCommands(targets: LiveCommandTargets): void {
     layer: "document",
     available: () => {
       const doc = targets.focusedDrawing();
-      return doc !== null && liveFor(doc) === null && !platformSupports("touchFirst") && api.liveSupported();
+      return doc !== null && liveFor(doc) === null && editableHere(doc) && !platformSupports("touchFirst") && api.liveSupported();
     },
     run: async () => {
       const doc = targets.focusedDrawing();

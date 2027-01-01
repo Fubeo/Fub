@@ -49,6 +49,7 @@ vi.mock("../../../ui/notify", () => ({ notify: (...args: unknown[]) => box.notif
 const { createFakeHost } = await import("../../../host/fake");
 const { setReducedMotionPreference } = await import("../../../theme/reduced-motion");
 const { documentSessions } = await import("../../../state/document-session");
+const { reserveLend, unlend } = await import("../../../state/lend");
 const { startLive } = await import("./session");
 const registry = await import("./registry");
 
@@ -164,6 +165,33 @@ describe("i commit del tablet", () => {
       { t: "nack", c: "2", reason: "invalid-elem", index: 0 },
       { t: "nack", c: "3", reason: "missing-parent", index: 0 },
     ]);
+  });
+
+  it("col disegno in prestito a un'altra app non entrano, e chi disegna sa perché", async () => {
+    await begin();
+    emit(JOIN);
+    const reservation = reserveLend(DOC, () => true);
+    try {
+      commit("1", [stroke("o5e6f7a8b")]);
+      expect(text()).toBe(HOUSE);
+      reservation.commit("VectorCraft");
+      commit("2", [stroke("o5e6f7a8b")]);
+      expect(text()).toBe(HOUSE);
+      expect(documentSessions.isDirty(DOC)).toBe(false);
+      await settle();
+      expect(sent()).toMatchObject([
+        { t: "nack", c: "1", reason: "read-only" },
+        { t: "nack", c: "2", reason: "read-only", detail: "Aperto in VectorCraft. Fub non lo modifica finché non lo riprendi." },
+      ]);
+    } finally {
+      reservation.cancel();
+      unlend(DOC);
+    }
+    // Ripreso il disegno, lo stesso tratto entra.
+    commit("3", [stroke("o5e6f7a8b")]);
+    await settle();
+    expect(sent().pop()).toMatchObject({ t: "ack", c: "3", duplicate: false });
+    expect(text()).toContain("o5e6f7a8b");
   });
 
   it("un duplicato o un commit vuoto rispondono al seq di adesso", async () => {

@@ -661,6 +661,23 @@ describe("«Apri come sorgente accanto» su un disegno", () => {
     await waitFor("il disco torna com'era", () => last(written(host, "casa.svg")) === HOUSE);
     expect(host.atGate("readDocument").filter((call) => call.args[0] === "casa.svg")).toHaveLength(reads);
   });
+
+  it("rotto il testo a destra, «Sorgente» a sinistra dice che il disegno resta all'ultima versione buona", async () => {
+    const host = await start();
+    await open("casa.svg");
+    await run("shell.doc.source.side");
+    const [left] = panes();
+    const [editor] = mountedTextEditors();
+    const at = editor!.state.doc.toString().indexOf("  </g>");
+    editor!.dispatch({ changes: { from: at, insert: "    <rect\n" } });
+    await settle();
+    [...left!.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Sorgente")!.click();
+    const said = (): string => left!.querySelector(".vector-source-error-text")?.textContent ?? "";
+    await waitFor("la riga dell'errore", () => said() !== "");
+    expect(said()).toMatch(/^Riga \d+: .+\. Il disegno resta all'ultima versione buona\.$/);
+    // Il salvataggio in attesa finirebbe nell'host della prova dopo.
+    await waitFor("il testo scritto arriva al disco", () => (last(written(host, "casa.svg")) ?? "").includes("    <rect\n"));
+  });
 });
 
 // Le risposte del motore alla copia, come nel banco delle righe per un disegno in
