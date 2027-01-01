@@ -225,7 +225,7 @@ avviso lo spiega.
 
 | Si scrive | Diventa |
 | --- | --- |
-| `a/`, `(a+b)/` | una frazione col numeratore (`\frac{a}{}`), il cursore al denominatore; con uno spazio prima della barra (`a / b`) la barra resta una barra |
+| `a/`, `(a+b)/` | una frazione col numeratore (`\frac{a}{}`), il cursore al denominatore; il numeratore è il pezzo intero, coi suoi esponenti e la sua funzione (`(a+b)^2/`, `f(x)/`); con uno spazio prima della barra (`a / b`) la barra resta una barra |
 | `^`, `_` | l'esponente e il pedice (nella formula che si tocca); `x^10` diventa `x^{10}` |
 | `*` | il punto del prodotto `\cdot` (nella formula che si tocca) |
 | `(`, `[` | la coppia di parentesi, col cursore in mezzo; `)` scavalca quella chiusa, Backspace fra due vuote le toglie |
@@ -345,7 +345,10 @@ parole.
   riga» la rimette fra `$`, con gli a capo diventati spazi. Lo stesso fanno
   «In riga» e «A blocco» nella riga «Posto» dei tre puntini. Solo in un
   paragrafo semplice: in un elenco, una citazione o una tabella il posto non
-  cambia; un blocco con un commento `%` non va su una riga sola. Le regole
+  cambia, e nemmeno dentro un grassetto, un corsivo o un link, che si
+  romperebbe; un blocco con un commento `%` non va su una riga sola. Se la frase
+  dopo comincia con un segno che a inizio riga farebbe un elenco o una citazione
+  (`- cioè`), una `\` lo tiene com'è. Le regole
   stanno in `math/place.ts`.
 
 ## Invio in una formula a blocco

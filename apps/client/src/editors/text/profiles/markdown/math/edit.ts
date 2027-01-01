@@ -840,7 +840,29 @@ export function inTextGroup(before: string): boolean {
   return /\\(?:text|textrm|textbf|textit|mathrm|operatorname)\{[^{}]*$/.test(before);
 }
 
-const NUMERATOR = /(\([^()]*\)|\\[a-zA-Z]+(?:\{[^{}]*\})+|\\[a-zA-Z]+ ?|(?<![\\A-Za-z0-9.])[A-Za-z0-9.]+(?:[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))*)\/$/;
+/// I comandi che, davanti a una parentesi, ne fanno parte: `\sin(x)`, `\phi(x)`.
+/// Un operatore (`\cdot(a+b)`) no.
+const CALLED = [
+  "sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "arcsin", "arccos", "arctan", "ln", "log", "exp", "det", "max", "min",
+  "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta", "lambda", "mu", "nu", "xi", "pi", "rho", "sigma", "tau",
+  "phi", "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Phi", "Psi", "Omega",
+];
+
+/// Il numeratore di `a/`: l'ultimo pezzo prima della barra, coi suoi esponenti
+/// e pedici. Il pezzo è una parentesi con la funzione che la precede (`f(x)`,
+/// `\sin(x)`), un comando coi suoi argomenti, o lettere e cifre. Non comincia
+/// mai da un esponente: in `(a+b)^2/` il `2` da solo direbbe un'altra formula.
+/// Le parentesi alte (`\left(`), `\begin` e `\end` restano interi.
+const NUMERATOR = (() => {
+  const row = String.raw`(?<=(?<!\\)(?:\\\\)+)`;
+  const script = String.raw`(?:[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))`;
+  const tall = String.raw`\\(?:left|right|middle|[bB]igg?[lmr]?)`;
+  const paren = String.raw`(?<![\^_]|${tall})\([^()]*(?<!${tall})\)`;
+  const command = String.raw`(?:${row}|(?<![\\^_]))(?!(?:${tall}|\\begin|\\end)(?![a-zA-Z]))\\[a-zA-Z]+`;
+  const plain = String.raw`(?:(?<![\\A-Za-z0-9.^_])|(?<=[\^_][A-Za-z0-9])|${row})[A-Za-z0-9.]+`;
+  const called = String.raw`(?:${row}|(?<![\\^_]))\\(?:${CALLED.join("|")})`;
+  return new RegExp(String.raw`((?:(?:(?:${called}|${plain})${script}* ?)?${paren}|${command}(?:\{[^{}]*\})+|${command} ?|${plain})${script}*)\/$`);
+})();
 const WORD_END = /(?<![\\a-zA-Z])([a-zA-Z]{2,7})([^a-zA-Z\\])$/;
 
 /// La scrittura veloce dopo che `typed` è entrato davanti al cursore. `null`
