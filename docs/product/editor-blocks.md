@@ -48,6 +48,8 @@ Vale per ogni tasto che cancella e per il menu del tasto destro.
 I blocchi che il gesto non tocca restano della loro specie: dove due vicini
 nuovi si leggerebbero come uno solo (un `2.` sotto un paragrafo, del testo
 sotto un punto) si aggiunge una riga vuota, soltanto lì (`blocks/seams.ts`).
+Un codice, un commento HTML o un `<pre>` lasciati aperti in fondo alla nota si
+chiudono quando un blocco, o la loro copia, va dopo di loro.
 
 Che cosa scrivono nel file colori, ripiegabili, colonne, indice, persone e
 date lo dice [Colori, colonne, persone e date](editor-note-extras.md); la
@@ -215,7 +217,11 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   capo forzato (`\` o due spazi in fondo) Invio resta un a capo solo; titoli,
   elenchi, citazioni e codice hanno il loro Invio.
 - Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra, anche
-  quando comincia con un formato dai segni nascosti; sulla
+  quando comincia con un formato dai segni nascosti: in un elenco, una
+  citazione o un titolo chiuso da `#` va in fondo al testo, prima dei segni.
+  Sotto un blocco di codice, una tabella, una linea, un titolo sottolineato con
+  `===` o le proprietà non c'è testo a cui unirsi: il cursore va in fondo al
+  blocco (sotto le proprietà resta dov'è) e la nota non cambia; sulla
   riga vuota che Invio ha appena aperto torna in fondo al paragrafo in un colpo.
 - Dentro un blocco di codice, anche nel sorgente di un diagramma, Tab mette al
   cursore il rientro scelto nelle impostazioni (di serie due spazi; quattro, o

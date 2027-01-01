@@ -391,7 +391,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   async function incollaIn(lettura: LetturaAppunti, opzioni: OpzioniIncolla, viaggio: ReturnType<typeof tieni>): Promise<void> {
     const comando = opzioni.comando ?? "edit.paste";
     const etichetta = opzioni.etichetta ?? t("draw.paste");
-    // Il livello corrente non ha un id: si è detto come prepararlo, e non si incolla altrove.
+    // Il livello corrente è nascosto o bloccato: lo si è detto, e non si incolla.
     if (dipendenze.diFub?.(`disegno.${comando}`) === true) return;
     // Dove si incolla lo dice il momento del comando, non quello in cui il motore risponde.
     const dove: DoveIncolla = {

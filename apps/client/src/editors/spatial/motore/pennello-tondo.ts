@@ -5,7 +5,7 @@
 // - **Un colpo, un comando.** `lancia` prende i punti del rilascio. Un clic (un punto solo) è un tondo: il
 //   motore lo dipinge come un colpo di pennello fermo. Senza punti non chiama niente.
 // - **Il colore è quello di adesso**, preso all'inizio del colpo; il motore lo mette nel suo tratto.
-// - **Il livello è quello corrente** al rilascio; senza un id sceglie il ponte.
+// - **Il livello è quello corrente** al rilascio, anche senza un id (`livello-provvisorio.ts`).
 // - **Il diametro** non si manda: vale quello di serie del motore (10 pt), perché Fub non ha ancora un
 //   pannello del pennello.
 // - **Una alla volta.** Come la gomma: la seconda chiamata parte quando la prima è applicata; dopo `chiudi`

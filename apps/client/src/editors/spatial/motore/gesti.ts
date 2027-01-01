@@ -61,7 +61,7 @@ import { IDENTITY, type Matrix, type Point } from "../scene/matrix";
 import type { Reason } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
 import { plural, t, type DrawKey } from "../strings";
-import { gesture as asGesture, transformedMatrix, transformValue } from "../tools/edit";
+import { transformedMatrix, transformValue } from "../tools/edit";
 import { agganciDelMotore } from "../tools/grid";
 import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/editor/constants";
 import type { EditorContext } from "../tools/editor/context";
@@ -77,10 +77,11 @@ import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } f
 import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./strumento";
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
 import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
-import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, strumentoRichiedeMotore, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
 import { currentShapes, saveShapes } from "../preferences";
 import { stilePerMotore } from "./stile-forme";
-import { mutoPer, rivediAvviso } from "./livello-gesto";
+import { livelloPerClic, mutoPer } from "./livello-gesto";
+import { livelloDelGesto, scriviOps } from "./livello-provvisorio";
 export { STRUMENTI_DEL_MOTORE };
 import { dopoLaFila, type InFila } from "./fila";
 import { aPezzi, elemDi, frameAlMotore, frameDalMotore, matriceDi, opsDellEsito, riquadroDi } from "./gesti-conversioni";
@@ -254,8 +255,8 @@ export function installGestiMotore(ctx: EditorContext): void {
   };
   // I punti della Selezione diretta stanno sul foglio a gesto fermo
   // (`tools/editor/marks.ts`): un altro strumento, o un suo stato nuovo coi
-  // punti scelti, li ridisegna, e toglie l'avviso del livello da preparare.
-  cambi.add(() => { rivediAvviso(ctx); ctx.showHandles(); });
+  // punti scelti, li ridisegna.
+  cambi.add(() => ctx.showHandles());
   stati.ascolta(() => ctx.showHandles());
   // Un'opzione delle forme del Semplice (raggio, lati, punte) che il motore ha rifiutato o
   // adattato: si tiene la sua e la si scrive nelle preferenze (Piano 8 T4, casi limite).
@@ -524,7 +525,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// La matrice del livello `layer`, o di dove andrebbe una forma nuova: le
   /// forme dell'anteprima stanno nelle sue coordinate.
   const layerMatrix = (layer: string | null): Matrix => {
-    const found = layer === null ? undefined : ctx.currentIndex().layers.find((each) => each.id === layer);
+    const found = layer === null ? null : livelloDelGesto(ctx, layer);
     return found?.matrix ?? ctx.destinationNow()?.matrix ?? IDENTITY;
   };
 
@@ -638,6 +639,9 @@ export function installGestiMotore(ctx: EditorContext): void {
     else mostraMisura();
   };
 
+  /// Il livello di un clic o di un passaggio del mouse.
+  const livelloDelClic = (tool: DrawingTool): string | null => livelloPerClic(ctx, tool, aperto?.primo.layer);
+
   const mandaSopra = (): void => {
     fotogrammaSopra = null;
     const p = sopra;
@@ -649,8 +653,8 @@ export function installGestiMotore(ctx: EditorContext): void {
     sopra = null;
     sopraInVolo = true;
     const giro = giroSopra;
-    const layer = ctx.has("layers") ? (ctx.currentLayer()?.id ?? null) : null;
-    const richiesta: GestoMotore = { ...baseDelGesto(motoreDelloStrumento(id), layer, id), phase: "preview", events: [evento("move", { x: p[0], y: p[1] })] };
+    const tool = motoreDelloStrumento(id);
+    const richiesta: GestoMotore = { ...baseDelGesto(tool, livelloDelClic(tool), id), phase: "preview", events: [evento("move", { x: p[0], y: p[1] })] };
     const done = ultimo
       .then(() => sessione.gesto(richiesta))
       .then((esito) => {
@@ -682,13 +686,15 @@ export function installGestiMotore(ctx: EditorContext): void {
     // quelli di K5.
     const motore = ctx.motoreTool;
     const tool = motore !== null ? motoreDelloStrumento(motore) : STRUMENTI_DEL_MOTORE.get(ctx.tool);
-    if (tool === undefined || porta.adesso() === null || mutoPer(ctx, tool) !== null) return null;
+    if (tool === undefined || porta.adesso() === null) return null;
+    // In un livello senza id le forme che Fub sa fare le fa Fub, in un passo.
+    if (motore === null && !strumentoRichiedeMotore(ctx.tool) && mutoPer(ctx, tool) !== null) return null;
     // Un clic mentre si scrive chiude il testo com'è, in un passo, prima del
     // gesto nuovo: il clic dopo è un testo nuovo, o un altro strumento.
     if (aperto !== null && scrive(aperto.ultimo)) chiudiAperto([]);
     // I segni del passaggio del mouse lasciano il posto a quelli del gesto.
     ctx.motoreSopra(null);
-    const layer = ctx.has("layers") ? (ctx.currentLayer()?.id ?? null) : null;
+    const layer = livelloDelClic(tool);
     const g: MotoreGesture = {
       ...base,
       kind: "motore",
@@ -1394,7 +1400,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     const inner = interni.get(g)!;
     if (read.ops.length > 0) {
       const agganciati = ctx.hookedIn(ctx.unitsOf(outcome.selection));
-      if (ctx.commit(g.label, asGesture(read.ops)) === null) {
+      if (!scriviOps(ctx, g.label, read.ops)) {
         scegli(g.before);
         return false;
       }

@@ -766,8 +766,11 @@ describe("la politica di rivelazione", () => {
     expect(ofKind(at(doc, def + 2, "elemento"), "near").map((d) => doc.slice(d.from, d.to))).toEqual(["[^", "]:"]);
     expect(kinds(def + 8, "elemento")).toEqual(rendered);
     expect(kinds(def + 8, "riga")).toEqual([["footnote-label", "a"]]);
-    expect(firstFootnoteReference(state(doc).doc, "a")).toBe(7);
-    expect(firstFootnoteReference(state("[^a]: sola").doc, "a")).toBeNull();
+    expect(firstFootnoteReference(state(doc), "a")).toBe(7);
+    expect(firstFootnoteReference(state("[^a]: sola"), "a")).toBeNull();
+    // Nel codice `[^a]` è testo: il ↩ porta al rimando vero.
+    const coded = "```\nx[^a]\n```\n\n`[^a]` uno[^a]\n\n[^a]: la nota";
+    expect(firstFootnoteReference(state(coded), "a")).toBe(coded.indexOf("uno[^a]") + 7);
   });
 
   it("la punteggiatura dopo un pezzo sostituito non va a capo da sola (E2)", () => {
@@ -780,6 +783,8 @@ describe("la politica di rivelazione", () => {
     expect(glued("da ==ricordare==, poi", 0, "mai")).toEqual(["==,"]);
     expect(glued("vale $x$; poi", 0, "mai")).toEqual(["$x$;"]);
     expect(glued("x **bo** poi", 12, "mai")).toEqual([]);
+    // La lettera prima è un'emoji: si prende intera, non a metà.
+    expect(glued("vale 🌿$x$; poi", 0, "mai")).toEqual(["🌿$x$;"]);
   });
 
   it("citazione: il segno sulla riga del cursore, come il prefisso di un titolo", () => {
@@ -821,6 +826,7 @@ describe("la politica di rivelazione", () => {
     expect(hidden(link, 14, "riga", 5, 6)).toBe(false);
     expect(pillLabel("https://www.esempio.it/a")).toBe("esempio.it");
     expect(pillLabel("mailto:a@b.it")).toBe("a@b.it");
+    expect(pillLabel("<https://www.esempio.it/a b>")).toBe("esempio.it");
     expect(pillLabel("[[Viaggio#Lisbona]]")).toBe("Viaggio › Lisbona");
     expect(pillLabel("../capitoli/Uno%20due.md")).toBe("../capitoli/Uno due.md");
   });

@@ -677,8 +677,10 @@
 }
 /* Il bottone copia vive dentro il `pre` senza spostare il codice: in un
    angolo, fuori dalla selezione del testo. Resta nascosto finché il blocco non
-   è sotto il puntatore o il fuoco, così non copre la prima riga. */
-.markdown-rendered .markdown-code-copy {
+   è sotto il puntatore o il fuoco, così non copre la prima riga; nascosto non
+   prende i clic, perché in un blocco di una riga sporge su ciò che segue. Le
+   schede della lavagna lo mostrano allo stesso modo. */
+:is(.markdown-rendered, .canvas-markdown, .canvas-card-note-content) .markdown-code-copy {
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
@@ -693,19 +695,20 @@
   line-height: var(--leading-normal);
   user-select: none;
 }
-.markdown-rendered pre:not(:hover):not(:focus-within) .markdown-code-copy {
+:is(.markdown-rendered, .canvas-markdown, .canvas-card-note-content) pre:not(:hover):not(:focus-within) .markdown-code-copy {
   opacity: 0;
+  pointer-events: none;
 }
-.markdown-rendered .markdown-code-copy:hover,
-.markdown-rendered .markdown-code-copy:focus-visible {
+:is(.markdown-rendered, .canvas-markdown, .canvas-card-note-content) .markdown-code-copy:hover,
+:is(.markdown-rendered, .canvas-markdown, .canvas-card-note-content) .markdown-code-copy:focus-visible {
   background: var(--bg-elev);
   color: var(--text);
 }
-.markdown-rendered .markdown-code-copy:active {
+:is(.markdown-rendered, .canvas-markdown, .canvas-card-note-content) .markdown-code-copy:active {
   background: var(--bg-elev);
   color: var(--accent);
 }
-.markdown-rendered pre:focus-visible {
+:is(.markdown-rendered, .canvas-markdown, .canvas-card-note-content) pre:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: 1px;
 }

@@ -518,7 +518,7 @@ export function rangeTsv(data: TableData, range: GridRange): string {
 
 /// Il testo incollato come matrice, letto come il TSV dei fogli di calcolo: una
 /// cella multilinea di un foglio resta una cella, e i suoi a capo diventano
-/// spazi quando la tabella si scrive ([`escapeCell`]). Gli spazi ai bordi di
+/// `<br>` quando la tabella si scrive ([`escapeCell`]). Gli spazi ai bordi di
 /// una cella non contano nella sorgente, e si tolgono.
 export function parseTsv(text: string): string[][] {
   return parseSheetTsv(text).map((row) => row.map((cell) => cell.trim()));
@@ -615,7 +615,11 @@ function unwrapCode(text: string): string {
 export function isWrapped(text: string, open: string, close: string): boolean {
   if (open === "`" && close === "`") return isCode(text);
   if (text.length < open.length + close.length || !text.startsWith(open) || !text.endsWith(close)) return false;
-  const inner = bareMarkers(text.slice(open.length, text.length - close.length));
+  const inside = text.slice(open.length, text.length - close.length);
+  // Fra i due segni non c'è testo (`====`, `== ==`, `***`): sono caratteri
+  // scritti, non una formattazione, e toglierli svuoterebbe la cella.
+  if ([...inside].every((char) => char === open[0] || char.trim() === "")) return false;
+  const inner = bareMarkers(inside);
   if (open === close && /^(.)\1?$/u.test(open) && (open[0] === "*" || open[0] === "_")) {
     const runs = runsOf(inner, open[0]);
     if (open.length === 1) {
@@ -640,7 +644,8 @@ export function rangeWrapped(data: TableData, range: GridRange, open: string, cl
   return any;
 }
 
-function unwrap(text: string, open: string, close: string): string {
+/// Il testo di una cella avvolta ([`isWrapped`]) senza i suoi marcatori.
+export function unwrap(text: string, open: string, close: string): string {
   return open === "`" && close === "`" ? unwrapCode(text) : text.slice(open.length, text.length - close.length);
 }
 
@@ -679,11 +684,6 @@ export function clearFormatting(data: TableData, range: GridRange): TableData {
 
 // ── Nomi ─────────────────────────────────────────────────────────────────────
 
-/// Il nome di una colonna come in un foglio di calcolo: A … Z, AA, AB …
-export function columnName(index: number): string {
-  let name = "";
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
-  }
-  return name;
-}
+/// Il nome di una colonna come in un foglio di calcolo (A … Z, AA, AB …): la
+/// regola è della Tabella.
+export { columnName } from "../../../../tabella/frame/pieces";

@@ -114,6 +114,12 @@ describe("una scelta con più blocchi: ognuno ha i suoi segni", () => {
     expect(twice(id, doc, 0, doc.length)).toEqual([wanted, doc]);
   });
 
+  it("un incorporamento solo nella riga perde i suoi segni, ma non ne prende altri", () => {
+    const mixed = "![[Conti]]\n\nmare";
+    expect(twice("markdown.code", mixed, 0, mixed.length)).toEqual(["![[Conti]]\n\n`mare`", mixed]);
+    expect(twice("markdown.embed", "![[Conti]]\n\n![[mare]]", 0, 21)[0]).toBe("Conti\n\nmare");
+  });
+
   it("il colore, e «Predefinito» lo toglie da tutti", () => {
     const view = mount(doc, 0, doc.length);
     MARKDOWN_ACTIONS.get("markdown.color.red")!.run(view);

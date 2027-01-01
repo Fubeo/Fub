@@ -123,6 +123,7 @@ export function mountVectorSurfaceLazily(
     write: (text) => drawn?.drawing.write(text) ?? false,
     history: (step) => drawn?.drawing.history(step) ?? false,
     good: () => drawn?.drawing.good() ?? null,
+    keeps: () => drawn?.drawing.keeps() ?? false,
     editable: () => drawn?.drawing.editable() ?? false,
   };
   // Una scheda (compatta) o una superficie ospitata non ha un riquadro suo:

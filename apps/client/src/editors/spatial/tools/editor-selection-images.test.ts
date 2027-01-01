@@ -884,6 +884,25 @@ describe("le immagini incollate", () => {
       expect(banco.editor.selection).toEqual([second]);
     });
 
+    it("un'altra immagine entra col campo ancora vuoto: la prima si chiede ancora, e la nuova aspetta il suo turno", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      const [first] = ids();
+      surface().focus();
+      paste([file(PNG, "due.png")]);
+      await settle();
+      const second = ids().find((id) => id !== first)!;
+      expect(label()).toBe("Descrivi l’immagine 1 delle 2 appena aggiunte");
+      expect(banco.editor.selection).toEqual([first]);
+      input().value = "Il molo";
+      key("Enter", {}, input());
+      expect(banco.editor.engine.text).toContain("<title>Il molo</title>");
+      expect(label()).toBe("Descrivi l’immagine 2 delle 2 appena aggiunte");
+      expect(banco.editor.selection).toEqual([second]);
+    });
+
     it("nel Semplice non c'è: l'immagine entra e il fuoco resta sul foglio", async () => {
       mount(SOURCE, { workspace: "simple", imageCodec: codec(100, 50) });
       size(1000, 500);

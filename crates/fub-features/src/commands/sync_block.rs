@@ -25,7 +25,7 @@ use super::move_block::{
 };
 use super::*;
 use crate::carried::{read, request_of, Read};
-use crate::source_lines::{line_range, with_own_id};
+use crate::source_lines::{closer_of, line_range, with_own_id};
 
 use fub_abi::command::{WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
@@ -231,7 +231,7 @@ fn plan_sync(
             if touched.place == Some(IdPlace::Nowhere) {
                 return Err(PluginError::BadArgs(Text::key(E_BLOCK_NO_TEXT)));
             }
-            let edit = id_insertion(&from.source, start, end, touched.place, &asked);
+            let edit = id_insertion(from, start, end, touched.place, &asked);
             (asked, Some(edit))
         }
         (None, None) => {
@@ -243,7 +243,7 @@ fn plan_sync(
                 sources.push(to.source.as_str());
             }
             let id = fresh_id(host, &sources)?;
-            let edit = id_insertion(&from.source, start, end, touched.place, &id);
+            let edit = id_insertion(from, start, end, touched.place, &id);
             (id, Some(edit))
         }
     };
@@ -262,7 +262,15 @@ fn plan_sync(
             };
             let written = crate::formats::link_text(host, to_doc, &link)?;
             let at = to.source.len();
-            let edit = TextEdit::insert(at, insertion(&to.source, at, &written));
+            let edit = TextEdit::insert(
+                at,
+                insertion(
+                    &to.source,
+                    at,
+                    &written,
+                    closer_of(&to.source, &to.model.body, 0, at).as_deref(),
+                ),
+            );
             plan = plan.edit(to_doc.clone(), request_of(to.revision.clone(), vec![edit]));
             Text::message(
                 D_BLOCK_SYNC,
@@ -289,14 +297,16 @@ fn canonical(id: &str) -> String {
 /// quel punto: in coda all'ultima riga (testo), in coda alle prime `lines` righe
 /// (il testo di una voce o di un titolo), o su una riga sua dopo una riga vuota
 /// (codice, tabella, citazione…). È la regola di `blocks/anchor.ts` nel client
-/// e di «Sposta in…».
+/// e di «Sposta in…». Un blocco lasciato aperto prima si chiude: l'id sarebbe
+/// testo suo.
 fn id_insertion(
-    source: &str,
+    from: &Read,
     start: usize,
     end: usize,
     place: Option<IdPlace>,
     id: &str,
 ) -> TextEdit {
+    let source = &from.source;
     let body = &source[start..end];
     let marker = format!("^{id}");
     match place.unwrap_or(IdPlace::OwnLine) {
@@ -309,7 +319,9 @@ fn id_insertion(
             } else {
                 ""
             };
-            TextEdit::insert(end, format!("{eol}{eol}{marker}{apart}"))
+            let closer = closer_of(source, &from.model.body, start, end)
+                .map_or_else(String::new, |closer| format!("{eol}{closer}"));
+            TextEdit::insert(end, format!("{closer}{eol}{eol}{marker}{apart}"))
         }
         IdPlace::Tail => {
             let at = start + body.trim_end().len();

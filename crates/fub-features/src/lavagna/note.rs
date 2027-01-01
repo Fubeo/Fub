@@ -72,7 +72,9 @@ use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 use fub_canvas_core::ops::{compile, AddCardArgs, CanvasOp};
 
 use super::*;
-use crate::source_lines::{content_start, line_range, removal, with_own_id};
+use crate::source_lines::{
+    closed_with, closer_of, content_start, line_range, removal, with_own_id,
+};
 
 mod column;
 mod ranges;
@@ -873,7 +875,9 @@ pub(super) fn canvas_to_note(
                 .map_err(|_| PluginError::Conflict(named(E_TO_AT, &[("doc", to)])))?
                 .unwrap_or_else(|| content_start(&note.source));
             let at = at.max(head);
-            let insert = inserted(&note.source, at, &column.text);
+            let closer = closer_of(&note.source, &note.model.body, 0, note.source.len())
+                .filter(|_| at == note.source.len());
+            let insert = inserted(&note.source, at, &column.text, closer.as_deref());
             plan = plan.edit(
                 to.clone(),
                 EditRequest::new(note.revision, vec![TextEdit::insert(at, insert)]),
@@ -1011,7 +1015,7 @@ fn landing_byte(source: &str, at: f64) -> Option<usize> {
 
 /// Il testo da inserire in `at`: i blocchi con una riga vuota prima e dopo,
 /// senza raddoppiare quelle che ci sono, e con gli a capo della nota.
-fn inserted(source: &str, at: usize, body: &str) -> String {
+fn inserted(source: &str, at: usize, body: &str, closer: Option<&str>) -> String {
     let newline = if source.contains("\r\n") {
         "\r\n"
     } else {
@@ -1020,7 +1024,11 @@ fn inserted(source: &str, at: usize, body: &str) -> String {
     let before = &source[content_start(source).min(at)..at];
     let after = &source[at..];
     let mut out = String::new();
-    if !before.is_empty() {
+    if let Some(closer) = closer {
+        out.push_str(&closed_with(before, closer, newline)[before.len()..]);
+        out.push_str(newline);
+        out.push_str(newline);
+    } else if !before.is_empty() {
         if !before.ends_with('\n') {
             out.push_str(newline);
             out.push_str(newline);
@@ -1051,14 +1059,14 @@ mod tests {
 
     #[test]
     fn l_inserto_tiene_una_riga_vuota_prima_e_dopo() {
-        assert_eq!(inserted("A\n", 2, "X"), "\nX\n");
-        assert_eq!(inserted("A\n\nB\n", 3, "X"), "X\n\n");
-        assert_eq!(inserted("A", 1, "X"), "\n\nX\n");
-        assert_eq!(inserted("", 0, "X"), "X\n");
-        assert_eq!(inserted("\u{feff}A\n", 3, "X"), "X\n\n");
-        assert_eq!(inserted("A\r\n", 3, "X\nY"), "\r\nX\r\nY\r\n");
+        assert_eq!(inserted("A\n", 2, "X", None), "\nX\n");
+        assert_eq!(inserted("A\n\nB\n", 3, "X", None), "X\n\n");
+        assert_eq!(inserted("A", 1, "X", None), "\n\nX\n");
+        assert_eq!(inserted("", 0, "X", None), "X\n");
+        assert_eq!(inserted("\u{feff}A\n", 3, "X", None), "X\n\n");
+        assert_eq!(inserted("A\r\n", 3, "X\nY", None), "\r\nX\r\nY\r\n");
         // Una scheda può portare già gli a capo di Windows.
-        assert_eq!(inserted("A\r\n", 3, "X\r\nY"), "\r\nX\r\nY\r\n");
+        assert_eq!(inserted("A\r\n", 3, "X\r\nY", None), "\r\nX\r\nY\r\n");
     }
 
     #[test]

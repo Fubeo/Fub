@@ -375,7 +375,7 @@ describe("la verifica dell'accessibilità, nel Completo", () => {
     expect(problems()).toEqual(["Nota: Un testo si legge poco", "Avviso: Un’immagine non ha una descrizione"]);
   });
 
-  it("con un testo da fuori la descrizione che si scrive resta alla sua immagine; senza più lei, lo si dice", () => {
+  it("con un testo da fuori la descrizione che si scrive resta alla sua immagine; senza più lei, lo si dice", async () => {
     const foto = (href: string): string => `<image x="0" y="0" width="40" height="40" href="${href}"/>`;
     const con = (...nomi: string[]): string => doc(`<title>Prova</title>${nomi.map(foto).join("")}`);
     mount(con("a.png", "b.png", "c.png"));
@@ -394,8 +394,32 @@ describe("la verifica dell'accessibilità, nel Completo", () => {
     banco.editor.setEngine(SceneEngine.open(con("b.png")));
     vi.advanceTimersByTime(250);
     expect(field()).toBeNull();
+    await Promise.resolve();
     expect(spoken()).toContain("Il molo");
     expect(banco.editor.engine.text).not.toContain("Il molo");
+  });
+
+  it("se intanto il disegno passa in sola lettura o l'immagine si blocca, le parole nel campo non spariscono in silenzio", async () => {
+    const field = (): HTMLInputElement | null => panel().querySelector<HTMLInputElement>(".draw-access-describe");
+    mount(POOR);
+    button().click();
+    action(2, "describe").click();
+    field()!.value = "Il porto";
+    banco.editor.setReadOnly(true);
+    expect(field()).toBeNull();
+    await Promise.resolve();
+    expect(spoken()).toBe("La descrizione «Il porto» non è stata scritta: il disegno adesso non si può modificare.");
+    // Ripreso il disegno, la riga riparte da «Descrivi…».
+    banco.editor.setReadOnly(false);
+    expect(field()).toBeNull();
+    action(2, "describe").click();
+    field()!.value = "Le barche";
+    banco.editor.setEngine(SceneEngine.open(POOR.replace("<image ", '<image fub:locked="true" ')));
+    vi.advanceTimersByTime(250);
+    expect(field()).toBeNull();
+    await Promise.resolve();
+    expect(spoken()).toContain("La descrizione «Le barche» non è stata data: l’immagine non c’è più, non si riconosce, non si può scegliere o ne ha già una.");
+    expect(banco.editor.engine.text).not.toContain("Le barche");
   });
 
   it("un'immagine si descrive nella riga, o si dichiara decorativa, ciascuna in un passo", () => {

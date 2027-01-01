@@ -153,7 +153,7 @@ function mountImageCard(
   const placeholder = (state: "placeholder" | "missing" = "placeholder"): void => {
     const label = document.createElement("span");
     label.className = "canvas-media-placeholder";
-    label.textContent = `IMAGE · ${path}`;
+    label.textContent = `${t("canvas.card.image")} · ${path}`;
     show(state, label);
   };
 

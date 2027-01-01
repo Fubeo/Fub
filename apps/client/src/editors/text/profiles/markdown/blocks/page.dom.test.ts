@@ -464,3 +464,13 @@ describe("la copertina fra un disegno della testata e l'altro", () => {
     expect(mounted[1]!.dispose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Mod-a e la testata", () => {
+  it.each([["# Nota\n\nUno\n\nDue"], ["---\nstato: aperto\n---\n# Nota\n\nUno\n\nDue"]])("%j: tutti i blocchi sono quelli del corpo, senza il titolo ripiegato", (doc) => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: doc.length } });
+    for (let i = 0; i < 2; i++) runScopeHandlers(view, new KeyboardEvent("keydown", { key: "a", ctrlKey: true, keyCode: 65 }), "editor");
+    const { from, to } = view.state.selection.main;
+    expect(view.state.sliceDoc(from, to)).toBe("Uno\n\nDue");
+  });
+});

@@ -1,8 +1,9 @@
 //! Le righe di una nota che un comando prende e toglie: la usano «Sposta in…» e
 //! «Sincronizza» (`commands`) e «Porta su una lavagna» (`lavagna`), che non si
-//! nominano fra loro. Non nomina nessuna feature.
+//! nominano fra loro; [`closer_of`] serve anche a «Unisci note» ed «Estrai in
+//! una nota» (`template`). Non nomina nessuna feature.
 
-use fub_abi::model::{Anchor, Block, Span};
+use fub_abi::model::{custom_kind, Anchor, Block, Span};
 use fub_abi::session::AnchoredSelection;
 
 /// Dove comincia il testo della nota: dopo il segno d'ordine dei byte, se il
@@ -68,6 +69,95 @@ pub(crate) fn code_indent(source: &str, block: &Block) -> Option<usize> {
     let line = source[..span.start].trim_end_matches([' ', '\t']).len();
     let indent = &source[line..span.start];
     (indent.len() > 3 || indent.contains('\t')).then_some(line)
+}
+
+/// La riga che chiude l'ultimo blocco di primo livello fra `start` ed `end`, se
+/// chi scrive non l'ha chiuso: un codice senza la recinzione in fondo, un
+/// commento senza `-->`, un `<pre>` senza il suo `</pre>`. Finché è l'ultimo
+/// finisce con la nota, ma ciò che un comando gli mette dopo sarebbe suo. `None`
+/// se non serve; in una voce o in una citazione lo chiudono loro. È la regola di
+/// `closerOf` (`blocks/pieces.ts`) nel client.
+pub(crate) fn closer_of(source: &str, body: &[Block], start: usize, end: usize) -> Option<String> {
+    let block = body.iter().max_by_key(|block| block.span().start)?;
+    let span = block.span();
+    if span.start < start || span.start >= end || !source.get(end..)?.trim().is_empty() {
+        return None;
+    }
+    let text = source.get(span.start..end)?;
+    match block {
+        // Un codice rientrato può cominciare col segno di una recinzione.
+        Block::CodeBlock { .. } if code_indent(source, block).is_none() => open_fence(text),
+        Block::Custom {
+            custom_kind: kind, ..
+        } if kind == custom_kind::HTML => open_html(text),
+        // Un recinto che il modello legge come altro (un disegno) resta un
+        // recinto.
+        Block::Custom { .. } => open_fence(text),
+        _ => None,
+    }
+}
+
+/// La recinzione che manca a un codice che comincia in testa a `text`.
+fn open_fence(text: &str) -> Option<String> {
+    let text = text.trim_start_matches([' ', '\t']);
+    let mark = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let run = |line: &str| line.chars().take_while(|c| *c == mark).count();
+    let long = run(text);
+    if long < 3 {
+        return None;
+    }
+    let closed = text.lines().skip(1).any(|line| {
+        let fence = line.trim_start_matches(' ');
+        line.len() - fence.len() < 4
+            && run(fence) >= long
+            && fence[run(fence)..].trim_matches([' ', '\t']).is_empty()
+    });
+    (!closed).then(|| mark.to_string().repeat(long))
+}
+
+/// Dove finisce un HTML che le righe vuote non chiudono.
+pub(crate) enum HtmlEnd {
+    /// Il primo byte dopo la sua chiusura.
+    At(usize),
+    /// Non è chiuso: la riga che manca.
+    Open(String),
+}
+
+/// La fine del commento, o del `<pre>` e simili, che comincia in testa a
+/// `text`; `None` se non comincia così.
+pub(crate) fn html_end(text: &str) -> Option<HtmlEnd> {
+    let low = text.trim_start().to_ascii_lowercase();
+    let skipped = text.len() - low.len();
+    let found = |end: &str| low.find(end).map(|at| skipped + at + end.len());
+    if low.starts_with("<!--") {
+        return Some(found("-->").map_or_else(|| HtmlEnd::Open("-->".to_string()), HtmlEnd::At));
+    }
+    let tags = ["pre", "script", "style", "textarea"];
+    let tag = tags.into_iter().find(|tag| {
+        low.strip_prefix('<')
+            .and_then(|rest| rest.strip_prefix(tag))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['>', ' ', '\t', '\r', '\n']))
+    })?;
+    // Per CommonMark lo chiude uno qualunque dei quattro.
+    let end = tags
+        .iter()
+        .filter_map(|tag| found(&format!("</{tag}>")))
+        .min();
+    Some(end.map_or_else(|| HtmlEnd::Open(format!("</{tag}>")), HtmlEnd::At))
+}
+
+/// Ciò che manca a un HTML che le righe vuote non chiudono.
+fn open_html(text: &str) -> Option<String> {
+    match html_end(text)? {
+        HtmlEnd::Open(closer) => Some(closer),
+        HtmlEnd::At(_) => None,
+    }
+}
+
+/// `text` con la riga `closer` in fondo.
+pub(crate) fn closed_with(text: &str, closer: &str, eol: &str) -> String {
+    let apart = if text.ends_with('\n') { "" } else { eol };
+    format!("{text}{apart}{closer}")
 }
 
 /// Il cursore in `at` sta su questo blocco (o voce): in un punto qualunque

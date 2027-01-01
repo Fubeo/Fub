@@ -301,7 +301,7 @@ describe("la cache", () => {
     const cache = new CardCache();
     const cold = mount(port, "a.png", cache, "snapshot");
     expect(cold.state()).toBe("placeholder");
-    expect(cold.host.textContent).toBe("IMAGE · a.png");
+    expect(cold.host.textContent).toBe(`${t("canvas.card.image")} · a.png`);
     expect(port.read).not.toHaveBeenCalled();
 
     cold.view.setMode("live");

@@ -43,6 +43,7 @@ import {
   sortRows,
   tableWidth,
   toggleWrap,
+  unwrap,
   type GridPosition,
   type GridRange,
   type TableData,
@@ -146,21 +147,21 @@ const UNAVAILABLE: EditorActionState = { enabled: false, active: null };
 /// Le enfasi che una cella può avere attorno a tutto il suo testo: la cella
 /// mostra ciò che sta dentro. Il barrato (`~~`) non c'è: è un'altra regola.
 const SHOWN_WRAPS = ["**", "__", "==", "*", "_", "`"] as const;
-const STRUCK = "~~";
 
 /// Il testo che una cella mostra, per chi legge i valori (la somma della
 /// banda): senza gli spazi attorno e senza le enfasi che lo avvolgono tutto,
 /// così «**1.200**» vale «1.200». Un testo tutto barrato («~~100~~») è un
 /// valore cancellato, che i conti non devono vedere: vale una cella vuota.
-/// Due tratti («**A** e **B**») non sono uno che va da un capo all'altro.
+/// «Avvolge tutto» è la regola di [`isWrapped`]: `**A** e **B**` sono due
+/// tratti, e restano com'è scritto.
 export function shownCellText(text: string): string {
   let shown = text.trim();
   for (let changed = true; changed;) {
     changed = false;
-    if (shown.length > STRUCK.length * 2 && isWrapped(shown, STRUCK, STRUCK)) return "";
+    if (isWrapped(shown, "~~", "~~")) return "";
     for (const mark of SHOWN_WRAPS) {
-      if (shown.length > mark.length * 2 && isWrapped(shown, mark, mark)) {
-        shown = shown.slice(mark.length, -mark.length).trim();
+      if (isWrapped(shown, mark, mark)) {
+        shown = unwrap(shown, mark, mark).trim();
         changed = true;
       }
     }

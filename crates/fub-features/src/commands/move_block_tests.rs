@@ -504,10 +504,10 @@ fn move_block_rules_on_text() {
     assert_eq!(line_range("a\nbc\n", 3, 5), None);
     assert_eq!(item_prefix("  1. [ ] x"), Some("  1. "));
     assert_eq!(item_prefix("-x"), None);
-    assert_eq!(insertion("", 0, "x"), "x\n");
-    assert_eq!(insertion("a", 1, "x"), "\n\nx\n");
-    assert_eq!(insertion("a\n\n", 3, "x"), "x\n");
-    assert_eq!(insertion("a\n\n# b\n", 3, "x"), "x\n\n");
+    assert_eq!(insertion("", 0, "x", None), "x\n");
+    assert_eq!(insertion("a", 1, "x", None), "\n\nx\n");
+    assert_eq!(insertion("a\n\n", 3, "x", None), "x\n");
+    assert_eq!(insertion("a\n\n# b\n", 3, "x", None), "x\n\n");
     assert_eq!(
         with_id("- a\n  b\n  - c", "id0001", IdPlace::Lines { lines: 2 }),
         "- a\n  b ^id0001\n  - c"
@@ -1108,4 +1108,100 @@ fn move_block_leaves_an_undefined_or_inline_footnote_as_it_is() {
     );
     assert_eq!(from, "Resta.\n");
     assert_eq!(to, "C'è[^9].\n\n[^9]: nove\n\nVa[^9] e ^[in linea].\n");
+}
+
+/// Un codice, un commento o un `<pre>` non chiusi finiscono con la nota: ciò
+/// che arriva in fondo non deve diventare loro.
+#[test]
+fn what_lands_after_an_open_block_stays_out_of_it() {
+    for (target, closed) in [
+        (
+            "Intro.\n\n~~~js\ncodice\n",
+            "Intro.\n\n~~~js\ncodice\n~~~\n",
+        ),
+        ("~~~~\ncodice\n~~~", "~~~~\ncodice\n~~~\n~~~~\n"),
+        ("```\ncodice\n", "```\ncodice\n```\n"),
+        ("```", "```\n```\n"),
+        ("<!-- nota\n\ndue\n", "<!-- nota\n\ndue\n-->\n"),
+        ("<PRE>\na\n", "<PRE>\na\n</pre>\n"),
+        ("~~~\r\ncodice\r\n", "~~~\r\ncodice\r\n~~~\r\n"),
+        // Già chiusi, o chiusi da sé: niente da aggiungere.
+        ("~~~\ncodice\n~~~\n", "~~~\ncodice\n~~~\n"),
+        ("<!-- nota -->\n", "<!-- nota -->\n"),
+        ("- ~~~\n  codice\n", "- ~~~\n  codice\n"),
+        ("> ~~~\n> codice\n", "> ~~~\n> codice\n"),
+        ("testo\n\n    ~~~\n", "testo\n\n    ~~~\n"),
+    ] {
+        let mut host = vault(&[("Riunione.md", SOURCE), ("Progetto.md", target)]);
+        let block = "Primo punto.";
+        let outcome = apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(SOURCE, block), "to": "Progetto.md", "leave": "none" }),
+        );
+        let eol = if target.contains('\r') { "\r\n" } else { "\n" };
+        assert_eq!(
+            text(&host, "Progetto.md"),
+            format!("{closed}{eol}{block}{eol}"),
+            "{target:?}"
+        );
+        undo(&mut host, &outcome);
+        assert_eq!(text(&host, "Progetto.md"), target);
+    }
+}
+
+#[test]
+fn an_open_block_is_closed_before_what_follows_it() {
+    let source = "Uno.\n\n~~~\ncodice\n";
+    let block = "~~~\ncodice\n";
+    // Sotto un titolo, con un'altra sezione dopo.
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "to": "Progetto.md", "heading": "idee", "leave": "none" }),
+    );
+    assert_eq!(
+        text(&host, "Progetto.md"),
+        DEST.replace("Una idea.\n", "Una idea.\n\n~~~\ncodice\n~~~\n")
+    );
+    // In fondo resta com'era; con l'id dell'incorporamento no.
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", "A\n")]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "to": "Progetto.md", "leave": "none" }),
+    );
+    assert_eq!(text(&host, "Progetto.md"), "A\n\n~~~\ncodice\n");
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", "A\n")]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "to": "Progetto.md", "leave": "embed" }),
+    );
+    let after = text(&host, "Progetto.md");
+    assert!(after.starts_with("A\n\n~~~\ncodice\n~~~\n\n^"), "{after:?}");
+}
+
+#[test]
+fn an_open_block_and_its_own_note_keep_their_blocks_apart() {
+    // Un blocco scende sotto il codice aperto in fondo.
+    let source = "# A\n\nUno.\n\n# B\n\n~~~\ncodice\n";
+    let mut host = vault(&[("Nota.md", source)]);
+    let outcome = apply(
+        &mut host,
+        json!({ "doc": "Nota.md", "at": at(source, "Uno."), "to": "Nota.md" }),
+    );
+    assert_eq!(
+        text(&host, "Nota.md"),
+        "# A\n\n# B\n\n~~~\ncodice\n~~~\n\nUno.\n"
+    );
+    undo(&mut host, &outcome);
+    assert_eq!(text(&host, "Nota.md"), source);
+    // Il codice aperto sale sopra un'altra sezione.
+    apply(
+        &mut host,
+        json!({ "doc": "Nota.md", "at": at(source, "~~~\ncodice\n"), "to": "Nota.md", "heading": "a" }),
+    );
+    let after = text(&host, "Nota.md");
+    assert!(
+        after.starts_with("# A\n\nUno.\n\n~~~\ncodice\n~~~\n\n# B\n"),
+        "{after:?}"
+    );
 }

@@ -92,7 +92,7 @@ const TRAILING_PUNCTUATION = /^[,.;:!?)\]»”’]+/;
 export function keepPunctuation(doc: EditorState["doc"], out: LiveDeco[]): void {
   const glued: LiveDeco[] = [];
   // Letti una volta: i pezzi sostituiti, e dove finisce uno stile. Una
-  // lettera `letter = d.from - 1` sta sotto uno stile che finisce entro
+  // lettera che finisce in `d.from` sta sotto uno stile che finisce entro
   // `d.from` soltanto se lo stile finisce proprio lì e non è vuoto.
   let replaced: SpanIndex | null = null;
   let styleEnds: Set<number> | null = null;
@@ -106,10 +106,11 @@ export function keepPunctuation(doc: EditorState["doc"], out: LiveDeco[]): void 
     // La lettera prima, se c'è, nessun altro pezzo la sostituisce e nessuno
     // stile finisce su di lei: uno stile tagliato in due mostra il suo fondo
     // e il suo margine due volte («ricordar e»).
-    const letter = d.from - 1;
+    // Un'emoji si prende intera: a metà il segno le passerebbe in mezzo.
+    const letter = line.from + findClusterBreak(line.text, d.from - line.from, false);
     replaced ??= new SpanIndex(out.filter((o) => REPLACED.has(o.kind)));
     styleEnds ??= new Set(out.filter((o) => !REPLACED.has(o.kind) && o.kind !== "nobreak" && o.from < o.to).map((o) => o.to));
-    const free = letter >= line.from && !/\s/.test(doc.sliceString(letter, d.from))
+    const free = letter < d.from && !/\s/.test(doc.sliceString(letter, d.from))
       && !replaced.covers(letter)
       && !styleEnds.has(d.from);
     const before = free ? letter : d.from;
@@ -165,6 +166,29 @@ export function footnoteStart(view: EditorView): boolean {
 /// I segni che chiudono dei formati, con l'indirizzo nascosto del blocco.
 const CLOSING_SIGNS = /^(?:[*_~^=]|<\/[a-z]+>)*(?:(?:\s*\n|[ \t])\^[a-z0-9-]+[ \t]*)?$/i;
 
+/// L'unione di due righe da un cursore a capo riga in `pos`, dopo aver saltato
+/// i segni nascosti fra `head` e `pos`: due formati uguali che si incontrano
+/// diventano uno (`keep-marks.ts`), e il prefisso nascosto della riga dopo se
+/// ne va con l'a capo. `blocked` se quei segni non sono di un formato (il
+/// prefisso di un blocco, un commento) o non c'è niente da unire; `special` se
+/// il tasto di sempre farebbe altro.
+function joinAtEdge(state: EditorState, head: number, pos: number, forward: boolean) {
+  const line = state.doc.lineAt(pos);
+  let special = false;
+  let blocked = false;
+  if (pos !== head) {
+    const signs = state.doc.sliceString(Math.min(pos, head), Math.max(pos, head));
+    // In cima alla nota, e in fondo dopo un indirizzo, non c'è niente da unire.
+    const edge = forward ? pos === state.doc.length && /\^[a-z0-9-]+[ \t]*$/i.test(signs) : pos === 0;
+    if (!edge && (forward ? CLOSING_SIGNS : OPENING_SIGNS).test(signs)) special = true;
+    else blocked = true;
+  }
+  const next = forward && signsHidden(state) && line.text.trim() && line.number < state.doc.lines ? blockPrefixAt(state, state.doc.line(line.number + 1)) : null;
+  if (next) special = true;
+  const [from, to] = forward ? [pos, next?.textFrom ?? Math.min(pos + 1, state.doc.length)] : [Math.max(0, pos - 1), pos];
+  return { special, blocked, edit: { changes: { from, to }, range: EditorSelection.cursor(from) } };
+}
+
 /// La cancellazione di un carattere accanto ai segni nascosti (`hidden`): il
 /// cursore salta i segni e cancella la lettera dopo di loro, e una lettera che è tutto il contenuto del suo elemento porta via
 /// anche i segni. `null` quando non c'è niente di questo, e vale il tasto di
@@ -193,21 +217,12 @@ export function hiddenDeletion(
     }
     const line = state.doc.lineAt(pos);
     if ((!forward && pos === line.from) || (forward && pos === line.to)) {
-      // Saltati i segni di un formato, il cursore è a capo riga e le unisce: due
-      // formati uguali che si incontrano diventano uno (`keep-marks.ts`).
-      if (skipped) {
-        const signs = state.doc.sliceString(Math.min(pos, range.head), Math.max(pos, range.head));
-        // In cima alla nota, e in fondo dopo un indirizzo, non c'è niente da unire.
-        const edge = forward ? pos === state.doc.length && /\^[a-z0-9-]+[ \t]*$/i.test(signs) : pos === 0;
-        if (!edge && (forward ? CLOSING_SIGNS : OPENING_SIGNS).test(signs)) special = true;
-        else blocked = true;
-      }
       // A capo riga un cursore unisce le righe, anche se un altro è accanto a
-      // un segno. Il prefisso nascosto della riga dopo se ne va con l'a capo.
-      const next = forward && signsHidden(state) && line.text.trim() && line.number < state.doc.lines ? blockPrefixAt(state, state.doc.line(line.number + 1)) : null;
-      if (next) special = true;
-      const [join, end] = forward ? [pos, next?.textFrom ?? Math.min(pos + 1, state.doc.length)] : [Math.max(0, pos - 1), pos];
-      return { changes: { from: join, to: end }, range: EditorSelection.cursor(join) };
+      // un segno.
+      const join = joinAtEdge(state, range.head, pos, forward);
+      if (join.special) special = true;
+      if (join.blocked) blocked = true;
+      return join.edit;
     }
     const column = pos - line.from;
     const from = forward ? pos : line.from + findClusterBreak(line.text, column, false);
@@ -264,11 +279,17 @@ export function hiddenGroupDeletion(
     }
     if (skipped) special = true;
     const line = state.doc.lineAt(start);
+    // A capo riga dopo i segni non c'è una parola: si uniscono le righe, come
+    // con la lettera sola.
+    if (skipped && start === (forward ? line.to : line.from)) {
+      const join = joinAtEdge(state, range.head, start, forward);
+      return join.blocked ? { range } : join.edit;
+    }
     const categorize = state.charCategorizer(start);
     let pos = start;
     for (let category: CharCategory | null = null; ;) {
       if (pos === (forward ? line.to : line.from)) {
-        if (pos === start && !skipped && line.number !== (forward ? state.doc.lines : 1)) pos += forward ? 1 : -1;
+        if (pos === start && line.number !== (forward ? state.doc.lines : 1)) pos += forward ? 1 : -1;
         break;
       }
       if (pos !== start && hiddenEdge(pos)) break;

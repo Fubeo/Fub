@@ -522,6 +522,21 @@ mod lavagna_nota {
     }
 
     #[test]
+    fn lavagna_un_commento_aperto_non_prende_i_blocchi_dopo() {
+        let cards = [
+            ("aaaa", "Uno\n\n<!-- appunto"),
+            ("bbbb", "<pre>\nx"),
+            ("cccc", "<!-- chiuso --> <!--"),
+        ];
+        let board = column_board(&cards, json!([]));
+        let (note, _) = into_diary(&board, "~~~\ncodice\n", json!({}));
+        assert_eq!(
+            note,
+            "~~~\ncodice\n~~~\n\nUno\n\n<!-- appunto\n-->\n\n<pre>\nx\n</pre>\n\n<!-- chiuso --> <!--\n"
+        );
+    }
+
+    #[test]
     fn lavagna_in_testa_vuol_dire_dopo_le_proprieta() {
         let board = column_board(&[("aaaa", "Uno")], json!([]));
         for (diary, wanted) in [

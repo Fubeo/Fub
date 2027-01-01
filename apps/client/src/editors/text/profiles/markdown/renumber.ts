@@ -3,9 +3,11 @@
 // numerate sorelle che seguono riprendono la sequenza dal numero d'inizio
 // della tratta, nella stessa transazione, e cambiano soltanto le cifre che
 // cambiano. Il delimitatore (`.` o `)`) resta quello di ogni voce.
+import { syntaxTree } from "@codemirror/language";
 import { type ChangeSet, EditorState, type ChangeSpec, type Text, Transaction } from "@codemirror/state";
 import { listItem, type ListEntry } from "../../../../rules/syntax";
 import { smartLists } from "../../smart-lists";
+import { frontmatterRange } from "./frontmatter-range";
 
 /// Le voci della tratta numerata a cui appartiene la riga `n`: dalla prima
 /// sorella in su all'ultima in giù, con le stesse regole di Invio.
@@ -43,13 +45,14 @@ function runOf(doc: Text, n: number): { line: number; item: ListEntry }[] | null
 /// la prima voce che la tratta aveva prima della modifica, se c'era: togliere la
 /// prima voce non cambia da dove si conta. Vale per una tratta sola, la prima
 /// con lo stesso rientro e la stessa citazione: le altre contano dal loro numero.
-export function renumberChanges(doc: Text, lines: Iterable<{ line: number; head?: ListEntry }>): ChangeSpec[] {
+/// Le righe per cui `closed` dice sì non sono voci, anche se ne hanno l'aspetto.
+export function renumberChanges(doc: Text, lines: Iterable<{ line: number; head?: ListEntry }>, closed: (line: number) => boolean = () => false): ChangeSpec[] {
   const out: ChangeSpec[] = [];
   const done = new Set<number>();
   const used = new Set<ListEntry>();
   for (const { line: n, head } of lines) {
     for (const m of [n, n + 1]) {
-      if (m < 1 || m > doc.lines || done.has(m)) continue;
+      if (m < 1 || m > doc.lines || done.has(m) || closed(m)) continue;
       const run = runOf(doc, m);
       if (!run?.length) continue;
       const top = run[0]!.item;
@@ -85,6 +88,38 @@ function goesOn(old: Text, changes: ChangeSet, run: readonly { line: number; ite
   return left >= 0 && run[left]!.item.number === run[0]!.item.number! + left;
 }
 
+const CLOSED = new Set(["FencedCode", "CodeBlock", "HTMLBlock", "CommentBlock"]);
+
+/// `pos` sta dentro le proprietà o un blocco il cui testo non è della nota: lì
+/// `1.` è codice o un valore, e un numero cambiato sarebbe un dato cambiato.
+function insideClosed(state: EditorState, pos: number): boolean {
+  const yaml = frontmatterRange(state.doc);
+  if (yaml && pos > 0 && pos < yaml.to) return true;
+  for (let node = syntaxTree(state).resolveInner(pos, -1); node.parent; node = node.parent) {
+    if (CLOSED.has(node.name) && node.from < pos && pos < node.to) return true;
+  }
+  return false;
+}
+
+const FENCE = /^[\s>]*(`{3,}|~{3,})/;
+
+/// Le righe del testo nuovo che stanno in un recinto arrivato con lui
+/// (incollato o spostato): l'albero di prima non lo conosce.
+function fencedLines(doc: Text, changes: ChangeSet): ReadonlySet<number> {
+  const out = new Set<number>();
+  changes.iterChangedRanges((_fa, _ta, fromB, toB) => {
+    let open = "";
+    for (let line = doc.lineAt(fromB); fromB < toB && line.from < toB; line = doc.line(line.number + 1)) {
+      const fence = FENCE.exec(line.text)?.[1] ?? "";
+      if (open) out.add(line.number);
+      if (!open) open = fence;
+      else if (fence.startsWith(open)) open = "";
+      if (line.number === doc.lines) break;
+    }
+  });
+  return out;
+}
+
 const RENUMBERED = ["delete", "move", "input.drop", "input.paste"];
 
 /// Le modifiche che la rinumerazione aggiunge a `changes`, sul documento nuovo
@@ -99,7 +134,10 @@ export function renumbering(state: EditorState, changes: ChangeSet, doc: Text, u
     const head = run && ((toB > fromB && is("move")) || goesOn(old, changes, run)) ? run[0]!.item : undefined;
     for (let n = doc.lineAt(fromB).number; n <= doc.lineAt(toB).number; n++) lines.push({ line: n, head });
   });
-  return renumberChanges(doc, lines);
+  if (!lines.length) return [];
+  const fenced = fencedLines(doc, changes);
+  const back = changes.invertedDesc;
+  return renumberChanges(doc, lines, (n) => fenced.has(n) || insideClosed(state, back.mapPos(doc.line(n).from, 1)));
 }
 
 /// Dopo una cancellazione o uno spostamento di righe, le voci che seguono si

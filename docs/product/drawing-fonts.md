@@ -48,7 +48,9 @@ cosa si può fare, non che cosa si vede.
 
 ## La faccia
 
-Un testo chiede un peso, uno stile e una larghezza, anche in un suo pezzo.
+Un testo chiede un peso e uno stile, anche in un suo pezzo; la larghezza è
+sempre quella normale. Solo l'esportazione segue un `font-stretch` scritto a mano
+nel sorgente, e lì la faccia può non essere quella del foglio.
 La faccia si sceglie con le regole dei CSS: prima la larghezza, poi lo stile,
 poi il peso, e a pari merito una faccia statica, poi l'ordine dei file. Un
 carattere variabile vale per tutto il suo intervallo, e si fissa nel punto

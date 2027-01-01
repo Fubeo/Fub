@@ -87,7 +87,12 @@ citazione o un elenco resta sorgente: «Modifica la formula» ne sceglie il TeX.
   matrici». Spazio esce dal pezzo in cui si scrive.
 - Un comando scritto per nome (`\frac`, `\alpha`) entra quando è finito, con
   spazio, Tab o Invio; Esc lo toglie. Anche dentro uno spazio vuoto
-  (`\frac{\ln x}{2}`).
+  (`\frac{\ln x}{2}`). Quelli che vogliono altro per dire quale sono si
+  scrivono per intero, e in nota va ciò che si è scritto: l'alfabeto
+  (`\mathbb{Z}`), il delimitatore (`\left[`, `\right|`), il grado
+  (`\sqrt[3]{x}`), l'ambiente con le sue colonne (`\begin{array}{cc}`).
+  Incollare mentre un nome che Fub non conosce è a metà non scrive niente, e
+  la riga di stato dice quale nome.
 - Il LaTeX scritto a mano regge: dopo una `{` battuta, che non si scrive,
   l'esponente o il pedice aperto col suo tasto prende un segno solo (`L_t}`
   chiude il numeratore); senza graffa, `+`, `-`, `=`, `<`, `>`, `,` e lo
@@ -316,8 +321,9 @@ parole.
   delimitatori. Nella nota, dentro una formula, lo stesso; fuori, le formule
   `\( \)` e `\[ \]` di un assistente diventano `$…$` e `$$…$$`, il testo
   intorno resta com'era. Il codice (in riga e nei recinti) non si tocca, e un
-  testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Le
-  regole stanno in `math/paste.ts`.
+  testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Con
+  più cursori ognuno segue il suo posto; tante righe quanti cursori vanno una
+  a testa, se nessuna formula ne prende più di una. Le regole stanno in `math/paste.ts`.
 - **Il tasto destro.** Su una formula, in Live, il menu ha in testa «Formula»
   col suo TeX, e poi, come nel prototipo: «Modifica la formula» (apre il
   riquadro o il blocco), «Copia il LaTeX» (il TeX come testo, con l'avviso

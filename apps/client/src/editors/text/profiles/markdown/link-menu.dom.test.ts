@@ -67,6 +67,24 @@ describe("il menu di un link", () => {
     parent.remove();
   });
 
+  it("a un titolo di questa nota: Apri porta il cursore lì, senza cercare un file", () => {
+    const { ed, menuAt, parent } = surface();
+    const menu = menuAt("[giù](#due-parole)\n\n# Uno\n\n## Due parole\n\nfine\n");
+    expect(ids(menu)).not.toContain("markdown.link.peek");
+    item(menu, "markdown.link.open")!.run!();
+    const { state } = EditorView.findFromDOM(parent)!;
+    expect(state.doc.lineAt(state.selection.main.head).text).toBe("## Due parole");
+    ed.destroy();
+    parent.remove();
+  });
+
+  it("a un indirizzo che non si può seguire non offre di aprirlo", () => {
+    const { ed, menuAt, parent } = surface();
+    expect(ids(menuAt("[sito](//esempio.it/a)\n")).filter((id) => id.startsWith("markdown.link."))).toEqual(["markdown.link.copy", "markdown.link.remove"]);
+    ed.destroy();
+    parent.remove();
+  });
+
   it("a un file per percorso: Apri, poi Sbircia", () => {
     const { ed, menuAt, parent } = surface();
     expect(ids(menuAt("[Rapporto](rapporto.md)\n")).slice(0, 2)).toEqual(["markdown.link.open", "markdown.link.peek"]);

@@ -209,3 +209,19 @@ fn the_plan_of_an_extraction_lists_every_note_it_edits() {
         assert_eq!(source_of(&ws, doc), source_of(&applied, doc), "{doc}");
     }
 }
+
+#[test]
+fn an_open_block_in_the_selection_is_closed_before_its_footnotes() {
+    let vault = Vault::new();
+    let source = "[^1]: Nota.\n\nVia[^1].\n\n~~~\ncodice";
+    let (ws, _) = extracting_part(
+        &vault,
+        ("madre.md", source, "Via[^1].\n\n~~~\ncodice"),
+        serde_json::json!({"name": "figlia"}),
+        InvokeMode::Apply,
+    );
+    assert_eq!(
+        source_of(&ws, "figlia.md"),
+        "Via[^1].\n\n~~~\ncodice\n~~~\n\n[^1]: Nota."
+    );
+}

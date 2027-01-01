@@ -76,7 +76,7 @@ export class SessionSurfaces implements Iterable<DocumentSurface> {
 
   /// Se la superficie `id` ha ancora qualcosa da scrivere, in vista o staccata.
   awaits(id: string): boolean {
-    return [...this].some((surface) => surface.id === id && this.held.has(surface));
+    return [...this].some((surface) => surface.id === id && this.held.awaits(surface));
   }
 
   /// Se la superficie `id`, attaccata o ancora a scrivere, segue il file quando

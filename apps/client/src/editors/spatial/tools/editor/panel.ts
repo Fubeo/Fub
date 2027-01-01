@@ -148,10 +148,11 @@ export function installPanel(ctx: EditorContext): void {
 
   /// Chiede la descrizione delle immagini `keys`, appena entrate, se
   /// l'interfaccia ha la verifica dell'accessibilità; il fuoco va al campo. Se
-  /// nel campo c'è una descrizione cominciata, resta: le nuove vanno in coda.
+  /// se ne sta già chiedendo un'altra, quella resta, con le parole che ha nel
+  /// campo: le nuove vanno in coda.
   function askDescriptions(keys: readonly string[]): void {
     if (!has("accessibility") || !editable() || keys.length === 0) return;
-    if (asked !== null && typed() !== "" && undescribed(asked.keys[asked.at]!)) {
+    if (asked !== null && undescribed(asked.keys[asked.at]!)) {
       asked = { keys: [...asked.keys, ...keys], at: asked.at };
       showDescription();
       ctx.select([asked.keys[asked.at]!]);

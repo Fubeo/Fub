@@ -15,8 +15,9 @@ import { t } from "../../../strings";
 import type { ToolId, Workspace } from "../../registry";
 import { openToolbarDialog } from "../../toolbar-dialog";
 import type { EditorContext } from "../context";
-import { gesture } from "../../edit";
 import { elemDi, opsDellEsito } from "../../../motore/gesti";
+import { livelloPerMotore } from "../../../motore/livello-gesto";
+import { scriviOps } from "../../../motore/livello-provvisorio";
 import { segniComeForma } from "../../../motore/tracciati";
 import { IDENTITY } from "../../../scene/matrix";
 import type { Sezioni } from "../../../completo/sezioni";
@@ -297,8 +298,8 @@ export function installWorkspace(ctx: EditorContext): void {
                 const punti = id === null ? undefined : ctx.statoStrumento(id)?.anchors;
                 return Array.isArray(punti) ? punti : [];
               },
-              // Il livello corrente del disegno, per Sposta sul livello corrente.
-              livello: () => ctx.currentLayer()?.id ?? null,
+              // Il livello corrente del disegno, per i comandi che valgono lì.
+              livello: () => livelloPerMotore(ctx),
               rileggiStato: () => {
                 const id = ctx.motoreTool;
                 if (id !== null && !ctx.disposed) ctx.rileggiStato(id);
@@ -307,7 +308,7 @@ export function installWorkspace(ctx: EditorContext): void {
                 const letto = opsDellEsito(ops);
                 return "ops" in letto ? letto.ops : null;
               },
-              commit: (ops, nome) => ctx.commit({ name: nome }, gesture(ops)) !== null,
+              commit: (ops, nome) => scriviOps(ctx, { name: nome }, ops),
               staccati: () => {
                 const agganciati = ctx.hookedIn(ctx.selectedUnits());
                 return () => ctx.detachedNote(agganciati);

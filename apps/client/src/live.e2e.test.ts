@@ -186,6 +186,26 @@ describe("la sessione live nella shell", () => {
     expect(await offered("shell.live.start")).toBe(false);
   });
 
+  it("non si offre su un SVG non fatto in Fub, né su un disegno in sola lettura", async () => {
+    const foreign = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>';
+    await start(createFakeHost({ file: { ...VAULT, "logo.svg": foreign }, draw: true, live: NETWORK }));
+    await open("logo.svg");
+    expect(await offered("shell.live.start")).toBe(false);
+    await open("casa.svg");
+    expect(await offered("shell.live.start")).toBe(true);
+    const { focusedSurface } = await import("./state/document-controller-modes");
+    focusedSurface()!.setReadOnly!(true);
+    expect(await offered("shell.live.start")).toBe(false);
+    focusedSurface()!.setReadOnly!(false);
+    expect(await offered("shell.live.start")).toBe(true);
+    // In Lettura e in «Sorgente» il disegno resta quello.
+    const { VECTOR_SOURCE_MODE } = await import("./editors/spatial/modes");
+    focusedSurface()!.setMode("read");
+    expect(await offered("shell.live.start")).toBe(true);
+    focusedSurface()!.setMode(VECTOR_SOURCE_MODE.id);
+    expect(await offered("shell.live.start")).toBe(true);
+  });
+
   it("il tablet scrive sul disegno: il foglio lo mostra, il disco lo salva, lo scrittore riceve l'eco", async () => {
     const host = await start();
     await open("casa.svg");

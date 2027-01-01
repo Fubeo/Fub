@@ -40,6 +40,7 @@ import { api } from "../../../host/ipc";
 import { viewStateHere } from "../../../state/here";
 import { t } from "../../../i18n/strings";
 import { documentSessions, type DocumentSession, type DocumentSurfaceUpdate } from "../../../state/document-session";
+import { lentTo } from "../../../state/lend";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { SceneEngine, type Outcome } from "../scene/engine";
@@ -600,7 +601,9 @@ class LiveSession implements LiveHandle, LiveControl {
       if (result.kind === "untracked") break;
       this.#reload(result.text);
     }
-    return { t: "nack", reason: "read-only", detail: t("live.not_editable"), index: null };
+    const app = lentTo(this.#doc.id);
+    const detail = app === null ? t("live.not_editable") : t("lend.notice", { app });
+    return { t: "nack", reason: "read-only", detail, index: null };
   }
 
   // --- Le modifiche fatte sul PC ----------------------------------------------

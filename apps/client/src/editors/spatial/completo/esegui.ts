@@ -68,9 +68,9 @@ export interface DipendenzeComando extends AzioniEsito {
   /// Media e Media e unisci li mandano nel `value` (`anchors`). Senza, o vuoti,
   /// quei comandi valgono sui tracciati scelti interi.
   readonly punti?: () => readonly DrawingAnchor[];
-  /// L'id di Fub del livello corrente del disegno (`livello-corrente.ts`), o
-  /// `null` se non ce n'è uno con un id: Sposta sul livello corrente lo manda
-  /// nel `value` (`layer`). Senza, il ponte usa il livello più alto libero.
+  /// L'id del livello corrente per il motore (`livelloPerMotore`): i comandi
+  /// che valgono lì lo mandano nel `value` (`layer`). Senza, o con `null`, il
+  /// ponte usa il livello più alto libero.
   readonly livello?: () => string | null;
   /// Mette l'anteprima sul foglio, o la toglie con `null`.
   readonly anteprima: (anteprima: DrawingPreview | null) => void;

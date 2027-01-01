@@ -103,6 +103,14 @@ describe("lo stesso gesto rifatto", () => {
     expect(show(view)).toBe("a ***du|e*** z");
   });
 
+  it("un formato a pezzi, fra i segni di altri, si toglie da tutti i pezzi", () => {
+    expect(presses("⟦*a **b\nc** d*⟧", [toggleHighlight, toggleHighlight]).map((text) => text.replace(/[⟦⟧]/g, "")))
+      .toEqual(["*==a== **==b==\n==c==** ==d==*", "*a **b\nc** d*"]);
+    // Se a un pezzo manca, il gesto lo mette.
+    expect(presses("⟦*==a== **b\nc** d*⟧", [toggleHighlight]).map((text) => text.replace(/[⟦⟧]/g, "")))
+      .toEqual(["*==a== **==b==\n==c==** ==d==*"]);
+  });
+
   it("dopo una battuta o uno spostamento è un gesto nuovo, sul testo di adesso", () => {
     const view = mount("a __du|e__ z");
     toggleBold(view);

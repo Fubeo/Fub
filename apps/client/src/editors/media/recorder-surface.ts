@@ -3,6 +3,7 @@ import type { AttachmentDeposit } from "./attachment-target";
 import { commitRecording, createAudioRecorder, recoverableRecordings, type AudioRecorder, type CrashDeposit } from "./recorder";
 import { t } from "../../i18n/strings";
 import { errorText } from "../../host/errors";
+import { formatBytes } from "./media-types";
 
 export interface RecorderSurfaceDeps {
   staging: CrashDeposit;
@@ -76,7 +77,7 @@ export function mountRecorderSurface(host: HTMLElement, deps: RecorderSurfaceDep
     for (const entry of entries) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = t("media.recorder.recover", { size: entry.bytes });
+      button.textContent = t("media.recorder.recover", { size: formatBytes(entry.bytes) });
       life.listen(button, "click", () => { if (!working) void save(entry.id); });
       recovery.append(button);
     }
@@ -88,7 +89,7 @@ export function mountRecorderSurface(host: HTMLElement, deps: RecorderSurfaceDep
     const current = createAudioRecorder(deps.staging, {
       onState(state, reason) {
         if (life.closed || recorder !== current) return;
-        status.textContent = reason ? `${state}: ${reason}` : state;
+        status.textContent = reason ?? t(`media.recorder.state.${state}`);
         sync();
         // Ciò che si è acquisito si recupera subito, appena l'ultimo pezzo è scritto.
         if (state === "failed") void current.settled().then(() => showRecovery()).catch(() => {});

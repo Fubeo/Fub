@@ -229,6 +229,8 @@ export interface ImageNode extends Base {
   readonly flip: Flip | null;
   /// Vero se getta un'ombra.
   readonly shadow?: boolean;
+  /// Vero se si è già rimpicciolita, e il rapporto l'ha già contata.
+  readonly reduced?: boolean;
 }
 
 /// Un gruppo, col suo nome se ne ha uno.

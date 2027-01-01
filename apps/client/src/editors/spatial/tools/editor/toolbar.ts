@@ -525,7 +525,7 @@ export function installToolbar(ctx: EditorContext): void {
     onGo: (key) => ctx.goToObject(key),
     onFix: (problem) => ctx.fixProblem(problem),
     onDescribe: (key, text) => ctx.describeImage(key, text),
-    onDescribeLost: (text) => ctx.announce(t("draw.access.describe.lost", { text })),
+    onDescribeLost: (text, readOnly) => ctx.announceToo(t(readOnly ? "draw.describe.lost" : "draw.access.describe.lost", { text })),
     onDecorative: (key) => ctx.decorateImage(key),
     onMove: (key, later, confirmed) => ctx.moveInReading(key, later, confirmed),
     onLeave: () => surface.focus({ preventScroll: true }),

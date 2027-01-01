@@ -214,6 +214,41 @@ export interface LiveDeco {
   embed?: true;
 }
 
+/// Che cosa fa ogni genere nella vista: un segno sul testo, una decorazione di
+/// riga (o un punto, senza ampiezza), o un pezzo che prende il posto del testo.
+/// Un genere nuovo dice qui il suo: chi sostituisce non attraversa un fine riga
+/// (`wholeLines`).
+export const LIVE_SHAPE: Readonly<Record<LiveDecoKind, "mark" | "line" | "replace">> = {
+  hide: "replace", hr: "replace", checkbox: "replace", math: "replace", entity: "replace", image: "replace",
+  "cell-value": "replace", "embed-icon": "replace", "link-pill": "replace", "task-reminder": "replace",
+  "footnote-back": "replace", "callout-name": "replace", "column-label": "replace", "code-header": "replace",
+  "fence-close": "replace",
+  h1: "mark", h2: "mark", h3: "mark", h4: "mark", h5: "mark", h6: "mark", strong: "mark", em: "mark",
+  strike: "mark", code: "mark", link: "mark", wikilink: "mark", highlight: "mark", "comment-range": "mark",
+  tag: "mark", done: "mark", "task-due": "mark", "task-reminder-source": "mark", "quote-mark": "mark",
+  sup: "mark", sub: "mark", "footnote-label": "mark", nobreak: "mark", near: "mark", "list-bullet": "mark",
+  "list-sign": "mark", "task-sign": "mark", "callout-title": "mark", "math-source": "mark", html: "mark",
+  "quote-line": "line", "callout-line": "line", "callout-type": "line", "codeblock-line": "line",
+  "code-tools": "line", "fence-shown": "line",
+};
+
+/// Se il tratto attraversa un fine riga.
+export function crossesLine(doc: EditorState["doc"], span: { readonly from: number; readonly to: number }): boolean {
+  return span.from < span.to && span.to > doc.lineAt(span.from).to;
+}
+
+/// Porta su una riga sola ogni pezzo che sostituisce: uno che attraversa un
+/// fine riga torna sorgente a vista, attenuata come un segno rivelato.
+/// CodeMirror non lo accetta da un `ViewPlugin`, e lo dice lanciando mentre la
+/// nota si apre: resterebbe vuota. Non si spezza in due pezzi nascosti, perché
+/// Backspace dopo il segno toglierebbe l'a capo che ci sta dentro.
+export function wholeLines(doc: EditorState["doc"], decos: LiveDeco[]): void {
+  for (const [at, deco] of decos.entries()) {
+    if (LIVE_SHAPE[deco.kind] !== "replace" || !crossesLine(doc, deco)) continue;
+    decos[at] = deco.kind === "task-reminder" ? { ...deco, kind: "task-reminder-source" } : { from: deco.from, to: deco.to, kind: "near" };
+  }
+}
+
 /// Le righe "attive" (numeri 1-based): ogni riga toccata da una selezione.
 /// Con la politica `riga` su queste righe la sorgente resta visibile; con le
 /// altre vi si rivelano soltanto commenti e righe orizzontali.

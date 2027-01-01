@@ -228,7 +228,8 @@ cssclasses: [wide, sans]
   «Salva la posizione» scrivono `cover-y:` (da 0 a 100, 50 il centro), Esc o
   «Annulla» tornano dov'era, e il fuoco torna a «Riposiziona». Un'immagine che
   non si trova lascia il segnaposto col suo path. Un'immagine usa lo stesso
-  path di un'immagine nel testo.
+  path di un'immagine nel testo. Cambiare o togliere la copertina toglie anche
+  `cover-y:`, che era di quella di prima, in un solo passo d'annullamento.
 - **L'icona** è un'emoji o una delle figure monocrome dell'esplora, scritte
   `icon: fub:book`. Il clic sull'icona, o su «Aggiungi un'icona», apre sotto
   di lei un pannello piccolo con due schede, Figure (la prima) ed Emoji, e

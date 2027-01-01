@@ -267,9 +267,25 @@ describe("combobox della palette", () => {
 
     expect(overlay.querySelector(".palette-error")?.textContent).toContain("Modelli/Riunione.md");
     expect(apply.disabled).toBe(false);
+    // Detto una volta sola, qui, e annunciato: niente avviso con la stessa frase.
+    expect(overlay.querySelector(".palette-error")?.getAttribute("role")).toBe("alert");
+    expect(host.notify).not.toHaveBeenCalled();
     apply.click();
     await vi.waitFor(() => expect(applies).toBe(2));
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply", "apply"]);
+  });
+
+  it("un rifiuto arrivato a palette chiusa resta un avviso", async () => {
+    let refuse: (error: unknown) => void = () => undefined;
+    fake.invokeCommand.mockImplementation(() => new Promise((_, reject) => { refuse = reject; }));
+    const { input } = await openPalette([
+      { ...command("vault.cmd", "Sul vault"), scope: { writes: true, reach: "vault", reversible: true } },
+    ]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(fake.invokeCommand).toHaveBeenCalled());
+    closeCommandPalette();
+    refuse({ kind: "not_found", message: "Il modello non c'è" });
+    await vi.waitFor(() => expect(host.notify).toHaveBeenCalledWith(expect.stringContaining("Il modello non c'è"), "guasto"));
   });
 
   it("una copia completa chiude prima le finestre di documento, e se una resta non parte", async () => {

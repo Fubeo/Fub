@@ -58,6 +58,12 @@ describe("readDiagram", () => {
     expect((await readDiagram("schema.png", png(["tEXt", `mxfile\0${encodeURIComponent(mxfile())}`]))).source).toBe("drawio");
   });
 
+  it("riconosce un JSON di Excalidraw anche col tipo in fondo, oltre l'inizio che si guarda", async () => {
+    const scene = { elements: JSON.parse(excalidraw()).elements, appState: { note: "x".repeat(5000) }, files: {}, type: "excalidraw" };
+    expect((await readDiagram("scena.json", utf8(`\n${JSON.stringify(scene)}`))).source).toBe("excalidraw");
+    expect(await reasonOf("dati.json", utf8('{"elements": []}'))).toMatch(/^format: /);
+  });
+
   it("se il contenuto non dice niente, si fida del nome", async () => {
     expect(await reasonOf("schema.drawio", utf8("non è XML"))).toMatch(/^format: /);
     expect(await reasonOf("scena.excalidraw", utf8("{}"))).toMatch(/^format: /);
