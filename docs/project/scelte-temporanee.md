@@ -36,12 +36,9 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   I file `.odt`, il restauro grafico dell'editor delle note e il resto della
   coda aspettano il suo via; le PR già aperte o pronte si chiudono. Dal
   2026-12-23.
-- **Un subagente Opus accanto a chi lavora da solo** (`fub-coder`), sforzo
-  medio: scrive un lavoro della tabella di marcia nella sua cartella, mentre
-  chi guida continua il proprio. Ce n'è sempre uno acceso, finché il
-  manutentore non dice il contrario: finito un lavoro comincia il successivo.
-  Chi guida rilegge tutto, invia e unisce. I lavori fermi restano fermi. Dal
-  2026-12-31, sempre acceso dal 2027-01-01.
+- **Due subagenti Opus accanto a chi lavora da solo** (`fub-coder`), sforzo
+  medio, solo fino alle 11:01 del 2027-01-02. A quell'ora tutto il lavoro si
+  ferma; riparte, senza subagenti, quando lo dice il manutentore.
 - **Al più tre subagenti insieme**, riletture comprese; quali avviare, e come,
   lo sceglie l'agente. Restano fino a cinque lavori aperti (`FUB_MAX_AREE`),
   perché erano già cominciati: finiti quelli il limite torna a tre, togliendo
