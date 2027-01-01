@@ -340,7 +340,7 @@ export function installVaultImages(ctx: EditorContext): void {
     if (comeVectorCraft && !scriveTesto && freccia !== undefined) {
       event.preventDefault();
       if (ctx.current === null && ctx.selection.length > 0 && editable()) {
-        completo?.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey });
+        completo?.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey }, event.repeat);
       }
       return;
     }
