@@ -295,6 +295,9 @@ export class Changes {
     const text = blendText(next);
     const own = part.own.get("style");
     const attrs = this.of(part);
+    // L'opacità e il `display` che lo `style` diceva passano ai loro
+    // attributi, che Fub scrive lì.
+    for (const name of ["opacity", "display"] as const) if (now[name] !== undefined && attrs[name] === undefined) attrs[name] = now[name];
     if (text === (own ?? null)) delete attrs.style;
     else attrs.style = text;
   }

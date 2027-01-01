@@ -545,9 +545,7 @@ impl Builder<'_, '_> {
                 .unwrap_or_default()
                 .to_owned(),
             locked: element.value(NS_FUB, "locked") == Some("true"),
-            hidden: element
-                .value(NS_NONE, "display")
-                .is_some_and(|d| crate::values::trim(d) == "none"),
+            hidden: crate::analysis::is_hidden(element),
         });
         let span = self.map.span(node.start, node.end);
         let stroke = (role == Role::Stroke).then(|| self.stroke(element, span));
@@ -603,10 +601,7 @@ impl Builder<'_, '_> {
             tags: role.is_container().then(|| self.tags(id)),
             layer,
             locked: object && element.value(NS_FUB, "locked") == Some("true"),
-            hidden: object
-                && element
-                    .value(NS_NONE, "display")
-                    .is_some_and(|d| crate::values::trim(d) == "none"),
+            hidden: object && crate::analysis::is_hidden(element),
             guide: object
                 && matches!(
                     tag,

@@ -132,8 +132,10 @@ più lo stesso:
   stile, `var()`), un filtro, una maschera o un marcatore diversi, un'immagine
   aggiunta, un corpo oltre 4 MiB o più di 16 MiB in tutto il disegno.
 
-Uno `style` o una `class` sull'elemento con la ricetta lo rendono estraneo alla
-scena, come per ogni oggetto: la ricetta non si applica.
+Una `class`, o uno `style` che il formato non ammette, sull'elemento con la
+ricetta lo rende estraneo alla scena, come per ogni oggetto: la ricetta non si
+applica. `opacity` e `display` nello `style` del gruppo
+([fusione](scene-format-effects.md#5-la-fusione)) valgono come i loro attributi.
 
 Una ricetta non porta mai un percorso del disco al motore: i nodi immagine e
 documento collocato e ogni `link` non nullo la fanno rifiutare prima di

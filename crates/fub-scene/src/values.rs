@@ -236,24 +236,28 @@ pub(crate) const BLEND_MODES: [&str; 16] = [
 ];
 
 /// Ciò che dice lo `style` del formato: il modo di fusione e, su un
-/// contenitore, se isola la fusione di ciò che contiene.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// contenitore, se isola la fusione di ciò che contiene, la sua opacità e se
+/// è nascosto.
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub(crate) struct BlendStyle {
     pub(crate) blend: Option<&'static str>,
     pub(crate) isolate: Option<bool>,
+    pub(crate) opacity: Option<f64>,
+    pub(crate) hidden: Option<bool>,
 }
 
 /// Lo `style` che il formato ammette: le dichiarazioni `mix-blend-mode` e,
-/// con `container`, `isolation` (`isolate` o `auto`), ognuna al più una
-/// volta, separate da `;`, con un `;` facoltativo in fondo. I browser
-/// ignorano i due attributi di presentazione omonimi: per questo stanno in
-/// `style`. Nomi e valori in minuscolo; niente `!important`, commenti o
-/// altre proprietà, che lasciano estraneo l'elemento.
+/// con `container`, `isolation` (`isolate` o `auto`), `opacity` e `display`,
+/// questi due coi valori dei loro attributi, ognuna al più una volta, separate
+/// da `;`, con un `;` facoltativo in fondo. I browser ignorano gli attributi
+/// di presentazione `mix-blend-mode` e `isolation`: per questo stanno in
+/// `style`. `opacity` e `display` li scrivono così su un gruppo altri
+/// programmi, e come in CSS valgono più dell'attributo. `visibility` no: i
+/// figli la ereditano e uno può riaccendersi, e il gruppo non si potrebbe dire
+/// né mostrato né nascosto. Nomi e valori in minuscolo; niente `!important`,
+/// commenti o altre proprietà, che lasciano estraneo l'elemento.
 pub(crate) fn blend_style(value: &str, container: bool) -> Option<BlendStyle> {
-    let mut out = BlendStyle {
-        blend: None,
-        isolate: None,
-    };
+    let mut out = BlendStyle::default();
     let mut declarations = value.split(';').map(trim).collect::<Vec<_>>();
     if declarations.last() == Some(&"") {
         declarations.pop();
@@ -274,6 +278,15 @@ pub(crate) fn blend_style(value: &str, container: bool) -> Option<BlendStyle> {
                     "auto" => false,
                     _ => return None,
                 });
+            }
+            "opacity" if container && out.opacity.is_none() => {
+                out.opacity = Some(opacity(value)?);
+            }
+            "display" if container && out.hidden.is_none() => {
+                if !keyword("display", value) {
+                    return None;
+                }
+                out.hidden = Some(value == "none");
             }
             _ => return None,
         }
@@ -935,7 +948,7 @@ mod tests {
     fn the_style_of_the_format_says_only_the_blend_and_the_isolation() {
         let multiply = BlendStyle {
             blend: Some("multiply"),
-            isolate: None,
+            ..BlendStyle::default()
         };
         assert_eq!(
             blend_style("mix-blend-mode: multiply", false),
@@ -950,17 +963,36 @@ mod tests {
             Some(BlendStyle {
                 blend: Some("screen"),
                 isolate: Some(true),
+                ..BlendStyle::default()
             })
         );
         assert_eq!(
             blend_style("isolation: auto", true),
             Some(BlendStyle {
-                blend: None,
                 isolate: Some(false),
+                ..BlendStyle::default()
             })
         );
-        // Soltanto un contenitore isola.
+        assert_eq!(
+            blend_style("opacity:.5;display:none;mix-blend-mode:screen", true),
+            Some(BlendStyle {
+                blend: Some("screen"),
+                isolate: None,
+                opacity: Some(0.5),
+                hidden: Some(true),
+            })
+        );
+        assert_eq!(
+            blend_style("display: inline;", true),
+            Some(BlendStyle {
+                hidden: Some(false),
+                ..BlendStyle::default()
+            })
+        );
+        // Soltanto un contenitore isola, e dice così opacità e `display`.
         assert_eq!(blend_style("isolation: isolate", false), None);
+        assert_eq!(blend_style("opacity: 0.5", false), None);
+        assert_eq!(blend_style("display: none", false), None);
         for wrong in [
             "",
             ";",
@@ -974,6 +1006,15 @@ mod tests {
             "mix-blend-mode: /* x */ multiply",
             "fill: red",
             "mix-blend-mode: multiply; fill: red",
+            "opacity: 50%",
+            "opacity: 1.5",
+            "opacity: 0.5 !important",
+            "opacity: 0.5; opacity: 1",
+            "display: block",
+            "display: none !important",
+            "display: none; display: inline",
+            "visibility: hidden",
+            "opacity: 0.5; visibility: hidden",
         ] {
             assert_eq!(blend_style(wrong, true), None, "{wrong:?}");
         }
