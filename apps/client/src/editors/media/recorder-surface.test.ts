@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commitRecording, createAudioRecorder, recoverableRecordings, type CrashDeposit } from "./recorder";
 import { createViewStateCrashDeposit } from "./recorder-store";
 import { mountRecorderSurface } from "./recorder-surface";
+import { formatBytes } from "./media-types";
+import { t } from "../../i18n/strings";
 
 const HEAD = [0x1a, 0x45, 0xdf, 0xa3];
 let last: Recorder;
@@ -80,6 +82,7 @@ it("dopo un pezzo che non si è potuto scrivere non se ne scrive un altro", asyn
   const recorder = createAudioRecorder(deposit, { onState: () => {} });
   await recorder.start();
   last.chunk(...HEAD);
+  await settle();
   last.chunk(7);
   last.chunk(8);
   await settle();
@@ -244,4 +247,62 @@ it("una scrittura rifiutata in un riquadro non ferma quelle dell'altro", async (
   await one.append("media.recordings.a", new Uint8Array(HEAD));
   expect(await two.list("media.recordings.")).toEqual(["media.recordings.a", "media.recordings.b"]);
   expect(await two.read("media.recordings.a")).toEqual(new Uint8Array(HEAD));
+});
+
+it("i pezzi arrivati mentre il deposito scrive vanno insieme nella scrittura dopo, in ordine", async () => {
+  const written: number[][] = [];
+  const free: (() => void)[] = [];
+  const { deposit } = makeDeposit();
+  const recorder = createAudioRecorder({
+    ...deposit,
+    async append(_key, chunk) {
+      written.push([...chunk]);
+      await new Promise<void>((resolve) => { free.push(resolve); });
+    },
+  }, { onState: () => {} });
+  await recorder.start();
+  last.chunk(1);
+  await settle();
+  last.chunk(2);
+  last.chunk(3, 4);
+  last.chunk(5);
+  await settle();
+  expect(written).toEqual([[1]]);
+  free.shift()!();
+  await settle();
+  expect(written).toEqual([[1], [2, 3, 4, 5]]);
+  const done = recorder.stop();
+  free.shift()!();
+  // L'ultimo pezzo di chi si ferma arriva con la fermata.
+  await settle();
+  free.shift()?.();
+  expect((await done).bytes).toBe(written.flat().length);
+});
+
+it("il deposito non rilegge la registrazione a ogni pezzo", async () => {
+  const values = new Map<string, unknown>();
+  const reads: string[] = [];
+  const staging = createViewStateCrashDeposit({
+    async get(key) { reads.push(key); return values.get(key) ?? null; },
+    async set(key, value) { values.set(key, value); },
+  }, "/vault-riletto");
+  const key = "media.recordings.lunga";
+  for (const n of [1, 2, 3]) await staging.append(key, Uint8Array.of(n));
+  expect(reads.filter((read) => read === key)).toHaveLength(1);
+  expect([...(await staging.read(key))!]).toEqual([1, 2, 3]);
+});
+
+it("lo stato si legge nella lingua di chi usa Fub, non col nome interno", async () => {
+  const surface = mount(makeDeposit().deposit);
+  const said = () => document.body.querySelector("[role=status]")!.textContent;
+  surface.start.click();
+  await settle();
+  expect(said()).toBe(t("media.recorder.state.recording"));
+  last.chunk(...HEAD);
+  track.onended!();
+  await settle();
+  expect(said()).toBe(t("errors.recorder.revoked"));
+  // Con il pezzo che arriva alla fermata.
+  expect(surface.recovery()[0]!.textContent).toBe(t("media.recorder.recover", { size: formatBytes(HEAD.length + 1) }));
+  surface.close();
 });
