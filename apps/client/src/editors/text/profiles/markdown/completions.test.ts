@@ -118,6 +118,14 @@ describe("noteCompletions", () => {
     expect(afterChoice("[[B]]", { from: 2, options: [beta] }, 3)).toBe("[[Beta]]¦");
   });
 
+  it("una nota col # nel nome prende un link Markdown al posto di tutto il [[", () => {
+    const [open] = noteCompletions(["Corsi/C #.md"], false);
+    expect(afterChoice("vedi [[C", { from: 7, options: [open!] }, 8)).toBe("vedi [C #](/Corsi/C%20%23.md)¦");
+    const [closed] = noteCompletions(["Corsi/C #.md"], true);
+    expect(afterChoice("[[C]] e poi", { from: 2, options: [closed!] }, 3)).toBe("[C #](/Corsi/C%20%23.md)¦ e poi");
+    expect(afterChoice("[[C#Le basi|corso]]", { from: 2, options: [closed!] }, 3)).toBe("[corso](/Corsi/C%20%23.md#Le%20basi)¦");
+  });
+
   it("il nome pagina segue la regola di pageName anche sui nomi ostili", () => {
     const backup = noteCompletions(docs, false).find((c) => c.detail === "Note.backup");
     expect(backup?.label).toBe("Note");

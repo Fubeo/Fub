@@ -52,6 +52,7 @@ import { TAG_CHARACTER } from "../../../../rules/mirrored";
 import { tagInProgress } from "../../../../rules/syntax";
 import { searchedPath } from "../../../../rules/searched-name";
 import { calloutTypeSource, codeLanguageSource, slashMenuExtension, type SlashMenuSource } from "./slash";
+import { rootLink, writableInWikilink } from "../../../media/vault-link";
 import { headingLinkText, noteTargets, pathWithoutExtension } from "./kinds";
 import type { VaultBlockPort } from "./blocks/vault-blocks";
 import { vimNormal } from "./blocks/selection";
@@ -272,6 +273,21 @@ function linkApply(text: string, closed: boolean): Completion["apply"] {
   };
 }
 
+/// Come `linkApply` per la nota `doc`, al titolo `heading` se c'è: un nome che
+/// un wikilink non regge si scrive con un link Markdown.
+function noteApply(target: string, doc: string, heading: string, closed: boolean): Completion["apply"] {
+  if (writableInWikilink(target)) return linkApply(heading === "" ? target : `${target}#${heading}`, closed);
+  return (view, completion, from, to) => {
+    const change = markdownLinkChange(view.state, from, to, doc, heading, heading || pageName(doc));
+    view.dispatch({
+      changes: change,
+      selection: { anchor: change.from + change.insert.length },
+      annotations: pickedCompletion.of(completion),
+      userEvent: "input.complete",
+    });
+  };
+}
+
 /// Le opzioni per il completamento wikilink. `label` = nome pagina, `detail` =
 /// path (per orientarsi tra cartelle). Per i nomi pagina ambigui — stesso nome
 /// in cartelle diverse, confrontati con la `resolutionKey`, cioè esattamente
@@ -298,7 +314,7 @@ export function noteCompletions(
   return noteTargets(docs, preservePath).map((note) => ({
     label: note.label,
     detail: note.detail,
-    apply: linkApply(note.target, alreadyClosed),
+    apply: noteApply(note.target, note.detail, "", alreadyClosed),
     type: "text",
   }));
 }
@@ -408,6 +424,19 @@ function closeLinkAt(view: EditorView, from: number, to: number, text: string, p
     ...(picked ? { annotations: pickedCompletion.of(picked) } : {}),
     userEvent: "input.complete",
   });
+}
+
+/// La modifica che mette un link Markdown a `doc` al posto di tutto il `[[…`
+/// attorno al campo `from`-`to`, per un nome che un wikilink non regge (`C #`):
+/// restano l'alias che c'era già e, se non se ne sceglie un altro, il titolo.
+export function markdownLinkChange(state: EditorState, from: number, to: number, doc: string, fragment: string, label: string): { from: number; to: number; insert: string } {
+  const close = linkClose(state.doc.sliceString(to, state.doc.lineAt(to).to));
+  const rest = /^(?:#([^|]*?))?(?:\\?\|(.*))?$/.exec(close === null ? "" : state.doc.sliceString(to, to + close));
+  return {
+    from: from - 2,
+    to: close === null ? to : to + close + 2,
+    insert: rootLink(doc, rest?.[2] || label, fragment || (rest?.[1] ?? "")),
+  };
 }
 
 /// Invio dentro un `[[…` aperto non va mai a capo: un a capo spezzerebbe il
@@ -524,8 +553,8 @@ export function vaultHeadingSource(searchHeadings: NonNullable<CompletionSources
       from: line.from + match.from,
       to,
       options: headings.map((heading) => {
-        const target = `${names.get(heading.doc)}#${headingLinkText(heading.text)}`;
-        return { label: headingLinkText(heading.text), detail: heading.doc, apply: linkApply(target, closed), type: "text" };
+        const text = headingLinkText(heading.text);
+        return { label: text, detail: heading.doc, apply: noteApply(names.get(heading.doc)!, heading.doc, text, closed), type: "text" };
       }),
       // Come per le note: l'ordine è di chi cerca, e si ricerca a ogni battuta.
       filter: false,
@@ -878,7 +907,7 @@ export function personName(query: string): string {
 /// Il wikilink a una persona: il path senza estensione, così resta univoco,
 /// e il nome come testo, così si legge il nome e non la cartella.
 export function personLink(path: string, name: string): string {
-  return `[[${path}|${name}]]`;
+  return writableInWikilink(path) ? `[[${path}|${name}]]` : rootLink(`${path}.md`, name);
 }
 
 /// I gruppi di `@`, nell'ordine del prototipo (`openAt`): le persone, le

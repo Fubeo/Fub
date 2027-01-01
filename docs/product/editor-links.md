@@ -15,6 +15,12 @@ In un link ancora aperto la scelta sostituisce ciò che sta fra `[[` e il
 cursore, e il testo dopo il cursore resta. Dopo `|` si scrive l'alias, e non
 si propone niente.
 
+Un nome con `#`, `^`, `|` o una quadra non si può scrivere fra `[[` e `]]`: il
+link porterebbe altrove. Scelta una nota così (`C #`), al posto del `[[` Fub
+scrive un link Markdown a `/Corsi/C%20%23.md`. Lo stesso fanno le voci che
+copiano un link o un'immagine da incorporare, da note, basi, PDF, immagini e
+lavagne (`editors/media/vault-link.ts`).
+
 Un link senza estensione trova anche un allegato, come in Obsidian:
 `[[Capitolo 3 - Analisi della letteratura]]` apre
 `Tesi/Capitolo 3 - Analisi della letteratura.pdf` e non propone «Crea la

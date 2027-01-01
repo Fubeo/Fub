@@ -65,6 +65,8 @@ export interface CommentsHost {
   /// Il nome della nota per «Link» nella discussione. Senza, il pulsante
   /// non c'è.
   page?(): string | null;
+  /// Il file della nota: serve al link se il nome non sta in un wikilink.
+  docId?(): string;
 }
 
 /// Che cosa vede il pannello: le discussioni aperte e quelle archiviate.
@@ -455,7 +457,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     host.withView((view) => {
       const found = currentDiscussion(view);
       if (!found) return;
-      const target = commentLink(view.state, discussionAnchor(found.thread), host.page?.() ?? null);
+      const target = commentLink(view.state, discussionAnchor(found.thread), host.page?.() ?? null, host.docId?.() ?? null);
       if (!target) return;
       if (target.changes && !write(view, target.changes, "comment.link")) return;
       const { link, fragment: id } = target;
