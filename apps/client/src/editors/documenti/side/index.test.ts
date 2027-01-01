@@ -855,7 +855,7 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
       press("done");
       await settle();
       expect(fake.cmds[fake.cmds.length - 1]).toMatchObject({ command: "review.resolveComment", params: { id: 7, value: true } });
-      fake.comments = fake.comments.map((one) => ({ ...one, resolved: true }));
+      fake.comments = fake.comments.map((one) => ({ ...(one as object), resolved: true }));
       fire(false);
       await tick();
       const field = officePopNow()!.querySelector("textarea")!;
