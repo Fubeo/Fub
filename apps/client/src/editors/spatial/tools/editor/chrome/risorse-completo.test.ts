@@ -66,6 +66,10 @@ beforeEach(async () => {
       giri.push({ numero: c.sel.numero, pieno: c.colori.riempimento?.valore, campioni: (c.campioni?.elenco ?? []).map((uno) => uno.name) });
     },
   });
+  for (const [id, scheda] of [["swatches", "risorse"], ["contorno", "design"]] as const) {
+    sezioni.registra({ id, scheda, titolo: id, disegna: () => undefined });
+  }
+  sezioni.registra({ id: "blend", scheda: "design", titolo: "blend", quando: (sel) => sel.numero > 0, disegna: () => undefined });
   finto.apri.mockImplementation(() => ({
     sezioni,
     spazio: () => undefined,
@@ -159,5 +163,31 @@ describe("Risorse segue il disegno", () => {
     expect(giri).toHaveLength(quanti);
     await risorse(true);
     expect(ultimo()).toMatchObject({ numero: 1, pieno: "#d55e00" });
+  });
+});
+
+describe("un pannello scelto dalla ricerca", () => {
+  /// Fa partire la voce come la ricerca e i tasti: la strada che l'editor dà al Completo.
+  const esegui = async (id: string): Promise<void> => {
+    const opzioni = finto.apri.mock.calls[0]!.find((uno) => typeof (uno as { tasti?: unknown } | undefined)?.tasti === "object") as {
+      tasti: { client: (id: string) => void };
+    };
+    opzioni.tasti.client(id);
+    await settle();
+  };
+  const fuoco = (): string => (document.activeElement?.textContent ?? "").trim();
+
+  it("apre la sua scheda e porta il fuoco sulla sezione", async () => {
+    await esegui("swatches");
+    expect(fuoco()).toBe("swatches");
+    expect(document.activeElement?.getAttribute("aria-expanded")).toBe("true");
+    await esegui("stroke");
+    expect(fuoco()).toBe("contorno");
+  });
+
+  it("una sezione che chiede una selezione si apre con quella", async () => {
+    editor.select([PIENA]);
+    await esegui("blend");
+    expect(fuoco()).toBe("blend");
   });
 });

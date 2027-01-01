@@ -145,6 +145,12 @@ export function statoVoce(voce: VoceIndice, stato: StatoComandi): { readonly dis
   return { disabled: true, perche: testoPerche(info.disabled_reason) };
 }
 
+/// Una voce del client che nessuno fa (le finestre di VectorCraft che in Fub sono quelle dei comandi
+/// del motore, `tool.select`…): il menu e la ricerca non la mostrano, perché non partirebbe mai.
+function senzaChiLaFa(voce: VoceIndice, stato: StatoComandi): boolean {
+  return "client" in voce.chiamata && stato.clientVoce !== undefined && stato.clientVoce(voce.chiamata.client) === undefined;
+}
+
 /// Il nome di una voce nella lingua della shell.
 export function nomeVoce(voce: VoceIndice): string {
   return catalogLanguage(resolvedLanguage()) === "en" ? voce.etichetta.en : voce.etichetta.it;
@@ -431,7 +437,7 @@ export function menuComando(indice: Indice, stato: StatoComandi, esegui: EseguiV
   const gruppi = new Map<string, Array<{ id: string; riga: MenuItem | string }>>();
   const sotti = new Map<string, Array<{ id: string; riga: MenuItem }>>();
   for (const voce of indice.voci) {
-    if (voce.valori === true) continue;
+    if (voce.valori === true || senzaChiLaFa(voce, stato)) continue;
     const [scheda, gruppo, sotto, oltre] = voce.posto.split("/");
     if (scheda !== "menu" || gruppo === undefined || !(gruppo in NOMI_PEZZO) || oltre !== undefined) continue;
     if (sotto !== undefined && !(sotto in NOMI_PEZZO)) continue;
@@ -501,7 +507,7 @@ export function menuNonCaricato(riprova: () => void): MenuItem[] {
 export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceRicerca[] {
   // Le letture interne (posto `interno`) le usano l'ispettore e i test, e le voci coi loro `valori`
   // il loro strumento o pannello: non sono voci per chi cerca.
-  return indice.voci.filter((voce) => voce.posto !== "interno" && voce.valori !== true).map((voce) => {
+  return indice.voci.filter((voce) => voce.posto !== "interno" && voce.valori !== true && !senzaChiLaFa(voce, stato)).map((voce) => {
     const { disabled, perche } = statoVoce(voce, stato);
     const hint = tastoMostrato(regola, voce.id);
     return {

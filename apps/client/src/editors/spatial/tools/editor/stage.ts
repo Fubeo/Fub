@@ -65,6 +65,8 @@ export interface StageContext {
   /// sezioni (`null` la toglie); `showResources` la apre o la chiude.
   collegaCompleto: (sezioni: Sezioni | null, motore: MotoreDelDisegno | null) => void;
   showResources: (open: boolean, focus?: boolean) => void;
+  /// Apre la sezione `id` della scheda e ci porta il fuoco; falso se adesso non c'è.
+  portaSezione: (scheda: "design" | "risorse", id: string) => boolean;
   /// Rifà le sezioni di Risorse, se la scheda si vede e il disegno o la selezione sono cambiati.
   syncResources: () => void;
   /// Tab e Maiusc+Tab di VectorCraft (`window.dock`, `window.panels`): Tab nasconde la
@@ -287,6 +289,10 @@ export function installStage(ctx: EditorContext): void {
     if (risorseViste !== null && risorseViste.index === index && risorseViste.keys === keys) return;
     risorseViste = { index, keys };
     resources.aggiorna();
+  };
+  ctx.portaSezione = (scheda, id) => {
+    const dove = scheda === "design" ? panel : resources;
+    return !dove.element.hidden && dove.focusSection(id);
   };
   ctx.showResources = (open, focus = true) => {
     if (open && !completoAperto) return;

@@ -5,6 +5,7 @@
 // ricerca dei comandi (Ctrl+/) e il menu radiale. Un comando nuovo entra da
 // uno di quei posti, e la ricerca lo trova senza altro lavoro.
 
+import { apriPannello } from "./pannelli";
 import { CAMBIA_UNITA, cambiaUnita } from "./unita";
 import { displayBinding } from "../../../../../ui/commands";
 import { suggerimento, tastoCheVale } from "../tasto-che-vale";
@@ -215,6 +216,7 @@ export function eseguiVoceClient(ctx: EditorContext, id: string): void {
   else if (VOCI_IMMAGINI[id] !== undefined) VOCI_IMMAGINI[id]!(ctx);
   else if (VOCI_ESPORTA[id] !== undefined) VOCI_ESPORTA[id]!(ctx);
   else if (isComandoBanda(id)) ctx.comandoVista(id);
+  else apriPannello(ctx, id);
 }
 
 export function installCommands(ctx: EditorContext): void {
