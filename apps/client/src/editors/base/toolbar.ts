@@ -403,7 +403,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     // Un valore che non si legge nella specie della sua proprietà: la nota lo
     // dice, e «Applica» aspetta.
     const showValueProblem = (): void => {
-      const wrong = mode === "visual" ? (draft ?? []).map((condition) => [condition, valueProblem(condition, typed)] as const).find(([, kind]) => kind !== null) : undefined;
+      const wrong = mode === "visual" ? (draft ?? []).map((condition) => [condition, valueProblem(condition, typed, plan.filters)] as const).find(([, kind]) => kind !== null) : undefined;
       // Un numero scritto nella lingua per una proprietà che non ha solo
       // numeri si cerca come testo: la nota lo dice, «Applica» resta.
       const asText = wrong || mode !== "visual" ? undefined : (draft ?? []).map((condition) => [condition, numberAsText(condition, typed)] as const).find(([, number]) => number !== null);
@@ -417,9 +417,9 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     // La forma a vista è cambiata: la ricerca la ridice, o dice la più vicina.
     const syncSearch = (): void => {
       const current = draft ?? [];
-      const exact = searchOf(filterOfVisual(current, typed));
+      const exact = searchOf(filterOfVisual(current, typed, plan.filters));
       problem = null;
-      parsed = filterOfVisual(current, typed);
+      parsed = filterOfVisual(current, typed, plan.filters);
       if (exact !== null) {
         searchField.value = exact;
         searchNote.textContent = "";
@@ -451,8 +451,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       draft = visualOf(result.ok, typed);
       drawRows();
     };
-    const finalFilter = (): FilterDef | null => mode === "visual" ? filterOfVisual(draft ?? [], typed) : parsed;
-    const blocked = (): boolean => mode === "visual" && (draft ?? []).some((condition) => valueProblem(condition, typed) !== null);
+    const finalFilter = (): FilterDef | null => mode === "visual" ? filterOfVisual(draft ?? [], typed, plan.filters) : parsed;
+    const blocked = (): boolean => mode === "visual" && (draft ?? []).some((condition) => valueProblem(condition, typed, plan.filters) !== null);
     const updateApply = (): void => {
       const next = finalFilter();
       apply.disabled = stale || opaque || !writable() || next === null || problem !== null || blocked() || sameFilter(next, plan.filters);
@@ -504,7 +504,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
   const openSort = (): void => {
     const plan = model.plan;
     if (!plan) return;
-    const keys = [...plan.columns.filter((key) => !key.startsWith("formula.")), ...subjects(plan, []).filter((key) => !plan.columns.some((column) => sameKey(column, key)))];
+    const keys = [...plan.columns, ...subjects(plan, []).filter((key) => !plan.columns.some((column) => sameKey(column, key)))];
     const items = sortMenuItems({
       sort: plan.sort, keys, label: (key) => labelOf(plan, key), icon: sortKeyIcon, writable: writable(),
       write: (value) => { if (writable()) actions.write("sort", value); },

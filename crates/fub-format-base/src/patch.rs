@@ -708,6 +708,11 @@ impl<'a> Doc<'a> {
                     });
                 }
                 if is_dash(text, col) {
+                    // YAML ammette i trattini di una lista sulla colonna della
+                    // sua chiave: la riga è del valore della chiave sopra.
+                    if !keys.is_empty() {
+                        continue;
+                    }
                     return Err(PatchError::Unsafe {
                         line: index + 1,
                         construct: Construct::Indentation,

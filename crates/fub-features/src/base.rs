@@ -151,7 +151,7 @@ fn planned<'a>(
         Some(name) => definition.views.iter().find(|v| v.name == name),
         None => definition.views.first(),
     }
-    .ok_or_else(|| bad("base: vista inesistente"))?;
+    .ok_or_else(|| refused(refusals::NO_VIEW))?;
     let formulas = definition
         .formulas
         .iter()
@@ -1188,7 +1188,7 @@ fn respond(query: Value) -> Result<Value, PluginError> {
                         && plan.view.group.as_ref().is_none_or(|g| g.key != edit.key)
                         && !time_keys.contains(&Some(edit.key.as_str())))
                 {
-                    return Err(bad("base: colonna non scrivibile"));
+                    return Err(refused(refusals::COLUMN));
                 }
                 match edit.expected.get("kind").and_then(Value::as_str) {
                     Some("absent") if edit.expected.as_object().is_some_and(|m| m.len() == 1) => {}

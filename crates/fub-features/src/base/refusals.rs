@@ -16,6 +16,8 @@ const TOO_MANY: &str = "base.read.e_too_many";
 pub(super) const ONE_FIELD: &str = "base.read.e_one_field";
 pub(super) const TAG: &str = "base.read.e_tag";
 pub(super) const TOO_HEAVY: &str = "base.read.e_too_heavy";
+pub(super) const COLUMN: &str = "base.write.e_column";
+pub(super) const NO_VIEW: &str = "base.read.e_no_view";
 
 pub(super) fn refused(key: &str) -> PluginError {
     PluginError::BadArgs(Text::key(key))
@@ -106,5 +108,15 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
         TOO_HEAVY,
         "Questa Base calcola troppi dati: restringi il filtro o semplifica le formule.",
         "This Base computes too much data: narrow its filter or simplify its formulas.",
+    ),
+    (
+        COLUMN,
+        "Questa colonna non è più nella vista o non si può scrivere dalla Base.",
+        "This column is no longer in the view or cannot be written from the Base.",
+    ),
+    (
+        NO_VIEW,
+        "Questa Base non ha più la vista che si stava guardando.",
+        "This Base no longer has the view you were looking at.",
     ),
 ];
