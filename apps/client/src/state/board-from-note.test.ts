@@ -1,21 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const seen = vi.hoisted(() => ({
-  announced: [] as string[],
-  withdrawn: [] as string[],
   undo: null as (() => void) | null,
   invoke: vi.fn(),
+  undone: vi.fn(async () => {}),
 }));
 vi.mock("../host/ipc", () => ({ api: { invokeCommand: seen.invoke } }));
 vi.mock("./document-session", () => ({
   flushPendingSave: async () => [],
-  expectDocumentWrite: (doc: string) => {
-    seen.announced.push(doc);
-    return () => seen.withdrawn.push(doc);
-  },
 }));
 vi.mock("./store", () => ({ openVaultRoot: () => "/vault", vaultVisit: () => 1 }));
-vi.mock("./vault", () => ({ refreshDocuments: () => {}, undoLastOperation: async () => {} }));
+vi.mock("./vault", () => ({ refreshDocuments: () => {}, undoLastOperation: seen.undone }));
 vi.mock("../ui/notify", () => ({
   notify: (_text: string, _tone: string, action?: { run: () => void }) => { seen.undo = action?.run ?? null; },
 }));
@@ -26,40 +21,31 @@ import type { BoardRequest } from "../editors/text/profiles/markdown/blocks/to-b
 const request: BoardRequest = { doc: "Nota.md", at: [0, 3], text: "uno", to: "Idee.canvas", keep: false };
 const done = (effect: unknown = { kind: "done" }) => ({ effect, notify: "Fatto", undo: { id: "1" } });
 
-describe("«Porta su una lavagna»: le scritture annunciate", () => {
+describe("«Porta su una lavagna»", () => {
   beforeEach(() => {
-    seen.announced.length = 0;
-    seen.withdrawn.length = 0;
     seen.undo = null;
+    seen.undone.mockClear();
     seen.invoke.mockReset().mockResolvedValue(done());
   });
 
-  it("i blocchi spostati scrivono la nota e la lavagna, anche annullando", async () => {
-    expect(await carryToBoard(request, async () => {})).toBeNull();
-    expect(seen.announced).toEqual(["Nota.md", "Idee.canvas"]);
+  it("porta i blocchi sulla lavagna scelta e offre di annullare quel passo", async () => {
+    const beside = vi.fn(async () => {});
+    expect(await carryToBoard(request, beside)).toBeNull();
+    expect(beside).not.toHaveBeenCalled();
     seen.undo!();
-    expect(seen.announced).toEqual(["Nota.md", "Idee.canvas", "Nota.md", "Idee.canvas"]);
+    expect(seen.undone).toHaveBeenCalledWith(1, { id: "1" });
   });
 
-  it("i blocchi copiati non annunciano la nota, che resta com'è", async () => {
-    expect(await carryToBoard({ ...request, keep: true }, async () => {})).toBeNull();
-    seen.undo!();
-    expect(seen.announced).toEqual(["Idee.canvas", "Idee.canvas"]);
-  });
-
-  it("copiati su una lavagna nuova annunciano solo l'annulla, che la toglie", async () => {
+  it("una lavagna nuova si apre accanto alla nota", async () => {
     seen.invoke.mockResolvedValue(done({ kind: "navigate", doc: "Nuova.canvas" }));
     const beside = vi.fn(async () => {});
     expect(await carryToBoard({ ...request, to: null, keep: true }, beside)).toBeNull();
     expect(beside).toHaveBeenCalledWith("Nuova.canvas");
-    expect(seen.announced).toEqual([]);
-    seen.undo!();
-    expect(seen.announced).toEqual(["Nuova.canvas"]);
   });
 
-  it("un comando rifiutato ritira gli annunci", async () => {
+  it("un comando rifiutato dice perché, e non offre di annullare", async () => {
     seen.invoke.mockRejectedValue(new Error("no"));
-    expect(await carryToBoard(request, async () => {})).not.toBeNull();
-    expect(seen.withdrawn).toEqual(["Nota.md", "Idee.canvas"]);
+    expect(await carryToBoard(request, async () => {})).toContain("no");
+    expect(seen.undo).toBeNull();
   });
 });

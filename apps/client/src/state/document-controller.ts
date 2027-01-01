@@ -641,7 +641,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     documentBase: sessionBase,
     documentDiskRevision: (doc) => api.readDocument(doc, documentSessions.vaultFor(doc)).then((source) => source.revision),
     documentWriting: (doc) => documentSessions.writing(doc),
-    documentWrites: { flush: flushPendingSave, expect: (doc) => documentSessions.expectWrite(doc) },
+    documentWrites: { flush: flushPendingSave },
     media: {
       transport: mediaTransport,
       assetUrl: api.assetUrl,

@@ -463,7 +463,7 @@ describe("i confini del buffer", () => {
       "testo arrivato dal watcher\n",
       { kind: "dictated" },
     );
-    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" })).toBe(true);
+    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" }, undefined, { kind: "watcher" })).toBe(true);
 
     await waitFor(
       "il documento viene riletto dopo il cambio watcher",
@@ -490,7 +490,7 @@ describe("i confini del buffer", () => {
       "testo arrivato dal watcher\n",
       { kind: "dictated" },
     );
-    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" })).toBe(true);
+    expect(host.emit({ type: "document_changed", id: "Benvenuto.md" }, undefined, { kind: "watcher" })).toBe(true);
 
     await settle();
     expect(documentReads(host).length).toBe(readsBefore);

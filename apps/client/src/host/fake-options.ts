@@ -499,7 +499,7 @@ export interface FakeHost {
   /// L'origine è `user`, come un fatto chiesto dalla shell: un cambio che il
   /// disco vede da sé passa da `renameFromOutside`, `removeFromOutside` e
   /// `writeFromOutside`, che arrivano con attore `watcher`.
-  emit(event: KernelEvent, vault?: string): boolean;
+  emit(event: KernelEvent, vault?: string, actor?: KernelNotice["origin"]["actor"]): boolean;
   /// La cartella del tema collegato è cambiata (`fub://theme-changed`): manda
   /// a chi ascolta lo stato di adesso, coi file salvati. Chi prova modifica
   /// prima `themeFolders` (un fascio nuovo, un rifiuto, la cartella tolta).

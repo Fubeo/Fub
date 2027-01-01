@@ -175,8 +175,8 @@ export type ExternalChangeResult =
   | { kind: "untracked" }
   | { kind: "echo" }
   | { kind: "warning"; cause: "altra_app" | "riscrittura" }
-  /// `quiet`: la scrittura era quella che un comando aveva annunciato
-  /// (`expectWrite`), e la ricarica non si dice.
+  /// `quiet`: il cambio l'ha chiesto la persona in Fub (attore `user`), e la
+  /// ricarica non si dice.
   | { kind: "reloaded"; text: string; changed: boolean; quiet?: true }
   | { kind: "stale" }
   | { kind: "unavailable" };

@@ -55,14 +55,10 @@ export interface BaseSurfaceDeps {
 }
 
 /// Le scritture dei documenti aperti, come le vede una Base: la coda di
-/// salvataggio e l'annuncio di una scrittura di un comando
-/// (`DocumentSessionCollection.expectWrite`, `state/document-session.ts`).
+/// salvataggio.
 export interface BaseDocumentWrites {
   /// Svuota la coda di salvataggio; torna i documenti rimasti non salvati.
   flush(): Promise<readonly string[]>;
-  /// Annuncia che un comando sta per riscrivere `doc`; torna chi ritira
-  /// l'annuncio se il comando non scrive.
-  expect(doc: string): () => void;
 }
 
 export type BaseViewKind = "table" | "cards" | "list" | "kanban" | "map" | "calendar" | "timeline";

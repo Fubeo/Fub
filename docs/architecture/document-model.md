@@ -329,18 +329,12 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   che il disco non ha: la scrittura del file è fallita, il file è tornato con
   un altro testo, o la sessione riaperta mostra un altro testo o ne ha uno suo
   non salvato. Lì il conflitto alla riapertura è vero.
-- **La scrittura annunciata di un comando.** Chi lancia un comando che
-  riscrive un documento aperto (un gesto della barra di una Base con
-  `base.view.set`) lo annuncia prima con `expectWrite(id)`, e ritira
-  l'annuncio se il comando non scrive. Un'azione di una view dichiarata (una
-  proprietà cambiata dall'ispettore, una versione ripristinata) annuncia la
-  nota a fuoco (`ui/views.ts`) e, alla risposta, ne accorcia la scadenza a
-  1,5 s (`withdraw(graceMs)`), perché non sa se ha scritto e l'evento può
-  arrivare dopo la risposta. Il primo evento dell'utente su quel
-  documento (non l'eco di un salvataggio in volo) lo consuma: a buffer pulito
-  la sessione ricarica e l'esito è `reloaded` con `quiet`, che il controller
-  non dice; a buffer sporco vale la regola di sempre. Un evento di un'altra
-  app o del kernel non lo consuma, e l'annuncio scade dopo dieci secondi.
+- **Il cambio chiesto in Fub.** Un comando, il suo «Annulla», un'azione di una
+  view o un'altra finestra riscrivono anche note che nessuno sta toccando (i
+  link dopo una rinomina). L'evento porta l'attore `user`: a buffer pulito la
+  sessione ricarica e l'esito è `reloaded` con `quiet`, che il controller non
+  dice; a buffer sporco vale la regola di sempre. Il cambio di un'altra app,
+  del kernel o di un plugin si dice.
 - **La ricarica forzata.** `forceReload()` scarta il buffer per il disco solo
   dopo averlo messo in bozza: se la bozza non si scrive restituisce
   `unavailable` e lascia testo e stato com'erano. Nessun gesto la usa.

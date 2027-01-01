@@ -26,7 +26,7 @@ import { type InFlightWrite, inFlightWrite, textRevision } from "./text-revision
 import { newOpenKey } from "./open-key";
 import { type Closing, inTime, LEAVE_WAIT_MS, type HeldRefusal } from "./document-session-held";
 import { SessionSurfaces } from "./document-session-surfaces";
-import { BlindDrafts, chosenFile, ClosedWrites, copyBase, failDeletedRead, documentKey, ExpectedWrites, journalLeft, notLeft, baseAfterClose, type DraftOutcome, type DraftWork, type SessionHooks, type SessionListener, type SessionState } from "./document-session-parts";
+import { BlindDrafts, chosenFile, ClosedWrites, copyBase, failDeletedRead, documentKey, journalLeft, notLeft, baseAfterClose, type DraftOutcome, type DraftWork, type SessionHooks, type SessionListener, type SessionState } from "./document-session-parts";
 export { isDocumentDeletedDuringRead } from "./document-session-parts";
 
 const SAVE_MS = 400;
@@ -346,29 +346,20 @@ export class DocumentSession implements DraftBuffer {
 
   /**
    * Consume an external event before applying the clean/dirty policy.
-   *
-   * `expected`: l'evento è la scrittura che un comando lanciato da qui aveva
-   * annunciato (un gesto della barra di una Base). A buffer pulito si
-   * ricarica in silenzio: non è un cambio «da fuori». A buffer sporco vale la
-   * regola di sempre, perché il testo non salvato va protetto comunque.
    */
-  async handleExternalChange(source: Origin, expected = false): Promise<ExternalChangeResult> {
+  async handleExternalChange(source: Origin): Promise<ExternalChangeResult> {
     // L'eco di una nostra scrittura non legge né sostituisce il buffer: sul
     // disco c'è ciò che abbiamo scritto. Il testo che una superficie tiene
     // ancora per sé (la cella di un foglio in cui si sta scrivendo) resta
     // suo: confermarlo qui chiuderebbe la cella a metà parola a ogni
     // salvataggio automatico, e i tasti dopo andrebbero fuori dal foglio
     // (IMP-310, IMP-414). Senza testo tenuto, l'eco segue la via di sempre.
-    if (!expected && this.#held.any && consumeOwnEcho(this.#state, source)) {
+    if (this.#held.any && consumeOwnEcho(this.#state, source)) {
       return { kind: "echo" };
     }
     const held = this.settled(true);
     if (held) await held;
     const generation = ++this.#externalGeneration;
-    if (expected && !this.#state.dirty) {
-      const reload = await this.#reloadFromDisk(generation);
-      return reload.kind === "reloaded" ? { ...reload, quiet: true } : reload;
-    }
     const underChange = consumeUnderChange(this.#state, source);
     if (underChange === "eco") return { kind: "echo" };
     if (underChange === "altra_app" || underChange === "riscrittura") {
@@ -377,7 +368,7 @@ export class DocumentSession implements DraftBuffer {
     const reload = await this.#reloadFromDisk(generation);
     // Durante la lettura una superficie ha cominciato a tenere testo: entra, e si decide di nuovo.
     return reload.kind === "stale" && this.#held.any && this.#externalGeneration === generation
-      ? this.handleExternalChange(source, expected) : reload;
+      ? this.handleExternalChange(source) : reload;
   }
 
   /** Reread a clean document during event reconciliation. */
@@ -1195,7 +1186,6 @@ export class DocumentSessionCollection implements DraftBufferStore {
   readonly #draftSources = new Map<string, { readonly vault: string | null; readonly source: DocumentSource }>();
   readonly #listeners = new Set<SessionListener>();
   readonly #identityVersions = new Map<string, number>();
-  readonly #expectedWrites = new ExpectedWrites();
   readonly #renaming = new Set<string>();
   readonly #deletions = new Map<string, Promise<DeletionResult>>();
   /// Aliases for an owner whose confirmation survives a rename. The pending
@@ -1349,19 +1339,14 @@ export class DocumentSessionCollection implements DraftBufferStore {
     return (this.#sessionLeases.get(session) ?? 0) > 0;
   }
   async handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> {
-    // L'annuncio si consuma anche senza sessione: non resta appeso a zittire
-    // il prossimo evento, quando il documento si apre. Un evento fuori lotto
-    // con un salvataggio della sessione in volo è l'eco di quel salvataggio:
-    // lo consuma l'eco (`consumeUnderChange`), e l'annuncio aspetta il suo.
     const session = this.#sessions.get(id);
-    const echo = source.batch === null && (session?.snapshot().echoes ?? 0) > 0;
-    const expected = source.actor.kind === "user" && !echo && this.#expectedWrites.consume(id);
-    if (!session) return (await this.#packages?.handleExternalChange(id, source)) ?? { kind: "untracked" };
-    return session.handleExternalChange(source, expected);
+    const outcome = session ? await session.handleExternalChange(source) : await this.#packages?.handleExternalChange(id, source);
+    if (!outcome) return { kind: "untracked" };
+    // Un cambio chiesto in Fub (un comando, il suo «Annulla», un'altra
+    // finestra) ha l'attore `user`: il testo nuovo è quello che la persona ha
+    // chiesto, e la ricarica non si annuncia come un cambio da fuori.
+    return outcome.kind === "reloaded" && source.actor.kind === "user" ? { ...outcome, quiet: true } : outcome;
   }
-
-  /// L'annuncio della scrittura di un comando su `id` (`ExpectedWrites`).
-  expectWrite(id: string): (graceMs?: number) => void { return this.#expectedWrites.expect(id); }
   async reloadIfClean(id: string): Promise<ReloadResult> {
     return (await this.#sessions.get(id)?.reloadIfClean()) ?? (await this.#packages?.reloadIfClean(id)) ?? { kind: "missing" };
   }
@@ -2222,12 +2207,6 @@ export const documentSessions = new DocumentSessionCollection();
 
 export function flushPendingSave(closing?: Closing): Promise<string[]> {
   return documentSessions.flushPendingSave(closing);
-}
-
-/// Annuncia la scrittura di un comando su `id` (`expectWrite`): la ricarica
-/// che ne viene, a buffer pulito, non si dice.
-export function expectDocumentWrite(id: string): (graceMs?: number) => void {
-  return documentSessions.expectWrite(id);
 }
 
 export function flushBeforeClose(closing?: Closing): Promise<string[]> {

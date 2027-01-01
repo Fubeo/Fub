@@ -4,15 +4,13 @@
 // nota d'arrivo dà soltanto l'id (il «/» «Blocco di un'altra nota»). Qui la
 // strada dal client, come per «Sposta in…» (`move-block.ts`): il testo non
 // salvato si mette in salvo prima (il comando legge il disco e controlla che
-// fra quei byte ci sia ancora il blocco), le scritture si annunciano alle
-// sessioni aperte, così la ricarica che ne viene non si dice, e l'esito si
-// racconta con «Annulla».
+// fra quei byte ci sia ancora il blocco) e l'esito si racconta con «Annulla».
 import { COMMANDS } from "../host/contract";
 import { errorText, isErrorKind } from "../host/errors";
 import { api } from "../host/ipc";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
-import { expectDocumentWrite, flushPendingSave } from "./document-session";
+import { flushPendingSave } from "./document-session";
 import { moveNotes } from "./move-block";
 import { openVaultRoot, vaultVisit } from "./store";
 import { refreshDocuments, undoLastOperation } from "./vault";
@@ -25,31 +23,23 @@ async function settled(): Promise<string | null> {
   return pending.length > 0 ? t("document.unsaved_blocks", { doc: pending.join(", ") }) : null;
 }
 
-/// Invoca il comando sulle note `docs`, annunciandone le scritture: `null`
-/// se è andata, altrimenti il perché no: la frase, e l'errore del comando se
+/// Invoca il comando: `null` se è andata, altrimenti il perché no: la frase, e
+/// l'errore del comando se
 /// è stato lui (le note sono com'erano). `told` dice se l'esito buono si
 /// racconta, col suo «Annulla».
-async function invokeOn(args: Record<string, unknown>, docs: readonly string[], told: boolean): Promise<Refused | null> {
+async function invokeOn(args: Record<string, unknown>, told: boolean): Promise<Refused | null> {
   const visit = vaultVisit();
   const unsaved = await settled();
   if (unsaved !== null) return { reason: unsaved, error: null };
-  const withdraw = docs.map((doc) => expectDocumentWrite(doc));
   try {
     const outcome = await api.invokeCommand(COMMANDS.syncBlock, args, undefined, openVaultRoot());
-    // Niente annulla, niente scritture (l'id c'era già): nessuna ricarica
-    // da aspettare.
-    if (outcome.undo === null) for (const each of withdraw) each();
     refreshDocuments();
     if (told && outcome.notify) {
       const undo = outcome.undo;
       notify(outcome.notify, "info", undo === null ? undefined : {
         label: t("app.undo"),
         run: () => {
-          // Anche l'annulla riscrive le note: le sessioni aperte ricaricano
-          // senza dirlo.
-          const back = docs.map((doc) => expectDocumentWrite(doc));
           void undoLastOperation(visit, undo).catch((error: unknown) => {
-            for (const each of back) each();
             notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
           });
         },
@@ -57,7 +47,6 @@ async function invokeOn(args: Record<string, unknown>, docs: readonly string[], 
     }
     return null;
   } catch (error) {
-    for (const each of withdraw) each();
     return { reason: errorText(error), error };
   }
 }
@@ -73,7 +62,6 @@ interface Refused {
 export async function syncBlock(request: SyncRequest): Promise<string | null> {
   const refused = await invokeOn(
     { doc: request.doc, at: [...request.at], text: request.text, to: request.to },
-    [request.doc, request.to],
     true,
   );
   return refused?.reason ?? null;
@@ -89,7 +77,7 @@ export async function giveBlockId(request: BlockIdRequest): Promise<string | nul
 /// (il comando non ha potuto scriverla): `[[^^` allora offre il link alla
 /// sezione (T31).
 export async function giveBlockIdTold(request: BlockIdRequest): Promise<{ reason: string; readOnly: boolean } | null> {
-  const refused = await invokeOn({ doc: request.doc, at: [...request.at], text: request.text, id: request.id }, [request.doc], false);
+  const refused = await invokeOn({ doc: request.doc, at: [...request.at], text: request.text, id: request.id }, false);
   return refused === null ? null : { reason: refused.reason, readOnly: isErrorKind(refused.error, "permission_denied") };
 }
 
