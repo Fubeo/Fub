@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use super::boxes::{BoxInput, layout_box};
 use super::cache::{Totals, hash_of};
 use super::ctx::{Ctx, with_pct_base, with_pin};
@@ -255,7 +257,7 @@ pub(crate) fn header_table_areas(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<Rect> {
     }
     let Some(page) = pb.pages.last() else { return Vec::new() };
     let hf = Arc::clone(&ctx.hf);
-    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1), page);
+    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1).map(|p| &**p), page);
     let key = (page.section, page.number, first);
     if let Some(areas) = ctx.header_tables.get(&key) {
         return areas.clone();
@@ -356,7 +358,7 @@ pub(crate) fn bookmark_names(doc: &Document) -> HashSet<String> {
 /// them, starts: the number and number format of the page it is placed on (with two of the same
 /// name, the first found). A bookmark in a text box is on the page of the box's anchor (measured
 /// in Word for Windows); one in a note, on the page that shows that part of the note.
-pub(crate) fn bookmark_pages(doc: &Document, pages: &[Page], sections: &[(usize, &SectionProps)]) -> fields::BookmarkPages {
+pub(crate) fn bookmark_pages(doc: &Document, pages: &[Arc<Page>], sections: &[(usize, &SectionProps)]) -> fields::BookmarkPages {
     use wordcraft_doc::PartKind;
     // Each paragraph's bookmarks: name, offset, and its line in the paragraph layout last looked
     // up (the pieces of a paragraph usually share one).
@@ -479,15 +481,18 @@ pub(crate) fn marks_key(marks: Option<&fields::BookmarkPages>) -> u64 {
     hash_of(&v).max(1)
 }
 
-pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(usize, &SectionProps)], totals: &Totals) {
+/// Mette intestazioni e piè di pagina sulle pagine `fresh`: le altre li hanno già.
+pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fresh): (&Totals, Range<usize>)) {
     let total = pages.len() as u32;
     let hf = Arc::clone(&ctx.hf);
     let even_odd = ctx.doc.settings.even_odd_headers;
     let styles = styleref::headers_use_styleref(ctx.doc).then(|| ctx.cache.style_index(ctx.doc));
-    let first_of_section: HashSet<usize> = (0..pages.len())
-        .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)), p)))
+    let first_of_section: HashSet<usize> = fresh
+        .clone()
+        .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)).map(|p| &**p), p)))
         .collect();
-    for (i, page) in pages.iter_mut().enumerate() {
+    for (i, page) in pages.iter_mut().enumerate().take(fresh.end).skip(fresh.start) {
+        let page = Arc::make_mut(page);
         let Some((_, sect)) = sections.get(page.section) else { continue };
         // Inherit header/footer references from earlier sections (Word's "link to previous").
         page.hf_slot = header_footer_slot(sect, first_of_section.contains(&i), even_odd, page.number);
@@ -564,7 +569,7 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(us
 /// Mirrored margins: even pages have the inside margin (and gutter) on the right, so their
 /// header, text, notes and footer move to start at the outside margin. Page borders, measured
 /// from the page edge, stay.
-pub(crate) fn mirror_even_pages(pages: &mut [Page], sections: &[(usize, &SectionProps)]) {
+pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)]) {
     for page in pages.iter_mut().filter(|p| p.number % 2 == 0) {
         let Some((_, s)) = sections.get(page.section) else { continue };
         let dx = s.margin_right - s.margin_left - s.gutter;
@@ -572,6 +577,7 @@ pub(crate) fn mirror_even_pages(pages: &mut [Page], sections: &[(usize, &Section
             continue;
         }
         let borders = page_border_rules(s).len();
+        let page = Arc::make_mut(page);
         for it in page.items.iter_mut().skip(borders).chain(page.header.iter_mut()).chain(page.footer.iter_mut()) {
             it.translate(dx, 0.0);
         }

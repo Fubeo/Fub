@@ -60,6 +60,7 @@ mod ctx;
 mod floats;
 mod flow;
 mod headers;
+mod index;
 mod metafile;
 mod missing;
 mod notes;
@@ -67,6 +68,7 @@ mod page;
 mod pass;
 mod placed;
 mod resolved;
+mod resume;
 mod strict;
 mod substituted;
 mod table_flow;
@@ -88,6 +90,7 @@ use headers::MAX_HEADER_ITEMS;
 #[cfg(test)]
 use headers::placed_cost;
 use headers::placed_cost_by;
+pub use index::LineIndex;
 pub use metafile::{MAX_METAFILE_DASHES, crop_sides, crop_window, metafile_average_color, metafile_dashes, metafile_miter_limit};
 pub use missing::{MAX_MISSING_GLYPHS, MetafileTextRun, MetafileTextSpan, MissingGlyphs, metafile_text_run, missing_watermark_glyphs, watermark_run};
 pub use notes::DECOR_STORY;
@@ -100,6 +103,7 @@ use pass::layout_pass;
 pub use pass::now_ms;
 pub use pass::share_base_on;
 pub use placed::{HfSlot, Placed, turn_point, turn_rect, unturn_point};
+use resume::Trail;
 pub use strict::{MAX_PDF_PICTURE_SIDE, MAX_PNG_PICTURE_SIDE, StrictOutput, media_check, undecodable_pictures};
 pub use substituted::MAX_SUBSTITUTED;
 
@@ -195,7 +199,7 @@ fn hindi_locale(tag: &str) -> bool {
     matches!(lang.as_str(), "ar" | "fa" | "ur" | "ps" | "sd" | "ku" | "ckb")
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LayoutOptions {
     pub view: ViewMode,
     /// Width of the window in Web/Draft views, points.
@@ -340,9 +344,10 @@ pub struct Page {
 /// The whole layout.
 #[derive(Clone, Debug, Default)]
 pub struct DocLayout {
-    pub pages: Vec<Page>,
-    /// Index: (story, paragraph path) → (page, item index) of each placed piece, in order.
-    pub index: HashMap<(StoryRef, Path), Vec<(usize, usize)>>,
+    /// Condivise con le impaginazioni di prima, per le pagine che una modifica non tocca.
+    pub pages: Vec<Arc<Page>>,
+    /// Dove stanno i paragrafi del corpo ([`DocLayout::body_lines`]).
+    pub index: LineIndex,
     /// Layout time, milliseconds.
     pub ms: f64,
     /// Text box stories laid out (each time a box's text was).
@@ -354,6 +359,11 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) -> 
     #[cfg(test)]
     crate::test_fonts();
     let t0 = now_ms();
+    if let Some(mut l) = resume::resumed(doc, cache, opts) {
+        l.ms = now_ms() - t0;
+        return l;
+    }
+    let mut trail = resume::may_resume(doc, opts).then(Trail::default);
     // Page totals shown in the body (`NUMPAGES`, `SECTIONPAGES`) are known only after
     // paginating: lay out again with the totals found until they hold (bounded). Footnotes
     // numbered again on each page likewise settle over a few more passes.
@@ -376,14 +386,16 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) -> 
     let mut chain_passes = 0;
     let mut l = loop {
         let found = (&note_pages, marks.as_ref(), &chain_even);
-        match layout_pass(doc, cache, opts, found, &totals, passes < MAX_TOTAL_PASSES, (&early, rewraps < MAX_REWRAP_PASSES)) {
+        match layout_pass(doc, cache, opts, found, (&totals, passes < MAX_TOTAL_PASSES), (&early, rewraps < MAX_REWRAP_PASSES), trail.as_mut()) {
             Pass::Again(t) => {
                 totals = t;
                 passes += 1;
+                trail = None;
             }
             Pass::Rewrap(found) => {
                 merge_early(&mut early, found);
                 rewraps += 1;
+                trail = None;
             }
             Pass::Done(l) => {
                 if per_page && note_passes < MAX_NOTE_PASSES {
@@ -422,6 +434,7 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) -> 
             }
         }
     };
+    cache.kept = trail.and_then(|t| t.keep(doc, opts, &l, cache.used.len())).map(Box::new);
     l.ms = now_ms() - t0;
     l
 }

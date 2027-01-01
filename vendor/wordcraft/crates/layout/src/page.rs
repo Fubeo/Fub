@@ -3,11 +3,11 @@ use super::ctx::{Ctx, with_pin};
 use super::floats::{EarlyFloats, WrapArea};
 use super::notes::{NOTE_SEP, NOTE_SEP_W, NoteBox, NoteSeps, v_span};
 use super::placed::Placed;
-use super::{Block, Border, FloatAlign, Page, ParaLayout, Rect, SectionProps, StoryRef};
+use super::{Arc, Block, Border, FloatAlign, Page, ParaLayout, Rect, SectionProps, StoryRef};
 
 #[derive(Clone)]
 pub(crate) struct PageBuilder<'a> {
-    pub(crate) pages: Vec<Page>,
+    pub(crate) pages: Vec<Arc<Page>>,
     pub(crate) sect: &'a SectionProps,
     /// The current document section's numbering format, even when reflow uses first-section page geometry.
     pub(crate) page_format: wordcraft_doc::section::NumFormat,
@@ -110,7 +110,7 @@ pub(crate) struct PageBuilder<'a> {
 /// Where the lines between a section's columns go on a page: the page, the top of the section's
 /// text there (the body's top, or below the text before a continuous section break), and each
 /// line's x.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ColumnLines {
     page: usize,
     top: f32,
@@ -227,7 +227,7 @@ impl PageBuilder<'_> {
                 *ny += shift;
             }
         }
-        if let Some(pg) = self.pages.last_mut() {
+        if let Some(pg) = self.pages.last_mut().map(Arc::make_mut) {
             match if cont { &self.seps.cont } else { &self.seps.sep } {
                 Some((items, _)) => pg.items.extend(items.iter().cloned().map(|mut it| {
                     it.translate(x, top);
@@ -282,7 +282,7 @@ impl PageBuilder<'_> {
         // The room is measured below the last paragraph's space after: Word for Mac 16.113.4 keeps
         // it inside the justified height (72 pt after leaves the last line 72 pt above the margin).
         let space = (self.orig_bottom - self.notes_h() - self.y).max(0.0);
-        let Some(pg) = self.pages.last_mut() else { return };
+        let Some(pg) = self.pages.last_mut().map(Arc::make_mut) else { return };
         let front = pg.items.len().saturating_sub(behind);
         // Blocks that moved on to the next page whole leave a mark at the end: not a gap here.
         let mut cuts: Vec<usize> = self.block_marks.iter().copied().filter(|&m| m > first && m < front).collect();
@@ -313,7 +313,7 @@ impl PageBuilder<'_> {
         }
         let space = (self.orig_bottom - self.notes_h() - self.y).max(0.0) * k;
         let start = self.page_items_start;
-        if let Some(pg) = self.pages.last_mut() {
+        if let Some(pg) = self.pages.last_mut().map(Arc::make_mut) {
             for it in pg.items.iter_mut().skip(start) {
                 it.translate(0.0, space);
             }
@@ -350,6 +350,7 @@ impl PageBuilder<'_> {
             if ranges.is_empty() {
                 continue;
             }
+            let pg = Arc::make_mut(pg);
             let mut raised = vec![false; pg.items.len()];
             for r in ranges.drain(..) {
                 let (start, end) = (r.start.saturating_add(*behind), r.end.saturating_add(*behind));
@@ -395,7 +396,7 @@ impl PageBuilder<'_> {
         self.page_items_start = decor.len();
         self.block_marks.clear();
         self.page_valign = s.valign;
-        self.pages.push(Page {
+        self.pages.push(Arc::new(Page {
             w,
             h,
             section: self.sect_idx,
@@ -403,9 +404,9 @@ impl PageBuilder<'_> {
             body,
             first_block,
             items: decor,
-            sect_frames: vec![(self.sect_idx, std::sync::Arc::new(s.clone()))],
+            sect_frames: vec![(self.sect_idx, Arc::new(s.clone()))],
             ..Default::default()
-        });
+        }));
         self.behind.push(0);
         self.front.push(Vec::new());
         self.col = 0;
@@ -457,7 +458,7 @@ impl PageBuilder<'_> {
             return;
         }
         let flow_bottom = self.text_bottom();
-        let Some(pg) = self.pages.get_mut(c.page) else { return };
+        let Some(pg) = self.pages.get_mut(c.page).map(Arc::make_mut) else { return };
         let Some((top, bottom)) = text_extent(&pg.items, c.first_block) else { return };
         let (top, bottom) = (top.max(c.top), bottom.min(flow_bottom));
         if bottom <= top + 0.5 {
@@ -541,6 +542,12 @@ impl PageBuilder<'_> {
         let (x0, x1) = (self.col_x() - left, self.col_x() + self.col_w() + right);
         self.framed.iter().any(|r| r.x < x1 && r.right() > x0 && r.y < self.bottom && r.bottom() > self.y)
     }
+    /// Toglie l'ultima pagina.
+    pub(crate) fn drop_last_page(&mut self) {
+        self.pages.pop();
+        self.behind.pop();
+        self.front.pop();
+    }
     /// Move to the next column or page.
     pub(crate) fn advance(&mut self, block: usize, body_top: f32) {
         if self.col + 1 < self.cols.len() {
@@ -552,7 +559,7 @@ impl PageBuilder<'_> {
         }
     }
     pub(crate) fn page(&mut self) -> Option<&mut Page> {
-        self.pages.last_mut()
+        self.pages.last_mut().map(Arc::make_mut)
     }
 }
 

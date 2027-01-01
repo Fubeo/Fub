@@ -659,10 +659,10 @@ impl DocLayout {
     fn pieces(&self, story: StoryRef, path: &Path, page_hint: usize) -> Vec<(usize, &Placed)> {
         if story == StoryRef::Body {
             return self
-                .index
-                .get(&(story, path.clone()))
-                .map(|v| v.iter().filter_map(|(pi, ii)| self.pages.get(*pi).and_then(|p| p.items.get(*ii)).map(|it| (*pi, it))).collect())
-                .unwrap_or_default();
+                .body_lines(path)
+                .into_iter()
+                .filter_map(|(pi, ii)| self.pages.get(pi).and_then(|p| p.items.get(ii)).map(|it| (pi, it)))
+                .collect();
         }
         let mut first = || (0..self.pages.len()).find(|pi| !self.pieces_on(*pi, story, path).is_empty());
         self.part_pieces(page_hint, &mut first, &mut |pi| self.pieces_on(pi, story, path))
@@ -1234,14 +1234,15 @@ mod object_index_tests {
         };
         let layout = DocLayout {
             pages: vec![
-                Page { items: vec![object(&body, 10.0), object(&body, 11.0)], header: vec![object(&header, 12.0)], ..Default::default() },
-                Page::default(),
+                Page { items: vec![object(&body, 10.0), object(&body, 11.0)], header: vec![object(&header, 12.0)], ..Default::default() }.into(),
+                Page::default().into(),
                 Page {
                     items: vec![object(&body, 30.0)],
                     header: vec![object(&header, 31.0), object(&header, 32.0)],
                     footer: vec![object(&footer, 33.0)],
                     ..Default::default()
-                },
+                }
+                .into(),
             ],
             ..Default::default()
         };

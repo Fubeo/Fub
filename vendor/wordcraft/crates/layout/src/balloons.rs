@@ -14,6 +14,7 @@
 //! ones that find no room are left out.
 
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 use wordcraft_doc::para::InlineObject;
 use wordcraft_doc::props::{Border, BorderStyle, CharProps, Rgb, TextColor};
@@ -170,7 +171,7 @@ pub(crate) fn add(ctx: &mut Ctx, lay: &mut DocLayout) {
     }
     // Every page gets the markup area, so the pages keep one size.
     let widths: Vec<f32> = lay.pages.iter().map(|p| p.w).collect();
-    for p in &mut lay.pages {
+    for p in lay.pages.iter_mut().map(Arc::make_mut) {
         p.w += MARKUP_AREA;
         p.markup = MARKUP_AREA;
     }
@@ -179,7 +180,7 @@ pub(crate) fn add(ctx: &mut Ctx, lay: &mut DocLayout) {
         by_page.entry(c.page).or_default().push(c);
     }
     for (pi, mut list) in by_page {
-        let (Some(page), Some(&pw)) = (lay.pages.get_mut(pi), widths.get(pi)) else { continue };
+        let (Some(page), Some(&pw)) = (lay.pages.get_mut(pi).map(Arc::make_mut), widths.get(pi)) else { continue };
         list.sort_by(|a, b| a.ay.total_cmp(&b.ay).then(a.ax.total_cmp(&b.ax)));
         let (top_min, bottom) = (EDGE, (page.h - EDGE).max(EDGE + MIN_CARD));
         // Each card as near its anchor as the ones above allow; then pushed up from the page

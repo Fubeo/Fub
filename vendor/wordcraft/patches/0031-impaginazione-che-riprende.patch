@@ -1,0 +1,2805 @@
+Fub: una modifica del testo riprende l'impaginazione dall'ultima pagina che non può aver cambiato e
+si ferma dove ritrova lo stato di prima; le pagine dopo si riusano (`resume.rs`). Ogni passata
+intera lascia al più 256 punti da cui ripartire. `DocLayout` condivide le pagine e tiene l'indice
+delle righe per pagina (`index.rs`). Dove qualcosa lega pagine lontane la passata resta intera.
+diff --git a/crates/doc/src/numbering.rs b/crates/doc/src/numbering.rs
+--- a/crates/doc/src/numbering.rs
++++ b/crates/doc/src/numbering.rs
+@@ -340,7 +340,7 @@ impl Numbering {
+ }
+ 
+ /// Running list counters while walking a document in order.
+-#[derive(Default, Debug, Clone)]
++#[derive(Default, Debug, Clone, PartialEq)]
+ pub struct Counters {
+     /// Per abstract list: current value per level.
+     state: HashMap<u32, [u32; 9]>,
+@@ -354,14 +354,14 @@ pub struct Counters {
+     labels: HashMap<(u32, u8), CountedLabel>,
+ }
+ 
+-#[derive(Debug, Clone)]
++#[derive(Debug, Clone, PartialEq)]
+ struct CountedLabel {
+     label: Option<String>,
+     levels: Vec<usize>,
+ }
+ 
+ /// Whether a level has counted yet, and the value its next item takes if a start override says so.
+-#[derive(Default, Debug, Clone, Copy)]
++#[derive(Default, Debug, Clone, Copy, PartialEq)]
+ struct LevelFlags {
+     started: bool,
+     first: Option<u32>,
+diff --git a/crates/engine/src/cmd/draw/tests/page_lookup.rs b/crates/engine/src/cmd/draw/tests/page_lookup.rs
+--- a/crates/engine/src/cmd/draw/tests/page_lookup.rs
++++ b/crates/engine/src/cmd/draw/tests/page_lookup.rs
+@@ -65,7 +65,7 @@ fn page_ink_keeps_item_order_duplicates_story_paths_and_unmatched_storage() {
+     ];
+     items.extend([0, 1, 2, 3, 4, 11, 14, usize::MAX].map(|off| placed(StoryRef::Body, Path::top(0), off, 0.0)));
+     items.push(placed(StoryRef::Part(999), Path::top(0), 0, 0.0));
+-    let l = DocLayout { pages: vec![Page { items, ..Default::default() }], ..Default::default() };
++    let l = DocLayout { pages: vec![Page { items, ..Default::default() }.into()], ..Default::default() };
+     let mut s = Session::new(d);
+     let original = s.doc.clone();
+     let got = ink_on(&s, &l, 0);
+@@ -90,7 +90,7 @@ fn page_ink_lookup_work_does_not_multiply_with_paragraph_objects() {
+         p.objects = (0..n).map(|i| stroke(i as u32)).collect();
+         d.body = vec![para_block(p)];
+         let items = (0..n).map(|i| placed(StoryRef::Body, Path::top(0), i * OBJ.len_utf8(), 50.0)).collect();
+-        (Session::new(d), DocLayout { pages: vec![Page { items, ..Default::default() }], ..Default::default() })
++        (Session::new(d), DocLayout { pages: vec![Page { items, ..Default::default() }.into()], ..Default::default() })
+     }
+     let (small, a) = fixture(250);
+     let (big, b) = fixture(2000);
+diff --git a/crates/engine/src/cmd/font.rs b/crates/engine/src/cmd/font.rs
+--- a/crates/engine/src/cmd/font.rs
++++ b/crates/engine/src/cmd/font.rs
+@@ -193,7 +193,7 @@ pub fn first_page_metric_font_notices(s: &Session, markup: bool) -> Vec<(&'stati
+ }
+ 
+ /// Non-metric core font substitutions on the rendered pages supplied by the exporter.
+-pub fn output_metric_font_notices(pages: &[wordcraft_layout::Page]) -> Vec<(&'static str, String)> {
++pub fn output_metric_font_notices(pages: &[std::sync::Arc<wordcraft_layout::Page>]) -> Vec<(&'static str, String)> {
+     DocLayout::metric_font_notices_on(pages).into_iter().map(|(core, face)| (core, face.family.clone())).collect()
+ }
+ 
+diff --git a/crates/engine/src/cmd/index.rs b/crates/engine/src/cmd/index.rs
+--- a/crates/engine/src/cmd/index.rs
++++ b/crates/engine/src/cmd/index.rs
+@@ -139,7 +139,7 @@ fn index_field(s: &Session) -> Option<(usize, String)> {
+ }
+ 
+ fn laid_out_leader(layout: &DocLayout, path: Path, offset: usize) -> Option<TabLeader> {
+-    layout.index.get(&(StoryRef::Body, path))?.iter().find_map(|&(page, item)| {
++    layout.body_lines(&path).into_iter().find_map(|(page, item)| {
+         let Placed::Lines { para, l0, l1, .. } = layout.pages.get(page)?.items.get(item)? else { return None };
+         para.lines.get(*l0..*l1)?.iter().find_map(|line| {
+             let tab = (line.c0..line.c1).find(|&i| para.clusters.get(i).is_some_and(|c| c.start == offset && c.kind == ClKind::Tab))?;
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -3682,12 +3682,11 @@ fn preview_layout_shows_a_command_without_running_it() {
+     let mut s = Session::new(wordcraft_doc::Document::from_text("Lanterns"));
+     run(&mut s, "caret.docEnd", json!({}));
+     let (doc, sel, rev) = (s.doc.clone(), s.sel.clone(), s.rev());
+-    let cells = |l: &wordcraft_layout::DocLayout| l.index.keys().filter(|(st, p)| *st == StoryRef::Body && p.0.len() == 4).count();
++    let cells = |l: &wordcraft_layout::DocLayout| l.body_paths().into_iter().filter(|p| p.0.len() == 4).count();
+     let (_, _, preview) = s.preview_layout("insert.table", &json!({"rows": 4, "cols": 3})).expect("a table can be inserted here");
+     assert_eq!(cells(&preview), 12, "four rows of three cells");
+     // At the caret: after "Lanterns", the second block.
+-    let tables: std::collections::BTreeSet<u32> =
+-        preview.index.keys().filter(|(st, p)| *st == StoryRef::Body && p.0.len() == 4).map(|(_, p)| p.0[0]).collect();
++    let tables: std::collections::BTreeSet<u32> = preview.body_paths().into_iter().filter(|p| p.0.len() == 4).map(|p| p.0[0]).collect();
+     assert_eq!(tables, [1].into(), "the table goes where the caret is");
+     assert_eq!(s.doc, doc);
+     assert_eq!((&s.sel, s.rev(), s.dirty), (&sel, rev, false));
+@@ -3705,11 +3704,11 @@ fn preview_layout_comes_with_the_document_it_lays_out() {
+     run(&mut s, "caret.docStart", json!({}));
+     run(&mut s, "caret.end", json!({}));
+     let (doc, _, preview) = s.preview_layout("insert.table", &json!({"rows": 2, "cols": 2})).expect("a table can be inserted here");
+-    for (story, path) in preview.index.keys().filter(|(st, _)| *st == StoryRef::Body) {
+-        assert!(doc.para(*story, path).is_some(), "{path:?} names a paragraph of the previewed document");
++    for path in preview.body_paths() {
++        assert!(doc.para(StoryRef::Body, path).is_some(), "{path:?} names a paragraph of the previewed document");
+     }
+-    let kites = preview.index.keys().find(|(st, p)| *st == StoryRef::Body && doc.para(*st, p).is_some_and(|p| p.text == "Kites"));
+-    assert!(kites.is_some_and(|(_, p)| p.0.len() == 1 && p.0[0] > 1), "Kites is laid out after the table: {kites:?}");
++    let kites = preview.body_paths().into_iter().find(|p| doc.para(StoryRef::Body, p).is_some_and(|p| p.text == "Kites"));
++    assert!(kites.is_some_and(|p| p.0.len() == 1 && p.0[0] > 1), "Kites is laid out after the table: {kites:?}");
+     assert_eq!(s.doc.plain_text(StoryRef::Body), "Lanterns\nKites", "the document itself has no table");
+ }
+ 
+diff --git a/crates/layout/src/balloons.rs b/crates/layout/src/balloons.rs
+--- a/crates/layout/src/balloons.rs
++++ b/crates/layout/src/balloons.rs
+@@ -14,6 +14,7 @@
+ //! ones that find no room are left out.
+ 
+ use std::collections::{BTreeMap, HashSet};
++use std::sync::Arc;
+ 
+ use wordcraft_doc::para::InlineObject;
+ use wordcraft_doc::props::{Border, BorderStyle, CharProps, Rgb, TextColor};
+@@ -170,7 +171,7 @@ pub(crate) fn add(ctx: &mut Ctx, lay: &mut DocLayout) {
+     }
+     // Every page gets the markup area, so the pages keep one size.
+     let widths: Vec<f32> = lay.pages.iter().map(|p| p.w).collect();
+-    for p in &mut lay.pages {
++    for p in lay.pages.iter_mut().map(Arc::make_mut) {
+         p.w += MARKUP_AREA;
+         p.markup = MARKUP_AREA;
+     }
+@@ -179,7 +180,7 @@ pub(crate) fn add(ctx: &mut Ctx, lay: &mut DocLayout) {
+         by_page.entry(c.page).or_default().push(c);
+     }
+     for (pi, mut list) in by_page {
+-        let (Some(page), Some(&pw)) = (lay.pages.get_mut(pi), widths.get(pi)) else { continue };
++        let (Some(page), Some(&pw)) = (lay.pages.get_mut(pi).map(Arc::make_mut), widths.get(pi)) else { continue };
+         list.sort_by(|a, b| a.ay.total_cmp(&b.ay).then(a.ax.total_cmp(&b.ax)));
+         let (top_min, bottom) = (EDGE, (page.h - EDGE).max(EDGE + MIN_CARD));
+         // Each card as near its anchor as the ones above allow; then pushed up from the page
+diff --git a/crates/layout/src/boxes.rs b/crates/layout/src/boxes.rs
+--- a/crates/layout/src/boxes.rs
++++ b/crates/layout/src/boxes.rs
+@@ -750,7 +750,7 @@ impl Edges {
+ /// Where a paragraph whose mark is hidden ends (#3986). Word shows it on one line with the next
+ /// paragraph: that one's text goes on from where this one's ends, beside it on its last line.
+ /// Paragraphs that show nothing (an empty one with a hidden mark, say) pass the place on.
+-#[derive(Clone, Copy, Debug)]
++#[derive(Clone, Copy, Debug, PartialEq)]
+ pub(crate) struct Joint {
+     /// The block that goes on from here.
+     pub(crate) next: usize,
+diff --git a/crates/layout/src/cache.rs b/crates/layout/src/cache.rs
+--- a/crates/layout/src/cache.rs
++++ b/crates/layout/src/cache.rs
+@@ -1,8 +1,9 @@
+ use super::ctx::Outlines;
+-use super::placed::Placed;
++use super::index::PageIndex;
++use super::resume::Kept;
+ use super::{
+-    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, Page, ParaLayout, Paragraph, SectionProps,
+-    StoryRef, ViewMode, fields, styleref,
++    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, ParaLayout, Paragraph, ViewMode, fields,
++    styleref,
+ };
+ 
+ #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+@@ -62,6 +63,8 @@ pub struct LayoutCache {
+     /// (shared, so an edited block is a different pointer) and `env` (styles and numbering). Kept
+     /// while both are unchanged, so headers using STYLEREF don't rebuild it on every pass.
+     pub(crate) styleref: Option<(Blocks, u64, Arc<styleref::StyleIndex>)>,
++    /// Quello che serve a riprendere l'impaginazione da una pagina ([`crate::resume`]).
++    pub(crate) kept: Option<Box<Kept>>,
+     pub hits: u64,
+     pub misses: u64,
+     /// How many body blocks the passes placed, and how many style chains they walked for it: the
+@@ -86,6 +89,7 @@ impl LayoutCache {
+         self.outlines.clear();
+         self.styles_env = None;
+         self.styleref = None;
++        self.kept = None;
+     }
+ 
+     /// The STYLEREF style index for `doc`, rebuilt only when the body or the styles changed.
+@@ -265,26 +269,11 @@ impl Totals {
+     }
+     /// Count each section on every page containing its body, including a shared continuous
+     /// start page. The page owner still selects headers and footers; empty sections count one.
+-    pub(crate) fn of(pages: &[Page], sections: &[(usize, &SectionProps)]) -> Totals {
+-        let mut per = vec![0u32; sections.len()];
+-        for page in pages {
+-            let mut present = HashSet::from([page.section]);
+-            for item in &page.items {
+-                let path = match item {
+-                    Placed::Lines { story: StoryRef::Body, path, .. }
+-                    | Placed::Image { story: StoryRef::Body, path, .. }
+-                    | Placed::Graphic { story: StoryRef::Body, path, .. }
+-                    | Placed::Object { story: StoryRef::Body, path, .. }
+-                    | Placed::Cell { story: StoryRef::Body, table: path, .. } => path,
+-                    _ => continue,
+-                };
+-                let Some(&block) = path.0.first() else { continue };
+-                present.insert(sections.partition_point(|(end, _)| *end < block as usize));
+-            }
+-            for section in present {
+-                if let Some(n) = per.get_mut(section) {
+-                    *n = n.saturating_add(1);
+-                }
++    pub(crate) fn of(pages: &[Arc<PageIndex>], sections: usize) -> Totals {
++        let mut per = vec![0u32; sections];
++        for section in pages.iter().flat_map(|p| &p.sections) {
++            if let Some(n) = per.get_mut(*section) {
++                *n = n.saturating_add(1);
+             }
+         }
+         for n in &mut per {
+diff --git a/crates/layout/src/contour.rs b/crates/layout/src/contour.rs
+--- a/crates/layout/src/contour.rs
++++ b/crates/layout/src/contour.rs
+@@ -224,6 +224,13 @@ pub(crate) struct Alphas {
+ }
+ 
+ impl Alphas {
++    /// Se nessuna figura è stata decodificata o messa in conto: il tetto sui pixel è di tutto il
++    /// documento, e una passata parziale non lo saprebbe.
++    pub(crate) fn untouched(&self) -> bool {
++        let Alphas { seen, charged, costs, refused, decoded } = self;
++        seen.is_empty() && charged.is_empty() && costs.is_empty() && refused.is_empty() && *decoded == 0
++    }
++
+     /// The outline of picture `bytes`'s opaque pixels within `crop` (left, top, right, bottom
+     /// fractions), in unit coordinates of the cropped picture. `None` for pictures without
+     /// transparency (or that don't decode), and [`OverBudget`] past the budget: their rectangle
+diff --git a/crates/layout/src/ctx.rs b/crates/layout/src/ctx.rs
+--- a/crates/layout/src/ctx.rs
++++ b/crates/layout/src/ctx.rs
+@@ -83,6 +83,8 @@ pub(crate) struct Ctx<'a> {
+     pub(crate) header_repeats: usize,
+     /// The formatting resolved lately.
+     pub(crate) resolved: super::resolved::Resolved,
++    /// Il blocco del corpo più avanti guardato finora, che ci sia o no ([`Ctx::body`]).
++    pub(crate) seen: std::cell::Cell<usize>,
+ }
+ 
+ /// A paragraph going on from the line of the one before, whose mark is hidden (#3986): a copy of
+@@ -222,6 +224,19 @@ pub(crate) fn picture_outline(
+     outline
+ }
+ 
++impl<'a> Ctx<'a> {
++    /// Il blocco `i` del corpo, segnato come guardato: riprendendo da una pagina conta anche
++    /// quello che i blocchi prima hanno chiesto di quelli dopo.
++    pub(crate) fn body(&self, i: usize) -> Option<&'a Arc<Block>> {
++        self.look(i);
++        self.doc.body.get(i)
++    }
++
++    pub(crate) fn look(&self, i: usize) {
++        self.seen.set(self.seen.get().max(i));
++    }
++}
++
+ impl Ctx<'_> {
+     /// The outline Tight and Through wrapping follow around `o` drawn in a frame of `size` (see
+     /// [`contour::wrap_outline`]); pictures' are worked out once per picture and crop.
+@@ -638,6 +653,7 @@ mod tests {
+             alphas: Default::default(),
+             header_repeats: 0,
+             resolved: Default::default(),
++            seen: Default::default(),
+         };
+ 
+         ctx.fitted_boxes(&p);
+diff --git a/crates/layout/src/flow.rs b/crates/layout/src/flow.rs
+--- a/crates/layout/src/flow.rs
++++ b/crates/layout/src/flow.rs
+@@ -214,7 +214,7 @@ fn frame_float_areas(ctx: &mut Ctx, p: &Paragraph, page: PageFrame, rect: wordcr
+ /// section starting a new page retains its paragraph line.
+ fn place_para_alone(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block: usize, body_top: f32) {
+     if !pb.web && ctx.quiet_marks.binary_search(&block).is_ok() {
+-        let follows_section = block.checked_sub(1).and_then(|i| ctx.doc.body.get(i)).and_then(|b| b.as_para()).is_some_and(|p| p.section.is_some());
++        let follows_section = block.checked_sub(1).and_then(|i| ctx.body(i)).and_then(|b| b.as_para()).is_some_and(|p| p.section.is_some());
+         let section = pb.sect_idx;
+         let own_page = pb.page().is_some_and(|page| page.section == section);
+         // Word keeps the line when a new page's section contains only this mark.
+@@ -322,6 +322,7 @@ impl Rooms {
+     /// Whether body paragraph `block` shares its borders with the one above and the one below:
+     /// asked once per paragraph, as it doesn't depend on how the paragraph is laid out.
+     fn joins(ctx: &Ctx, block: usize) -> (bool, bool) {
++        ctx.look(block + 1);
+         let to = |other| joined(ctx, &ctx.doc.body, block, other, None);
+         (to(block.checked_sub(1)), to(Some(block + 1)))
+     }
+@@ -574,7 +575,7 @@ impl<'a> Flow<'a> {
+         // nothing: what follows is not on this page (Word ignores Keep with next there; measured for a next-page break, odd and even by analogy).
+         let closes_page = pb.next_starts_page && self.p.section.is_some();
+         // A table starts below the paragraph's space after.
+-        let gap = if matches!(ctx.doc.body.get(self.block + 1).map(|b| &**b), Some(Block::Table(_))) { rp.space_after } else { 0.0 };
++        let gap = if matches!(ctx.body(self.block + 1).map(|b| &**b), Some(Block::Table(_))) { rp.space_after } else { 0.0 };
+         let need = height
+             + if rp.keep_next && !closes_page {
+                 gap + next_first_line(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut ctx.counters.clone())
+@@ -1144,7 +1145,7 @@ fn line_numbers(ctx: &mut Ctx, pb: &mut PageBuilder, pl: &ParaLayout, (l0, l1):
+ /// the `raised` ones among them (its floating objects) to be drawn over the page's text.
+ fn add_items(pb: &mut PageBuilder, behind: Vec<Placed>, items: Vec<Placed>, raised: std::ops::Range<usize>) {
+     let n_behind = behind.len();
+-    if let Some(pg) = pb.pages.last_mut() {
++    if let Some(pg) = pb.pages.last_mut().map(Arc::make_mut) {
+         let at = pg.items.len().saturating_sub(pb.behind.last().copied().unwrap_or(0));
+         if !raised.is_empty()
+             && let Some(f) = pb.front.last_mut()
+@@ -1336,7 +1337,7 @@ fn space_after_kept(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::Resolv
+     if after <= 0.0 {
+         return 0.0;
+     }
+-    if let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) {
++    if let Some(Block::Para(next)) = ctx.body(block + 1).map(|b| &**b) {
+         let nrp = ctx.resolve_para(&next.props);
+         if nrp.style == rp.style && rp.contextual_spacing {
+             return 0.0;
+@@ -1357,7 +1358,7 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
+     if after <= 0.0 {
+         return 0.0;
+     }
+-    let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) else { return after };
++    let Some(Block::Para(next)) = ctx.body(block + 1).map(|b| &**b) else { return after };
+     let nrp = ctx.resolve_para(&next.props);
+     // The next paragraph's contextual spacing, and automatic spacing between two list items,
+     // drop its own space before.
+@@ -1377,12 +1378,12 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
+ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_page: bool, counters: &mut Counters) -> f32 {
+     // Where the paragraph at `block` ends a section, the lists that start over after a section
+     // break do before the next one counts, as when it is placed (#7382).
+-    if let Some(Block::Para(prev)) = ctx.doc.body.get(block).map(|b| &**b)
++    if let Some(Block::Para(prev)) = ctx.body(block).map(|b| &**b)
+         && prev.section.is_some()
+     {
+         counters.section_break(&ctx.doc.numbering);
+     }
+-    match ctx.doc.body.get(block + 1).map(|b| &**b) {
++    match ctx.body(block + 1).map(|b| &**b) {
+         Some(Block::Para(p)) => {
+             // Keep list indents and label metrics without consuming the document counters.
+             let rp = ctx.resolve_para(&p.props);
+@@ -1417,9 +1418,10 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
+             };
+             // Its border room, unless it joins the paragraph before (or after) in one box.
+             let own = Edges::own(&pl, 0, pl.lines.len());
++            ctx.look(block + 2);
+             let top = if joined(ctx, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
+             // Contextual spacing and automatic spacing between list items drop this paragraph's space before (#9208).
+-            let prev_para = ctx.doc.body.get(block).and_then(|b| match &**b {
++            let prev_para = ctx.body(block).and_then(|b| match &**b {
+                 Block::Para(prev) => Some(prev),
+                 _ => None,
+             });
+diff --git a/crates/layout/src/headers.rs b/crates/layout/src/headers.rs
+--- a/crates/layout/src/headers.rs
++++ b/crates/layout/src/headers.rs
+@@ -1,3 +1,5 @@
++use std::ops::Range;
++
+ use super::boxes::{BoxInput, layout_box};
+ use super::cache::{Totals, hash_of};
+ use super::ctx::{Ctx, with_pct_base, with_pin};
+@@ -255,7 +257,7 @@ pub(crate) fn header_table_areas(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<Rect> {
+     }
+     let Some(page) = pb.pages.last() else { return Vec::new() };
+     let hf = Arc::clone(&ctx.hf);
+-    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1), page);
++    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1).map(|p| &**p), page);
+     let key = (page.section, page.number, first);
+     if let Some(areas) = ctx.header_tables.get(&key) {
+         return areas.clone();
+@@ -356,7 +358,7 @@ pub(crate) fn bookmark_names(doc: &Document) -> HashSet<String> {
+ /// them, starts: the number and number format of the page it is placed on (with two of the same
+ /// name, the first found). A bookmark in a text box is on the page of the box's anchor (measured
+ /// in Word for Windows); one in a note, on the page that shows that part of the note.
+-pub(crate) fn bookmark_pages(doc: &Document, pages: &[Page], sections: &[(usize, &SectionProps)]) -> fields::BookmarkPages {
++pub(crate) fn bookmark_pages(doc: &Document, pages: &[Arc<Page>], sections: &[(usize, &SectionProps)]) -> fields::BookmarkPages {
+     use wordcraft_doc::PartKind;
+     // Each paragraph's bookmarks: name, offset, and its line in the paragraph layout last looked
+     // up (the pieces of a paragraph usually share one).
+@@ -479,15 +481,18 @@ pub(crate) fn marks_key(marks: Option<&fields::BookmarkPages>) -> u64 {
+     hash_of(&v).max(1)
+ }
+ 
+-pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(usize, &SectionProps)], totals: &Totals) {
++/// Mette intestazioni e piè di pagina sulle pagine `fresh`: le altre li hanno già.
++pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fresh): (&Totals, Range<usize>)) {
+     let total = pages.len() as u32;
+     let hf = Arc::clone(&ctx.hf);
+     let even_odd = ctx.doc.settings.even_odd_headers;
+     let styles = styleref::headers_use_styleref(ctx.doc).then(|| ctx.cache.style_index(ctx.doc));
+-    let first_of_section: HashSet<usize> = (0..pages.len())
+-        .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)), p)))
++    let first_of_section: HashSet<usize> = fresh
++        .clone()
++        .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)).map(|p| &**p), p)))
+         .collect();
+-    for (i, page) in pages.iter_mut().enumerate() {
++    for (i, page) in pages.iter_mut().enumerate().take(fresh.end).skip(fresh.start) {
++        let page = Arc::make_mut(page);
+         let Some((_, sect)) = sections.get(page.section) else { continue };
+         // Inherit header/footer references from earlier sections (Word's "link to previous").
+         page.hf_slot = header_footer_slot(sect, first_of_section.contains(&i), even_odd, page.number);
+@@ -564,7 +569,7 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(us
+ /// Mirrored margins: even pages have the inside margin (and gutter) on the right, so their
+ /// header, text, notes and footer move to start at the outside margin. Page borders, measured
+ /// from the page edge, stay.
+-pub(crate) fn mirror_even_pages(pages: &mut [Page], sections: &[(usize, &SectionProps)]) {
++pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)]) {
+     for page in pages.iter_mut().filter(|p| p.number % 2 == 0) {
+         let Some((_, s)) = sections.get(page.section) else { continue };
+         let dx = s.margin_right - s.margin_left - s.gutter;
+@@ -572,6 +577,7 @@ pub(crate) fn mirror_even_pages(pages: &mut [Page], sections: &[(usize, &Section
+             continue;
+         }
+         let borders = page_border_rules(s).len();
++        let page = Arc::make_mut(page);
+         for it in page.items.iter_mut().skip(borders).chain(page.header.iter_mut()).chain(page.footer.iter_mut()) {
+             it.translate(dx, 0.0);
+         }
+diff --git a/crates/layout/src/hit.rs b/crates/layout/src/hit.rs
+--- a/crates/layout/src/hit.rs
++++ b/crates/layout/src/hit.rs
+@@ -659,10 +659,10 @@ impl DocLayout {
+     fn pieces(&self, story: StoryRef, path: &Path, page_hint: usize) -> Vec<(usize, &Placed)> {
+         if story == StoryRef::Body {
+             return self
+-                .index
+-                .get(&(story, path.clone()))
+-                .map(|v| v.iter().filter_map(|(pi, ii)| self.pages.get(*pi).and_then(|p| p.items.get(*ii)).map(|it| (*pi, it))).collect())
+-                .unwrap_or_default();
++                .body_lines(path)
++                .into_iter()
++                .filter_map(|(pi, ii)| self.pages.get(pi).and_then(|p| p.items.get(ii)).map(|it| (pi, it)))
++                .collect();
+         }
+         let mut first = || (0..self.pages.len()).find(|pi| !self.pieces_on(*pi, story, path).is_empty());
+         self.part_pieces(page_hint, &mut first, &mut |pi| self.pieces_on(pi, story, path))
+@@ -1234,14 +1234,15 @@ mod object_index_tests {
+         };
+         let layout = DocLayout {
+             pages: vec![
+-                Page { items: vec![object(&body, 10.0), object(&body, 11.0)], header: vec![object(&header, 12.0)], ..Default::default() },
+-                Page::default(),
++                Page { items: vec![object(&body, 10.0), object(&body, 11.0)], header: vec![object(&header, 12.0)], ..Default::default() }.into(),
++                Page::default().into(),
+                 Page {
+                     items: vec![object(&body, 30.0)],
+                     header: vec![object(&header, 31.0), object(&header, 32.0)],
+                     footer: vec![object(&footer, 33.0)],
+                     ..Default::default()
+-                },
++                }
++                .into(),
+             ],
+             ..Default::default()
+         };
+diff --git a/crates/layout/src/index.rs b/crates/layout/src/index.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/layout/src/index.rs
+@@ -0,0 +1,107 @@
++//! Dove stanno nelle pagine i paragrafi del corpo.
++
++use std::collections::BTreeSet;
++
++use super::placed::Placed;
++use super::{Arc, DocLayout, Page, Path, SectionProps, StoryRef};
++
++/// I pezzi dei paragrafi del corpo, pagina per pagina: una pagina tenuta dall'impaginazione di
++/// prima porta con sé anche la sua parte.
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct LineIndex {
++    pub(crate) pages: Vec<Arc<PageIndex>>,
++    /// Il blocco più alto fino a ogni pagina e il più basso da lì in poi: le pagine che possono
++    /// avere un blocco si trovano senza guardare le altre.
++    highest: Vec<u32>,
++    lowest: Vec<u32>,
++}
++
++/// La parte di una pagina.
++#[derive(Debug, Default, PartialEq)]
++pub(crate) struct PageIndex {
++    /// Blocco e posto nella pagina di ogni pezzo di testo del corpo, per blocco e poi in ordine.
++    lines: Vec<(u32, usize)>,
++    /// Le sezioni che hanno qualcosa del corpo sulla pagina.
++    pub(crate) sections: Vec<usize>,
++}
++
++impl PageIndex {
++    pub(crate) fn of(page: &Page, sections: &[(usize, &SectionProps)]) -> PageIndex {
++        let mut present = vec![page.section];
++        let mut lines = Vec::new();
++        let mut last = None;
++        for (ii, item) in page.items.iter().enumerate() {
++            let path = match item {
++                Placed::Lines { story: StoryRef::Body, path, .. }
++                | Placed::Image { story: StoryRef::Body, path, .. }
++                | Placed::Graphic { story: StoryRef::Body, path, .. }
++                | Placed::Object { story: StoryRef::Body, path, .. }
++                | Placed::Cell { story: StoryRef::Body, table: path, .. } => path,
++                _ => continue,
++            };
++            let Some(&block) = path.0.first() else { continue };
++            if matches!(item, Placed::Lines { .. }) {
++                lines.push((block, ii));
++            }
++            if last != Some(block) {
++                last = Some(block);
++                let section = sections.partition_point(|(end, _)| *end < block as usize);
++                if !present.contains(&section) {
++                    present.push(section);
++                }
++            }
++        }
++        lines.sort_unstable();
++        PageIndex { lines, sections: present }
++    }
++}
++
++impl LineIndex {
++    pub(crate) fn new(pages: Vec<Arc<PageIndex>>) -> LineIndex {
++        let mut top = 0;
++        let highest = pages.iter().map(|p| {
++            top = p.lines.last().map_or(top, |l| top.max(l.0));
++            top
++        });
++        let highest = highest.collect();
++        let mut low = u32::MAX;
++        let mut lowest: Vec<u32> = Vec::with_capacity(pages.len());
++        for p in pages.iter().rev() {
++            low = p.lines.first().map_or(low, |l| low.min(l.0));
++            lowest.push(low);
++        }
++        lowest.reverse();
++        LineIndex { pages, highest, lowest }
++    }
++}
++
++impl DocLayout {
++    /// I pezzi del paragrafo del corpo a `path`, in ordine: pagina e posto nella pagina.
++    pub fn body_lines(&self, path: &Path) -> Vec<(usize, usize)> {
++        let Some(&block) = path.0.first() else { return Vec::new() };
++        let from = self.index.highest.partition_point(|&b| b < block);
++        let to = self.index.lowest.partition_point(|&b| b <= block);
++        let mut found = Vec::new();
++        for pi in from..to {
++            let (Some(ix), Some(page)) = (self.index.pages.get(pi), self.pages.get(pi)) else { break };
++            let at = ix.lines.partition_point(|l| l.0 < block);
++            for &(_, ii) in ix.lines.iter().skip(at).take_while(|l| l.0 == block) {
++                if matches!(page.items.get(ii), Some(Placed::Lines { path: p, .. }) if p == path) {
++                    found.push((pi, ii));
++                }
++            }
++        }
++        found
++    }
++
++    /// I percorsi dei paragrafi del corpo impaginati.
++    pub fn body_paths(&self) -> BTreeSet<&Path> {
++        self.index
++            .pages
++            .iter()
++            .zip(&self.pages)
++            .flat_map(|(ix, page)| ix.lines.iter().filter_map(|l| page.items.get(l.1)))
++            .filter_map(|it| if let Placed::Lines { path, .. } = it { Some(path) } else { None })
++            .collect()
++    }
++}
+diff --git a/crates/layout/src/lib.rs b/crates/layout/src/lib.rs
+--- a/crates/layout/src/lib.rs
++++ b/crates/layout/src/lib.rs
+@@ -60,6 +60,7 @@ mod ctx;
+ mod floats;
+ mod flow;
+ mod headers;
++mod index;
+ mod metafile;
+ mod missing;
+ mod notes;
+@@ -67,6 +68,7 @@ mod page;
+ mod pass;
+ mod placed;
+ mod resolved;
++mod resume;
+ mod strict;
+ mod substituted;
+ mod table_flow;
+@@ -88,6 +90,7 @@ use headers::MAX_HEADER_ITEMS;
+ #[cfg(test)]
+ use headers::placed_cost;
+ use headers::placed_cost_by;
++pub use index::LineIndex;
+ pub use metafile::{MAX_METAFILE_DASHES, crop_sides, crop_window, metafile_average_color, metafile_dashes, metafile_miter_limit};
+ pub use missing::{MAX_MISSING_GLYPHS, MetafileTextRun, MetafileTextSpan, MissingGlyphs, metafile_text_run, missing_watermark_glyphs, watermark_run};
+ pub use notes::DECOR_STORY;
+@@ -100,6 +103,7 @@ use pass::layout_pass;
+ pub use pass::now_ms;
+ pub use pass::share_base_on;
+ pub use placed::{HfSlot, Placed, turn_point, turn_rect, unturn_point};
++use resume::Trail;
+ pub use strict::{MAX_PDF_PICTURE_SIDE, MAX_PNG_PICTURE_SIDE, StrictOutput, media_check, undecodable_pictures};
+ pub use substituted::MAX_SUBSTITUTED;
+ 
+@@ -195,7 +199,7 @@ fn hindi_locale(tag: &str) -> bool {
+     matches!(lang.as_str(), "ar" | "fa" | "ur" | "ps" | "sd" | "ku" | "ckb")
+ }
+ 
+-#[derive(Clone, Debug, Default)]
++#[derive(Clone, Debug, Default, PartialEq)]
+ pub struct LayoutOptions {
+     pub view: ViewMode,
+     /// Width of the window in Web/Draft views, points.
+@@ -340,9 +344,10 @@ pub struct Page {
+ /// The whole layout.
+ #[derive(Clone, Debug, Default)]
+ pub struct DocLayout {
+-    pub pages: Vec<Page>,
+-    /// Index: (story, paragraph path) → (page, item index) of each placed piece, in order.
+-    pub index: HashMap<(StoryRef, Path), Vec<(usize, usize)>>,
++    /// Condivise con le impaginazioni di prima, per le pagine che una modifica non tocca.
++    pub pages: Vec<Arc<Page>>,
++    /// Dove stanno i paragrafi del corpo ([`DocLayout::body_lines`]).
++    pub index: LineIndex,
+     /// Layout time, milliseconds.
+     pub ms: f64,
+     /// Text box stories laid out (each time a box's text was).
+@@ -354,6 +359,11 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) ->
+     #[cfg(test)]
+     crate::test_fonts();
+     let t0 = now_ms();
++    if let Some(mut l) = resume::resumed(doc, cache, opts) {
++        l.ms = now_ms() - t0;
++        return l;
++    }
++    let mut trail = resume::may_resume(doc, opts).then(Trail::default);
+     // Page totals shown in the body (`NUMPAGES`, `SECTIONPAGES`) are known only after
+     // paginating: lay out again with the totals found until they hold (bounded). Footnotes
+     // numbered again on each page likewise settle over a few more passes.
+@@ -376,14 +386,16 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) ->
+     let mut chain_passes = 0;
+     let mut l = loop {
+         let found = (&note_pages, marks.as_ref(), &chain_even);
+-        match layout_pass(doc, cache, opts, found, &totals, passes < MAX_TOTAL_PASSES, (&early, rewraps < MAX_REWRAP_PASSES)) {
++        match layout_pass(doc, cache, opts, found, (&totals, passes < MAX_TOTAL_PASSES), (&early, rewraps < MAX_REWRAP_PASSES), trail.as_mut()) {
+             Pass::Again(t) => {
+                 totals = t;
+                 passes += 1;
++                trail = None;
+             }
+             Pass::Rewrap(found) => {
+                 merge_early(&mut early, found);
+                 rewraps += 1;
++                trail = None;
+             }
+             Pass::Done(l) => {
+                 if per_page && note_passes < MAX_NOTE_PASSES {
+@@ -422,6 +434,7 @@ pub fn layout(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) ->
+             }
+         }
+     };
++    cache.kept = trail.and_then(|t| t.keep(doc, opts, &l, cache.used.len())).map(Box::new);
+     l.ms = now_ms() - t0;
+     l
+ }
+diff --git a/crates/layout/src/notes.rs b/crates/layout/src/notes.rs
+--- a/crates/layout/src/notes.rs
++++ b/crates/layout/src/notes.rs
+@@ -4,7 +4,8 @@ use super::floats::left_out_objects;
+ use super::page::PageBuilder;
+ use super::placed::Placed;
+ use super::{
+-    Block, Blocks, Border, Document, HashMap, HideDeleted, InlineObject, Page, ParaLayout, Paragraph, Rect, StoryRef, TextDirection, fields, para,
++    Arc, Block, Blocks, Border, Document, HashMap, HideDeleted, InlineObject, Page, ParaLayout, Paragraph, Rect, StoryRef, TextDirection, fields,
++    para,
+ };
+ 
+ /// Footnote and endnote numbers (each kind counted separately), in document order, as each
+@@ -73,7 +74,7 @@ pub(crate) fn note_numbers(doc: &Document, hide_deleted: HideDeleted) -> HashMap
+ }
+ 
+ /// The page each footnote's text starts on.
+-pub(crate) fn footnote_pages(doc: &Document, pages: &[Page]) -> HashMap<u32, usize> {
++pub(crate) fn footnote_pages(doc: &Document, pages: &[Arc<Page>]) -> HashMap<u32, usize> {
+     let mut m = HashMap::new();
+     for (pi, p) in pages.iter().enumerate() {
+         for it in &p.items {
+diff --git a/crates/layout/src/page.rs b/crates/layout/src/page.rs
+--- a/crates/layout/src/page.rs
++++ b/crates/layout/src/page.rs
+@@ -3,11 +3,11 @@ use super::ctx::{Ctx, with_pin};
+ use super::floats::{EarlyFloats, WrapArea};
+ use super::notes::{NOTE_SEP, NOTE_SEP_W, NoteBox, NoteSeps, v_span};
+ use super::placed::Placed;
+-use super::{Block, Border, FloatAlign, Page, ParaLayout, Rect, SectionProps, StoryRef};
++use super::{Arc, Block, Border, FloatAlign, Page, ParaLayout, Rect, SectionProps, StoryRef};
+ 
+ #[derive(Clone)]
+ pub(crate) struct PageBuilder<'a> {
+-    pub(crate) pages: Vec<Page>,
++    pub(crate) pages: Vec<Arc<Page>>,
+     pub(crate) sect: &'a SectionProps,
+     /// The current document section's numbering format, even when reflow uses first-section page geometry.
+     pub(crate) page_format: wordcraft_doc::section::NumFormat,
+@@ -110,7 +110,7 @@ pub(crate) struct PageBuilder<'a> {
+ /// Where the lines between a section's columns go on a page: the page, the top of the section's
+ /// text there (the body's top, or below the text before a continuous section break), and each
+ /// line's x.
+-#[derive(Clone, Debug)]
++#[derive(Clone, Debug, PartialEq)]
+ pub(crate) struct ColumnLines {
+     page: usize,
+     top: f32,
+@@ -227,7 +227,7 @@ impl PageBuilder<'_> {
+                 *ny += shift;
+             }
+         }
+-        if let Some(pg) = self.pages.last_mut() {
++        if let Some(pg) = self.pages.last_mut().map(Arc::make_mut) {
+             match if cont { &self.seps.cont } else { &self.seps.sep } {
+                 Some((items, _)) => pg.items.extend(items.iter().cloned().map(|mut it| {
+                     it.translate(x, top);
+@@ -282,7 +282,7 @@ impl PageBuilder<'_> {
+         // The room is measured below the last paragraph's space after: Word for Mac 16.113.4 keeps
+         // it inside the justified height (72 pt after leaves the last line 72 pt above the margin).
+         let space = (self.orig_bottom - self.notes_h() - self.y).max(0.0);
+-        let Some(pg) = self.pages.last_mut() else { return };
++        let Some(pg) = self.pages.last_mut().map(Arc::make_mut) else { return };
+         let front = pg.items.len().saturating_sub(behind);
+         // Blocks that moved on to the next page whole leave a mark at the end: not a gap here.
+         let mut cuts: Vec<usize> = self.block_marks.iter().copied().filter(|&m| m > first && m < front).collect();
+@@ -313,7 +313,7 @@ impl PageBuilder<'_> {
+         }
+         let space = (self.orig_bottom - self.notes_h() - self.y).max(0.0) * k;
+         let start = self.page_items_start;
+-        if let Some(pg) = self.pages.last_mut() {
++        if let Some(pg) = self.pages.last_mut().map(Arc::make_mut) {
+             for it in pg.items.iter_mut().skip(start) {
+                 it.translate(0.0, space);
+             }
+@@ -350,6 +350,7 @@ impl PageBuilder<'_> {
+             if ranges.is_empty() {
+                 continue;
+             }
++            let pg = Arc::make_mut(pg);
+             let mut raised = vec![false; pg.items.len()];
+             for r in ranges.drain(..) {
+                 let (start, end) = (r.start.saturating_add(*behind), r.end.saturating_add(*behind));
+@@ -395,7 +396,7 @@ impl PageBuilder<'_> {
+         self.page_items_start = decor.len();
+         self.block_marks.clear();
+         self.page_valign = s.valign;
+-        self.pages.push(Page {
++        self.pages.push(Arc::new(Page {
+             w,
+             h,
+             section: self.sect_idx,
+@@ -403,9 +404,9 @@ impl PageBuilder<'_> {
+             body,
+             first_block,
+             items: decor,
+-            sect_frames: vec![(self.sect_idx, std::sync::Arc::new(s.clone()))],
++            sect_frames: vec![(self.sect_idx, Arc::new(s.clone()))],
+             ..Default::default()
+-        });
++        }));
+         self.behind.push(0);
+         self.front.push(Vec::new());
+         self.col = 0;
+@@ -457,7 +458,7 @@ impl PageBuilder<'_> {
+             return;
+         }
+         let flow_bottom = self.text_bottom();
+-        let Some(pg) = self.pages.get_mut(c.page) else { return };
++        let Some(pg) = self.pages.get_mut(c.page).map(Arc::make_mut) else { return };
+         let Some((top, bottom)) = text_extent(&pg.items, c.first_block) else { return };
+         let (top, bottom) = (top.max(c.top), bottom.min(flow_bottom));
+         if bottom <= top + 0.5 {
+@@ -541,6 +542,12 @@ impl PageBuilder<'_> {
+         let (x0, x1) = (self.col_x() - left, self.col_x() + self.col_w() + right);
+         self.framed.iter().any(|r| r.x < x1 && r.right() > x0 && r.y < self.bottom && r.bottom() > self.y)
+     }
++    /// Toglie l'ultima pagina.
++    pub(crate) fn drop_last_page(&mut self) {
++        self.pages.pop();
++        self.behind.pop();
++        self.front.pop();
++    }
+     /// Move to the next column or page.
+     pub(crate) fn advance(&mut self, block: usize, body_top: f32) {
+         if self.col + 1 < self.cols.len() {
+@@ -552,7 +559,7 @@ impl PageBuilder<'_> {
+         }
+     }
+     pub(crate) fn page(&mut self) -> Option<&mut Page> {
+-        self.pages.last_mut()
++        self.pages.last_mut().map(Arc::make_mut)
+     }
+ }
+ 
+diff --git a/crates/layout/src/pass.rs b/crates/layout/src/pass.rs
+--- a/crates/layout/src/pass.rs
++++ b/crates/layout/src/pass.rs
+@@ -1,4 +1,5 @@
+ use std::collections::VecDeque;
++use std::ops::Range;
+ 
+ use super::cache::{LayoutCache, Totals, env_hash, hash_of};
+ use super::ctx::{Ctx, Pass, with_pct_base};
+@@ -8,13 +9,15 @@ use super::flow::{OutlinePass, place_outline_para, place_para};
+ use super::headers::{
+     HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
+ };
++use super::index::{LineIndex, PageIndex};
+ use super::notes::{MAX_NOTE_PAGES, NoteSeps, note_info, place_endnotes};
+ use super::page::{PageBuilder, body_top_for, foot_top_for, item_bottom};
+ use super::placed::Placed;
++use super::resume::{Spot, Trail};
+ use super::table_flow::place_table;
+ use super::{
+-    Arc, Block, Counters, DocLayout, Document, FieldCtx, HashMap, InlineObject, LayoutOptions, Page, Paragraph, Path, SectionProps, SectionStart,
+-    StoryRef, TextDirection, ViewMode, balloons, para, textbox, vertical,
++    Arc, Block, Counters, DocLayout, Document, FieldCtx, HashMap, InlineObject, LayoutOptions, Page, Paragraph, SectionProps, SectionStart, StoryRef,
++    TextDirection, ViewMode, balloons, para, textbox, vertical,
+ };
+ use wordcraft_doc::legacy_form::LegacyForm;
+ 
+@@ -124,6 +127,7 @@ fn new_ctx<'a>(
+         alphas: Default::default(),
+         header_repeats: 0,
+         resolved: Default::default(),
++        seen: Default::default(),
+     }
+ }
+ 
+@@ -419,7 +423,7 @@ fn start_section_page<'p>(ctx: &mut Ctx, pb: &mut PageBuilder<'p>, hf: &HfLinks<
+ fn continue_page(pb: &mut PageBuilder, sect: &SectionProps, block: usize) {
+     // Its objects are placed with its own section frame from here down.
+     let frame = (pb.sect_idx, Arc::new(sect.clone()));
+-    if let Some(page) = pb.pages.last_mut() {
++    if let Some(page) = pb.pages.last_mut().map(Arc::make_mut) {
+         page.sect_frames.push(frame);
+     }
+     pb.close_column_lines();
+@@ -450,7 +454,7 @@ fn prepare_section_end(pb: &mut PageBuilder, sections: &[(usize, &SectionProps)]
+ }
+ 
+ fn place_block(ctx: &mut Ctx, pb: &mut PageBuilder, outline: &Option<OutlinePass>, block: usize, body_top: f32) {
+-    let Some(b) = ctx.doc.body.get(block) else { return };
++    let Some(b) = ctx.body(block) else { return };
+     ctx.cache.placed = ctx.cache.placed.saturating_add(1);
+     match (&**b, outline) {
+         (Block::Para(p), Some(o)) => place_outline_para(ctx, pb, p, block, o),
+@@ -464,7 +468,7 @@ fn place_block(ctx: &mut Ctx, pb: &mut PageBuilder, outline: &Option<OutlinePass
+ /// After body block `block` is placed: where it ends a section, the lists that start over after
+ /// a section break do (#7382). Every pass that places blocks in order calls it.
+ fn after_block(ctx: &mut Ctx, block: usize) {
+-    if let Some(Block::Para(p)) = ctx.doc.body.get(block).map(|b| &**b)
++    if let Some(Block::Para(p)) = ctx.body(block).map(|b| &**b)
+         && p.section.is_some()
+     {
+         ctx.counters.section_break(&ctx.doc.numbering);
+@@ -479,9 +483,17 @@ fn place_section_blocks<'p>(
+     outline: &Option<OutlinePass>,
+     (mut block, last): (usize, usize),
+     (balance, body_top): (bool, f32),
++    mut trail: Option<(&mut Trail, Spot)>,
+ ) -> (usize, usize) {
+     let mut from = balance.then(|| (block, Snap::take(pb, ctx)));
+-    while block <= last && ctx.doc.body.get(block).is_some() {
++    while block <= last && ctx.body(block).is_some() {
++        // Mai bilanciando le colonne: l'ultima pagina torna indietro e si rifà.
++        if !balance
++            && let Some((trail, spot)) = &mut trail
++            && trail.reach(ctx, pb, (block, *spot))
++        {
++            return (block, 0);
++        }
+         let before = balance.then(|| (pb.pages.len(), Snap::take(pb, ctx)));
+         pb.mark_block();
+         place_block(ctx, pb, outline, block, body_top);
+@@ -512,8 +524,27 @@ fn section_endnotes(ctx: &mut Ctx, pb: &mut PageBuilder, endnotes: &mut VecDeque
+ /// Finish the pages: vertical alignment, the footnotes still continuing after the last page
+ /// (each page takes at least a line of the first note, so this ends; the cap is a backstop), and
+ /// the turned pages of vertical sections.
+-fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionProps)], web: bool) -> Vec<Page> {
++///
++/// Le prime `done` pagine, riprese dall'impaginazione di prima, sono già finite; con `met` lo è
++/// anche l'ultima.
++fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionProps)], (web, done, met): (bool, usize, bool)) -> Vec<Arc<Page>> {
+     let mut pb = pb;
++    if !met {
++        finish_last_page(&mut pb, doc);
++    }
++    pb.raise_front();
++    let mut pages = pb.pages;
++    if !web {
++        for p in pages.iter_mut().skip(done).map(Arc::make_mut) {
++            if let Some((_, s)) = sections.get(p.section) {
++                vertical::turn_page(p, s.text_direction, s);
++            }
++        }
++    }
++    pages
++}
++
++fn finish_last_page(pb: &mut PageBuilder, doc: &Document) {
+     // Each page is aligned once, before its notes go on it: `finish_page` leaves the page
+     // top-aligned after, so a page of continued notes isn't moved down again past the bottom
+     // margin when the next one starts.
+@@ -528,21 +559,11 @@ fn finish_pages(pb: PageBuilder, doc: &Document, sections: &[(usize, &SectionPro
+         pb.finish_page();
+     }
+     pb.carry.clear();
+-    pb.raise_front();
+-    let mut pages = pb.pages;
+-    if !web {
+-        for p in &mut pages {
+-            if let Some((_, s)) = sections.get(p.section) {
+-                vertical::turn_page(p, s.text_direction, s);
+-            }
+-        }
+-    }
+-    pages
+ }
+ 
+ /// The web page is one long page as high as its text.
+-fn fit_web_page(pages: &mut [Page]) {
+-    let Some(p) = pages.first_mut() else { return };
++fn fit_web_page(pages: &mut [Arc<Page>]) {
++    let Some(p) = pages.first_mut().map(Arc::make_mut) else { return };
+     let bottom = p
+         .items
+         .iter()
+@@ -568,13 +589,12 @@ fn uncovered_floats(ctx: &mut Ctx, early: &EarlyFloats) -> Option<EarlyFloats> {
+ /// body must be laid out again for them.
+ fn fill_headers_footers(
+     ctx: &mut Ctx,
+-    pages: &mut [Page],
++    (pages, fresh): (&mut [Arc<Page>], Range<usize>),
+     sections: &[(usize, &SectionProps)],
+-    (totals, may_repeat): (&Totals, bool),
++    (found, totals, may_repeat): (&Totals, &Totals, bool),
+ ) -> Option<Totals> {
+-    let found = Totals::of(pages, sections);
+-    if ctx.uses_totals && may_repeat && found != *totals {
+-        return Some(found);
++    if ctx.uses_totals && may_repeat && found != totals {
++        return Some(found.clone());
+     }
+     ctx.track_totals = false;
+     if headers_footers_refer_to_pages(ctx.doc) {
+@@ -584,8 +604,10 @@ fn fill_headers_footers(
+         // The pages are known now: output shows a reference to a missing bookmark as Word does.
+         ctx.fields.output = ctx.opts.output_page_refs;
+     }
+-    headers_footers(ctx, pages, sections, &found);
+-    if ctx.doc.settings.mirror_margins {
++    headers_footers(ctx, pages, sections, (found, fresh.clone()));
++    if ctx.doc.settings.mirror_margins
++        && let Some(pages) = pages.get_mut(fresh)
++    {
+         mirror_even_pages(pages, sections);
+     }
+     None
+@@ -607,36 +629,29 @@ fn evict_unused(cache: &mut LayoutCache) {
+     }
+ }
+ 
+-fn index_lines(pages: &[Page]) -> HashMap<(StoryRef, Path), Vec<(usize, usize)>> {
+-    // Room for every item at once: growing as it fills hashes a long document's paths again.
+-    let mut index: HashMap<(StoryRef, Path), Vec<(usize, usize)>> = HashMap::with_capacity(pages.iter().map(|p| p.items.len()).sum());
+-    for (pi, p) in pages.iter().enumerate() {
+-        for (ii, it) in p.items.iter().enumerate() {
+-            if let Placed::Lines { story, path, .. } = it {
+-                index.entry((*story, path.clone())).or_default().push((pi, ii));
+-            }
+-        }
+-    }
+-    index
+-}
+-
+ /// One layout pass, numbering footnotes restarted on each page by `note_pages` ([`note_info`]),
+ /// with `totals` assumed for the page totals in the body, `marks` for the pages its `PAGEREF`s
+ /// show and `chain_even` for the share-sized linked boxes on even pages
+ /// ([`textbox::chain_pages`]). With `may_repeat`, a pass whose body shows totals that turn out different asks to be
+ /// done again. Pages start with the wrap areas of the `early` floats; with `may_rewrap`, a pass
+-/// that finds others asks to be done again.
++/// that finds others asks to be done again. Un `trail` raccoglie i punti da cui riprendere e, se ne
++/// porta uno, la passata comincia da lì ([`crate::resume`]).
+ pub(crate) fn layout_pass(
+     doc: &Document,
+     cache: &mut LayoutCache,
+     opts: &LayoutOptions,
+     (note_pages, marks, chain_even): (&HashMap<u32, usize>, Option<&Arc<BookmarkPages>>, &Arc<std::collections::BTreeSet<u32>>),
+-    totals: &Totals,
+-    may_repeat: bool,
++    (totals, may_repeat): (&Totals, bool),
+     (early, may_rewrap): (&EarlyFloats, bool),
++    mut trail: Option<&mut Trail>,
+ ) -> Pass {
+     reset_cache(doc, cache, opts);
+     let mut ctx = new_ctx(doc, cache, opts, (note_pages, marks, totals));
++    if let Some(trail) = &mut trail
++        && !trail.same_notes(&ctx)
++    {
++        return Pass::Again(totals.clone());
++    }
+     ctx.chains = textbox::Chains::with_even(Arc::clone(chain_even));
+     let hf = Arc::clone(&ctx.hf);
+     let sections = &hf.sections;
+@@ -655,7 +670,9 @@ pub(crate) fn layout_pass(
+     let mut block = 0usize;
+     let turned = turned_sections(&mut ctx, sections, mode.web);
+     let mut prev_turn = TextDirection::Horizontal;
+-    for (si, (end, sect)) in sections.iter().enumerate() {
++    let mut resumed = trail.as_ref().and_then(|t| t.start());
++    let (done, from) = resumed.as_ref().map_or((0, 0), |p| (p.page, p.spot.si));
++    for (si, (end, sect)) in sections.iter().enumerate().skip(from) {
+         let page_format = sect.page_num_format;
+         let turn = if mode.reflow { TextDirection::Horizontal } else { sect.text_direction };
+         let sect: &SectionProps = match turned.get(si) {
+@@ -663,44 +680,63 @@ pub(crate) fn layout_pass(
+             _ if mode.reflow => sect_ref,
+             _ => sect,
+         };
+-        let start = if si == 0 { SectionStart::NextPage } else { sect.start };
+-        if !mode.web && !pb.pages.is_empty() && (start != SectionStart::Continuous || turn != prev_turn) {
+-            // The page the section before ends on is finished with its own margins and footnote
+-            // separators, before this section's replace them: the footnotes pending on it
+-            // belong to the section whose page it is (#5289).
+-            pb.finish_page();
+-        }
+-        // This section's fields and separators, without the previous section's grid, before its
+-        // header and footer room is measured; its own grid once that room is known (#4501).
+-        begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
+-        let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
+-        // Measuring the room took the (reflow) section's own number format; the body keeps the
+-        // document section's.
+-        ctx.fields.page_format = page_format;
+-        apply_section_grid(&mut ctx, &mut pb, sect);
+-        let sec = Sec { si, sect, page_format, start, tops };
+-        if mode.web && si > 0 {
+-            // one long page
+-        } else if pb.pages.is_empty() || start != SectionStart::Continuous || turn != prev_turn {
+-            start_section_page(&mut ctx, &mut pb, &hf, &sec, (mode, block), totals);
++        let (balance, body_top) = if let Some(point) = resumed.take() {
++            // La sezione è già cominciata.
++            pb = point.restore(&mut ctx, (sect, early), trail.as_ref().map_or(&[], |t| t.old_pages()));
++            endnotes.drain(..endnotes.len().saturating_sub(point.spot.endnotes));
++            block = point.block;
++            (false, point.spot.body_top)
+         } else {
+-            continue_page(&mut pb, sect, block);
+-        }
++            let start = if si == 0 { SectionStart::NextPage } else { sect.start };
++            if !mode.web && !pb.pages.is_empty() && (start != SectionStart::Continuous || turn != prev_turn) {
++                // The page the section before ends on is finished with its own margins and footnote
++                // separators, before this section's replace them: the footnotes pending on it
++                // belong to the section whose page it is (#5289).
++                pb.finish_page();
++            }
++            // This section's fields and separators, without the previous section's grid, before its
++            // header and footer room is measured; its own grid once that room is known (#4501).
++            begin_section_state(&mut ctx, &mut pb, (si, sect, page_format), totals, mode.web);
++            let tops = section_tops(&mut ctx, &hf, (si, sect), mode.reflow || turn.is_turned());
++            // Measuring the room took the (reflow) section's own number format; the body keeps the
++            // document section's.
++            ctx.fields.page_format = page_format;
++            apply_section_grid(&mut ctx, &mut pb, sect);
++            let sec = Sec { si, sect, page_format, start, tops };
++            if mode.web && si > 0 {
++                // one long page
++            } else if pb.pages.is_empty() || start != SectionStart::Continuous || turn != prev_turn {
++                start_section_page(&mut ctx, &mut pb, &hf, &sec, (mode, block), totals);
++            } else {
++                continue_page(&mut pb, sect, block);
++            }
++            pb.foot_top = sec.tops.foot;
++            (prepare_section_end(&mut pb, sections, (si, mode.web)), sec.tops.body)
++        };
+         prev_turn = turn;
+-        pb.foot_top = sec.tops.foot;
+         let last = (*end).min(doc.body.len().saturating_sub(1));
+-        let balance = prepare_section_end(&mut pb, sections, (si, mode.web));
+-        let (next, discarded) = place_section_blocks(&mut ctx, &mut pb, &outline, (block, last), (balance, sec.tops.body));
++        let spot = Spot { si, body_top, endnotes: endnotes.len() };
++        let (next, discarded) =
++            place_section_blocks(&mut ctx, &mut pb, &outline, (block, last), (balance, body_top), trail.as_deref_mut().map(|t| (t, spot)));
+         (block, boxes_discarded) = (next, boxes_discarded + discarded);
++        if trail.as_ref().is_some_and(|t| t.met()) {
++            break;
++        }
+         section_endnotes(&mut ctx, &mut pb, &mut endnotes, (sect, si, block));
+     }
+-    if pb.pages.is_empty() {
+-        pb.new_page(0, sect_ref.margin_top.abs());
++    let met = trail.as_ref().is_some_and(|t| t.met());
++    if met {
++        // La pagina dell'incontro è quella di prima.
++        pb.drop_last_page();
++    } else {
++        if pb.pages.is_empty() {
++            pb.new_page(0, sect_ref.margin_top.abs());
++        }
++        // The rest of the endnotes after the last paragraph.
++        let rest: Vec<u32> = endnotes.into_iter().map(|(id, _)| id).collect();
++        place_endnotes(&mut ctx, &mut pb, rest, block);
+     }
+-    // The rest of the endnotes after the last paragraph.
+-    let rest: Vec<u32> = endnotes.into_iter().map(|(id, _)| id).collect();
+-    place_endnotes(&mut ctx, &mut pb, rest, block);
+-    let mut pages = finish_pages(pb, doc, sections, mode.web);
++    let mut pages = finish_pages(pb, doc, sections, (mode.web, done, met));
+     if mode.web {
+         fit_web_page(&mut pages);
+     }
+@@ -712,13 +748,28 @@ pub(crate) fn layout_pass(
+     {
+         return Pass::Rewrap(found);
+     }
++    let fresh = done..pages.len();
++    let index: Vec<_> = pages.iter().skip(done).map(|p| Arc::new(PageIndex::of(p, sections))).collect();
++    let index = match &trail {
++        Some(trail) => trail.join(&mut pages, index),
++        None => index,
++    };
++    let found = Totals::of(&index, sections.len());
++    if let Some(trail) = &mut trail
++        && !trail.same_totals(&ctx, &found)
++    {
++        return Pass::Again(totals.clone());
++    }
+     if !mode.reflow
+-        && let Some(found) = fill_headers_footers(&mut ctx, &mut pages, sections, (totals, may_repeat))
++        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, fresh), sections, (&found, totals, may_repeat))
+     {
+         return Pass::Again(found);
+     }
+-    evict_unused(ctx.cache);
+-    let mut lay = DocLayout { index: index_lines(&pages), pages, ms: 0.0, text_boxes: 0 };
++    // Una passata ripresa non ha guardato i paragrafi delle pagine tenute.
++    if !trail.as_mut().is_some_and(|t| t.end(&ctx)) {
++        evict_unused(ctx.cache);
++    }
++    let mut lay = DocLayout { index: LineIndex::new(index), pages, ms: 0.0, text_boxes: 0 };
+     if opts.comment_balloons && !mode.web {
+         balloons::add(&mut ctx, &mut lay);
+     }
+@@ -771,7 +822,7 @@ impl<'a> Snap<'a> {
+         if let Some(f) = front.last_mut() {
+             f.retain(|r| r.end <= kept);
+         }
+-        if let Some(pg) = pages.last_mut() {
++        if let Some(pg) = pages.last_mut().map(Arc::make_mut) {
+             let k = behind.last().copied().unwrap_or(0).saturating_sub(self.behind).min(pg.items.len());
+             pg.items.drain(..k);
+             pg.items.truncate(self.items);
+@@ -804,7 +855,7 @@ fn balance_pass<'a>(
+     pb.balance = Some((page, h));
+     pb.cap_columns();
+     for block in first..end {
+-        match ctx.doc.body.get(block).map(|b| &**b) {
++        match ctx.body(block).map(|b| &**b) {
+             Some(Block::Para(p)) => place_para(ctx, pb, p, block, body_top),
+             Some(Block::Table(t)) => place_table(ctx, pb, t, block, body_top),
+             None => break,
+diff --git a/crates/layout/src/resume.rs b/crates/layout/src/resume.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/layout/src/resume.rs
+@@ -0,0 +1,687 @@
++//! Riprendere l'impaginazione da una pagina che la modifica non può aver cambiato, e smettere dove
++//! ritrova le pagine di prima.
++//!
++//! Una passata intera lascia ogni tante pagine un [`Point`]: lo stato di chi impagina prima di un
++//! blocco. La successiva confronta il documento con quello di prima: se è cambiato solo il corpo
++//! riparte dall'ultimo punto che non aveva ancora guardato i blocchi cambiati e, passati quelli,
++//! si ferma al primo punto di prima in cui ha di nuovo lo stesso stato. Nel dubbio rinuncia, e
++//! [`layout`](super::layout) fa la passata intera.
++
++use std::collections::BTreeMap;
++use std::sync::LazyLock;
++
++use super::cache::{LayoutCache, Totals, env_hash};
++use super::ctx::{Ctx, Pass};
++use super::fields::NoteNum;
++use super::floats::EarlyFloats;
++use super::headers::{begins_section, headers_footers_refer_to_pages};
++use super::index::{LineIndex, PageIndex};
++use super::notes::{NoteBox, NoteSeps, SepBox};
++use super::page::PageBuilder;
++use super::pass::layout_pass;
++use super::placed::Placed;
++use super::styleref::headers_use_styleref;
++use super::{Arc, Block, Blocks, Counters, DocLayout, Document, HashMap, LayoutOptions, Page, SectionProps, ViewMode, para};
++use wordcraft_doc::section::{NoteRestart, NumFormat};
++use wordcraft_doc::{NoteSeparators, Part, Settings};
++
++/// Quanti punti si tengono al più: oltre, resta un punto ogni due.
++const MAX_POINTS: usize = 256;
++
++/// Una pagina che al primo confine di blocco ha già più pezzi di così non fa da punto.
++const MAX_POINT_ITEMS: usize = 64;
++
++/// Quanto rispetto al documento, blocchi a parte, decide l'impaginazione: se cambia si rifà tutto.
++/// Stili e numerazione stanno in `LayoutCache::env`; titolo, autore e revisioni nei paragrafi già
++/// composti, che anche la passata intera riusa; le figure contano solo dove il testo ne segue il
++/// contorno, e lì non si riprende ([`Trail::end`]).
++struct Globals {
++    parts: BTreeMap<u32, Part>,
++    settings: Settings,
++    separators: [NoteSeparators; 2],
++    /// Le sezioni, in ordine: dove finiscono lo dicono i blocchi.
++    sections: Vec<SectionProps>,
++}
++
++fn same_blocks(a: &[Arc<Block>], b: &[Arc<Block>]) -> bool {
++    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b))
++}
++
++fn same_parts(a: &BTreeMap<u32, Part>, b: &BTreeMap<u32, Part>) -> bool {
++    a.len() == b.len()
++        && a.iter().zip(b).all(|((ia, a), (ib, b))| {
++            let Part { kind, blocks, body } = a;
++            ia == ib && *kind == b.kind && same_blocks(blocks, &b.blocks) && *body == b.body
++        })
++}
++
++impl Globals {
++    fn of(doc: &Document) -> Globals {
++        Globals {
++            parts: doc.parts.clone(),
++            settings: doc.settings.clone(),
++            separators: [doc.footnote_separators.clone(), doc.endnote_separators.clone()],
++            sections: doc.sections().into_iter().map(|(_, s)| s.clone()).collect(),
++        }
++    }
++
++    fn same(&self, doc: &Document) -> bool {
++        let Globals { parts, settings, separators, sections } = self;
++        same_parts(parts, &doc.parts)
++            && *settings == doc.settings
++            && separators[0] == doc.footnote_separators
++            && separators[1] == doc.endnote_separators
++            && doc.sections().into_iter().map(|(_, s)| s).eq(sections.iter())
++    }
++}
++
++/// L'ultima impaginazione e i punti da cui riprenderla ([`LayoutCache::kept`]).
++pub(crate) struct Kept {
++    globals: Globals,
++    body: Blocks,
++    opts: LayoutOptions,
++    notes: Arc<HashMap<u32, NoteNum>>,
++    pages: Vec<Arc<Page>>,
++    index: LineIndex,
++    totals: Totals,
++    points: Points,
++    /// Le voci di `LayoutCache` usate dall'ultima passata intera, la sola che toglie le vecchie.
++    used: usize,
++}
++
++impl Kept {
++    /// Quanti punti tiene ([`MAX_POINTS`]).
++    #[cfg(test)]
++    pub(crate) fn points(&self) -> usize {
++        self.points.list.len()
++    }
++}
++
++/// Dove si trova chi impagina, oltre che nella pagina.
++#[derive(Clone, Copy, PartialEq)]
++pub(crate) struct Spot {
++    pub(crate) si: usize,
++    pub(crate) body_top: f32,
++    /// Le note di chiusura ancora da mettere.
++    pub(crate) endnotes: usize,
++}
++
++/// Lo stato di chi impagina prima di un blocco, sulla pagina `page`.
++pub(crate) struct Point {
++    pub(crate) page: usize,
++    pub(crate) block: usize,
++    pub(crate) spot: Spot,
++    /// Senza pagine, e con sezione e oggetti in anticipo finti: [`Point::restore`] mette i veri.
++    pb: PageBuilder<'static>,
++    /// La pagina, fin dove è arrivata.
++    partial: Arc<Page>,
++    behind: usize,
++    front: Vec<std::ops::Range<usize>>,
++    counters: Arc<Counters>,
++    eq_count: u32,
++    header_repeats: usize,
++    /// Pagina, formato, sezione e pagine della sezione che i campi mostrano.
++    fields: (u32, NumFormat, u32, u32),
++    grid: para::Grid,
++    /// Il blocco più avanti guardato fin qui ([`Ctx::body`]).
++    seen: usize,
++}
++
++static NO_SECTION: LazyLock<SectionProps> = LazyLock::new(SectionProps::default);
++static NO_EARLY: LazyLock<EarlyFloats> = LazyLock::new(EarlyFloats::new);
++
++/// La copia di `pb` senza le pagine e senza legami col documento.
++fn detached(pb: &PageBuilder) -> PageBuilder<'static> {
++    // Un campo nuovo va scelto qui e in `same_builder`.
++    let PageBuilder {
++        pages: _,
++        sect: _,
++        page_format,
++        sect_idx,
++        col,
++        cols,
++        y,
++        top,
++        page_top,
++        bottom,
++        number,
++        web,
++        notes,
++        carry,
++        orig_bottom,
++        prev,
++        after_break_mark,
++        joint,
++        next_starts_page,
++        restart_at,
++        excl,
++        float_tables,
++        line_no,
++        page_items_start,
++        block_marks,
++        page_valign,
++        seps,
++        para_end,
++        behind: _,
++        front: _,
++        max_y,
++        content_bottom,
++        balance,
++        relaxed,
++        col_break_page,
++        sect_beneath,
++        beneath,
++        foot_top,
++        leading_floor,
++        early: _,
++        seeded,
++        framed,
++        settle,
++        column_lines,
++    } = pb;
++    PageBuilder {
++        pages: Vec::new(),
++        sect: &NO_SECTION,
++        page_format: *page_format,
++        sect_idx: *sect_idx,
++        col: *col,
++        cols: cols.clone(),
++        y: *y,
++        top: *top,
++        page_top: *page_top,
++        bottom: *bottom,
++        number: *number,
++        web: *web,
++        notes: notes.clone(),
++        carry: carry.clone(),
++        orig_bottom: *orig_bottom,
++        prev: prev.clone(),
++        after_break_mark: *after_break_mark,
++        joint: *joint,
++        next_starts_page: *next_starts_page,
++        restart_at: *restart_at,
++        excl: excl.clone(),
++        float_tables: float_tables.clone(),
++        line_no: *line_no,
++        page_items_start: *page_items_start,
++        block_marks: block_marks.clone(),
++        page_valign: *page_valign,
++        seps: seps.clone(),
++        para_end: *para_end,
++        behind: Vec::new(),
++        front: Vec::new(),
++        max_y: *max_y,
++        content_bottom: *content_bottom,
++        balance: *balance,
++        relaxed: *relaxed,
++        col_break_page: *col_break_page,
++        sect_beneath: *sect_beneath,
++        beneath: *beneath,
++        foot_top: *foot_top,
++        leading_floor: *leading_floor,
++        early: &NO_EARLY,
++        seeded: *seeded,
++        framed: framed.clone(),
++        settle: *settle,
++        column_lines: column_lines.clone(),
++    }
++}
++
++/// Se da qui in poi due costruttori fanno le stesse pagine.
++fn same_builder(a: &PageBuilder, b: &PageBuilder) -> bool {
++    let PageBuilder {
++        // Le confronta il punto, con la sezione.
++        pages: _,
++        behind: _,
++        front: _,
++        sect: _,
++        early: _,
++        page_format,
++        sect_idx,
++        col,
++        cols,
++        y,
++        top,
++        page_top,
++        bottom,
++        number,
++        web,
++        notes,
++        carry,
++        orig_bottom,
++        prev,
++        after_break_mark,
++        joint,
++        next_starts_page,
++        restart_at,
++        excl,
++        float_tables,
++        line_no,
++        page_items_start,
++        block_marks,
++        page_valign,
++        seps,
++        para_end,
++        max_y,
++        content_bottom,
++        balance,
++        relaxed,
++        col_break_page,
++        sect_beneath,
++        beneath,
++        foot_top,
++        leading_floor,
++        seeded,
++        framed,
++        settle,
++        column_lines,
++    } = a;
++    *page_format == b.page_format
++        && *sect_idx == b.sect_idx
++        && *col == b.col
++        && *cols == b.cols
++        && (*y, *top, *page_top, *bottom) == (b.y, b.top, b.page_top, b.bottom)
++        && *number == b.number
++        && *web == b.web
++        && same_notes(notes, &b.notes)
++        && same_notes(carry, &b.carry)
++        && *orig_bottom == b.orig_bottom
++        && *prev == b.prev
++        && *after_break_mark == b.after_break_mark
++        && *joint == b.joint
++        && *next_starts_page == b.next_starts_page
++        && *restart_at == b.restart_at
++        && *excl == b.excl
++        && *float_tables == b.float_tables
++        && *line_no == b.line_no
++        && *page_items_start == b.page_items_start
++        && *block_marks == b.block_marks
++        && *page_valign == b.page_valign
++        && same_seps(seps, &b.seps)
++        && *para_end == b.para_end
++        && (*max_y, *content_bottom) == (b.max_y, b.content_bottom)
++        && *balance == b.balance
++        && *relaxed == b.relaxed
++        && *col_break_page == b.col_break_page
++        && (*sect_beneath, *beneath) == (b.sect_beneath, b.beneath)
++        && (*foot_top, *leading_floor) == (b.foot_top, b.leading_floor)
++        && *seeded == b.seeded
++        && *framed == b.framed
++        && *settle == b.settle
++        && *column_lines == b.column_lines
++}
++
++fn same_notes(a: &[NoteBox], b: &[NoteBox]) -> bool {
++    a.len() == b.len()
++        && a.iter().zip(b).all(|(a, b)| {
++            let NoteBox { id, items, h, cont } = a;
++            *id == b.id && same_items(items, &b.items) && *h == b.h && *cont == b.cont
++        })
++}
++
++fn same_seps(a: &NoteSeps, b: &NoteSeps) -> bool {
++    let same = |a: &Option<SepBox>, b: &Option<SepBox>| match (a, b) {
++        (None, None) => true,
++        (Some((a, ha)), Some((b, hb))) => ha == hb && same_items(a, b),
++        _ => false,
++    };
++    let NoteSeps { sep, cont, notice } = a;
++    same(sep, &b.sep) && same(cont, &b.cont) && same(notice, &b.notice)
++}
++
++/// Testo, tabelle, fondi e righi uguali; con immagini e forme si va avanti.
++fn same_items(a: &[Placed], b: &[Placed]) -> bool {
++    a.len() == b.len()
++        && a.iter().zip(b).all(|pair| match pair {
++            (
++                Placed::Lines { story, path, para, l0, l1, x, y, turn },
++                Placed::Lines { story: s, path: p, para: q, l0: m0, l1: m1, x: u, y: v, turn: t },
++            ) => Arc::ptr_eq(para, q) && (story, path, l0, l1, x, y, turn) == (s, p, m0, m1, u, v, t),
++            (Placed::Fill { rect, color }, Placed::Fill { rect: r, color: c }) => (rect, color) == (r, c),
++            (Placed::Rule { x0, y0, x1, y1, border }, Placed::Rule { x0: a0, y0: b0, x1: a1, y1: b1, border: b }) => {
++                (x0, y0, x1, y1, border) == (a0, b0, a1, b1, b)
++            }
++            (
++                Placed::Cell { rect, covered, table, row, cell, story, clip },
++                Placed::Cell { rect: r, covered: c, table: t, row: w, cell: l, story: s, clip: p },
++            ) => (rect, covered, table, row, cell, story, clip) == (r, c, t, w, l, s, p),
++            _ => false,
++        })
++}
++
++fn same_page(a: &Page, b: &Page) -> bool {
++    // Il resto lo mette chi finisce la pagina.
++    let Page { w, h, section, number, items, body, first_block, float_tables, sect_frames, .. } = a;
++    (*w, *h) == (b.w, b.h)
++        && *section == b.section
++        && *number == b.number
++        && same_items(items, &b.items)
++        && *body == b.body
++        && *first_block == b.first_block
++        && *float_tables == b.float_tables
++        && *sect_frames == b.sect_frames
++}
++
++impl Point {
++    fn take(ctx: &Ctx, pb: &PageBuilder, (block, spot): (usize, Spot), before: Option<&Point>) -> Option<Point> {
++        let partial = pb.pages.last()?;
++        // Quasi sempre quelli del punto prima.
++        let counters = match before {
++            Some(p) if *p.counters == ctx.counters => Arc::clone(&p.counters),
++            _ => Arc::new(ctx.counters.clone()),
++        };
++        Some(Point {
++            page: pb.pages.len().checked_sub(1)?,
++            block,
++            spot,
++            pb: detached(pb),
++            partial: Arc::new(Page::clone(partial)),
++            behind: pb.behind.last().copied().unwrap_or(0),
++            front: pb.front.last().cloned().unwrap_or_default(),
++            counters,
++            eq_count: ctx.eq_count,
++            header_repeats: ctx.header_repeats,
++            fields: (ctx.fields.page, ctx.fields.page_format, ctx.fields.section, ctx.fields.section_pages),
++            grid: ctx.grid,
++            seen: ctx.seen.get(),
++        })
++    }
++
++    /// Rimette `ctx` e il costruttore com'erano, con le pagine di prima fino a questa.
++    pub(crate) fn restore<'a>(&self, ctx: &mut Ctx, (sect, early): (&'a SectionProps, &'a EarlyFloats), old: &[Arc<Page>]) -> PageBuilder<'a> {
++        let mut pb: PageBuilder<'a> = self.pb.clone();
++        (pb.sect, pb.early) = (sect, early);
++        pb.pages.extend(old.iter().take(self.page).cloned());
++        pb.behind.resize(self.page, 0);
++        pb.front.resize(self.page, Vec::new());
++        pb.pages.push(Arc::clone(&self.partial));
++        pb.behind.push(self.behind);
++        pb.front.push(self.front.clone());
++        ctx.counters = Counters::clone(&self.counters);
++        ctx.eq_count = self.eq_count;
++        ctx.header_repeats = self.header_repeats;
++        (ctx.fields.page, ctx.fields.page_format, ctx.fields.section, ctx.fields.section_pages) = self.fields;
++        ctx.grid = self.grid;
++        ctx.seen.set(self.seen);
++        pb
++    }
++
++    /// Se i blocchi da qui in poi, uguali, danno le stesse pagine.
++    fn same(&self, other: &Point) -> bool {
++        let Point { page, block, spot, pb, partial, behind, front, counters, eq_count, header_repeats, fields, grid, seen } = self;
++        (*page, *block, *spot) == (other.page, other.block, other.spot)
++            && same_builder(pb, &other.pb)
++            && same_page(partial, &other.partial)
++            && *behind == other.behind
++            && *front == other.front
++            && **counters == *other.counters
++            && *eq_count == other.eq_count
++            && *header_repeats == other.header_repeats
++            && *fields == other.fields
++            && *grid == other.grid
++            && *seen == other.seen
++    }
++}
++
++/// I punti, uno al più per pagina e solo sulle pagine multiple di `stride`.
++#[derive(Clone)]
++struct Points {
++    list: Vec<Arc<Point>>,
++    stride: usize,
++}
++
++impl Points {
++    fn wants(&self, page: usize) -> bool {
++        page.is_multiple_of(self.stride) && self.list.last().is_none_or(|p| p.page < page)
++    }
++
++    fn thin(&mut self) {
++        while self.list.len() > MAX_POINTS {
++            self.stride *= 2;
++            self.list.retain(|p| p.page.is_multiple_of(self.stride));
++        }
++    }
++}
++
++/// Quello che una passata lascia alla prossima e, se riprende, quello che riceve.
++pub(crate) struct Trail {
++    points: Points,
++    notes: Option<Arc<HashMap<u32, NoteNum>>>,
++    totals: Option<Totals>,
++    /// Numeri d'elenco, equazioni e righe ripetute prima di intestazioni e piè di pagina.
++    before_headers: Option<(Counters, u32, usize)>,
++    /// Qualcosa conta su tutto il documento: da questa passata non si riprende.
++    spoiled: bool,
++    old: Option<Old>,
++    /// La pagina da cui le vecchie tornano buone.
++    met: Option<usize>,
++}
++
++struct Old {
++    kept: Box<Kept>,
++    start: Option<Arc<Point>>,
++    /// Il primo blocco da cui le pagine possono tornare quelle di prima.
++    same_from: Option<usize>,
++}
++
++impl Default for Trail {
++    fn default() -> Self {
++        Trail::new(Points { list: Vec::new(), stride: 1 }, None)
++    }
++}
++
++impl Trail {
++    fn new(points: Points, old: Option<Old>) -> Trail {
++        Trail { points, notes: None, totals: None, before_headers: None, spoiled: false, old, met: None }
++    }
++
++    pub(crate) fn start(&self) -> Option<Arc<Point>> {
++        self.old.as_ref().and_then(|o| o.start.clone())
++    }
++
++    pub(crate) fn old_pages(&self) -> &[Arc<Page>] {
++        self.old.as_ref().map_or(&[], |o| &o.kept.pages)
++    }
++
++    pub(crate) fn met(&self) -> bool {
++        self.met.is_some()
++    }
++
++    /// Se le note del corpo hanno i numeri di prima: li mostrano anche le pagine tenute.
++    pub(crate) fn same_notes(&mut self, ctx: &Ctx) -> bool {
++        self.notes = Some(Arc::clone(&ctx.fields.notes));
++        self.old.as_ref().is_none_or(|o| o.kept.notes == ctx.fields.notes)
++    }
++
++    /// Prima di `block`: prende un punto se la pagina ne vuole uno. Vero se da qui in poi le
++    /// pagine sono quelle di prima.
++    pub(crate) fn reach(&mut self, ctx: &Ctx, pb: &PageBuilder, at: (usize, Spot)) -> bool {
++        let Some(page) = pb.pages.len().checked_sub(1).filter(|p| self.points.wants(*p)) else { return false };
++        // Una pagina ancora vuota può essere tolta da una sezione che comincia.
++        let items = pb.pages.last().map_or(0, |p| p.items.len());
++        if items <= pb.page_items_start || items > MAX_POINT_ITEMS {
++            return false;
++        }
++        let Some(point) = Point::take(ctx, pb, at, self.points.list.last().map(|p| &**p)) else { return false };
++        if self.old.as_ref().is_some_and(|o| o.meets(ctx, pb, &point)) {
++            self.met = Some(page);
++            return true;
++        }
++        self.points.list.push(Arc::new(point));
++        self.points.thin();
++        false
++    }
++
++    /// Le pagine e la loro parte di indice, con quelle di prima dopo l'incontro.
++    pub(crate) fn join(&self, pages: &mut Vec<Arc<Page>>, fresh: Vec<Arc<PageIndex>>) -> Vec<Arc<PageIndex>> {
++        let Some(Old { kept, start, .. }) = &self.old else { return fresh };
++        let from = self.met.unwrap_or(usize::MAX);
++        pages.extend(kept.pages.iter().skip(from).cloned());
++        let old = &kept.index.pages;
++        old.iter().take(start.as_ref().map_or(0, |p| p.page)).cloned().chain(fresh).chain(old.iter().skip(from).cloned()).collect()
++    }
++
++    /// Se le pagine, in tutto e per sezione, sono quante prima: intestazioni e piè di pagina
++    /// tenuti le mostrano. Un corpo che le mostra chiede di rifare la passata, e non si riprende.
++    pub(crate) fn same_totals(&mut self, ctx: &Ctx, found: &Totals) -> bool {
++        self.totals = Some(found.clone());
++        self.before_headers = Some((ctx.counters.clone(), ctx.eq_count, ctx.header_repeats));
++        self.old.as_ref().is_none_or(|o| o.kept.totals == *found)
++    }
++
++    /// Finite intestazioni e piè di pagina. Vero se la passata ne ha ripresa un'altra.
++    pub(crate) fn end(&mut self, ctx: &Ctx) -> bool {
++        // Un'intestazione che conta (elenchi, equazioni, righe ripetute) dipende da quelle prima,
++        // e le figure decodificate dalle altre del documento.
++        let counted =
++            self.before_headers.as_ref().is_none_or(|(c, eq, repeats)| (c, *eq, *repeats) != (&ctx.counters, ctx.eq_count, ctx.header_repeats));
++        self.spoiled |= counted || !ctx.alphas.untouched();
++        self.old.is_some()
++    }
++
++    /// Dopo una passata intera.
++    pub(crate) fn keep(self, doc: &Document, opts: &LayoutOptions, l: &DocLayout, used: usize) -> Option<Kept> {
++        if self.spoiled {
++            return None;
++        }
++        Some(Kept {
++            globals: Globals::of(doc),
++            body: doc.body.clone(),
++            opts: opts.clone(),
++            notes: self.notes?,
++            pages: l.pages.clone(),
++            index: l.index.clone(),
++            totals: self.totals?,
++            points: self.points,
++            used,
++        })
++    }
++
++    /// Dopo una passata ripresa, che ha cambiato i blocchi `edit`.
++    fn update(self, doc: &Document, opts: &LayoutOptions, l: &DocLayout, edit: &Edit) -> Option<Box<Kept>> {
++        let mut kept = self.old?.kept;
++        kept.body.splice(edit.first..edit.old_end, doc.body.get(edit.first..edit.new_end)?.iter().cloned());
++        kept.opts.clone_from(opts);
++        kept.pages.clone_from(&l.pages);
++        kept.index.clone_from(&l.index);
++        let mut points = self.points;
++        if let Some(met) = self.met {
++            let after = kept.points.list.drain(..).filter(|p| p.page >= met && p.page.is_multiple_of(points.stride));
++            points.list.extend(after);
++            points.thin();
++        }
++        kept.points = points;
++        Some(kept)
++    }
++}
++
++impl Old {
++    fn meets(&self, ctx: &Ctx, pb: &PageBuilder, point: &Point) -> bool {
++        if self.same_from.is_none_or(|from| point.block < from) {
++            return false;
++        }
++        let points = &self.kept.points.list;
++        let Some(old) = points.binary_search_by_key(&point.block, |p| p.block).ok().and_then(|i| points.get(i)) else { return false };
++        // L'intestazione della pagina dipende anche da quella prima.
++        let begins = |pages: &[Arc<Page>]| {
++            let prev = point.page.checked_sub(1).and_then(|i| pages.get(i)).map(|p| &**p);
++            begins_section(&ctx.hf.sections, prev, &point.partial)
++        };
++        point.same(old) && begins(&pb.pages) == begins(&self.kept.pages)
++    }
++}
++
++/// I blocchi cambiati: da `first` alla fine di prima e a quella di ora, escluse.
++struct Edit {
++    first: usize,
++    old_end: usize,
++    new_end: usize,
++}
++
++/// Se `b` ha un paragrafo con una di queste revisioni.
++fn holds(b: &Block, revs: &[u64]) -> bool {
++    let mut todo = vec![b];
++    while let Some(b) = todo.pop() {
++        match b {
++            Block::Para(p) if revs.contains(&p.rev) => return true,
++            Block::Para(_) => {}
++            Block::Table(t) => todo.extend(t.rows.iter().flat_map(|r| &r.cells).flat_map(|c| &c.blocks).map(|b| &**b)),
++        }
++    }
++    false
++}
++
++/// Che cosa è cambiato nel corpo; `None` se niente. `revs` sono i paragrafi con la parola che si
++/// sta scrivendo, prima e ora: cambiano aspetto anche senza cambiare testo.
++fn edited(old: &[Arc<Block>], new: &[Arc<Block>], revs: &[u64]) -> Option<Edit> {
++    let mut first = old.iter().zip(new).take_while(|(a, b)| Arc::ptr_eq(a, b)).count();
++    let room = old.len().min(new.len()).saturating_sub(first);
++    let mut tail = old.iter().rev().zip(new.iter().rev()).take(room).take_while(|(a, b)| Arc::ptr_eq(a, b)).count();
++    if !revs.is_empty() {
++        if let Some(at) = new.iter().take(first).position(|b| holds(b, revs)) {
++            first = at;
++        }
++        if let Some(at) = new.iter().rev().take(tail).position(|b| holds(b, revs)) {
++            tail = at;
++        }
++    }
++    let edit = Edit { first, old_end: old.len().saturating_sub(tail), new_end: new.len().saturating_sub(tail) };
++    (edit.first < edit.old_end || edit.first < edit.new_end).then_some(edit)
++}
++
++/// Se il documento si lascia riprendere: su pagine, senza niente che le leghi fra loro oltre a
++/// quello che i punti e i confronti qui sopra tengono.
++pub(crate) fn may_resume(doc: &Document, opts: &LayoutOptions) -> bool {
++    opts.view == ViewMode::Print
++        && !opts.comment_balloons
++        // I rimandi del corpo mostrano pagine trovate solo alla fine, e così quelli in testata.
++        && !opts.output_page_refs
++        && !headers_footers_refer_to_pages(doc)
++        // Lo stile in testata si cerca anche nelle pagine prima e dopo.
++        && !headers_use_styleref(doc)
++        // Numeri di nota per pagina, e testo che scorre fra caselle: si assestano in più passate.
++        && !doc.sections().iter().any(|(_, s)| doc.note_options(s, false).num_restart == NoteRestart::EachPage)
++        && !doc.parts.values().any(|p| p.body.next.is_some())
++}
++
++/// L'impaginazione di `doc` partendo dall'ultima, o `None` se va fatta intera.
++pub(crate) fn resumed(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) -> Option<DocLayout> {
++    let kept = cache.kept.take()?;
++    // Solo una passata intera sa quali paragrafi in memoria non servono più.
++    if cache.paras.len() + cache.measures.len() > kept.used + kept.used.clamp(512, 1024) || env_hash(doc, cache, opts) != cache.env {
++        return None;
++    }
++    let (before, now) = (kept.opts.typing_word, opts.typing_word);
++    if (LayoutOptions { typing_word: before, ..opts.clone() }) != kept.opts || !kept.globals.same(doc) {
++        return None;
++    }
++    let revs: Vec<u64> = if before == now { Vec::new() } else { before.iter().chain(&now).map(|w| w.rev).collect() };
++    if !revs.is_empty() && doc.parts.values().any(|p| p.blocks.iter().any(|b| holds(b, &revs))) {
++        return None;
++    }
++    let Some(edit) = edited(&kept.body, &doc.body, &revs) else {
++        let l = DocLayout { pages: kept.pages.clone(), index: kept.index.clone(), ms: 0.0, text_boxes: 0 };
++        cache.kept = Some(kept);
++        return Some(l);
++    };
++    let start = kept.points.list.iter().rposition(|p| p.block <= edit.first && p.seen < edit.first);
++    // Con un blocco in più o in meno i percorsi dei paragrafi dopo cambiano tutti. Il blocco dopo
++    // l'ultimo cambiato guarda ancora lui.
++    let same_from = (edit.old_end == edit.new_end).then_some(edit.new_end + 1);
++    if start.is_none() && same_from.is_none() {
++        return None;
++    }
++    let list = kept.points.list.iter().take(start.map_or(0, |i| i + 1)).cloned().collect::<Vec<_>>();
++    let points = Points { stride: kept.points.stride, list };
++    let start = points.list.last().cloned();
++    let mut trail = Trail::new(points, Some(Old { kept, start, same_from }));
++    let totals = Totals::first_guess(doc.sections().len());
++    let nothing = (&HashMap::new(), None, &Arc::default());
++    match layout_pass(doc, cache, opts, nothing, (&totals, true), (&EarlyFloats::new(), true), Some(&mut trail)) {
++        Pass::Done(l) if !trail.spoiled => {
++            cache.kept = trail.update(doc, opts, &l, &edit);
++            Some(l)
++        }
++        _ => None,
++    }
++}
+diff --git a/crates/layout/src/substituted.rs b/crates/layout/src/substituted.rs
+--- a/crates/layout/src/substituted.rs
++++ b/crates/layout/src/substituted.rs
+@@ -3,6 +3,7 @@
+ //! ([`ParaLayout::substituted`](crate::ParaLayout::substituted)).
+ 
+ use std::collections::HashSet;
++use std::sync::Arc;
+ 
+ use wordcraft_fonts::{FaceRef, word::CORE_METRIC_FONTS};
+ 
+@@ -64,7 +65,7 @@ pub(crate) fn metric_notices_at(sets: &[MetricNotices], index: u32) -> MetricNot
+ 
+ impl DocLayout {
+     /// Non-metric core substitutes actually used by the supplied page pieces.
+-    pub fn metric_font_notices_on(pages: &[Page]) -> Vec<(&'static str, FaceRef)> {
++    pub fn metric_font_notices_on(pages: &[Arc<Page>]) -> Vec<(&'static str, FaceRef)> {
+         let mut notices = MetricNotices::default();
+         for page in pages {
+             for items in [&page.items, &page.header, &page.footer] {
+@@ -86,7 +87,7 @@ impl DocLayout {
+     }
+ 
+     /// As [Self::substituted_fonts], for the selected output pages.
+-    pub fn substituted_fonts_on(pages: &[Page]) -> Vec<(String, FaceRef)> {
++    pub fn substituted_fonts_on(pages: &[Arc<Page>]) -> Vec<(String, FaceRef)> {
+         let mut w = Walk { pairs: HashSet::new(), out: Vec::new() };
+         for p in pages {
+             for items in [&p.items, &p.header, &p.footer] {
+diff --git a/crates/layout/src/table_flow.rs b/crates/layout/src/table_flow.rs
+--- a/crates/layout/src/table_flow.rs
++++ b/crates/layout/src/table_flow.rs
+@@ -15,7 +15,7 @@ pub(crate) fn footer_table_wraps(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<WrapAre
+     }
+     let Some(page) = pb.pages.last() else { return Vec::new() };
+     let hf = Arc::clone(&ctx.hf);
+-    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1), page);
++    let first = begins_section(&hf.sections, pb.pages.iter().rev().nth(1).map(|p| &**p), page);
+     let key = (page.section, page.number, first);
+     if let Some(areas) = ctx.footer_wraps.get(&key) {
+         return areas.clone();
+diff --git a/crates/layout/src/tests.rs b/crates/layout/src/tests.rs
+--- a/crates/layout/src/tests.rs
++++ b/crates/layout/src/tests.rs
+@@ -27,6 +27,7 @@ mod nested_table;
+ mod numeral;
+ mod pages;
+ mod resolved;
++mod resume;
+ mod styleref;
+ mod table_contact;
+ mod table_first_line;
+@@ -4083,7 +4084,7 @@ fn a_click_by_a_floating_table_with_no_upright_text_beside_it_prefers_turned_tex
+     };
+     let lay_bare = |d: &Document| {
+         let mut l = lay(d);
+-        l.pages[0].items.retain(|it| !matches!(it, Placed::Lines { path, .. } if path.0.len() == 1));
++        Arc::make_mut(&mut l.pages[0]).items.retain(|it| !matches!(it, Placed::Lines { path, .. } if path.0.len() == 1));
+         l
+     };
+     let cell_area = |l: &DocLayout, t: u32| {
+@@ -6263,7 +6264,7 @@ fn grouped_text_box_areas_turn_with_the_group_and_work_in_headers() {
+     assert_eq!(wordcraft_geom::Rect::new(rect.x + r.x, rect.y + r.y, r.w, r.h), want);
+     // A header's group: its box is where a click in the header edits text.
+     let page = Page { header: vec![group(wordcraft_geom::Rect::new(100.0, 30.0, 200.0, 100.0))], ..Default::default() };
+-    let l = DocLayout { pages: vec![page], ..Default::default() };
++    let l = DocLayout { pages: vec![page.into()], ..Default::default() };
+     assert_eq!(l.header_footer_text_box_at(0, 150.0, 100.0), Some(id));
+     assert_eq!(l.header_footer_text_box_at(0, 150.0, 40.0), None, "the group's bar is not text");
+ }
+@@ -6289,7 +6290,7 @@ fn click_in_overlapping_grouped_text_boxes_enters_the_top_one() {
+         header: vec![group(wordcraft_geom::Rect::new(100.0, 100.0, 150.0, 150.0))],
+         ..Default::default()
+     };
+-    let l = DocLayout { pages: vec![page], ..Default::default() };
++    let l = DocLayout { pages: vec![page.into()], ..Default::default() };
+     // Overlap (page 175, 175 is inside both boxes): the top box takes the click, and typing.
+     assert_eq!(l.story_at(0, 175.0, 175.0), Some(StoryRef::Part(top)));
+     assert_eq!(l.header_footer_text_box_at(0, 175.0, 175.0), Some(top));
+@@ -14825,9 +14826,9 @@ fn footer_page_total_needs_one_body_pass() {
+             &mut LayoutCache::new(),
+             &LayoutOptions::default(),
+             (&HashMap::new(), None, &Default::default()),
+-            &totals,
+-            true,
++            (&totals, true),
+             (&EarlyFloats::new(), true),
++            None,
+         )
+     };
+     assert!(matches!(first(&d), Pass::Done(l) if l.pages.len() == 3), "the footer's total asked for another pass");
+@@ -19006,9 +19007,9 @@ fn last_rewrap_pass_keeps_early_floats_clear_of_text() {
+             &mut LayoutCache::new(),
+             &LayoutOptions::default(),
+             (&HashMap::new(), None, &Default::default()),
+-            &totals,
+-            false,
++            (&totals, false),
+             (&EarlyFloats::new(), false),
++            None,
+         );
+         let Pass::Done(l) = pass else { panic!("a last pass is done") };
+         let (under, n) = text_under_shapes(&l);
+diff --git a/crates/layout/src/tests/budget.rs b/crates/layout/src/tests/budget.rs
+--- a/crates/layout/src/tests/budget.rs
++++ b/crates/layout/src/tests/budget.rs
+@@ -271,7 +271,7 @@ fn a_huge_grid_after_is_bounded_like_the_docx_readers() {
+ }
+ 
+ /// A `size` × `size` PNG, transparent but for an opaque disc in the middle.
+-fn disc_png(size: u32) -> Vec<u8> {
++pub(super) fn disc_png(size: u32) -> Vec<u8> {
+     let c = size as f32 / 2.0;
+     let img = image::RgbaImage::from_fn(size, size, |x, y| {
+         let (dx, dy) = (x as f32 + 0.5 - c, y as f32 + 0.5 - c);
+@@ -485,7 +485,7 @@ fn cold_and_warm_caches_give_the_same_outlines() {
+ 
+ /// A PNG whose header says `side` × `side` RGBA and whose body is missing: it has transparency
+ /// to look at, costs its pixels, and then fails to decode.
+-fn truncated_png(side: u32) -> Vec<u8> {
++pub(super) fn truncated_png(side: u32) -> Vec<u8> {
+     fn crc(data: &[u8]) -> u32 {
+         let mut c = !0u32;
+         for b in data {
+diff --git a/crates/layout/src/tests/line_end_kern.rs b/crates/layout/src/tests/line_end_kern.rs
+--- a/crates/layout/src/tests/line_end_kern.rs
++++ b/crates/layout/src/tests/line_end_kern.rs
+@@ -160,7 +160,7 @@ fn a_ligatures_kerning_pair_sits_on_its_last_cluster() {
+ }
+ 
+ fn first_para(d: &Document) -> Arc<ParaLayout> {
+-    lay(d).pages.into_iter().flat_map(|p| p.items).find_map(|it| if let Placed::Lines { para, .. } = it { Some(para) } else { None }).unwrap()
++    lay(d).pages.into_iter().flat_map(|p| p.items.clone()).find_map(|it| if let Placed::Lines { para, .. } = it { Some(para) } else { None }).unwrap()
+ }
+ 
+ #[test]
+diff --git a/crates/layout/src/tests/pages.rs b/crates/layout/src/tests/pages.rs
+--- a/crates/layout/src/tests/pages.rs
++++ b/crates/layout/src/tests/pages.rs
+@@ -608,9 +608,9 @@ fn outputs_first_pass_shows_stored_page_references() {
+         &mut LayoutCache::new(),
+         &output,
+         (&std::collections::HashMap::new(), None, &Default::default()),
+-        &totals,
+-        true,
++        (&totals, true),
+         (&crate::floats::EarlyFloats::new(), true),
++        None,
+     );
+     let crate::ctx::Pass::Done(l) = first else { panic!("one page needs no other pass") };
+     assert_eq!(shown_in(&l, 0, StoryRef::Body), ["9"]);
+diff --git a/crates/layout/src/tests/resolved.rs b/crates/layout/src/tests/resolved.rs
+--- a/crates/layout/src/tests/resolved.rs
++++ b/crates/layout/src/tests/resolved.rs
+@@ -35,9 +35,7 @@ fn mixed() -> Document {
+ }
+ 
+ fn shown(l: &DocLayout) -> String {
+-    let mut index: Vec<_> = l.index.iter().collect();
+-    index.sort();
+-    format!("{:?} {index:?}", l.pages)
++    format!("{:?} {:?}", l.pages, l.index)
+ }
+ 
+ /// Lays `d` out with the cache of the layouts before it and from nothing.
+@@ -151,6 +149,8 @@ fn a_letter_places_each_paragraph_once_and_resolves_few_styles() {
+         let mut cache = LayoutCache::new();
+         layout(&d, &mut cache, &LayoutOptions::default());
+         d.insert_text(&Pos::body(n / 2, 0), "x", &CharProps::default()).unwrap();
++        // Il costo della passata intera: senza niente da cui riprendere ([`crate::resume`]).
++        cache.kept = None;
+         let (placed, resolved, misses) = (cache.placed, cache.resolved, cache.misses);
+         let steps = crate::work::count(|| drop(layout(&d, &mut cache, &LayoutOptions::default())));
+         let (placed, resolved, misses) = (cache.placed - placed, cache.resolved - resolved, cache.misses - misses);
+diff --git a/crates/layout/src/tests/resume.rs b/crates/layout/src/tests/resume.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/layout/src/tests/resume.rs
+@@ -0,0 +1,714 @@
++//! Riprendere l'impaginazione ([`crate::resume`]): una lettera non fa rifare il documento, e le
++//! pagine e l'indice sono sempre quelli di un'impaginazione fatta da capo.
++
++use super::budget::{disc_png, truncated_png};
++use super::styleref::field;
++use super::*;
++use wordcraft_doc::para::{Float, NoteKind, RelSize, SizeFrom, Wrap};
++use wordcraft_doc::props::NumRef;
++use wordcraft_doc::section::{LineNumberRestart, LineNumbering, NotePos, NoteProps, NoteRestart, SectionProps, SectionStart};
++use wordcraft_doc::{ListKind, Paragraph, PartKind, para_block};
++
++/// Numeri a caso, gli stessi a ogni prova.
++struct Dice(u64);
++
++impl Dice {
++    fn roll(&mut self, n: usize) -> usize {
++        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
++        (self.0 >> 33) as usize % n.max(1)
++    }
++}
++
++fn shown(l: &DocLayout) -> String {
++    format!("{:?} {:?}", l.pages, l.index)
++}
++
++/// Impagina `d` con quello che resta delle impaginazioni di prima e da capo; dice se ha posato
++/// meno blocchi di quanti ce ne sono.
++fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str) -> bool {
++    let placed = cache.placed;
++    let kept = layout(d, cache, opts);
++    let short = cache.placed - placed < d.body.len() as u64;
++    let whole = layout(d, &mut LayoutCache::new(), opts);
++    assert_eq!(kept.pages.len(), whole.pages.len(), "{what}: pagine");
++    for (i, (a, b)) in kept.pages.iter().zip(&whole.pages).enumerate() {
++        assert!(format!("{a:?}") == format!("{b:?}"), "{what}: pagina {i} diversa da quella fatta da capo");
++    }
++    assert!(kept.index == whole.index, "{what}: indice diverso");
++    short
++}
++
++/// `n` paragrafi lunghi da una a cinque righe, in un carattere grande: poche righe per pagina.
++fn text(n: usize) -> Document {
++    let words = "Una riga di testo che va a capo quando la pagina finisce. ";
++    let mut d = Document::from_text(&(0..n).map(|i| format!("{i} {}", words.repeat(i * 7 % 5))).collect::<Vec<_>>().join("\n"));
++    in_wrap_test_font(&mut d);
++    Arc::make_mut(&mut d.styles).default_chr.size = Some(16.0);
++    d
++}
++
++fn props(d: &mut Document, i: usize, f: impl Fn(&mut ParaProps)) {
++    d.format_paragraphs(&Pos::body(i, 0), &Pos::body(i, 0), &f).unwrap();
++}
++
++fn para(d: &mut Document, i: usize) -> &mut Paragraph {
++    d.para_mut(StoryRef::Body, &Path::top(i)).unwrap()
++}
++
++fn typed(d: &mut Document, i: usize, s: &str) {
++    d.insert_text(&Pos::body(i, 0), s, &CharProps::default()).unwrap();
++}
++
++fn put(d: &mut Document, i: usize, o: InlineObject) {
++    d.insert_object(&Pos::body(i, 0), o, &CharProps::default()).unwrap();
++}
++
++fn tight(media: &str) -> InlineObject {
++    InlineObject::Image {
++        media: media.into(),
++        w: 90.0,
++        h: 90.0,
++        crop: [0.0; 4],
++        float: Float { wrap: Wrap::Tight, x: 60.0, y: 0.0, ..Default::default() },
++        alt: String::new(),
++        ole: None,
++        fx: Default::default(),
++    }
++}
++
++fn list(d: &mut Document) -> u32 {
++    Arc::make_mut(&mut d.numbering).add_list(ListKind::Numbered)
++}
++
++fn table(rows: usize) -> Block {
++    Block::Table(Table::new(rows, 3, 420.0))
++}
++
++fn note(d: &mut Document, kind: NoteKind, i: usize, text: &str) {
++    let part = if kind == NoteKind::Footnote { PartKind::Footnote } else { PartKind::Endnote };
++    let id = d.add_part(part, vec![para_block(Paragraph::with_text(text, CharProps::default()))]);
++    put(d, i, InlineObject::NoteRef { kind, id, custom: String::new() });
++}
++
++fn section(start: SectionStart, columns: u32) -> SectionProps {
++    let mut s = SectionProps { start, ..Default::default() };
++    s.columns.count = columns;
++    s
++}
++
++/// La riga di testa o di piè di pagina con questi pezzi di testo e di campo.
++fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
++    let mut p = Paragraph::with_text("Pagina ", CharProps::default());
++    for o in objects {
++        p.insert_object(p.len(), o, &CharProps::default()).unwrap();
++    }
++    d.add_part(kind, vec![para_block(p)])
++}
++
++fn footer(d: &mut Document, codes: &[&str]) {
++    let id = band(d, PartKind::Footer, codes.iter().map(|c| field(c)).collect());
++    d.last_section.footers.default = Some(id);
++}
++
++fn beside(y: f32) -> Float {
++    Float { wrap: Wrap::Square, x: 30.0, y, ..Default::default() }
++}
++
++/// Un documento per ogni cosa che lega le pagine fra loro.
++fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
++    let mut all: Vec<(&'static str, Document, LayoutOptions)> = Vec::new();
++    let mut add = |name, d| all.push((name, d, LayoutOptions::default()));
++
++    add("testo", text(70));
++
++    let mut d = text(70);
++    let num = list(&mut d);
++    let line = Border { style: BorderStyle::Single, width: 1.0, color: None, space: 4.0 };
++    let line = Some(line);
++    for i in 0..70 {
++        props(&mut d, i, |p| match i % 9 {
++            1 => p.style = Some("Heading1".into()),
++            2 | 3 => p.numbering = Some(NumRef { num, level: (i % 2) as u8 }),
++            4 | 5 => {
++                p.borders = Some(Borders { top: line.clone(), left: line.clone(), bottom: line.clone(), right: line.clone(), ..Default::default() })
++            }
++            6 => p.space_after = Some(i as f32 % 11.0),
++            7 => p.page_break_before = Some(i % 2 == 0),
++            _ => {}
++        });
++    }
++    footer(&mut d, &["PAGE", "NUMPAGES"]);
++    add("elenchi, bordi e titoli", d);
++
++    let mut d = text(80);
++    for i in 0..80 {
++        props(&mut d, i, |p| {
++            p.keep_next = Some(i % 11 > 5);
++            p.keep_lines = Some(i % 4 == 0);
++            p.contextual_spacing = Some(i % 3 == 0);
++        });
++    }
++    add("tenuti insieme", d);
++
++    let mut d = text(60);
++    for i in (3..60).step_by(8) {
++        let kind = if i % 3 == 0 { NoteKind::Endnote } else { NoteKind::Footnote };
++        note(&mut d, kind, i, &"Una nota che dura qualche riga in fondo alla pagina. ".repeat(i % 7 * 2));
++    }
++    add("note", d.clone());
++    d.settings.endnote_pr = NoteProps { pos: Some(NotePos::SectEnd), ..Default::default() };
++    para(&mut d, 30).section = Some(Box::new(section(SectionStart::NextPage, 1)));
++    d.last_section.footnote_pr = NoteProps { num_restart: Some(NoteRestart::EachSect), ..Default::default() };
++    add("note per sezione", d.clone());
++    d.settings.footnote_pr = NoteProps { num_restart: Some(NoteRestart::EachPage), ..Default::default() };
++    d.last_section.footnote_pr = NoteProps::default();
++    add("note per pagina", d);
++
++    let mut d = text(80);
++    para(&mut d, 15).section = Some(Box::new(section(SectionStart::NextPage, 2)));
++    para(&mut d, 30).section = Some(Box::new(section(SectionStart::Continuous, 1)));
++    let mut odd = section(SectionStart::OddPage, 1);
++    odd.title_page = true;
++    odd.line_numbers = Some(LineNumbering { restart: LineNumberRestart::Continuous, ..Default::default() });
++    para(&mut d, 45).section = Some(Box::new(odd));
++    para(&mut d, 60).section = Some(Box::new(section(SectionStart::Continuous, 3)));
++    d.last_section.start = SectionStart::Continuous;
++    let first = band(&mut d, PartKind::Header, vec![field("SECTION")]);
++    d.last_section.headers.first = Some(first);
++    footer(&mut d, &["PAGE", "SECTIONPAGES"]);
++    d.settings.even_odd_headers = true;
++    d.settings.mirror_margins = true;
++    d.last_section.margin_left = 130.0;
++    add("sezioni e colonne", d);
++
++    let mut d = text(60);
++    d.last_section.line_numbers = Some(LineNumbering { restart: LineNumberRestart::Continuous, count_by: 3, ..Default::default() });
++    for i in (5..60).step_by(9) {
++        put(&mut d, i, picture(90.0, 70.0, beside(i as f32 % 13.0 - 6.0)));
++    }
++    text_box_at(&mut d, &Pos::body(27, 0), "Una casella con il suo testo", 120.0, 60.0, beside(40.0));
++    add("righe numerate e figure", d);
++
++    let mut d = text(60);
++    for i in [40, 22, 9] {
++        d.insert_block(StoryRef::Body, &Path::top(i), table(i / 2)).unwrap();
++        d.insert_text(&Pos { story: StoryRef::Body, path: Path(vec![i as u32, 1, 1, 0]), off: 0 }, "Cella", &CharProps::default()).unwrap();
++    }
++    let Block::Table(t) = Arc::make_mut(&mut d.body[23]) else { panic!("nessuna tabella") };
++    t.rows[0].props.header = true;
++    add("tabelle", d);
++
++    let mut d = text(50);
++    put(&mut d, 20, field("NUMPAGES"));
++    put(&mut d, 21, field("PAGE"));
++    add("il numero delle pagine nel testo", d);
++
++    let mut d = text(50);
++    props(&mut d, 25, |p| p.style = Some("Heading1".into()));
++    footer(&mut d, &["STYLEREF \"Heading 1\""]);
++    add("lo stile in fondo alla pagina", d);
++
++    let mut d = text(50);
++    put(&mut d, 35, InlineObject::BookmarkStart { name: "qui".into() });
++    footer(&mut d, &["PAGEREF qui"]);
++    add("un rimando in fondo alla pagina", d.clone());
++    d.last_section.footers.default = None;
++    put(&mut d, 3, field("PAGEREF qui"));
++    all.push(("un rimando nel testo stampato", d, LayoutOptions { output_page_refs: true, ..Default::default() }));
++
++    let mut d = text(50);
++    let num = list(&mut d);
++    let mut item = Paragraph::with_text("Voce", CharProps::default());
++    item.props.numbering = Some(NumRef { num, level: 0 });
++    let id = d.add_part(PartKind::Header, vec![para_block(item)]);
++    d.last_section.headers.default = Some(id);
++    all.push(("un elenco in testa alla pagina", d, LayoutOptions::default()));
++
++    let mut d = text(40);
++    let a = text_box_at(&mut d, &Pos::body(4, 0), &"Un testo che passa da una casella all'altra. ".repeat(9), 160.0, 50.0, beside(20.0));
++    let b = text_box_at(&mut d, &Pos::body(30, 0), "", 160.0, 200.0, beside(20.0));
++    d.parts.get_mut(&a).unwrap().body.next = Some(b);
++    all.push(("caselle collegate", d, LayoutOptions::default()));
++
++    let mut d = text(40);
++    comment_on(&mut d, 20, 0, 1, "Ana", "Un commento", None);
++    all.push(("commenti a lato", d, LayoutOptions { comment_balloons: true, ..Default::default() }));
++    all.push(("struttura", text(40), LayoutOptions { view: ViewMode::Outline, ..Default::default() }));
++    all.push(("web", text(40), LayoutOptions { view: ViewMode::Web, web_width: 500.0, ..Default::default() }));
++    all.push(("bozza", text(40), LayoutOptions { view: ViewMode::Draft, web_width: 500.0, ..Default::default() }));
++    all
++}
++
++/// Una modifica scelta dai dadi in un blocco all'inizio, in mezzo o alla fine; torna che cosa ha
++/// fatto. Le modifiche che non si possono fare lì non fanno niente.
++fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String {
++    let n = d.body.len();
++    let part = [0, n / 2, n.saturating_sub(8)][dice.roll(3)];
++    let at = (part + dice.roll(8)).min(n - 1);
++    let op = dice.roll(24);
++    if op == 23 {
++        if let Some(before) = undo.pop() {
++            *d = before;
++        }
++        return "annulla".into();
++    }
++    undo.push(d.clone());
++    let is_para = matches!(&*d.body[at], Block::Para(_));
++    let pos = Pos::body(at, 0);
++    let next = Pos::body((at + 1).min(n - 1), 0);
++    match op {
++        0..=4 => drop(d.insert_text(&pos, "x", &CharProps::default())),
++        5 => drop(d.insert_text(&pos, &"parole nuove che allungano la riga ".repeat(3), &CharProps::default())),
++        6 | 7 => drop(d.split_paragraph(&pos)),
++        8 | 9 => drop(d.delete_range(&pos, &next)),
++        10 if n > 30 => drop(d.delete_range(&pos, &Pos::body((at + 3).min(n - 1), 0))),
++        11 => d.format_range(&pos, &next, &|c| c.size = Some(23.0)).unwrap_or_default(),
++        12 if is_para => props(d, at, |p| p.page_break_before = Some(p.page_break_before != Some(true))),
++        13 if is_para => props(d, at, |p| p.keep_next = Some(p.keep_next != Some(true))),
++        14 if is_para => props(d, at, |p| p.space_before = Some(p.space_before.unwrap_or(0.0) + 7.0)),
++        15 if is_para => props(d, at, |p| p.numbering = p.numbering.take().xor(Some(NumRef { num: 1, level: 0 }))),
++        16 => drop(d.insert_block(StoryRef::Body, &Path::top(at), table(1 + at % 5))),
++        17 if n > 30 && at + 1 < n => drop(d.remove_block(StoryRef::Body, &Path::top(at))),
++        18 if is_para => note(d, NoteKind::Footnote, at, &"Una nota nuova. ".repeat(1 + at % 9)),
++        19 if is_para => put(d, at, picture(80.0, 60.0, beside(at as f32 % 9.0 - 4.0))),
++        20 if is_para && at + 1 < n => {
++            let columns = 1 + at as u32 % 2;
++            let p = para(d, at);
++            p.section = if p.section.is_some() { None } else { Some(Box::new(section(SectionStart::Continuous, columns))) };
++        }
++        21 => {
++            if let Block::Table(t) = Arc::make_mut(&mut d.body[at]) {
++                t.insert_row(0, 0);
++            } else {
++                drop(d.insert_text(&pos, "\u{000C}", &CharProps::default()));
++            }
++        }
++        22 => drop(d.insert_text(&pos, "y", &CharProps::default()).and_then(|p| d.delete_range(&pos, &p))),
++        _ => {}
++    }
++    format!("{op} al blocco {at} di {n}")
++}
++
++/// Quaranta modifiche a caso su ogni documento, tutte confrontate con l'impaginazione da capo.
++fn changes_match(seed: u64) {
++    crate::test_fonts();
++    for (name, doc, opts) in documents() {
++        let (mut d, mut dice, mut undo, mut cache) = (doc.clone(), Dice(seed), Vec::new(), LayoutCache::new());
++        check(&d, &mut cache, &opts, name);
++        let mut short = 0;
++        for step in 0..40 {
++            let what = change(&mut d, &mut dice, &mut undo);
++            short += usize::from(check(&d, &mut cache, &opts, &format!("{name}, {seed}, passo {step}: {what}")));
++        }
++        // Questi documenti non hanno niente che costringe a rifare tutto.
++        assert!(short >= 10 || !["testo", "tenuti insieme"].contains(&name), "{name}: riprese {short} volte su 40");
++    }
++}
++
++#[test]
++fn ogni_modifica_da_le_pagine_fatte_da_capo() {
++    changes_match(1);
++}
++
++#[test]
++fn ogni_modifica_da_le_pagine_fatte_da_capo_altri_dadi() {
++    changes_match(2);
++}
++
++/// Una lettera su documenti senza legami lontani posa solo i blocchi vicini.
++#[test]
++fn una_lettera_posa_solo_i_blocchi_vicini() {
++    let n = 3000;
++    let mut d = Document::from_text(&(0..n).map(|i| format!("Paragrafo {i}")).collect::<Vec<_>>().join("\n"));
++    footer(&mut d, &["PAGE", "NUMPAGES"]);
++    let mut cache = LayoutCache::new();
++    let opts = LayoutOptions::default();
++    assert!(layout(&d, &mut cache, &opts).pages.len() > 60);
++    for at in [n - 5, n / 2, 0, n - 5] {
++        typed(&mut d, at, "x");
++        let placed = cache.placed;
++        let l = layout(&d, &mut cache, &opts);
++        let placed = cache.placed - placed;
++        assert!(placed < 300, "al blocco {at}: posati {placed} blocchi su {n}");
++        assert!(shown(&l) == shown(&layout(&d, &mut LayoutCache::new(), &opts)), "al blocco {at}: pagine diverse");
++    }
++}
++
++/// La memoria di una lunga scrittura resta quella di una passata intera più un margine fisso.
++#[test]
++fn la_memoria_non_cresce_a_ogni_lettera() {
++    let mut d = Document::from_text(&(0..2000).map(|i| format!("Paragrafo {i}")).collect::<Vec<_>>().join("\n"));
++    let mut cache = LayoutCache::new();
++    let opts = LayoutOptions::default();
++    for i in 0..2500 {
++        typed(&mut d, 1990, if i % 60 == 0 { " " } else { "x" });
++        layout(&d, &mut cache, &opts);
++        let points = cache.kept.as_ref().map_or(0, |k| k.points());
++        assert!(points <= 256 && cache.paras.len() < 4000, "{i} lettere: {points} punti, {} paragrafi", cache.paras.len());
++    }
++    let mut long = text(1400);
++    for i in 0..1400 {
++        props(&mut long, i, |p| p.page_break_before = Some(i % 2 == 0));
++    }
++    layout(&long, &mut cache, &opts);
++    let points = cache.kept.as_ref().map_or(0, |k| k.points());
++    assert!((100..=256).contains(&points), "{points} punti");
++    typed(&mut long, 0, "x");
++    check(&long, &mut cache, &opts, "un punto ogni tante pagine");
++}
++
++type Change = Box<dyn Fn(&mut Document, &mut LayoutOptions)>;
++
++fn change_of(f: impl Fn(&mut Document, &mut LayoutOptions) + 'static) -> Change {
++    Box::new(f)
++}
++
++/// Per ogni cosa lontana da cui una pagina dipende, un documento e la modifica che la cambia.
++fn far_changes() -> Vec<(&'static str, Document, LayoutOptions, Change)> {
++    let mut all: Vec<(&'static str, Document, LayoutOptions, Change)> = Vec::new();
++    let print = LayoutOptions::default;
++    let letter = |at: usize| change_of(move |d, _| typed(d, at, "x"));
++    let words = |at: usize| change_of(move |d, _| typed(d, at, &"Tante parole nuove che vanno a capo. ".repeat(60)));
++
++    // Impostazioni, stili, opzioni.
++    all.push(("vista", text(40), print(), change_of(|_, o| (o.view, o.web_width) = (ViewMode::Web, 500.0))));
++    all.push(("larghezza web", text(40), LayoutOptions { view: ViewMode::Web, web_width: 500.0, ..print() }, change_of(|_, o| o.web_width = 300.0)));
++    all.push(("stili", text(40), print(), change_of(|d, _| Arc::make_mut(&mut d.styles).default_chr.size = Some(18.0))));
++    all.push((
++        "tabulazione",
++        {
++            let mut d = text(40);
++            typed(&mut d, 30, "\t");
++            d
++        },
++        print(),
++        change_of(|d, _| d.settings.default_tab = 90.0),
++    ));
++    all.push((
++        "margini a specchio",
++        {
++            let mut d = text(40);
++            d.last_section.margin_left = 130.0;
++            d
++        },
++        print(),
++        change_of(|d, _| d.settings.mirror_margins = true),
++    ));
++    all.push(("sezione", text(40), print(), change_of(|d, _| d.last_section.margin_left = 130.0)));
++
++    // Le parti: note, intestazioni, caselle, separatori.
++    let mut d = text(40);
++    note(&mut d, NoteKind::Footnote, 30, "Una nota");
++    let id = *d.parts.keys().next_back().unwrap();
++    let long = change_of(move |d, _| {
++        d.insert_text(&Pos { story: StoryRef::Part(id), path: Path::top(0), off: 0 }, "Molto più lunga ", &CharProps::default()).unwrap();
++    });
++    all.push(("testo di una nota", d.clone(), print(), long));
++    let rule = || {
++        let p = Paragraph::with_text("Separatore", CharProps::default());
++        wordcraft_doc::NoteSeparators { separator: Some(vec![para_block(p)]), continuation_separator: None, continuation_notice: None }
++    };
++    all.push(("separatore delle note", d, print(), change_of(move |d, _| d.footnote_separators = rule())));
++    let mut d = text(40);
++    note(&mut d, NoteKind::Endnote, 30, "Una nota");
++    all.push(("separatore delle note di chiusura", d, print(), change_of(move |d, _| d.endnote_separators = rule())));
++    let mut d = text(40);
++    let a = text_box_at(&mut d, &Pos::body(4, 0), &"Un testo che passa da una casella all'altra. ".repeat(9), 160.0, 50.0, beside(20.0));
++    let b = text_box_at(&mut d, &Pos::body(30, 0), "", 160.0, 200.0, beside(20.0));
++    all.push(("caselle collegate", d, print(), change_of(move |d, _| d.parts.get_mut(&a).unwrap().body.next = Some(b))));
++
++    // La parola che si sta scrivendo, nel corpo e in una nota.
++    let mut d = text(60);
++    typed(&mut d, 5, "helo ");
++    typed(&mut d, 50, "wrld ");
++    note(&mut d, NoteKind::Footnote, 30, "helo");
++    let proof = LayoutOptions { proofing: true, ..print() };
++    let word = |rev: u64, end: usize| Some(TypingWord { rev, start: 0, end });
++    let rev = |d: &Document, i: usize| d.para(StoryRef::Body, &Path::top(i)).unwrap().rev;
++    let (first, last) = (rev(&d, 5), rev(&d, 50));
++    let noted = d.para(StoryRef::Part(*d.parts.keys().next_back().unwrap()), &Path::top(0)).unwrap().rev;
++    let at = |w| LayoutOptions { typing_word: w, ..proof.clone() };
++    all.push(("parola lasciata", d.clone(), at(word(first, 4)), change_of(move |_, o| o.typing_word = word(last, 4))));
++    all.push(("parola finita", d.clone(), at(word(last, 4)), change_of(|_, o| o.typing_word = None)));
++    all.push((
++        "parola lontana dalla modifica",
++        d.clone(),
++        at(word(first, 4)),
++        change_of(move |d, o| {
++            typed(d, 40, "x");
++            o.typing_word = word(d.para(StoryRef::Body, &Path::top(40)).unwrap().rev, 1);
++        }),
++    ));
++    all.push((
++        "parola dopo la modifica",
++        d.clone(),
++        at(word(last, 4)),
++        change_of(move |d, o| {
++            typed(d, 20, "x");
++            o.typing_word = None;
++        }),
++    ));
++    all.push((
++        "parola in una nota",
++        d,
++        at(word(noted, 4)),
++        change_of(|d, o| {
++            typed(d, 5, "x");
++            o.typing_word = None;
++        }),
++    ));
++
++    // Una casella collegata larga quanto il margine interno, che passa alla pagina pari.
++    let mut d = Document::from_text(&(0..60).map(|i| format!("Paragrafo {i}")).collect::<Vec<_>>().join("\n"));
++    (d.last_section.margin_left, d.last_section.margin_right) = (90.0, 54.0);
++    props(&mut d, 10, |p| p.page_break_before = Some(true));
++    props(&mut d, 12, |p| p.page_break_before = Some(true));
++    let inside = Some(RelSize { from: SizeFrom::InsideMargin, pct: 100_000 });
++    let a = text_box_at(&mut d, &Pos::body(5, 0), &"Parole di fila. ".repeat(40), 20.0, 200.0, Float { rel_w: inside, ..page_float(0.0, 72.0) });
++    let b = text_box_at(&mut d, &Pos::body(14, 0), "", 144.0, 400.0, page_float(200.0, 300.0));
++    d.parts.get_mut(&a).unwrap().body.next = Some(b);
++    all.push((
++        "casella collegata sulla pagina pari",
++        d,
++        print(),
++        change_of(|d, _| {
++            props(d, 10, |p| p.page_break_before = None);
++            props(d, 5, |p| p.page_break_before = Some(true));
++        }),
++    ));
++
++    // Pagine e stili cercati in tutto il documento.
++    let marked = |at: usize| {
++        let mut d = text(60);
++        put(&mut d, at, InlineObject::BookmarkStart { name: "qui".into() });
++        d
++    };
++    let moved = || {
++        change_of(|d, _| {
++            d.delete_range(&Pos::body(40, 0), &Pos::body(40, 3)).unwrap();
++            put(d, 55, InlineObject::BookmarkStart { name: "qui".into() });
++        })
++    };
++    let mut d = marked(40);
++    put(&mut d, 3, field("PAGEREF qui"));
++    all.push(("rimando nel testo stampato", d, LayoutOptions { output_page_refs: true, ..print() }, moved()));
++    let mut d = marked(40);
++    footer(&mut d, &["PAGEREF qui"]);
++    all.push(("rimando in testata", d, print(), moved()));
++    let mut d = text(60);
++    props(&mut d, 45, |p| p.style = Some("Heading1".into()));
++    footer(&mut d, &["STYLEREF \"Heading 1\""]);
++    all.push(("stile in testata", d, print(), letter(45)));
++    let mut d = text(60);
++    d.settings.footnote_pr = NoteProps { num_restart: Some(NoteRestart::EachPage), ..Default::default() };
++    note(&mut d, NoteKind::Footnote, 0, "Prima");
++    note(&mut d, NoteKind::Footnote, 2, "Seconda");
++    props(&mut d, 3, |p| p.page_break_before = Some(true));
++    all.push((
++        "nota passata alla pagina dopo",
++        d,
++        print(),
++        change_of(|d, _| {
++            props(d, 3, |p| p.page_break_before = None);
++            props(d, 2, |p| p.page_break_before = Some(true));
++        }),
++    ));
++
++    // Numeri che le pagine tenute mostrano.
++    let mut d = text(60);
++    note(&mut d, NoteKind::Footnote, 5, "Prima");
++    note(&mut d, NoteKind::Footnote, 50, "Seconda");
++    props(&mut d, 23, |p| p.page_break_before = Some(true));
++    all.push((
++        "nota tolta",
++        d,
++        print(),
++        change_of(|d, _| {
++            d.delete_range(&Pos::body(5, 0), &Pos::body(5, 3)).unwrap();
++        }),
++    ));
++    let mut d = text(60);
++    note(&mut d, NoteKind::Footnote, 50, "Seconda");
++    props(&mut d, 23, |p| p.page_break_before = Some(true));
++    all.push((
++        "nota messa prima",
++        d,
++        print(),
++        change_of(|d, _| {
++            let id = *d.parts.keys().next().unwrap();
++            put(d, 5, InlineObject::NoteRef { kind: NoteKind::Footnote, id, custom: String::new() });
++        }),
++    ));
++    let mut d = text(60);
++    footer(&mut d, &["NUMPAGES"]);
++    all.push(("una pagina in più", d, print(), words(50)));
++    let mut d = text(60);
++    footer(&mut d, &["SECTIONPAGES"]);
++    para(&mut d, 30).section = Some(Box::new(section(SectionStart::NextPage, 1)));
++    all.push((
++        "pagine passate da una sezione all'altra",
++        d,
++        print(),
++        change_of(|d, _| {
++            let moved = para(d, 30).section.take();
++            para(d, 12).section = moved;
++        }),
++    ));
++    let mut d = text(60);
++    put(&mut d, 3, field("NUMPAGES"));
++    all.push(("pagine contate nel testo", d.clone(), print(), words(50)));
++    all.push(("lettera accanto al numero delle pagine", d, print(), letter(3)));
++    let mut d = text(60);
++    let num = list(&mut d);
++    for i in [5, 50] {
++        props(&mut d, i, |p| p.numbering = Some(NumRef { num, level: 0 }));
++    }
++    all.push(("numero d'elenco tolto", d, print(), change_of(|d, _| props(d, 5, |p| p.numbering = None))));
++    let eq = |s: &str| InlineObject::Equation {
++        linear: s.into(),
++        display: true,
++        math: wordcraft_doc::math::Math { nodes: wordcraft_doc::math::parse_linear(s), ..Default::default() },
++    };
++    let mut d = text(60);
++    for i in [5, 50] {
++        d.insert_block(StoryRef::Body, &Path::top(i), Block::Para(Paragraph::new())).unwrap();
++        put(&mut d, i, eq("a=b#"));
++    }
++    all.push((
++        "equazione numerata in meno",
++        d.clone(),
++        print(),
++        change_of(move |d, _| {
++            d.delete_range(&Pos::body(5, 0), &Pos::body(5, 3)).unwrap();
++            put(d, 5, eq("a=b"));
++        }),
++    ));
++    // Un'intestazione che conta va avanti dall'ultima pagina fatta.
++    let mut d = text(60);
++    let num = list(&mut d);
++    let mut item = Paragraph::with_text("Voce", CharProps::default());
++    item.props.numbering = Some(NumRef { num, level: 0 });
++    let id = d.add_part(PartKind::Header, vec![para_block(item)]);
++    d.last_section.headers.default = Some(id);
++    all.push(("elenco in testa alla pagina", d, print(), letter(50)));
++    let mut d = text(60);
++    d.last_section.line_numbers = Some(LineNumbering { restart: LineNumberRestart::Continuous, ..Default::default() });
++    all.push(("righe numerate", d.clone(), print(), words(5)));
++    d.insert_text(&Pos::body(12, 0), "\u{000C}", &CharProps::default()).unwrap();
++    all.push(("righe numerate oltre un salto", d, print(), words(5)));
++
++    // Il blocco dopo decide dove finisce la pagina di quello prima.
++    let mut d = text(60);
++    for i in 10..40 {
++        props(&mut d, i, |p| p.keep_next = Some(true));
++    }
++    all.push(("catena di tenuti insieme", d, print(), change_of(|d, _| props(d, 39, |p| p.page_break_before = Some(true)))));
++
++    // Quanto di una nota passa alla pagina dopo lo decide il testo prima di un salto.
++    let mut d = text(60);
++    note(&mut d, NoteKind::Footnote, 3, &"Una nota molto lunga. ".repeat(260));
++    for i in [4, 9] {
++        props(&mut d, i, |p| p.page_break_before = Some(true));
++    }
++    all.push(("resto di una nota", d, print(), change_of(|d, _| typed(d, 1, &"Tante parole nuove. ".repeat(30)))));
++
++    // Due paragrafi per pagina, nella stessa cornice finché il secondo la tiene.
++    let mut d = text(60);
++    let side = Some(Border { style: BorderStyle::Single, width: 1.0, color: None, space: 4.0 });
++    for i in 0..60 {
++        props(&mut d, i, |p| p.page_break_before = Some(i % 2 == 0));
++    }
++    for i in [30, 31] {
++        props(&mut d, i, |p| p.borders = Some(Borders { top: side.clone(), bottom: side.clone(), ..Default::default() }));
++    }
++    all.push(("cornice divisa", d, print(), change_of(|d, _| props(d, 31, |p| p.borders = None))));
++    // Una riga in più fra tante uguali: solo la fine lo dice.
++    let mut d = text(1);
++    d.body = vec![Arc::clone(&d.body[0]); 70].into_iter().collect();
++    all.push((
++        "una riga in più fra tante uguali",
++        d,
++        print(),
++        change_of(|d, _| {
++            let line = Arc::clone(&text(3).body[1]);
++            d.body.insert(5, line);
++            *para(d, 5) = Paragraph::with_text("Riga", CharProps::default());
++        }),
++    ));
++
++    // Le sezioni: quale pagina è la prima lo dicono i blocchi.
++    let mut d = text(60);
++    let first = band(&mut d, PartKind::Header, vec![]);
++    d.last_section.headers.first = Some(first);
++    d.last_section.title_page = true;
++    para(&mut d, 14).section = Some(Box::new(section(SectionStart::NextPage, 1)));
++    for i in [15, 16, 18, 19, 20] {
++        props(&mut d, i, |p| p.page_break_before = Some(true));
++    }
++    all.push((
++        "fine di sezione spostata",
++        d,
++        print(),
++        change_of(|d, _| {
++            let moved = para(d, 14).section.take();
++            para(d, 15).section = moved;
++        }),
++    ));
++
++    // Le figure decodificate per il testo intorno si dividono un tetto.
++    let mut d = text(60);
++    d.media.insert("disco.png".into(), Arc::new(disc_png(512)));
++    for i in 0..5 {
++        d.media.insert(format!("grande{i}.png"), Arc::new(truncated_png(8190)));
++    }
++    props(&mut d, 23, |p| p.page_break_before = Some(true));
++    put(&mut d, 50, tight("disco.png"));
++    all.push((
++        "figure decodificate",
++        d,
++        print(),
++        change_of(move |d, _| {
++            for i in 0..5 {
++                put(d, 5 + i, tight(&format!("grande{i}.png")));
++            }
++        }),
++    ));
++    all
++}
++
++#[test]
++fn quello_che_cambia_lontano_rifa_le_pagine() {
++    crate::test_fonts();
++    for (name, before, opts, change) in far_changes() {
++        // La modifica, e poi il ritorno indietro.
++        let (mut after, mut then) = (before.clone(), opts.clone());
++        change(&mut after, &mut then);
++        assert!(
++            shown(&layout(&before, &mut LayoutCache::new(), &opts)) != shown(&layout(&after, &mut LayoutCache::new(), &then)),
++            "{name}: la modifica non si vede"
++        );
++        let mut cache = LayoutCache::new();
++        check(&before, &mut cache, &opts, name);
++        check(&after, &mut cache, &then, name);
++        check(&before, &mut cache, &opts, &format!("{name}, tornando indietro"));
++    }
++}
++
++/// Una modifica che si riprende può portare una figura da decodificare: quella dopo non riprende.
++#[test]
++fn una_figura_arrivata_riprendendo_conta_nel_tetto() {
++    crate::test_fonts();
++    let (mut d, mut cache) = (text(60), LayoutCache::new());
++    d.media.insert("disco.png".into(), Arc::new(disc_png(512)));
++    for i in 0..5 {
++        d.media.insert(format!("grande{i}.png"), Arc::new(truncated_png(8190)));
++    }
++    props(&mut d, 23, |p| p.page_break_before = Some(true));
++    check(&d, &mut cache, &LayoutOptions::default(), "senza figure");
++    put(&mut d, 50, tight("disco.png"));
++    check(&d, &mut cache, &LayoutOptions::default(), "una figura");
++    for i in 0..5 {
++        put(&mut d, 5 + i, tight(&format!("grande{i}.png")));
++    }
++    check(&d, &mut cache, &LayoutOptions::default(), "tante figure prima");
++}
+diff --git a/crates/layout/src/tests/styleref.rs b/crates/layout/src/tests/styleref.rs
+--- a/crates/layout/src/tests/styleref.rs
++++ b/crates/layout/src/tests/styleref.rs
+@@ -7,7 +7,7 @@ use wordcraft_doc::props::{CharProps, NumRef};
+ use wordcraft_doc::section::NumFormat;
+ use wordcraft_doc::{ListKind, PartKind, Pos, para_block};
+ 
+-fn field(instr: &str) -> InlineObject {
++pub(super) fn field(instr: &str) -> InlineObject {
+     InlineObject::Field { instr: instr.into(), result: "stale".into(), locked: false, dirty: false, code: false, form: String::new() }
+ }
+ 
+diff --git a/crates/layout/src/tests/textbox.rs b/crates/layout/src/tests/textbox.rs
+--- a/crates/layout/src/tests/textbox.rs
++++ b/crates/layout/src/tests/textbox.rs
+@@ -425,7 +425,7 @@ fn a_clipped_line_in_a_turned_box_is_drawn_once_turned_and_clipped() {
+     let float = wordcraft_doc::para::Float { wrap: wordcraft_doc::para::Wrap::Square, x: 20.0, y: 100.0, rot: 30.0, ..Default::default() };
+     let b = text_box_with(&mut d, 0, text, 144.0, 200.0, TextBody::default(), float);
+     let l = lay(&d);
+-    let mut page = l.pages[0].clone();
++    let mut page = Page::clone(&l.pages[0]);
+     let in_box: Vec<usize> = page
+         .items
+         .iter()
+diff --git a/crates/layout/src/tests/vertical.rs b/crates/layout/src/tests/vertical.rs
+--- a/crates/layout/src/tests/vertical.rs
++++ b/crates/layout/src/tests/vertical.rs
+@@ -52,7 +52,7 @@ fn top_to_bottom_section_stacks_lines_from_the_right() {
+     assert!(c0.width > c0.height);
+     // Line two of the first paragraph is left of line one.
+     let p = d.para(StoryRef::Body, &Path::top(0)).unwrap();
+-    let wrap = l.index.get(&(StoryRef::Body, Path::top(0))).map(|v| v[0]).unwrap();
++    let wrap = l.body_lines(&Path::top(0))[0];
+     let Placed::Lines { para, .. } = &l.pages[wrap.0].items[wrap.1] else { panic!() };
+     assert!(para.lines.len() >= 2 && para.lines[1].start < p.len());
+     let c_next = l.caret(&Pos::body(0, para.lines[1].start + 1)).unwrap();
+diff --git a/crates/layout/src/textbox.rs b/crates/layout/src/textbox.rs
+--- a/crates/layout/src/textbox.rs
++++ b/crates/layout/src/textbox.rs
+@@ -240,7 +240,7 @@ pub(crate) const MAX_CHAIN_PASSES: usize = 2;
+ 
+ /// The linked boxes sized as a share of the page or a margin that `pages` draw on an even page,
+ /// for the next pass to split their chains' text at the size they have there ([`chain_sizes`]).
+-pub(crate) fn chain_pages(doc: &wordcraft_doc::Document, pages: &[crate::Page]) -> BTreeSet<u32> {
++pub(crate) fn chain_pages(doc: &wordcraft_doc::Document, pages: &[Arc<crate::Page>]) -> BTreeSet<u32> {
+     let linked: BTreeSet<u32> = doc.text_box_chains().into_iter().flatten().collect();
+     if linked.is_empty() {
+         return BTreeSet::new();

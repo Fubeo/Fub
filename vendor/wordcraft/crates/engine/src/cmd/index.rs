@@ -139,7 +139,7 @@ fn index_field(s: &Session) -> Option<(usize, String)> {
 }
 
 fn laid_out_leader(layout: &DocLayout, path: Path, offset: usize) -> Option<TabLeader> {
-    layout.index.get(&(StoryRef::Body, path))?.iter().find_map(|&(page, item)| {
+    layout.body_lines(&path).into_iter().find_map(|(page, item)| {
         let Placed::Lines { para, l0, l1, .. } = layout.pages.get(page)?.items.get(item)? else { return None };
         para.lines.get(*l0..*l1)?.iter().find_map(|line| {
             let tab = (line.c0..line.c1).find(|&i| para.clusters.get(i).is_some_and(|c| c.start == offset && c.kind == ClKind::Tab))?;

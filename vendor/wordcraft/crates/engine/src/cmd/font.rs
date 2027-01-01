@@ -193,7 +193,7 @@ pub fn first_page_metric_font_notices(s: &Session, markup: bool) -> Vec<(&'stati
 }
 
 /// Non-metric core font substitutions on the rendered pages supplied by the exporter.
-pub fn output_metric_font_notices(pages: &[wordcraft_layout::Page]) -> Vec<(&'static str, String)> {
+pub fn output_metric_font_notices(pages: &[std::sync::Arc<wordcraft_layout::Page>]) -> Vec<(&'static str, String)> {
     DocLayout::metric_font_notices_on(pages).into_iter().map(|(core, face)| (core, face.family.clone())).collect()
 }
 
