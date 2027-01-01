@@ -1391,7 +1391,7 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.guida.scegli.oggetto": "Choose an object to give it a color: the guide stays as it is.",
   "draw.guida.limite.descrizione": "A built-in color library of the engine, or the drawing's swatches: the guide stays within those colors.",
   "draw.guida.limite.nessuno": "No limit",
-  "draw.guida.limite.senza.campioni": "The drawing has no swatches: add one in Resources › Swatches, or choose «Add the colors used», before limiting the guide to swatches.",
+  "draw.guida.limite.senza.campioni": "The drawing has no swatches: add one in Resources › Swatches, or choose «Add used colors», before limiting the guide to swatches.",
   "draw.guida.limite.libreria.errore": "I can't read the color libraries. Try again.",
   "draw.guida.libreria.web-safe-216": "Web Safe 216",
   "draw.guida.libreria.grays-neutrals": "Grays and Neutrals",

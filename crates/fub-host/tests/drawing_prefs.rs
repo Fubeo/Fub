@@ -358,3 +358,71 @@ fn un_livello_nuovo_ha_il_nome_nella_lingua_dell_app() {
     let ops = nuovo();
     assert!(ops.contains("\"Livello "), "{ops}");
 }
+
+/// Il perché di un rifiuto, di un comando spento e di una parte che resta com'è escono dall'host
+/// nella lingua dell'app, all'apertura e a ogni risposta.
+#[test]
+fn il_motore_dice_i_perche_nella_lingua_dell_app() {
+    let posto = Posto::nuovo();
+    let host = posto.host();
+    let lingua = |quale: &str| {
+        host.set_setting_for_user(
+            posto.vault(),
+            "locale.language",
+            fub_abi::settings::SettingValue::Text(quale.into()),
+        )
+        .expect("la lingua si cambia");
+    };
+    let testo = DISEGNO.replace(
+        "</svg>",
+        "  <g id=\"g\" fub:role=\"layer\" fub:name=\"A\"><rect id=\"a\" x=\"1\" y=\"1\" width=\"9\" height=\"9\" style=\"mix-blend-mode:banana\" filter=\"url(#manca)\"/></g>\n</svg>",
+    );
+    let sentite = |istanza: &str, aperto: &fub_abi::DrawingOpen| {
+        let spenti: Vec<String> = host
+            .drawing_commands(posto.vault(), istanza, &["a".into()])
+            .expect("i comandi si leggono")
+            .into_iter()
+            .filter_map(|c| match c.disabled_reason {
+                Some(fub_abi::DrawingDisabledReason::Other { text }) => Some(text),
+                _ => None,
+            })
+            .collect();
+        let rifiuto = comando(
+            &host,
+            &posto,
+            istanza,
+            "disegno.swatch.merge",
+            json!({"names": ["Blu"]}),
+        );
+        let perdite: Vec<String> = aperto.losses.iter().map(|l| l.detail.clone()).collect();
+        (spenti, format!("{rifiuto:?}"), perdite)
+    };
+    let apri = || {
+        host.drawing_open(posto.vault(), &doc_id("Disegno.svg").unwrap(), &testo)
+            .expect("si apre")
+    };
+    lingua("it");
+    let aperto = apri();
+    let italiano = sentite(&aperto.instance, &aperto);
+    lingua("en-US");
+    let aperto = apri();
+    let inglese = sentite(&aperto.instance, &aperto);
+    for (detto, spento, rifiuto, perdita) in [
+        (
+            &italiano,
+            "Una tavola resta sempre.",
+            "Scegli due o più campioni da unire.",
+            "il motore non ne fa un oggetto suo",
+        ),
+        (
+            &inglese,
+            "One artboard always stays.",
+            "Choose two or more swatches to merge.",
+            "the drawing engine doesn't make an object of it",
+        ),
+    ] {
+        assert!(detto.0.iter().any(|t| t == spento), "{:#?}", detto.0);
+        assert!(detto.1.contains(rifiuto), "{}", detto.1);
+        assert!(detto.2.iter().any(|t| t == perdita), "{:#?}", detto.2);
+    }
+}

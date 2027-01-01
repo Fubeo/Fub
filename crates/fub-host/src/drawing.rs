@@ -682,17 +682,20 @@ impl Host {
                 }
                 engine::EnginePrefs::Empty | engine::EnginePrefs::Current(_) => {}
             }
-            let (mut drawing, opened, warnings) =
+            let language = drawing_language(&self.speaking_locale(Some(root.as_str())));
+            let (mut drawing, mut opened, warnings) =
                 fub_disegno::motore::Disegno::apri_con_preferenze(&engine, text, &prefs.for_engine())
                     .inspect_err(|error| {
                         if matches!(error, PluginError::Internal(_)) {
                             tracing::warn!(doc = %doc.as_str(), %error, "fub.disegno: il motore non apre il disegno");
                         }
-                    })?;
+                    })
+                    .map_err(|error| fub_disegno::frasi::errore(language, error))?;
+            fub_disegno::frasi::perdite(language, &mut opened.losses);
             for warning in warnings {
                 tracing::warn!(%warning, "fub.disegno: una preferenza di draw.motore si salta");
             }
-            drawing.parla(drawing_language(&self.speaking_locale(Some(root.as_str()))));
+            drawing.parla(language);
             self.drawings
                 .insert(&root, opened.instance.clone(), drawing)?;
             // La chiusura del vault toglie le istanze dopo aver segnato la
@@ -778,7 +781,11 @@ impl Host {
         {
             engine::selection(selection)?;
             let complete = self.complete_on(vault)?;
+            let locale = self.speaking_locale_now(vault);
             self.with_drawing(vault, instance, |drawing| {
+                if let Some(locale) = &locale {
+                    drawing.parla(drawing_language(locale));
+                }
                 let mut commands = drawing.comandi(selection);
                 // Il Completo spento: i tre di K5, e nient'altro.
                 if !complete {
