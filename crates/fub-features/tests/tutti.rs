@@ -26,6 +26,7 @@ mod graph_view_e2e;
 mod heading_rename_e2e;
 mod history_view_e2e;
 mod lavagna;
+mod lavagna_link;
 #[allow(clippy::module_inception)]
 mod lavagna_nota;
 mod link_texts_e2e;

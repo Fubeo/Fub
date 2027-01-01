@@ -24,9 +24,8 @@
 //! Un id (`^abc`) resta col blocco, e un titolo resta il titolo: i riferimenti
 //! che li nominano nella nota di partenza (`[[Nota#^abc]]`, `[[#^abc]]`,
 //! `[[Nota#Titolo]]`) si riscrivono verso la nota d'arrivo, nello stesso piano.
-//! Si riscrive soltanto la pagina del link wiki, alias e frammento restano
-//! com'erano; un link Markdown (`[testo](Nota.md#^abc)`) resta com'è e lo dice
-//! la documentazione. Chi linka lo dice l'indice (i backlink della nota di
+//! Si riscrive soltanto la pagina, anche di un link Markdown
+//! (`[testo](Nota.md#^abc)`): alias e frammento restano com'erano. Chi linka lo dice l'indice (i backlink della nota di
 //! partenza), e che il link porti davvero lì lo dice la risoluzione del vault.
 
 use super::*;
@@ -762,6 +761,7 @@ fn plan_move(
     let arrival = Arrival {
         doc: &request.to,
         page: &target_reference,
+        copy: false,
     };
     let carried = carried_links(
         host,

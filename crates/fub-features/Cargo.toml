@@ -189,7 +189,8 @@ fub-format-xlsx = { workspace = true, optional = true }
 # disegni, e l'id del formato è il suo. Come `fub-format-base` per `base`, il
 # formato è una libreria del contratto e non porta il kernel.
 fub-format-svg = { workspace = true, optional = true }
-serde_json = { workspace = true }
+# `raw_value`: le posizioni dei testi di una lavagna dentro il suo file.
+serde_json = { workspace = true, features = ["raw_value"] }
 # Dietro `lavagna`: il modello, le operazioni e il commit di una `.canvas`.
 # Come i formati qui sopra è una libreria pura, e non porta il kernel.
 fub-canvas-core = { workspace = true, optional = true }

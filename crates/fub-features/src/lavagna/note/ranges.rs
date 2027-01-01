@@ -6,7 +6,8 @@ use fub_abi::model::{Block, DocId, Heading};
 use fub_abi::session::AnchoredSelection;
 use fub_abi::text::Text;
 
-use super::{named, Note, E_FROM_CHANGED, E_FROM_DIRTY, E_FROM_NOTHING};
+use super::{named, E_FROM_CHANGED, E_FROM_DIRTY, E_FROM_NOTHING};
+use crate::carried::Read;
 use crate::source_lines::{
     block_at, block_lines, code_indent, content_start, id_owner, is_lone_id, still_there,
     with_own_id,
@@ -21,7 +22,7 @@ use crate::source_lines::{
 pub(super) fn context_ranges(
     context: Option<&fub_abi::session::ViewContext>,
     doc: &DocId,
-    note: &Note,
+    note: &Read,
 ) -> Result<Vec<(usize, usize)>, PluginError> {
     let nothing = || PluginError::BadArgs(Text::key(E_FROM_NOTHING));
     let context = context
@@ -66,7 +67,7 @@ fn together(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
 /// L'id di un elenco, che una selezione di poche voci gli lascia, va con
 /// l'ultima voce se le scelte insieme le prendono tutte: di quell'elenco non
 /// resta niente, e l'id passerebbe al blocco di sopra.
-fn with_ids_of_whole_lists(note: &Note, mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+fn with_ids_of_whole_lists(note: &Read, mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
     let blocks = block_spans(note);
     let taker = |ranges: &[(usize, usize)], at: usize| {
         ranges
@@ -97,7 +98,7 @@ fn with_ids_of_whole_lists(note: &Note, mut ranges: Vec<(usize, usize)>) -> Vec<
 /// Un `^id` da solo sulla sua riga è del blocco di sopra, e va con lui: quello
 /// di un elenco è dell'elenco intero, e una sua voce sola non lo prende (per
 /// più selezioni insieme lo dice [`with_ids_of_whole_lists`]). `None` se non nomina niente.
-fn selected_range(selection: &AnchoredSelection, note: &Note) -> Option<(usize, usize)> {
+fn selected_range(selection: &AnchoredSelection, note: &Read) -> Option<(usize, usize)> {
     let source = &note.source;
     let (start, end) = (selection.span.start, selection.span.end);
     if start < end {
@@ -134,7 +135,7 @@ fn selected_range(selection: &AnchoredSelection, note: &Note) -> Option<(usize, 
 
 /// I tratti di tutte le scelte, uno per scheda, in ordine. Una scelta che
 /// comincia dentro la sezione già presa da quella prima ne dà solo il resto.
-pub(super) fn chosen_spans(note: &Note, chosen: &[(usize, usize)]) -> Vec<(usize, usize)> {
+pub(super) fn chosen_spans(note: &Read, chosen: &[(usize, usize)]) -> Vec<(usize, usize)> {
     let mut spans: Vec<(usize, usize)> = Vec::new();
     for &(start, end) in chosen {
         let taken = spans.last().map_or(0, |&(_, until)| until);
@@ -170,7 +171,7 @@ fn line_indent(source: &str, at: usize) -> usize {
 /// livello di un elenco), in ordine. Il codice rientrato comincia dal suo
 /// rientro, che lo fa codice. Un `^id` in più, da solo sulla sua riga, non è un
 /// blocco: è di quello di sopra.
-fn block_starts(note: &Note) -> Vec<usize> {
+fn block_starts(note: &Read) -> Vec<usize> {
     let mut starts = Vec::new();
     for block in &note.model.body {
         match block {
@@ -191,7 +192,7 @@ fn block_starts(note: &Note) -> Vec<usize> {
 
 /// I blocchi della nota da un inizio all'altro: ciò che sta fra due (un id
 /// sulla sua riga) è del primo, senza gli spazi e gli a capo in coda.
-fn block_spans(note: &Note) -> Vec<(usize, usize)> {
+fn block_spans(note: &Read) -> Vec<(usize, usize)> {
     let starts = block_starts(note);
     let ends = starts.iter().skip(1).copied().chain([note.source.len()]);
     starts
@@ -203,7 +204,7 @@ fn block_spans(note: &Note) -> Vec<(usize, usize)> {
 
 /// I titoli della nota, senza quelli dentro una citazione o un elenco: la loro
 /// sezione non esce dal blocco che li porta, che viaggia già intero.
-fn own_headings(note: &Note) -> Vec<&Heading> {
+fn own_headings(note: &Read) -> Vec<&Heading> {
     let own: Vec<usize> = note
         .model
         .body
@@ -221,7 +222,7 @@ fn own_headings(note: &Note) -> Vec<&Heading> {
 /// I tratti della scelta `start..end`, uno per scheda (le regole sono in testa
 /// al modulo): un titolo porta la sua sezione, e fra due blocchi nessun byte
 /// resta fuori.
-fn card_spans(note: &Note, start: usize, end: usize) -> Vec<(usize, usize)> {
+fn card_spans(note: &Read, start: usize, end: usize) -> Vec<(usize, usize)> {
     let source = &note.source;
     let starts = block_starts(note);
     // Si comincia dal primo blocco della scelta: ciò che c'è prima (righe

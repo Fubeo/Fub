@@ -541,7 +541,7 @@ fn file_link(
 /// Il nome con cui un link wiki porta al file: per una nota il più corto che
 /// il vault risolve a lei ([`crate::formats::link_reference`]); per un altro
 /// file il nome con l'estensione, come lo scrive Obsidian, poi il percorso.
-fn file_reference(host: &dyn HostApi, doc: &DocId) -> Result<String, PluginError> {
+pub(super) fn file_reference(host: &dyn HostApi, doc: &DocId) -> Result<String, PluginError> {
     if crate::formats::understands(host, doc, PROSE) {
         return crate::formats::link_reference(host, doc);
     }

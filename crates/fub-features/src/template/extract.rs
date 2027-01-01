@@ -242,7 +242,11 @@ impl Leaving {
                 &self.names,
                 &source,
                 // Ciò che si sposta sta nella stessa nota di chi lo nomina.
-                &Arrival { doc: id, page: "" },
+                &Arrival {
+                    doc: id,
+                    page: "",
+                    copy: false,
+                },
                 self.notes.renames(),
             )
         };
@@ -291,6 +295,7 @@ impl Leaving {
         let arrival = Arrival {
             doc: id,
             page: reference,
+            copy: false,
         };
         let mut moved = self.notes.leaving.clone();
         moved.push(self.span);
