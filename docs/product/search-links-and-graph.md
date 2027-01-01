@@ -47,7 +47,7 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 - parole separate da spazi in AND, `"frase esatta"`, `-x` per negare, `OR` maiuscolo fra
   alternative e `( … )` per raggruppare; una parola è fatta di lettere, cifre, accenti combinanti e CJK, mentre emoji e simboli separano (da soli non trovano niente, senza errore);
 - `/regex/`, e i filtri di proprietà `[chiave]`, `[chiave:valore]`, `[chiave:>v]`, `[chiave:<v]`,
-  con valori numerici, booleani o date ISO confrontati per specie;
+  con valori numerici, booleani o date ISO confrontati per specie; dentro un testo `[titolo:3]` cerca il 3;
 - gli operatori `tag:`, `path:`, `folder:`, `file:`, `content:`, `heading:`, `ext:`, `task:todo`,
   `task:done` e `match-case:` e `ignore-case:` (quest’ultimo vince sull’opzione «maiuscole» della
   barra), con valore anche fra virgolette;

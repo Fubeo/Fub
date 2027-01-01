@@ -67,7 +67,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-features/src/base.rs::contains",
+            "crates/fub-features/src/base/filter_values.rs::contains",
             (
                 Family::ContextualCase,
                 "è `rules/properties.rs::contains` detta sul valore valutato di una Base \

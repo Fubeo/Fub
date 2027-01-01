@@ -9,7 +9,7 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Revision};
 use fub_abi::error::PluginError;
-use fub_abi::model::{DateFormats, LinkTarget, PropertyDate, PropertyScalar, PropertyValue};
+use fub_abi::model::{LinkTarget, PropertyDate, PropertyScalar, PropertyValue};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
     CommandProvider, HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, QueryKind,
@@ -27,11 +27,13 @@ use serde_json::{json, Value};
 
 mod evaluate;
 mod filter_dates;
+mod filter_values;
 mod limits;
 mod new_note;
 mod refusals;
 use evaluate::evaluate_formula;
 use filter_dates::{bare_date, compares_dates, text_date};
+use filter_values::{aligned, contains, listed, same};
 use limits::{check_intermediate, Held, MAX_FORMULA_RESULTS_BYTES};
 use new_note::{create_defaults, create_folder};
 use refusals::{refused, unreadable};
@@ -566,47 +568,6 @@ fn compare_filter(left: &BaseValue, right: &BaseValue) -> Option<Ordering> {
         _ => None,
     }
 }
-/// Il valore di una condizione letto nella specie della proprietà che
-/// confronta. Il file `.base` scritto a mano, o da un'altra app, dice spesso
-/// `value: "2026-03-01"` o `value: "3000"` fra virgolette: una data ISO si
-/// confronta con una data e un numero scritto come testo con un numero,
-/// invece di non trovare niente. Solo la forma canonica: la data ISO-8601 e il
-/// numero col punto (`3000.5`); la lingua dell'interfaccia la traduce la
-/// barra prima di scrivere. Un testo che non si legge resta testo.
-fn aligned(left: &BaseValue, right: BaseValue) -> BaseValue {
-    let BaseValue::Text(text) = &right else {
-        return right;
-    };
-    let text = text.trim();
-    let read = match left {
-        BaseValue::Date(_) => {
-            match PropertyValue::normalize(&Value::String(text.into()), &DateFormats::ISO) {
-                PropertyValue::Date(date) => date_ms(date).map(BaseValue::Date),
-                _ => None,
-            }
-        }
-        BaseValue::Number(_) => text
-            .parse::<f64>()
-            .ok()
-            .filter(|number| number.is_finite())
-            .map(BaseValue::Number),
-        _ => None,
-    };
-    read.unwrap_or(right)
-}
-/// `contains` come quello della ricerca (`fub_abi::rules::properties`):
-/// elenco → appartenenza, testo → sottostringa senza distinguere le
-/// maiuscole, il resto → uguaglianza. Le stesse parole nella barra di ricerca
-/// e nel filtro della Base dicono la stessa cosa.
-fn contains(left: &BaseValue, right: &BaseValue) -> bool {
-    match (left, right) {
-        (BaseValue::Text(text), BaseValue::Text(needle)) => {
-            text.to_lowercase().contains(needle.to_lowercase().as_str())
-        }
-        (BaseValue::List(items), wanted) => items.contains(wanted),
-        _ => left == right,
-    }
-}
 /// Il giorno civile di ogni proprietà data che ha anche un orario, come
 /// epoch-ms della mezzanotte di quel giorno: `2026-03-18T01:00+02:00` è il 18,
 /// anche se in UTC è ancora il 17. Serve a [`matches_filter`] per confrontare
@@ -712,12 +673,12 @@ fn matches_filter(
             }
             let right = aligned(&left, right);
             match op {
-                FilterOp::Is => left == right,
-                FilterOp::IsNot => left != right,
+                FilterOp::Is => same(&left, &right),
+                FilterOp::IsNot => !same(&left, &right),
                 FilterOp::Contains => contains(&left, &right),
                 FilterOp::NotContains => !contains(&left, &right),
                 FilterOp::HasTag => match &left {
-                    BaseValue::List(items) => items.contains(&right),
+                    BaseValue::List(items) => listed(items, &right),
                     BaseValue::Text(text) => {
                         text.split(',').any(|item| item.trim() == right.display())
                     }

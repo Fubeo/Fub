@@ -322,6 +322,51 @@ fn kept(filter: &str) -> Vec<String> {
         .collect()
 }
 
+/// «contiene 3» su un testo e un elenco di testi: il `.base` scrive il numero
+/// senza virgolette, il valore della nota resta un testo.
+#[test]
+fn un_numero_nel_filtro_si_cerca_anche_nei_testi() {
+    let kept = |filter: &str| -> Vec<String> {
+        let source = format!(
+            "views:\n  - name: T\n    type: table\n    filters:\n      condition: {filter}\n"
+        );
+        let text = |value: &str| json!({"kind":"text","value":value});
+        let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":[
+            {"doc":"A.md","props":{"cap":text("Capitolo 3"),"n":{"kind":"list","value":[text("3")]}}},
+            {"doc":"B.md","props":{"cap":text("3"),"n":{"kind":"list","value":[{"kind":"number","value":3.0}]}}},
+            {"doc":"C.md","props":{"cap":{"kind":"number","value":3.0},"n":{"kind":"list","value":[text("33")]}}},
+            {"doc":"D.md","props":{"cap":text("007"),"n":{"kind":"list","value":[]}}}
+        ]}))
+        .unwrap();
+        let rows = derived["rows"].as_array().unwrap();
+        rows.iter()
+            .map(|row| row["doc"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        kept("{property: cap, op: contains, value: 3}"),
+        ["A.md", "B.md", "C.md"]
+    );
+    assert_eq!(
+        kept("{property: cap, op: not_contains, value: 3}"),
+        ["D.md"]
+    );
+    assert_eq!(kept("{property: cap, op: is, value: 3}"), ["B.md", "C.md"]);
+    assert_eq!(
+        kept("{property: cap, op: is_not, value: 3}"),
+        ["A.md", "D.md"]
+    );
+    assert_eq!(kept("{property: cap, op: is, value: '007'}"), ["D.md"]);
+    assert_eq!(
+        kept("{property: n, op: contains, value: 3}"),
+        ["A.md", "B.md"]
+    );
+    assert_eq!(
+        kept("{property: n, op: contains, value: '3'}"),
+        ["A.md", "B.md"]
+    );
+}
+
 #[test]
 fn una_data_e_un_numero_scritti_come_testo_si_confrontano_per_quello_che_sono() {
     assert_eq!(

@@ -90,6 +90,8 @@ describe("le due forme del filtro", () => {
 
   it("i valori scritti come numero e booleano restano tali; il resto è testo", () => {
     expect(typedValue("12")).toBe(12);
+    expect(typedValue("007")).toBe("007");
+    expect(typedValue("1.10")).toBe("1.10");
     expect(typedValue("true")).toBe(true);
     expect(typedValue("2026-11-10")).toBe("2026-11-10");
     expect(typedValue(" Arrivata ")).toBe("Arrivata");
