@@ -68,7 +68,8 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   formato e i menu, e il comando «Commenta la selezione» del lanciatore
   (`shell.comment.selection`, senza accordo suo). Si apre il primo
   messaggio, con la citazione e, in fondo, ciò che finirà nel file
-  (`{==…==}{>>…<<}`). Senza selezione il commento va sul punto del cursore.
+  (`{==…==}{>>…<<}`). Senza selezione si commenta tutto il testo del blocco
+  col cursore.
   Ctrl Invio o «Commenta» lo scrivono, e l'avviso «Commento scritto nel
   testo» mostra il pezzo di Markdown scritto (il messaggio lungo si accorcia).
   Esc lo chiude senza scrivere (fuori dal campo, con del testo, torna prima nel
@@ -95,7 +96,9 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
 
 - **Risolvi** toglie i segni (il passo resta testo della nota) e archivia la
   discussione in fondo alla nota, in commenti `%%` che la Scrittura e la
-  Lettura non mostrano: il formato è in
+  Lettura non mostrano. Un blocco lasciato aperto in fondo alla nota, come un
+  codice senza la riga che lo chiude, si chiude prima, e così per un commento
+  scritto dopo quel blocco. Il formato è in
   [Convenzioni delle note](../reference/note-conventions.md#larchivio-dei-risolti).
   In Scrittura l'archivio torna a vista quando il cursore ci entra; in
   Sorgente si vede sempre. Un archivio d'esempio dentro un blocco di codice è

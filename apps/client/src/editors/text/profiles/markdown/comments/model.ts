@@ -11,6 +11,7 @@ import type { EditorState, Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { wikilink, type SyntaxForm } from "../../../../../rules/syntax";
 import { commentsDeclared, containerMath, isMathContainer, nativeInlines, writtenLink } from "../render-inline";
+import { closerAtEnd } from "../blocks/pieces";
 import { BOX } from "../card-rows";
 import { escapePipes } from "../table-model";
 import { MARK_LEN, type CommentThread } from "./syntax";
@@ -332,7 +333,7 @@ export function placeComment(state: EditorState, forms?: readonly SyntaxForm[]):
 /// Le modifiche che scrivono il commento nuovo `message` (già intero, coi due
 /// segni) al posto `place`, e il punto da cui la discussione si guarda dopo.
 export function newCommentChanges(
-  doc: Text,
+  state: EditorState,
   place: Extract<CommentPlace, { kind: "passage" | "after" }>,
   message: string,
 ): { changes: { from: number; to?: number; insert: string }[]; anchor: number } {
@@ -342,9 +343,13 @@ export function newCommentChanges(
       anchor: place.from + MARK_LEN,
     };
   }
+  const { doc } = state;
   const nextLine = place.at < doc.length ? doc.lineAt(place.at + 1) : null;
   const tail = nextLine && nextLine.text.trim() !== "" ? "\n" : "";
-  return { changes: [{ from: place.at, insert: `\n\n${message}${tail}` }], anchor: place.at + 2 };
+  // Dentro un blocco lasciato aperto in fondo alla nota sarebbe testo suo.
+  const closer = doc.sliceString(place.at).trim() === "" ? closerAtEnd(state) : "";
+  const gap = `${closer && `\n${closer}`}\n\n`;
+  return { changes: [{ from: place.at, insert: `${gap}${message}${tail}` }], anchor: place.at + gap.length };
 }
 
 /// Il commento nuovo si legge davvero come commento nello stato `after`?
