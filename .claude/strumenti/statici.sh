@@ -18,13 +18,28 @@ grep -oE 'node \.github/scripts/check-[a-z0-9-]+\.mjs *($|&&|;|\|)' "$w/.github/
 base=$(git -C "$w" merge-base HEAD origin/main)
 # `cargo fmt --all` della CI guarda anche le copie dei motori in vendor/ da cui
 # il workspace dipende, ma ci mette venti secondi: solo se una è cambiata.
+pacchetti=()
 rs=$(cd "$w" && { git diff --name-only --diff-filter=AMR "$base" -- '*.rs'; git ls-files --others --exclude-standard -- '*.rs'; } | sort -u)
+formattati=$rs
 if grep -q '^vendor/' <<< "$rs"; then
   (cd "$w" && cargo fmt --all --check) > "$out/rustfmt.log" 2>&1 || echo rustfmt >> "$out/rossi"
 elif [ -n "$rs" ]; then
+  # I crate del workspace con `cargo fmt`, come la CI: `rustfmt` sul file solo
+  # non sempre è d'accordo. Gli altri .rs (esempi, banchi) col file.
+  membri=$(sed -nE 's#^crates/([^/]+)/.*#\1#p' <<< "$rs" | sort -u)
+  for m in $membri; do
+    nome=$(sed -nE 's/^name *= *"([^"]+)".*/\1/p' "$w/crates/$m/Cargo.toml" 2> /dev/null | head -n1)
+    [ -n "$nome" ] && pacchetti+=(-p "$nome")
+  done
+  if [ -n "${pacchetti:-}" ]; then
+    (cd "$w" && cargo fmt "${pacchetti[@]}" --check) > "$out/rustfmt.log" 2>&1 || echo rustfmt >> "$out/rossi"
+  fi
+  rs=$(grep -v '^crates/' <<< "$rs")
+fi
+if [ -n "$rs" ] && ! grep -q '^vendor/' <<< "$rs"; then
   ed=$(grep -m1 -E '^edition *=' "$w/Cargo.toml" | grep -oE '20[0-9]{2}')
   # shellcheck disable=SC2086
-  (cd "$w" && rustfmt --check --edition "${ed:-2021}" $rs) > "$out/rustfmt.log" 2>&1 || echo rustfmt >> "$out/rossi"
+  (cd "$w" && rustfmt --check --edition "${ed:-2021}" $rs) >> "$out/rustfmt.log" 2>&1 || echo rustfmt >> "$out/rossi"
 fi
 if git -C "$w" diff --name-only "$base" -- apps/client/src/theme apps/client/theme | grep -q .; then
   [ -e "$w/apps/client/node_modules" ] || ln -s "$FUB_REPO/apps/client/node_modules" "$w/apps/client/node_modules"
@@ -40,4 +55,4 @@ if [ -s "$out/rossi" ]; then
   sort "$out/rossi" | while read -r s; do echo "✗ $s"; tail -n 8 "$out/$s.log" | sed 's/^/    /'; done
   exit 1
 fi
-echo "statici: $(wc -l < "$out/elenco") controlli verdi${rs:+, rustfmt}${abi:+, struttura dei crate}"; rm -rf "$out"
+echo "statici: $(wc -l < "$out/elenco") controlli verdi${formattati:+, rustfmt}${abi:+, struttura dei crate}"; rm -rf "$out"
