@@ -30,8 +30,8 @@ blocco ha un id; una voce d'elenco tiene il suo segno (`- [[Progetto]]`), non
 la casella. La trasclusione è `![[Progetto#^id]]`: un blocco senza id ne
 riceve uno nuovo, scritto dove lo scrive «Copia il link al blocco».
 
-**Due scritture, un annulla.** La nota d'arrivo, quella di partenza e le note
-i cui link seguono il blocco si scrivono insieme o per niente (il piano su più
+**Due scritture, un annulla.** La nota d'arrivo, quella di partenza, le note
+e le lavagne i cui link seguono il blocco si scrivono insieme o per niente (il piano su più
 documenti del kernel): una nota cambiata da fuori, una nota in sola lettura o
 un disco pieno lasciano tutte le note com'erano, e il messaggio lo dice. La
 notifica «Spostato in fondo a «Progetto». Qui resta il link.» ha «Annulla»,
@@ -54,6 +54,19 @@ I link dentro il blocco spostato puntano ancora dove puntavano: un
 `[[Riunione#Titolo]]`; uno verso ciò che si sposta col blocco resta com'è, e
 un `[[Riunione#^id]]` verso ciò che si sposta diventa `[[Progetto#^id]]`.
 
+Seguono anche **le lavagne** che nominano il blocco: i link delle schede di
+testo, e le schede di file che ne mostrano un titolo o un `^id`. Una scheda con
+un estratto di più sezioni segue solo se se ne vanno tutte, perché mostra una
+nota sola. Il resto della lavagna non cambia di un byte.
+
+**Un link per riferimento** (`[testo][rif]`, con `[rif]: destinazione`
+altrove) la cui definizione resta dall'altra parte diventa un link normale, con
+la sua destinazione e il suo titolo, sia nel blocco sia in ciò che resta. Una
+definizione che nomina il blocco, in questa nota o in un'altra, segue come un
+link. Le note a piè di pagina che il blocco richiama vanno in fondo alla nota
+d'arrivo. Le stesse regole valgono per l'estrazione e per il passaggio su una
+lavagna ([Schede vive](live-cards.md)).
+
 **Nella stessa nota** il blocco va in fondo alla nota o alla sezione scelta
 e non lascia niente; un titolo dentro ciò che si sposta non è una
 destinazione.
@@ -72,7 +85,8 @@ sono fatte. Il cassetto offre le sue righe con la porta dei bersagli
 ## Dove si trova
 
 - `crates/fub-features/src/commands/move_block.rs`: il comando
-  `note.block.move`, coi suoi casi in `move_block_tests.rs`;
+  `note.block.move`, coi suoi casi in `move_block_tests.rs`; i link che
+  seguono, lavagne comprese, in `crates/fub-features/src/carried.rs`;
 - `apps/client/src/editors/text/profiles/markdown/blocks/move-to.ts`: le due
   domande e i byte del blocco; la voce del menu e il rilascio sul cassetto in
   `handles.ts`, i bersagli in `drop-targets.ts`

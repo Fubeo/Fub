@@ -10,6 +10,7 @@ use fub_abi::model::{canonical_anchor, valid_anchor, DocId, LinkTarget};
 use fub_abi::traits::{HostApi, IndexQuery, IndexResult};
 use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 
+use super::footnotes::prose_spans;
 use super::{contains, PROSE};
 use crate::source_lines::{closed_with, html_end, HtmlEnd};
 
@@ -180,7 +181,9 @@ struct Card {
 /// presi, nella forma con cui si confrontano ([`canonical_anchor`]). Un id che
 /// la nota d'arrivo ha, o che un blocco prima ha, ne prende uno nuovo, anche in
 /// mezzo a una scheda: due blocchi con lo stesso id farebbero arrivare un link
-/// nel posto sbagliato. Un `^` dentro un recinto è codice.
+/// nel posto sbagliato. I link delle schede a quel blocco (`[[#^id]]`) prendono
+/// l'id nuovo; fra due schede con lo stesso id valgono per la prima. Un `^`
+/// dentro un recinto è codice.
 fn own_ids<'a>(
     nodes: &[&'a CanvasNode],
     existing: &str,
@@ -203,6 +206,8 @@ fn own_ids<'a>(
         taken.extend(written(text));
     }
     let mut out = HashMap::new();
+    let mut renamed: HashMap<String, String> = HashMap::new();
+    let mut carried: HashSet<String> = HashSet::new();
     for (node, text) in cards {
         let (lines, _) = fenced_lines(text);
         let mut named = String::with_capacity(text.len());
@@ -217,12 +222,16 @@ fn own_ids<'a>(
                 named.push_str(line);
                 continue;
             };
+            let first = carried.insert(canonical_anchor(own));
             if seen.insert(canonical_anchor(own)) {
                 named.push_str(line);
                 last = Some(own.to_string());
             } else {
                 let id = fresh_block_id(&node.id, &mut taken);
                 seen.insert(canonical_anchor(&id));
+                if first {
+                    renamed.insert(canonical_anchor(own), id.clone());
+                }
                 let body = line.trim_end();
                 named.push_str(&body[..body.len() - own.len()]);
                 named.push_str(&id);
@@ -237,7 +246,39 @@ fn own_ids<'a>(
         };
         out.insert(node.id.as_str(), card);
     }
+    if !renamed.is_empty() {
+        for card in out.values_mut() {
+            card.text = with_new_ids(&card.text, &renamed);
+        }
+    }
     (out, taken)
+}
+
+/// Il testo coi link ai suoi blocchi (`[[#^id]]`, `[x](#^id)`) che nominano gli
+/// id nuovi di `renamed`.
+fn with_new_ids(text: &str, renamed: &HashMap<String, String>) -> String {
+    let mut edits: Vec<(usize, usize, &str)> = Vec::new();
+    for (start, end) in prose_spans(text) {
+        let prose = &text[start..end];
+        for (open, closers) in [("[[#^", &[']', '|'][..]), ("](#^", &[')', ' '][..])] {
+            for (at, _) in prose.match_indices(open) {
+                let from = at + open.len();
+                let Some(length) = prose[from..].find(closers) else {
+                    continue;
+                };
+                let written = &prose[from..from + length];
+                if let Some(id) = renamed.get(&canonical_anchor(written.trim())) {
+                    edits.push((start + from, start + from + length, id));
+                }
+            }
+        }
+    }
+    edits.sort_by_key(|(from, _, _)| std::cmp::Reverse(*from));
+    let mut out = text.to_string();
+    for (from, to, id) in edits {
+        out.replace_range(from..to, id);
+    }
+    out
 }
 
 /// Se `line` chiude il suo blocco: solo lì un `^id` in coda è un id.
@@ -359,11 +400,11 @@ fn card_text(card: &Card) -> String {
 }
 
 /// Il segno di un recinto di codice e la sua lunghezza.
-type Fence = (char, usize);
+pub(super) type Fence = (char, usize);
 
 /// Le righe del testo, a capo compreso, ciascuna con «è di un recinto di
 /// codice», e il recinto che in fondo resta aperto.
-fn fenced_lines(text: &str) -> (Vec<(&str, bool)>, Option<Fence>) {
+pub(super) fn fenced_lines(text: &str) -> (Vec<(&str, bool)>, Option<Fence>) {
     // Il segno e la lunghezza di un recinto a inizio riga, e ciò che lo segue.
     fn fence(line: &str) -> Option<(char, usize, &str)> {
         let body = line.trim_start_matches(' ');

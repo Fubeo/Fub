@@ -32,7 +32,11 @@ export interface LinkMenuHost {
   readonly peek?: (link: PeekLink) => void;
   /// L'anteprima del link sotto il puntatore, dove si può.
   readonly preview?: () => void;
+  /// Lo stesso di `target` per un link scritto come percorso, col suo `#…`.
+  targetPath(path: string): string | null | undefined;
   openPath(path: string): void;
+  /// «Apri a lato» di un percorso, dove la shell lo sa fare.
+  readonly openPathBeside?: (path: string) => void;
   /// Un gesto sull'editor della nota: portare il cursore a un suo titolo.
   command(run: (view: EditorView) => boolean): void;
   openWeb(url: string): void;
@@ -48,9 +52,17 @@ export interface LinkMenuHost {
 /// Il nome da cercare nel vault per un destinatario che manca: l'ultimo
 /// segmento, senza estensione.
 function searchName(page: string): string {
-  const base = page.split("/").pop() ?? page;
+  const base = page.replace(/#.*$/, "").split("/").pop() ?? page;
   const point = base.lastIndexOf(".");
   return point > 0 ? base.slice(0, point) : base;
+}
+
+function searchItem(page: string): SurfaceMenuItem {
+  return { id: "markdown.link.search", label: t("editor_menu.search_vault"), icon: "search", find: { where: "vault", query: searchName(page) } };
+}
+
+function notFound(): SurfaceMenuItem {
+  return { id: "markdown.link.not_found", label: t("link_target.not_found"), description: t("link_target.not_found.desc"), enabled: false };
 }
 
 export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu {
@@ -72,7 +84,7 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
     const target = { kind: "wikilink" as const, name: link.text, label: words.head, icon: LINK_TARGET_ICON[kind] };
     const edit = host.writable && !link.embed ? host.linkDialog(t(missing ? "link_target.fix" : "editor_menu.link.edit")) : [];
     const copy: SurfaceMenuItem = { id: "markdown.link.copy", label: t("editor_menu.link.copy"), icon: "copy", run: () => host.copy(`[[${written}]]`) };
-    const search: SurfaceMenuItem = { id: "markdown.link.search", label: t("editor_menu.search_vault"), icon: "search", find: { where: "vault", query: searchName(page) } };
+    const search = searchItem(page);
     if (missing && kind === "note") {
       // Il clic su un wikilink che manca crea la nota: qui lo si dice.
       return {
@@ -92,7 +104,7 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
       return {
         target,
         context: [
-          { id: "markdown.link.not_found", label: t("link_target.not_found"), description: t("link_target.not_found.desc"), enabled: false },
+          notFound(),
           search,
           MENU_RULE,
           copy,
@@ -122,7 +134,9 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
       note,
     };
   }
-  const edit = host.writable && !link.embed ? host.linkDialog(t("editor_menu.link.edit")) : [];
+  const editWith = (label: "link_target.fix" | "editor_menu.link.edit"): readonly SurfaceMenuItem[] =>
+    host.writable && !link.embed ? host.linkDialog(t(label)) : [];
+  const edit = editWith("editor_menu.link.edit");
   const external = /^[a-z][a-z0-9+.-]*:/i.test(link.url);
   if (external) {
     let site = link.text || link.url;
@@ -134,7 +148,8 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
     return {
       target: { kind: "link", name: site },
       context: [
-        { id: "markdown.link.web", label: t("editor_menu.link.browser"), chord: "Alt-Enter", run: () => host.openWeb(link.url) },
+        // `mailto:` e simili li apre il programma di sistema, non il browser.
+        { id: "markdown.link.web", label: t(/^https?:/i.test(link.url) ? "editor_menu.link.browser" : "editor_menu.link.open_note"), chord: "Alt-Enter", run: () => host.openWeb(link.url) },
         { id: "markdown.link.copy", label: t("editor_menu.link.copy_url"), icon: "copy", run: () => host.copy(link.url) },
         ...edit,
         ...remove,
@@ -161,16 +176,27 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
   }
   // Un percorso nomina un file vero: la sua estensione dice la specie.
   const path = decodeHref(link.url);
-  const kind = linkTargetKind(path, path);
-  const words = linkTargetWords(kind, { embed: link.embed, missing: false });
+  const resolved = host.targetPath(path);
+  const missing = resolved === null;
+  const kind = linkTargetKind(path, resolved ?? path);
+  const words = linkTargetWords(kind, { embed: link.embed, missing });
+  const target = { kind: "link" as const, name: link.text || link.url, label: words.head, icon: LINK_TARGET_ICON[kind] };
+  const copy: SurfaceMenuItem = { id: "markdown.link.copy", label: t("editor_menu.link.copy"), icon: "copy", run: () => host.copy(link.url) };
+  if (missing) {
+    // Un percorso che manca non crea niente, nemmeno quando nomina una nota.
+    return { target, context: [notFound(), searchItem(path), MENU_RULE, copy, ...editWith("link_target.fix"), ...remove], note };
+  }
   return {
-    target: { kind: "link", name: link.text || link.url, label: words.head, icon: LINK_TARGET_ICON[kind] },
+    target,
     context: [
       { id: "markdown.link.open", label: words.open, ...chord, run: () => host.openPath(path) },
+      ...(host.openPathBeside
+        ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "split", run: () => host.openPathBeside!(path) }]
+        : []),
       ...(host.peek
         ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => host.peek!({ kind: "path", path }) }]
         : []),
-      { id: "markdown.link.copy", label: t("editor_menu.link.copy"), icon: "copy", run: () => host.copy(link.url) },
+      copy,
       ...edit,
       ...remove,
     ],

@@ -134,8 +134,8 @@ mod property_links;
 #[allow(dead_code)]
 mod frontmatter;
 // I link e le note a piè di pagina di un testo che cambia nota: «Sposta in…»,
-// l'estrazione e l'unione; il pannello delle note a piè di pagina usa le stesse,
-// e la lavagna la prima.
+// l'estrazione, l'unione e il passaggio fra una nota e una lavagna; il pannello
+// delle note a piè di pagina usa le stesse.
 #[cfg(any(
     feature = "commands",
     feature = "template",
@@ -144,7 +144,12 @@ mod frontmatter;
 ))]
 #[allow(dead_code)]
 mod carried;
-#[cfg(any(feature = "commands", feature = "template", feature = "outline"))]
+#[cfg(any(
+    feature = "commands",
+    feature = "template",
+    feature = "outline",
+    feature = "lavagna"
+))]
 #[allow(dead_code)]
 mod footnotes;
 #[cfg(feature = "graph")]

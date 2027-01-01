@@ -1,6 +1,6 @@
 //! Le note a piè di pagina di un modello, richiami e definizioni: le elenca il
 //! pannello (`outline`) e le segue chi sposta un testo da una nota all'altra
-//! (`commands`, `template`).
+//! (`commands`, `template`) o fra una nota e una lavagna (`lavagna`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -168,8 +168,8 @@ fn inside(inner: Span, outer: Span) -> bool {
 /// Le etichette già in uso nella nota d'arrivo, e che cosa dice ognuna.
 #[derive(Clone, Default)]
 pub(crate) struct Taken {
-    labels: HashSet<String>,
-    meanings: HashMap<String, String>,
+    pub(crate) labels: HashSet<String>,
+    pub(crate) meanings: HashMap<String, String>,
 }
 
 impl Taken {
@@ -205,7 +205,7 @@ impl Taken {
 
     /// Un'etichetta libera al posto di `label`: il numero libero che segue, o
     /// lo stesso nome con un numero in coda.
-    fn free(&mut self, label: &str) -> String {
+    pub(crate) fn free(&mut self, label: &str) -> String {
         let number = label.trim().parse::<u32>().ok();
         let mut next = number.map_or(2, |n| n.saturating_add(1));
         loop {
@@ -237,9 +237,17 @@ pub(crate) struct Carried {
 }
 
 impl Carried {
-    pub(crate) fn of(read: &Read, (start, end): (usize, usize), taken: &Taken) -> Self {
+    pub(crate) fn of(read: &Read, moved: (usize, usize), taken: &Taken) -> Self {
+        Self::of_all(read, &[moved], taken)
+    }
+
+    /// [`Carried::of`] per più tratti della stessa nota che si spostano insieme.
+    pub(crate) fn of_all(read: &Read, moved: &[(usize, usize)], taken: &Taken) -> Self {
         let source = &read.source;
-        let moved = Span::new(start, end);
+        let moves = |span: Span| {
+            let within = |&(start, end): &(usize, usize)| inside(span, Span::new(start, end));
+            moved.iter().any(within)
+        };
         let found = footnotes_of(&read.model.body);
         let definitions = definitions_of(source, &read.model.body);
         let references: Vec<(String, Span)> = found
@@ -273,11 +281,11 @@ impl Carried {
             }
             seen
         };
-        let cited = reached(&|span| inside(span, moved));
+        let cited = reached(&|span| moves(span));
         // Ciò che si sposta, o che il tratto richiama, non tiene in vita niente
         // da solo: lo fanno i richiami di tutto il resto.
         let still = reached(&|span| {
-            !inside(span, moved)
+            !moves(span)
                 && !definitions
                     .iter()
                     .any(|(key, at)| cited.contains(key.as_str()) && inside(span, *at))
@@ -295,7 +303,7 @@ impl Carried {
                 continue;
             };
             let key = resolution_key(label);
-            if inside(item.span, moved) || cited.contains(key.as_str()) {
+            if moves(item.span) || cited.contains(key.as_str()) {
                 taken.labels.insert(key.clone());
                 arriving.push((item.span, label, key));
             }
@@ -305,14 +313,17 @@ impl Carried {
         let mut ordered: Vec<(&String, &Span)> = definitions.iter().collect();
         ordered.sort_by_key(|(_, span)| span.start);
         for (key, span) in ordered {
-            let within = inside(*span, moved);
+            let within = moves(*span);
             if within && still.contains(key.as_str()) {
                 carried.kept.push(*span);
             }
             if !within && !cited.contains(key.as_str()) {
                 continue;
             }
-            let astride = !within && span.start < end && span.end > start;
+            let astride = !within
+                && moved
+                    .iter()
+                    .any(|&(start, end)| span.start < end && span.end > start);
             if !within && !astride && !still.contains(key.as_str()) {
                 carried.leaving.push(*span);
             }
