@@ -62,9 +62,12 @@ e uno screen reader le trovano.
 **I pezzi si cambiano anche dopo.** In un gruppo che Fub ha riscritto si
 spostano, ridimensionano, ruotano, ricolorano, duplicano, eliminano e riordinano
 i pezzi come prima: con Ctrl e il trascinamento, con gli strumenti e dalla
-scheda Livelli. Un pezzo bloccato non si cambia, e Fub lo dice. Non si può
-ancora tenere scelto un pezzo così per cambiarlo dal pannello Proprietà, né
-scegliere la forma che ritaglia.
+scheda Livelli. Il pezzo cambiato resta scelto, anche dopo Annulla, e si cambia
+ancora dal pannello; Modifica contenuto sceglie i pezzi, Modifica maschera la
+forma che ritaglia, anche in un ritaglio dentro un altro. Un pezzo bloccato non
+si cambia, e Fub lo dice. Tutto questo vuole il livello Completo: negli altri un
+pezzo scelto non si cambia, e Fub dice perché. Mentre trascini un pezzo si muove
+la sua cornice; il pezzo la raggiunge quando lasci.
 
 **Un gruppo ritoccato con un altro programma resta un gruppo.** Se Inkscape o un
 altro programma salva il file scrivendolo in un altro modo, il gruppo si apre

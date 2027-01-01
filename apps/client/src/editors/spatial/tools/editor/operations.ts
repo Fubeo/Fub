@@ -21,11 +21,12 @@ import { labelsOf } from "../connectors";
 import { movedFrame } from "../frame";
 import { placedAt, screenBox } from "../../view";
 import type { Unit } from "../hit";
+import { heldInside } from "../body-pieces";
 import { stepName, Swap, type Mark, type Replay, type StepLabel } from "../history";
 import type { DrawChange } from "../editor";
 import { FIT_PAD, HIT_PX } from "./constants";
 import type { EditorContext } from "./context";
-import { translated, union } from "./helpers";
+import { holdsPath, translated, union } from "./helpers";
 
 /// Perché il motore ha rifiutato un gesto, detto a chi disegna.
 const REASONS: Readonly<Record<Reason, DrawKey>> = {
@@ -92,7 +93,7 @@ export function installOperations(ctx: EditorContext): void {
   const {
     folio, has, history, surface, historyPanel, isolationBar, isolationPath, nameIsolation, painter, indexer, boardsNow,
     editable, isolatedNode, isolatedThrough, isolationOf, isolationSteps, isolationChain, currentIndex, grownPage, newIds, announce, objects,
-    announceSelection, setCamera, viewArea, fitted, selectedUnits, inOrder, frameOf, showHandles, clearPreviews, outlineNow,
+    announceSelection, setCamera, viewArea, fitted, selectedUnits, unitsOf, inOrder, frameOf, showHandles, clearPreviews, outlineNow,
     labelOf, syncTree, syncHistory, oneRound, choose, followSelection, syncControls, refresh, options
   } = ctx;
   // --- Operazioni -----------------------------------------------------------
@@ -118,6 +119,10 @@ export function installOperations(ctx: EditorContext): void {
     followLayer(ctx, from.normalized, follow);
     return ctx.selection.flatMap((key) => follow(key) ?? []);
   };
+
+  /// Vero se `key` è un pezzo di un gruppo che il motore ha riscritto, o la
+  /// forma che lo ritaglia (`body-pieces.ts`).
+  const inBody = (key: string): boolean => heldInside(ctx.engine.holder(key), key);
 
   /// Applica il gesto `op` come `commit`, in silenzio: un rifiuto rende la
   /// sua ragione, a parole.
@@ -149,6 +154,8 @@ export function installOperations(ctx: EditorContext): void {
     });
     if (outcome.outcome === "rejected") {
       clearPreviews();
+      // Un pezzo di un gruppo riscritto lo cambia solo il motore.
+      if (outcome.reason === "missing-target" && ctx.selection.some(inBody)) return t("draw.reason.bodyPiece");
       return t(REASONS[outcome.reason]);
     }
     emit(outcome, "input", outcome.undo.forward);
@@ -177,7 +184,12 @@ export function installOperations(ctx: EditorContext): void {
   const landOn = (ids: readonly string[], keys: readonly string[]): void => {
     ctx.selection = [...keys];
     refresh();
-    const touched = inOrder(ids);
+    // Un passo che riscrive un gruppo ne tocca tutti i pezzi: conta il gruppo.
+    // Se erano scelti dei suoi pezzi, restano scelti loro.
+    const groups = unitsOf(ids.filter((id) => !inBody(id)));
+    const pieces = unitsOf(keys.filter(inBody));
+    const kept = pieces.length > 0 && groups.length > 0 && groups.every((group) => pieces.some((piece) => holdsPath(group.path, piece.path)));
+    const touched = (kept ? pieces : groups).map((unit) => unit.key);
     if (touched.length > 0) ctx.selection = touched;
     const layer = has("layers") ? currentIndex().layers.find((other) => other.id !== null && ids.includes(other.id)) : undefined;
     if (layer !== undefined) choose(layer);
@@ -338,6 +350,12 @@ export function installOperations(ctx: EditorContext): void {
     const units = selectedUnits();
     if (units.length === 0) return;
     ctx.cancelGesture();
+    // I pezzi di un gruppo riscritto li toglie il motore.
+    const completo = ctx.selection.some(inBody) ? (ctx.completoMotore?.() ?? null) : null;
+    if (completo?.conMotore?.() === true) {
+      completo.eseguiComando?.("edit.clear");
+      return;
+    }
     if (commit("draw.action.delete", asGesture(removeOps(withLabels(units)))) === null) return;
     ctx.selection = [];
     syncControls();

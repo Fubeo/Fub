@@ -4,8 +4,8 @@
 //! - **Lui e i suoi pezzi tengono id, `<title>` e `<desc>`**: chi li nomina,
 //!   da fuori o da dentro (i capi di un connettore, un `<use>`), punta
 //!   ancora all'oggetto giusto. Non ha dove tenerli un pezzo che
-//!   l'esportazione non scrive: la forma che ritaglia, uno cotto in un
-//!   altro.
+//!   l'esportazione non scrive: uno cotto in un altro. Della forma che
+//!   ritaglia resta l'id del suo `clipPath` nel corpo.
 //! - **Tengono anche ciò che il motore non sa** ([`crate::resto`]): la
 //!   classe, i commenti, i nomi che un altro programma dà loro. Un pezzo che
 //!   la scena non legge (con un `data-*`, una classe, un commento; un
@@ -84,6 +84,7 @@ impl Lavoro<'_> {
                 forma: e
                     .ctm()
                     .and_then(|ctm| Forma::di(n, &attributo_fub(n, "geom")?, ctm)),
+                ritaglio: mappa.ritaglio_nel_corpo(n),
             },
         );
         match e.id.as_deref().and_then(|id| mappa.corpo(id)) {
@@ -117,6 +118,7 @@ impl Lavoro<'_> {
                             titoli: t.titoli.clone(),
                             resto: t.resto.clone(),
                             forma: None,
+                            ritaglio: None,
                         };
                         fuori.insert(c.id, pezzo);
                     }
@@ -214,7 +216,7 @@ impl Lavoro<'_> {
             return;
         };
         let mut stampo = Stampo::di(&self.copia.documento, self.copia.radice);
-        let suoi = di_chi_sono(n, locale, corpo, &mut stampo);
+        let suoi = di_chi_sono(n, locale, corpo, &mut stampo).pezzi;
         if suoi.is_empty() {
             return;
         }
@@ -230,9 +232,15 @@ impl Lavoro<'_> {
             let forma = nel_file.geom.as_deref().and_then(|geom| {
                 Forma::di(self.copia.documento.node(nodo)?, geom, e.ctm_genitore?)
             });
+            let ritaglio = self
+                .copia
+                .documento
+                .node(nodo)
+                .and_then(|n| self.copia.mappa.ritaglio_nel_corpo(n));
             fuori.insert(
                 nodo,
                 Pezzo {
+                    ritaglio,
                     id: nel_file.id,
                     titoli: nel_file.titoli,
                     resto: self.copia.mappa.resto_sicuro(&nel_file.resto),

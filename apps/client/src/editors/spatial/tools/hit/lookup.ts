@@ -9,6 +9,7 @@ import {
   type ElementPart,
   type LeafNode,
 } from "../../scene/model";
+import { type Body, bodyClipShape, bodyGroupOf, bodyOf, bodyPiece, readBody } from "../body-pieces";
 import { clipShapeNode, findClipShape } from "../clip-shapes";
 import type { PaintAttr } from "../../painter/paint";
 import { Clip } from "../clips";
@@ -55,6 +56,8 @@ export class Lookup implements Nested {
   /// prima volta che servono: un livello può averne decine di migliaia, e
   /// ricontarli a ogni chiave rendeva l'albero degli oggetti quadratico.
   private readonly orders = new Map<ContainerNode, Order>();
+  /// I gruppi riscritti dal motore che si sono riletti (`body-pieces.ts`).
+  private readonly bodies = new Map<ContainerNode, Body | null>();
 
   constructor(
     private readonly model: DocumentModel,
@@ -72,7 +75,7 @@ export class Lookup implements Nested {
 
   resolve(key: string): Unit | null {
     const node = key.startsWith("@") ? this.byPath(key.slice(1)) : this.byId(key);
-    if (node === null && !key.startsWith("@")) return this.clipShape(key);
+    if (node === null && !key.startsWith("@")) return this.clipShape(key) ?? this.inBody(key);
     if (node === null || !pickable(node) || node.details!.locked === true) return null;
     const parent = node.parent;
     if (parent === null || (this.scope !== null && !within(node, this.scope))) return null;
@@ -101,6 +104,26 @@ export class Lookup implements Nested {
     if (context === null || node === null) return null;
     const unit = this.make(node, [...context.path, OUTSIDE_TREE], context.layer, context.matrix, context.style, null);
     return unit !== null && unit.key === key ? unit : null;
+  }
+
+  /// Il pezzo con l'id `key` di un gruppo che il motore ha riscritto, o la
+  /// forma che lo ritaglia (`body-pieces.ts`): si sceglie dove si sceglie il
+  /// gruppo, se niente fra loro è bloccato o nascosto. Un pezzo che non si sa
+  /// leggere dà il gruppo intero, che si sceglie sempre.
+  private inBody(key: string): Unit | null {
+    const origin = bodyGroupOf(this.model, key);
+    if (origin === null || (this.scope !== null && origin !== this.scope && !within(origin, this.scope))) return null;
+    let body = this.bodies.get(origin);
+    if (body === undefined) this.bodies.set(origin, (body = readBody(origin)));
+    if (body === null) return this.resolve(origin.facts.id!);
+    const shape = bodyClipShape(body, key);
+    const piece = shape === null ? bodyPiece(body, key) : shape.node;
+    if (piece === null || !pickable(piece)) return this.resolve(origin.facts.id!);
+    const parent = shape === null ? piece.parent! : shape.user;
+    const context = piece.details!.locked === true ? null : this.contextOf(parent);
+    if (context === null) return null;
+    const last = shape === null ? this.indexOf(parent, piece) : OUTSIDE_TREE;
+    return this.make(piece, [...context.path, last], context.layer, context.matrix, context.style, shape === null ? context.clips : null);
   }
 
   childrenOf(container: ContainerNode): Unit[] {
@@ -195,14 +218,17 @@ export class Lookup implements Nested {
     const isLayer = page || details.role === "layer";
     // Un livello sta alla radice, un sottolivello in un livello (formato della scena §3).
     if (isLayer ? parent !== this.model.root && parent.details?.role !== "layer" : details.role !== "group" && details.role !== "link") return null;
-    const index = this.indexOf(parent, container);
+    // Un gruppo riletto sta al posto di quello del documento; i suoi pezzi no.
+    const body = bodyOf(container);
+    const reread = body?.group === container ? body : null;
+    const index = this.indexOf(parent, reread?.origin ?? container);
     const outer = index < 0 ? null : this.contextOf(parent);
     const attrs = this.attrsOf(container);
     if (outer === null || attrs === null || hidden(attrs)) return null;
     const matrix = compose(outer.matrix, transformOf(attrs));
     const style = styleOf(outer.style, attrs);
     return {
-      path: [...outer.path, index],
+      path: reread === null ? [...outer.path, index] : [...outer.path, index, OUTSIDE_TREE],
       layer: isLayer ? container.facts.id : outer.layer,
       matrix,
       style,
