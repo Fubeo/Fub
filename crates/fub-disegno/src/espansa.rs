@@ -178,6 +178,24 @@ impl Stampo {
         riscritti: &Riscritti,
         nuovo_id: &mut dyn FnMut(Specie) -> Result<String, String>,
     ) -> Result<Option<String>, String> {
+        let corpo = self.corpo_da_leggere(n, locale, id, riscritti, nuovo_id)?;
+        if let Some(corpo) = &corpo {
+            collegamenti_tenuti(n, corpo)?;
+        }
+        Ok(corpo)
+    }
+
+    /// Come [`Stampo::corpo`], senza guardare se i collegamenti ci sono
+    /// tutti: per riconoscere i pezzi di un corpo già scritto, mai per
+    /// scriverne uno.
+    pub(crate) fn corpo_da_leggere(
+        &mut self,
+        n: &Node,
+        locale: Affine,
+        id: &str,
+        riscritti: &Riscritti,
+        nuovo_id: &mut dyn FnMut(Specie) -> Result<String, String>,
+    ) -> Result<Option<String>, String> {
         self.corpo_in(n, locale, id, riscritti, nuovo_id, false)
     }
 
@@ -312,6 +330,35 @@ impl Stampo {
         suo.insert_str(dove, &stato);
         Ok(Some(suo))
     }
+}
+
+/// Rifiuta un `corpo` di `n` a cui manca un collegamento che `n` ha dentro: la
+/// foratura del gruppo scioglie i gruppi interni e un effetto a pixel li cuoce in
+/// un'immagine, e la destinazione resterebbe soltanto nella ricetta, dove gli
+/// altri programmi e la ricerca del vault non la leggono.
+fn collegamenti_tenuti(n: &Node, corpo: &str) -> Result<(), String> {
+    fn raccogli<'a>(n: &'a Node, fuori: &mut HashMap<&'a str, usize>) {
+        if let Some(url) = n.url() {
+            *fuori.entry(url).or_default() += 1;
+        }
+        for c in n.children().into_iter().flatten() {
+            raccogli(c, fuori);
+        }
+    }
+    let mut attesi = HashMap::new();
+    raccogli(n, &mut attesi);
+    for (url, quanti) in attesi {
+        let href = format!(" xlink:href=\"{}\"", vectorcraft_svg::xml_escape(url));
+        let scritti = (corpo.split("<a ").skip(1))
+            .filter(|t| t.split('>').next().is_some_and(|tag| tag.contains(&href)))
+            .count();
+        if scritti < quanti {
+            return Err(format!(
+                "così il collegamento a «{url}» sparirebbe dal file: togli il collegamento, o applica il comando agli altri oggetti"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Vero per un oggetto che l'esportazione salta: nascosto, o una guida.

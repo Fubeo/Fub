@@ -14,6 +14,7 @@ mod campioni_ordine;
 #[cfg(feature = "completo")]
 #[allow(unused_imports)]
 mod casi;
+mod collegamenti_tenuti;
 mod colore;
 mod colore_campioni_legati;
 mod comandi;
@@ -81,6 +82,8 @@ mod testo_trasformato;
 mod testo_verticale;
 mod tracciati_matrice;
 mod tracciati_punti;
+mod trasparenza_nuova;
+mod trasparenza_tolta;
 mod tratto_avanzato;
 #[cfg(feature = "completo")]
 mod uso_dei_comandi;
