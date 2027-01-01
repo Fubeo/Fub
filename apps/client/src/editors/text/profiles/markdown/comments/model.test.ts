@@ -110,6 +110,12 @@ describe("dove va un commento nuovo", () => {
     const place = placeComment(stateOf(doc, from, from + "paragrafo".length));
     expect(place).toEqual({ kind: "passage", from, to: from + 9, clipped: false, inCell: false });
   });
+  it("di un compito prende il testo, non la casella, in qualunque stato", () => {
+    for (const box of ["[x]", "[/]"]) {
+      const doc = `- ${box} chiamare Ida\n`;
+      expect(placeComment(stateOf(doc, doc.indexOf("["), doc.length - 1)), box).toMatchObject({ kind: "passage", from: doc.indexOf("chiamare"), to: doc.length - 1 });
+    }
+  });
   it("una selezione su più blocchi resta nel primo, e lo dice", () => {
     const doc = "Primo blocco qui.\n\nSecondo blocco.\n";
     const from = doc.indexOf("blocco");

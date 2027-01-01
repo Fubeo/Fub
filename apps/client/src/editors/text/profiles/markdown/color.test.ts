@@ -230,6 +230,10 @@ describe("il colore di una riga che non è solo testo", () => {
     expect(line("> [!note]- Tito|>lo").doc).toBe(`> [!note]- ${red("Titolo")}`);
   });
 
+  it("di un compito colora il testo, non la casella, in qualunque stato", () => {
+    for (const box of ["[ ]", "[x]", "[/]", "[>]"]) expect(line(`- ${box} fa|>re`).doc).toBe(`- ${box} ${red("fare")}`);
+  });
+
   it("di una tabella colora la cella del cursore, non le barre", () => {
     expect(line("| a | b |\n|---|---|\n| uno | d|>ue |").doc).toBe(`| a | b |\n|---|---|\n| uno | ${red("due")} |`);
     expect(line("| a | b |\n|--|>-|---|\n| uno | due |").ran).toBe(false);

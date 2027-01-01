@@ -10,7 +10,7 @@
 // il cursore non è sulla loro riga, il rientro scritto (quattro spazi, o quello
 // della voce che lo contiene) esce a sinistra, e la tinta sta sul testo.
 import { syntaxTree } from "@codemirror/language";
-import { type EditorState, type Extension, Facet, type Line, Prec, type Range, RangeSetBuilder } from "@codemirror/state";
+import { type EditorState, type Extension, Facet, type Line, Prec, type Range, RangeSetBuilder, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { calloutHead, opensQuoted } from "./callout-head";
@@ -37,6 +37,13 @@ const isHeading = (name: string): boolean => name.startsWith("ATXHeading");
 /// La casella con un segno qualunque in testa alla voce, come la legge la resa
 /// (`renderListItemNode`): `[/]` non è un `Task` per la grammatica.
 export const BOX = /^\[[^\]\r\n]\](?=[ \t]|$)/u;
+
+/// La voce comincia con una casella, di qualunque stato?
+export function isTask(item: SyntaxNode, doc: Text): boolean {
+  if (item.getChild("Task")) return true;
+  const own = item.getChild("ListMark")?.nextSibling;
+  return own?.name === "Paragraph" && BOX.test(doc.sliceString(own.from, Math.min(own.to, own.from + 8)));
+}
 
 const textFrom = (line: Line): number => line.from + /^[ \t>]*/.exec(line.text)![0].length;
 const isBlank = (line: Line): boolean => textFrom(line) === line.to;
@@ -67,8 +74,7 @@ function spaced(state: EditorState, above: Line, below: Line): boolean | null {
   const leaf = over.find((node) => node.name === "Paragraph" || node.name === "Task" || CODE.has(node.name));
   if (!leaf) return null;
   const item = leaf.parent?.name === "ListItem" ? leaf.parent : null;
-  const boxed = item !== null && (leaf.name === "Task"
-    || (item.getChild("Paragraph")?.from === leaf.from && BOX.test(doc.sliceString(leaf.from, Math.min(leaf.to, leaf.from + 8)))));
+  const boxed = item !== null && (leaf.name === "Task" || (item.getChild("Paragraph")?.from === leaf.from && isTask(item, doc)));
   // Il testo di un compito non ha margine: la distanza la dà la lista che lì
   // finisce, se finisce.
   if (!boxed) return true;

@@ -54,6 +54,8 @@ describe("i blocchi che si sincronizzano", () => {
     const state = parsed(stateOfSource(OTHER));
     const labels = syncCandidates(state, buildBlocks(state).blocks).map((candidate) => candidate.label);
     expect(labels).toEqual(["Le chiavi le tiene Sara.", "Prima voce", "Seconda voce", "```"]);
+    const tasks = parsed(stateOfSource("- [/] in corso\n- [x] fatto\n"));
+    expect(syncCandidates(tasks, buildBlocks(tasks).blocks).map((candidate) => candidate.label)).toEqual(["in corso", "fatto"]);
     expect(syncReference("Riunioni/Riunione.md")).toBe("Riunioni/Riunione");
     expect(syncReference("Diario.markdown")).toBe("Diario");
   });

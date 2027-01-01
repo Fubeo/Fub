@@ -135,6 +135,10 @@ describe("apici, pedici, elenchi e note", () => {
     expect(ofKind(decorate(doc, [1, 4]), "list-bullet")).toEqual([
       { from: 6, to: 7, kind: "list-bullet" },
     ]);
+    // Anche la casella con uno stato scelto è già il segno della voce.
+    expect(ofKind(decorate("- [/] in corso"), "list-bullet")).toEqual([
+      { from: 0, to: 1, kind: "list-bullet", data: "task" },
+    ]);
   });
 
   it("il rimando a una nota definita diventa il suo apice; senza definizione resta testo", () => {

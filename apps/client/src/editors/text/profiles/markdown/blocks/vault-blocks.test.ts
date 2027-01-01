@@ -49,6 +49,11 @@ describe("i blocchi trovati", () => {
     expect(blocksOfNotes([{ doc: "Riunione.md", text: RIUNIONE }], "chiavi", 1)).toHaveLength(1);
   });
 
+  it("di un compito il testo, non la casella, in qualunque stato", () => {
+    const hits = blocksOfNotes([{ doc: "Giro.md", text: "- [/] chiamare Ida\n- [x] chiamare Ugo\n" }], "chiamare", 50);
+    expect(hits.map((hit) => hit.label)).toEqual(["chiamare Ida", "chiamare Ugo"]);
+  });
+
   it("una nota lunga letta dal disco col parser lento: si trovano tutti i suoi blocchi, anche l'ultimo", () => {
     // Oltre i 3000 caratteri che il parser legge di sicuro alla nascita (#529).
     const lunga = Array.from({ length: 400 }, (_, n) => `Paragrafo numero ${n}.`).join("\n\n") + "\n\nIl paragrafo finale.\n";

@@ -34,7 +34,7 @@ const ELEMENT = { text: "span", fill: "mark" } as const;
 
 /// I segni di blocco all'inizio di una riga: rientro, citazione, titolo, voce
 /// di lista, casella del compito. Il colore del blocco comincia dopo.
-const BLOCK_MARKS = /^(?:\s*>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?)?/;
+const BLOCK_MARKS = /^(?:\s*>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,9}[.)])\s+(?:\[[^\]\r\n]\]\s+)?)?/u;
 
 /// Il tratto su cui lavora «Colore»: la selezione principale, o il testo della
 /// riga del cursore dopo i segni del blocco.

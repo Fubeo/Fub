@@ -11,6 +11,7 @@ import type { EditorState, Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { wikilink, type SyntaxForm } from "../../../../../rules/syntax";
 import { commentsDeclared, containerMath, isMathContainer, nativeInlines, writtenLink } from "../render-inline";
+import { BOX } from "../card-rows";
 import { escapePipes } from "../table-model";
 import { MARK_LEN, type CommentThread } from "./syntax";
 import { threadsIn } from "./threads";
@@ -240,6 +241,10 @@ function containerText(doc: Text, container: SyntaxNode): Span {
       if (child.from <= from + 1) from = Math.max(from, child.to);
       else to = Math.min(to, child.from);
     }
+  }
+  // La casella con uno stato scelto (`[/]`) per la grammatica è testo.
+  if (container.parent?.name === "ListItem" && container.name === "Paragraph" && container.prevSibling?.name === "ListMark") {
+    from += BOX.exec(doc.sliceString(from, Math.min(to, from + 8)))?.[0].length ?? 0;
   }
   while (from < to && /\s/.test(doc.sliceString(from, from + 1))) from += 1;
   while (to > from && /\s/.test(doc.sliceString(to - 1, to))) to -= 1;

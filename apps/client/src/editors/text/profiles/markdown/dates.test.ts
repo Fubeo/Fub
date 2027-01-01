@@ -196,4 +196,11 @@ describe("isTaskLine", () => {
     expect(isTaskLine("> - [ ] citato")).toBe(true);
     expect(isTaskLine("- non un compito")).toBe(false);
   });
+
+  it("e quelli con uno stato scelto, come per il resto dell'app", () => {
+    expect(isTaskLine("- [/] in corso")).toBe(true);
+    expect(isTaskLine("- [>] rimandato")).toBe(true);
+    expect(isTaskLine("- [🔥] urgente")).toBe(true);
+    expect(isTaskLine("- [ab] non una casella")).toBe(false);
+  });
 });

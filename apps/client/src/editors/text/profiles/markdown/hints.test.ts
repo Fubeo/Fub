@@ -11,7 +11,7 @@ import { currentHints, resetHintSources, type HintContext, type HintItem } from 
 import { blocksMode } from "./blocks";
 import { selectCursorBlock } from "./blocks/selection";
 import { markdownGrammar } from "./grammar";
-import { liveHints, markdownHints, type HintFocus } from "./hints";
+import { liveHints, markdownHints, placeholderFor, type HintFocus } from "./hints";
 import { livePreview } from "./livepreview";
 import { openSlashAt, openSlashMenu, slashMenuExtension, type SlashMenuSource } from "./slash";
 import { setConcentrating } from "../../../../state/concentration";
@@ -55,6 +55,11 @@ const named = (context: HintContext | null): string[] =>
   (context?.items ?? []).map((item: HintItem) => ("command" in item ? item.command : item.keys.join("+")));
 
 describe("i contesti della Live", () => {
+  it("un compito vuoto ha il suo segnaposto in qualunque stato", () => {
+    for (const row of ["- [ ] ", "- [x] ", "- [/] ", "1. [>] "]) expect(placeholderFor(row, false), row).toEqual({ key: "live.hint.task" });
+    expect(placeholderFor("- ", false)).toEqual({ key: "live.hint.list" });
+  });
+
   it("su una riga qualunque: il «/», la @, lo spazio comandi e Esc che sceglie il blocco", () => {
     const view = mount("prima\n|\ndopo", blocksMode({ page: () => "Nota" }));
     const context = hints(view);

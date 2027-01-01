@@ -67,7 +67,7 @@ export interface VaultBlockHit {
   readonly label: string;
 }
 
-const MARKER = /^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/u;
+const MARKER = /^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[^\]\r\n]\]\s+)?/u;
 /// Quanti caratteri del blocco si mostrano.
 const LABEL_MAX = 80;
 

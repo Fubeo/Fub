@@ -15,10 +15,11 @@ import { ALPHANUMERIC } from "../../rules/mirrored";
 const WORD = ALPHANUMERIC.source;
 
 /// Un segno di blocco davanti a una riga, uno alla volta: titolo, citazione,
-/// elenco puntato o numerato, casella. Ogni alternativa consuma almeno un
+/// elenco puntato o numerato con la sua casella, di qualunque stato (`[/]`),
+/// casella da sola. Ogni alternativa consuma almeno un
 /// carattere; `#tag`, `-5` e `1.5` non sono segni, perché non sono seguiti da
 /// uno spazio.
-const BLOCK_MARK = /^(?:#{1,6}(?=\s|$)|>|[-*+](?=\s|$)|\d{1,9}[.)](?=\s|$)|\[[ xX]\](?=\s|$))\s*/;
+const BLOCK_MARK = /^(?:#{1,6}(?=\s|$)|>|(?:[-*+]|\d{1,9}[.)])(?=\s|$)(?:\s+\[[^\]\r\n]\](?=\s|$))?|\[[ xX]\](?=\s|$))\s*/u;
 /// Un titolo: `#` seguito da uno spazio o dalla fine della riga.
 const HEADING = /^#{1,6}(?=\s|$)/;
 /// Un tratto orizzontale (`---`, `* * *`, `___`): non ha un nome.

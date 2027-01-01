@@ -95,6 +95,7 @@ import { typePage } from "./type-page";
 import { calloutGestures } from "./callout";
 import { detailsLive } from "./details-live";
 import { calloutHead } from "./callout-head";
+import { isTask } from "./card-rows";
 import { BelowWidget } from "./render-below";
 import { decorateCallout, decorateFence, decorateQuoteMark } from "./livepreview-blocks";
 import { hangingIndent } from "./hanging";
@@ -546,7 +547,7 @@ export function computeDecorations(
         // dove cade. Una voce con la casella ha già il suo segno.
         case "ListMark":
           if (node.node.parent?.parent?.name === "BulletList") {
-            const data = node.node.nextSibling?.name === "Task" ? "task" : undefined;
+            const data = isTask(node.node.parent!, doc) ? "task" : undefined;
             out.push({ from: node.from, to: node.to, kind: reveal.prefix(node.from, node.to + 1) ? "list-sign" : "list-bullet", data });
           }
           return;

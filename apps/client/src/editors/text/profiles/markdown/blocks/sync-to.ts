@@ -135,7 +135,7 @@ export function syncCandidates(state: EditorState, blocks: readonly Block[]): Sy
     if (NOT_SYNCED.has(block.kind)) return;
     if (block.depth > 0 && !["bullet", "ordered", "task"].includes(block.kind)) return;
     const first = state.doc.lineAt(block.from).text
-      .replace(/^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+      .replace(/^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[^\]\r\n]\]\s+)?/u, "")
       .replace(ID_AT_END, "")
       .trim();
     if (first === "") return;

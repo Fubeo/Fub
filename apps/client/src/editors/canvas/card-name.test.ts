@@ -11,6 +11,10 @@ describe("textCardName", () => {
     expect(textCardName("> > annidata")).toBe("annidata");
     expect(textCardName("- [ ] portare il libro")).toBe("portare il libro");
     expect(textCardName("- [x] fatto")).toBe("fatto");
+    expect(textCardName("- [/] in corso")).toBe("in corso");
+    expect(textCardName("2. [>] rimandato")).toBe("rimandato");
+    // Senza il segno di un elenco non è una casella: sono parole.
+    expect(textCardName("[1] nota")).toBe("[1] nota");
     expect(textCardName("+ più punti")).toBe("più punti");
     expect(textCardName("3. terzo")).toBe("terzo");
     expect(textCardName("1) primo")).toBe("primo");
