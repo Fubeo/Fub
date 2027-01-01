@@ -168,7 +168,7 @@ fn the_limited_startup_reason_speaks_both_languages() {
 /// e si leggono in tutt'e due le lingue.
 #[test]
 fn the_store_refusals_keep_their_kind_and_speak_both_languages() {
-    let source = |path: &str| catalog_error(catalog_artifact(path).unwrap_err());
+    let source = |path: &str| PluginError::from(catalog_artifact(path).unwrap_err());
     speaks_both(source("x.wasm").message(), "percorso intero", "full path");
 
     let temp = tempfile::tempdir().unwrap();
@@ -207,10 +207,92 @@ fn the_store_refusals_keep_their_kind_and_speak_both_languages() {
         ),
     ] {
         std::fs::write(dir.join("wasm-plugins/inventory.json"), bytes).unwrap();
-        let error = catalog_error(fub_wasm_host::catalog::CatalogError::from(
+        let error = PluginError::from(fub_wasm_host::catalog::CatalogError::from(
             store.snapshot().unwrap_err(),
         ));
         assert!(matches!(error, PluginError::BadArgs(_)), "{error:?}");
         speaks_both(error.message(), it, en);
+    }
+}
+
+/// Un tema rifiutato, dalla cartella o dal catalogo, tiene la sua specie e si
+/// legge in tutt'e due le lingue.
+#[test]
+fn the_theme_refusals_speak_both_languages() {
+    use fub_host::theme::{DiskCause, ThemeError};
+    for (error, kind, it, en) in [
+        (
+            ThemeError::Engine {
+                id: "a.b".into(),
+                declared: "theme-9".into(),
+            },
+            "unserved",
+            "non conosce («theme-9»)",
+            "does not know (“theme-9”)",
+        ),
+        (
+            ThemeError::Malformed("riga 1".into()),
+            "bad_args",
+            "non si può usare: riga 1",
+            "cannot be used: riga 1",
+        ),
+        (
+            ThemeError::Permissions { id: "a.b".into() },
+            "permission_denied",
+            "chiede dei permessi",
+            "asks for permissions",
+        ),
+        (
+            ThemeError::InvalidId("../x".into()),
+            "bad_args",
+            "«../x» non va bene",
+            "“../x” is not right",
+        ),
+        (
+            ThemeError::Traversal {
+                id: "a.b".into(),
+                path: "../y".into(),
+            },
+            "bad_args",
+            "fuori dalla sua cartella («../y»)",
+            "outside its folder (“../y”)",
+        ),
+        (
+            ThemeError::AlreadyInstalled("a.b".into()),
+            "already_exists",
+            "«a.b» è già installato",
+            "“a.b” is already installed",
+        ),
+        (
+            ThemeError::Disk {
+                cause: DiskCause::Full,
+                detail: "pieno".into(),
+            },
+            "io",
+            "file del tema: pieno",
+            "theme files: pieno",
+        ),
+        (
+            ThemeError::Changed("/t".into()),
+            "conflict",
+            "è cambiata dopo il controllo",
+            "changed after it was checked",
+        ),
+        (
+            ThemeError::CatalogState {
+                file: "current".into(),
+            },
+            "bad_args",
+            "«current», che scrive soltanto Fub",
+            "“current”, which only Fub writes",
+        ),
+    ] {
+        let error = PluginError::from(error);
+        assert!(
+            serde_json::to_string(&error).unwrap().contains(kind),
+            "{error:?}"
+        );
+        speaks_both(error.message(), it, en);
+        assert!(!said(error.message(), "en").contains("host.theme."));
     }
 }

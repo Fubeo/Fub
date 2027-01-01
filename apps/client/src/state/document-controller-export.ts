@@ -197,9 +197,9 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
     const start = await profiles.list(doc).then(
       (shelf) => {
         const chosen = shelf.profiles.find((entry) => entry.id === shelf.effective && entry.profile !== null);
-        return chosen?.profile ? { profileId: chosen.id, profile: chosen.profile } : {};
+        return { skipped: shelf.defaultSkipped === true, from: chosen?.profile ? { profileId: chosen.id, profile: chosen.profile } : {} };
       },
-      () => ({}),
+      () => ({ skipped: false, from: {} }),
     );
     const keepLineBreaks = await printKeepsLineBreaks();
     if (vaultVisit() !== visit || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
@@ -236,7 +236,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
         return mount(container, rendered, look);
       },
       profiles,
-      ...start,
+      ...start.from,
       // Il disposer torna allo spazio, che lo chiude con la sua `Lifetime`.
       follow: (changed) => {
         const unsubscribe = documentSessions.subscribe((event) => {
@@ -260,6 +260,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
     });
     const close = () => space.close();
     openExport = { pane: r, close };
+    if (start.skipped) notify(t("pdf_export.profiles.default_unreadable", { name: space.profile.nome }), "info");
   } catch (error) {
     notify(t("pdf_export.failed", { reason: errorText(error) }), "guasto");
   }

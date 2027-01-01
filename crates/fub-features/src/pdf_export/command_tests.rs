@@ -518,6 +518,34 @@ fn pdf_export_chi_esporta_sa_che_il_predefinito_non_si_legge() {
 }
 
 #[test]
+fn pdf_export_l_elenco_dei_profili_dice_quale_predefinito_non_si_legge() {
+    let p = fornitore();
+    let mut host = vault_con_tipo();
+    let illeggibili = |host: &mut MemoryHost, nota: &str| {
+        let esito = invoca(&p, host, PDF_PROFILES, json!({ "note": nota })).unwrap();
+        effetto(&esito).1.get("default_unreadable").cloned()
+    };
+    // Tutto a posto: il campo non c'è.
+    let id = crea(&mut host, "Da rompere");
+    predefinito(&p, &mut host, id.as_str()).unwrap();
+    assert_eq!(illeggibili(&mut host, "Dune.md"), None);
+
+    // Il predefinito c'è e si legge, il suo profilo no.
+    let file = format!("{}/{}.json", profile::CARTELLA_PROFILI, id.as_str());
+    host.data_write(&file, b"rotto").unwrap();
+    assert_eq!(illeggibili(&mut host, "Diario.md"), Some(json!(["vault"])));
+
+    // Anche quello del tipo, che vale solo per le note di quel tipo.
+    let del_tipo = percorso_tipo(&DocId::new("Tipi/Libro.md"));
+    host.data_write(&del_tipo, b"{ non json").unwrap();
+    assert_eq!(
+        illeggibili(&mut host, "Dune.md"),
+        Some(json!(["type", "vault"]))
+    );
+    assert_eq!(illeggibili(&mut host, "Diario.md"), Some(json!(["vault"])));
+}
+
+#[test]
 fn pdf_export_un_predefinito_futuro_si_legge_ma_non_si_riscrive() {
     let p = fornitore();
     let mut host = vault_con_tipo();

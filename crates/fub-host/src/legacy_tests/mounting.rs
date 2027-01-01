@@ -323,6 +323,21 @@ fn a_activate_that_fails_not_leaves_a_plugin_declared() {
     assert!(registry.ids().is_empty());
 }
 
+/// La causa di un'attivazione fallita resta una chiave: chi accende il
+/// componente la legge nella sua lingua, non col suo nome interno.
+#[test]
+fn a_typed_activation_failure_stays_translatable() {
+    let cause = fub_abi::Text::key("host.wasm.timeout");
+    let error = PluginError::from(BundleError::Activation {
+        id: "test.slow".into(),
+        error: PluginError::Internal(cause.clone()),
+    });
+    assert!(
+        matches!(&error, PluginError::Internal(said) if *said == cause),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn a_prepare_panic_is_typed_and_leaves_no_residue_before_a_valid_mount() {
     const ID: &str = "com.acme.panicking-prepare";
@@ -821,7 +836,7 @@ impl fub_host::StartupSource for DiagnosticStartupSource {
         Ok(fub_host::StartupSnapshot {
             bundles: Vec::new(),
             formats: fub_host::PreparedFormatSource::empty(),
-            diagnostics: vec![PluginError::Io("diagnostic".into())],
+            diagnostics: vec![PluginError::Io("diagnostic".into()).into()],
             validity: None,
             lease: None,
         })

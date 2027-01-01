@@ -39,10 +39,10 @@ stampa).
   scelte») e quante note sono, e «Torna alle note» lo chiude. Ogni nota è un
   capitolo: comincia su una pagina sua, col suo nome in testa. L'indice è
   uno solo, per tutto il PDF.
-- I collegamenti fra le note esportate portano dentro il PDF, alla nota o
-  alla sezione che nominano; quelli verso note rimaste fuori restano verso
-  fuori. Due note con lo stesso nome si distinguono nei segnalibri col loro
-  percorso.
+- «Esporta» passa dalla stampa del sistema (vedi
+  [Comportamenti](#comportamenti)): i collegamenti fra le note restano
+  scritti, ma nel PDF non portano alla nota, e i segnalibri ci sono solo se
+  li fa la stampa del sistema.
 - Una nota che non si legge resta fuori, e un avviso la nomina; i file che
   non sono note Markdown (disegni, fogli) restano fuori, e un avviso lo
   dice. Oltre 500 note lo spazio non si apre e chiede di esportarne meno.
@@ -51,11 +51,9 @@ stampa).
 - Si parte sempre da «Di serie», e il menu del profilo offre solo quello; il
   frontespizio non porta le proprietà di una nota, e le pagine dei PDF
   incorporati non si mettono in fondo.
-- «Esporta» passa per ora dalla stampa del sistema (vedi
-  [Comportamenti](#comportamenti)). Il comando che scrive il PDF di più note (`pdf.write_book`) ne fa un lavoro
-  solo, che si annulla dal centro attività (vedi
-  [il formato](../reference/pdf-export-format.md#più-note-in-un-pdf)), ma
-  lo spazio non lo usa ancora.
+- Il comando del core che ci mette collegamenti e segnalibri, `pdf.write_book`
+  ([il formato](../reference/pdf-export-format.md#più-note-in-un-pdf)), lo
+  spazio non lo usa.
 
 ## Che cosa c'è
 
@@ -231,11 +229,12 @@ identità degli altri.
   svolge e la riga dice perché.
 - **Schede vive**: l'anteprima col nome, solo il nome, o per un PDF tutte le
   sue pagine in fondo (al più 200; la riga al posto della scheda dice dove
-  sono, e quante restano nel file). Un PDF che non si legge esce con
-  l'anteprima.
+  sono, quella dopo l'ultima quante restano nel file). Un PDF che non si
+  legge esce con l'anteprima.
 - **Basi**: si distendono senza la barra e la ricerca, con sotto «Base ·
   vista · n righe»; si misurano come una tabella, così una Base di mille
-  righe continua pagina dopo pagina.
+  righe continua pagina dopo pagina. Se una tarda oltre 15 secondi un avviso
+  lo dice, e lo spazio continua ad aspettarla finché è aperto.
 - **Codice numerato**: un numero per riga del sorgente, fuori dal testo.
 - **Interruzioni**: una pagina nuova a ogni Titolo 2 o a ogni separatore, e
   l'intestazione delle tabelle lunghe ripetuta in cima a ogni pagina (di
@@ -327,33 +326,35 @@ tutti: lo stile di un diagramma solo conta le posizioni dentro una nota.
   spazio; se non ce n'è uno, al suo posto c'è il riquadro «non disegnato»
   con il problema.
 - Una formula o un diagramma più larghi della colonna si rimpiccioliscono
-  per starci (non sotto il 30%) e una riga piccola sotto lo dice («formula
-  al 64% per stare nella pagina»).
+  per starci (una formula non sotto il 30%) e una riga piccola sotto lo dice
+  («formula al 64% per stare nella pagina»).
 
 ## I profili
 
 Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
 
 - «Di serie» e poi i profili del vault in ordine di nome, ognuno con una
-  riga che lo riassume («il tema Relazione, A4»). Il segno sta sul profilo da cui si parte finché le regolazioni
-  non ne escono; il pulsante dice allora «· modificato». Un profilo il cui file
-  non si legge è spento e lo dice; uno di una versione più nuova di Fub si
-  usa ma non si salva né si rinomina.
-- «Salva come profilo nuovo…» chiede un nome e mette sotto quel nome tutte
-  le regolazioni di adesso; il profilo nuovo vale in ogni nota del vault.
+  riga che lo riassume («il tema Relazione, A4»). Il segno sta sul profilo da
+  cui si parte finché le regolazioni non ne escono; il pulsante dice allora «·
+  modificato». Cambiare profilo con regolazioni non salvate le lascia, e un
+  avviso offre «Annulla», che rimette il profilo di prima con loro. Un profilo
+  il cui file non si legge è spento e lo dice; uno di una versione più nuova
+  di Fub si usa ma non si salva né si rinomina.
+- «Salva come profilo nuovo…» chiede un nome e ci salva tutte le
+  regolazioni di adesso; il profilo nuovo vale in ogni nota del vault.
 - Sul profilo scelto: «Salva in «nome»» (solo se le regolazioni ne sono
   uscite), «Copia il profilo…» e «Rinomina il profilo…».
 - «Predefinito per il vault» e, su una nota che ha un tipo, «Predefinito
   per le note «tipo»»: il segno dice se il profilo scelto lo è; un clic lo
   accende o lo spegne. Il predefinito del tipo vale prima di quello del
-  vault.
+  vault. Se il file di un predefinito non si legge, un avviso lo dice
+  all'apertura e la voce lo riscrive.
 - «Torna al profilo com'era» rimette le regolazioni del profilo scelto; un
   carattere del vault ancora in lettura non ci cade più sopra.
 
 Ogni voce passa dai comandi del core (`pdf.profiles`, `pdf.profile_save`,
 `pdf.profile_copy`, `pdf.profile_rename`, `pdf.profile_default`); un avviso
-dice ciò che è cambiato, o perché non è cambiato. I file stanno nel
-[formato](../reference/pdf-export-format.md#i-predefiniti).
+dice ciò che è cambiato, o perché no. I file stanno nel [formato](../reference/pdf-export-format.md#i-predefiniti).
 
 ## Esportare senza lo spazio
 
@@ -372,16 +373,16 @@ spazio non si apre:
   quello del vault, poi «Di serie»; senza `target` il PDF va accanto alla
   nota, col suo nome. Un profilo nominato che non c'è è un errore che lo
   nomina;
-- se qualcosa va storto (la nota non si salva, l'impaginazione fallisce) un
-  avviso dice quale nota e perché, anche quando intanto si è aperto un altro
-  vault: il PDF si scrive solo in quello della richiesta. Una nota che non c'è si nomina col suo
-  percorso nel vault, mai con quello del disco.
+- se qualcosa va storto (la nota non si salva, l'impaginazione fallisce, una
+  Base tarda e il PDF esce senza) un avviso dice quale nota e perché, anche
+  quando intanto si è aperto un altro vault: il PDF si scrive solo in quello
+  della richiesta. Una nota che non c'è si nomina col suo percorso nel vault,
+  mai con quello del disco.
 
-Chi chiama ancora `export.run` con i due id del vecchio PDF di solo testo,
-`importers.pdf.single` e `importers.pdf`, non si rompe: con una nota sola la
-richiesta passa a `pdf.export_note` e risponde come lui (anche l'errore che
-chiede l'app aperta); più note, o nessuna, sono un errore che dice di
-chiederne una alla volta o di usare «Esporta in PDF…» su una cartella.
+`export.run` coi due id del vecchio PDF di solo testo, `importers.pdf.single`
+e `importers.pdf`, passa una nota sola a `pdf.export_note` e risponde come lui
+(anche l'errore che chiede l'app aperta); più note, o nessuna, sono un errore
+che dice di chiederne una alla volta o di esportare una cartella.
 L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
 
 ## Comportamenti
@@ -412,10 +413,9 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
     nome del file;
   - alla fine un avviso dice «PDF salvato in «percorso»», con «Mostra nella
     cartella» e «Apri»; se al PDF manca qualcosa (immagini, disegni, lettere,
-    un carattere, la struttura) lo dice. Un errore di scrittura (cartella in sola lettura,
+    un carattere, la struttura) lo dice. Un errore di scrittura (sola lettura,
     disco pieno) dice che cosa è successo; il core scrive il file con la
-    scrittura atomica dello storage, quindi un PDF che si sostituiva resta
-    com'era, e l'avviso lo dice.
+    scrittura atomica: un PDF che si sostituiva resta com'era, e lo dice.
 - Dove il core non ha lo scrittore del PDF (senza la funzione disegno) e per
   più note, «Esporta» passa dalla stampa del sistema: prima un dialogo dice di
   scegliere «Salva come PDF», con «Apri la stampa» e «Annulla».

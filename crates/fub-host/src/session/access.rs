@@ -333,12 +333,17 @@ impl Host {
         claimed.into_iter().flat_map(CloseClaim::close).collect()
     }
 
-    /// Restituisce la diagnostica tipizzata conservata dall'apertura del vault.
+    /// Restituisce la diagnostica tipizzata conservata dall'apertura del vault,
+    /// nella lingua di adesso.
     pub fn startup_diagnostics(
         &self,
         vault: Option<&str>,
     ) -> Result<Vec<PluginError>, PluginError> {
-        self.with_session(vault, VaultSession::startup_diagnostics)
+        let found = self.with_session(vault, VaultSession::startup_diagnostics)?;
+        Ok(found
+            .into_iter()
+            .map(|diagnostic| diagnostic.said(|text| self.localize_core(vault, text)))
+            .collect())
     }
 
     /// I vault aperti, in ordine di path.

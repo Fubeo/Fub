@@ -1047,6 +1047,8 @@ fn profili(args: Value, host: &mut dyn HostApi) -> Result<CommandOutcome, Plugin
         "type_default": null,
         "effective": null,
     });
+    let illeggibile = |percorso: &str| dal_predefinito(&*host, percorso, Origine::Vault).is_err();
+    let mut illeggibili = Vec::new();
     if let Some(nota) = nota_scritta(&letti, &*host)? {
         if let Some(tipo) = tipo_della_nota(&*host, &nota) {
             let del_tipo = leggi_predefinito(&*host, &percorso_tipo(&tipo))
@@ -1055,12 +1057,23 @@ fn profili(args: Value, host: &mut dyn HostApi) -> Result<CommandOutcome, Plugin
                 .map(|p| p.profilo.0);
             payload["note_type"] = json!({ "doc": tipo.as_str(), "name": tipo.page_name() });
             payload["type_default"] = json!(del_tipo);
+            if illeggibile(&percorso_tipo(&tipo)) {
+                illeggibili.push(Origine::Tipo.come_testo());
+            }
         }
         let scelto = profilo_per(&*host, &nota, "")?;
         payload["effective"] = json!({
             "id": scelto.id.as_ref().map(IdProfilo::as_str).unwrap_or(""),
             "from": scelto.origine.come_testo(),
         });
+    }
+    if illeggibile(FILE_PREDEFINITO) {
+        illeggibili.push(Origine::Vault.come_testo());
+    }
+    // Un predefinito che non si legge non vale come «nessun predefinito»: chi
+    // mostra i profili lo dice, e lascia rifarlo.
+    if !illeggibili.is_empty() {
+        payload["default_unreadable"] = json!(illeggibili);
     }
     Ok(dati(NS_PROFILI, payload))
 }

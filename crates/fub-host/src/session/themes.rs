@@ -89,14 +89,15 @@ impl Host {
             if let Some(read) =
                 crate::theme::read_linked_theme(self.config_dir.as_deref(), &folder, id, light)
             {
-                return read.map_err(Into::into);
+                return read.map_err(|error| self.localized_error(None, error.into()));
             }
         }
-        let dir = self
-            .config_dir
-            .as_deref()
-            .ok_or_else(|| PluginError::Unserved("theme inventory unavailable".into()))?;
-        crate::theme::read_theme(dir, id, light).map_err(Into::into)
+        let dir = self.config_dir.as_deref().ok_or_else(|| {
+            let refused = fub_abi::Text::key("host.theme_folder.unavailable");
+            self.localized_error(None, PluginError::Unserved(refused))
+        })?;
+        crate::theme::read_theme(dir, id, light)
+            .map_err(|error| self.localized_error(None, error.into()))
     }
 
     // --- il tema collegato (modalità sviluppatore) ---------------------------

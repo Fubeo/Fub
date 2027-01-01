@@ -107,7 +107,7 @@ pub struct VaultSession {
     /// Risorse preparate dalla `FormatSource`, vive quanto la sessione.
     pub(super) _format_resources: Vec<Box<dyn std::any::Any + Send + Sync>>,
     /// Diagnostica tipizzata prodotta dalla sorgente di startup per questa apertura.
-    pub(super) startup_diagnostics: Vec<PluginError>,
+    pub(super) startup_diagnostics: Vec<crate::StartupDiagnostic>,
     /// **Cosa questa apertura non ha letto** (§15.7): l'esito dell'apertura,
     /// tenuto per la vita della sessione.
     ///
@@ -178,8 +178,9 @@ impl VaultSession {
         self.versions.as_ref()
     }
 
-    /// Diagnostica tipizzata conservata dall'apertura del vault.
-    pub fn startup_diagnostics(&self) -> Vec<PluginError> {
+    /// Diagnostica tipizzata conservata dall'apertura del vault, ancora da
+    /// tradurre.
+    pub fn startup_diagnostics(&self) -> Vec<crate::StartupDiagnostic> {
         self.startup_diagnostics.clone()
     }
 
@@ -335,7 +336,7 @@ pub(super) struct OpeningTransaction<'a> {
     /// Il supporto su cui il workspace è stato montato: passa alla sessione.
     pub(super) storage: Arc<dyn VaultStorage>,
     pub(super) format_resources: Vec<Box<dyn std::any::Any + Send + Sync>>,
-    pub(super) startup_diagnostics: Vec<PluginError>,
+    pub(super) startup_diagnostics: Vec<crate::StartupDiagnostic>,
     pub(super) watcher: Option<OpeningWatcher<'a>>,
     pub(super) runner: Option<JobRunner>,
     pub(super) session: Option<VaultSession>,
@@ -349,7 +350,7 @@ impl<'a> OpeningTransaction<'a> {
         registry: &Custody<BundleRegistry>,
         storage: Arc<dyn VaultStorage>,
         format_resources: Vec<Box<dyn std::any::Any + Send + Sync>>,
-        startup_diagnostics: Vec<PluginError>,
+        startup_diagnostics: Vec<crate::StartupDiagnostic>,
         startup_lease: Option<StartupLease>,
     ) -> Self {
         Self {

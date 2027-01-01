@@ -15,9 +15,10 @@
 //   l'impaginatore legge come un'interruzione di pagina «capitolo»
 //   (`breaks.ts`): ogni nota comincia su una pagina sua;
 // - i collegamenti fra le note del libro portano il capitolo a cui vanno
-//   (`data-export-chapter`, e la sezione in `data-export-section`): chi scrive
-//   il PDF ne fa collegamenti interni (`pdf.write_book`, i `rimandi`); quelli
-//   verso note che il libro non ha restano come sono, verso fuori.
+//   (`data-export-chapter`, e la sezione in `data-export-section`), quelli
+//   verso note che il libro non ha restano come sono. È il segno dei
+//   `rimandi` di `pdf.write_book`, che lo spazio non chiama: «Esporta» passa
+//   dalla stampa del sistema, e lì il collegamento è soltanto il suo testo.
 //
 // L'indice è uno solo perché la resa è una: l'indice della sezione
 // «Frontespizio e indice» conta le pagine di tutto il libro.

@@ -450,9 +450,10 @@ pub(crate) fn mount_with_formats(
     let mut format_diagnostics = Vec::new();
     for provider in providers {
         if let Err(error) = formats.register(provider) {
-            format_diagnostics.push(fub_abi::PluginError::AlreadyExists(
-                format!("provider di formato rifiutato: {error}").into(),
-            ));
+            format_diagnostics.push(fub_abi::PluginError::AlreadyExists(fub_abi::Text::message(
+                "host.mount.format_refused",
+                vec![fub_abi::text::Arg::text("error", error.to_string())],
+            )));
         }
     }
 

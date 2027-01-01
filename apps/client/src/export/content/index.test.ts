@@ -135,6 +135,41 @@ describe("il contenuto sulla resa", () => {
     }
   });
 
+  it("una Base in ritardo si dice una volta, e si segue ancora finché arriva o lo spazio chiude", async () => {
+    vi.useFakeTimers();
+    try {
+      const { page, host } = mount(`<p>uno</p><div data-custom-kind="base"></div>`);
+      const onChange = vi.fn();
+      const onBaseLate = vi.fn();
+      const content = new ExportContent({ title: "Nota", onChange, onBaseLate, basePollMs: 10, basePollLimit: 3, baseSlowPollMs: 50 });
+      const layout = layoutWith({});
+      content.measure(page, host, layout, fakeBuild).dispose();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(onBaseLate).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(onBaseLate).toHaveBeenCalledOnce();
+      expect(content.arriving()).toBeNull();
+      // Una misura nuova non fa aspettare di nuovo né lo ridice.
+      content.measure(page, host, layout, fakeBuild).dispose();
+      expect(content.arriving()).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(onBaseLate).toHaveBeenCalledOnce();
+      expect(onChange).not.toHaveBeenCalled();
+      // La Base arriva tardi: le pagine si rifanno.
+      page.querySelector("[data-custom-kind]")!.removeAttribute("data-custom-kind");
+      await vi.advanceTimersByTimeAsync(50);
+      expect(onChange).toHaveBeenCalledOnce();
+      // Chiuso lo spazio non si guarda più.
+      page.querySelector(".print-body > div")!.setAttribute("data-custom-kind", "base");
+      content.measure(page, host, layout, fakeBuild).dispose();
+      expect(vi.getTimerCount()).toBe(1);
+      content.dispose();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("i commenti nel margine: la nota sta accanto alla resa e la scatola la porta", () => {
     const { page, host } = mount(`<p>uno<template class="comment-note" data-author="Anna">Vero?</template></p><p>due</p>`);
     const layout = layoutWith({ commenti: "margine" });

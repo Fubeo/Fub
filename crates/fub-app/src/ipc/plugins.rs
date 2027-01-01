@@ -164,7 +164,7 @@ pub(crate) fn machine_catalog(
         ..CatalogTrust::default()
     };
     for (id, key) in configured.keys {
-        trust = trust.with_key(id, &key).map_err(catalog_error)?;
+        trust = trust.with_key(id, &key).map_err(PluginError::from)?;
     }
     // Acquisition is local and explicit: the operator provisions this file,
     // and a catalog_* command reads it. Never fetch a feed on startup.
@@ -172,23 +172,6 @@ pub(crate) fn machine_catalog(
     let feed: SignedFeed = serde_json::from_slice(&bounded_config(&feed_path, 4 * 1024 * 1024)?)
         .map_err(|error| PluginError::BadArgs(phrase("host.wasm.catalog_feed", "error", error)))?;
     Ok((trust, feed))
-}
-
-pub(crate) fn catalog_error(error: CatalogError) -> PluginError {
-    match error {
-        CatalogError::Manager(error) => error,
-        CatalogError::Signature(message) => PluginError::PermissionDenied(message.into()),
-        CatalogError::Stale(message) | CatalogError::Integrity(message) => {
-            PluginError::Conflict(message.into())
-        }
-        CatalogError::Unavailable(message) => PluginError::Unserved(message.into()),
-        CatalogError::Invalid(message) | CatalogError::Unreadable(message) => {
-            PluginError::BadArgs(message.into())
-        }
-        CatalogError::Io(error) => fub_wasm_host::installed::files_error(&error),
-        CatalogError::Store(error) => error.into(),
-        CatalogError::Theme(error) => error.into(),
-    }
 }
 
 /// L'istante di adesso come lo confronta il catalogo, in millisecondi.
@@ -223,7 +206,7 @@ where
         let (trust, feed) = machine_catalog(dir.as_deref())?;
         let now = catalog_now()?;
         let host = app.state::<Host>();
-        action(&manager, &host, &trust, &feed, now).map_err(catalog_error)
+        action(&manager, &host, &trust, &feed, now).map_err(PluginError::from)
     })
     .await
     .unwrap_or_else(|error| Err(unfinished(error)));

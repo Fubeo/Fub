@@ -340,6 +340,28 @@ describe("lo spazio «Esporta in PDF»", () => {
     expect(tell).toBeNull();
   });
 
+  it("la nota salvata da un altro riquadro mentre il salvataggio dello spazio fallisce si rilegge una volta", async () => {
+    let tell!: (event: "changed" | "saved") => void;
+    const save = vi.fn(async () => {
+      tell("saved");
+      throw new Error("conflitto");
+    });
+    const { space, render } = open({
+      follow: (changed) => {
+        tell = changed;
+        return () => {};
+      },
+      save,
+    });
+    await settle();
+    tell("changed");
+    await new Promise((resolve) => setTimeout(resolve, 2 * FOLLOW_QUIET_MS + 100));
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledTimes(2);
+    space.close();
+  });
+
   it("lo stile dei diagrammi rimonta la resa che c'è, senza chiederla al core", async () => {
     const looks: (string | undefined)[][] = [];
     const mount = vi.fn((container: HTMLElement, rendered: RenderedDocument, look: { diagramLook(index: number | null): { style?: string } | null }) => {
@@ -644,6 +666,49 @@ describe("lo spazio «Esporta in PDF»", () => {
     saves[1]!.gate.resolve("b");
     await settle();
     space.close();
+  });
+
+  it("cambiare profilo con regolazioni non salvate lo dice, e «Annulla» le ridà col profilo di prima", async () => {
+    const profileA: ExportProfile = { ...defaultProfile(), nome: "Profilo A", tema: "relazione" };
+    const profileB: ExportProfile = { ...defaultProfile(), nome: "Profilo B", tema: "classico" };
+    const shelf: ProfileShelf = {
+      profiles: [
+        { id: "a", name: "Profilo A", profile: profileA, future: false },
+        { id: "b", name: "Profilo B", profile: profileB, future: false },
+      ],
+      vaultDefault: null,
+      typeDefault: null,
+      noteType: null,
+      effective: "a",
+    };
+    const { store, saves } = controllableProfiles(shelf);
+    const { space } = open({ profile: profileA, profileId: "a", profiles: store });
+    await settle();
+    const name = () => space.element.querySelector(".export-profile-name")?.textContent;
+    const undo = (of: string) =>
+      [...document.querySelectorAll<HTMLElement>("#toasts .toast")].find((toast) => toast.textContent?.includes(t("pdf_export.profiles.dropped", { name: of })))?.querySelector<HTMLButtonElement>(".toast-action");
+
+    // Senza regolazioni non c'è niente da dire.
+    await pickProfileMenu(space, "Profilo B");
+    await pickProfileMenu(space, "Profilo A");
+    expect(undo("Profilo A") ?? undo("Profilo B")).toBeUndefined();
+
+    const changed: ExportProfile = { ...space.profile, pagina: { ...space.profile.pagina, orizzontale: true } };
+    space.setProfile(changed);
+    await pickProfileMenu(space, "Profilo B");
+    expect(space.profile).toEqual(profileB);
+    // Anche le regolazioni fatte sul profilo nuovo, annullando, si possono riavere.
+    space.setProfile({ ...space.profile, tema: "essenziale" });
+    undo("Profilo A")!.click();
+    expect(space.profile).toEqual(changed);
+    expect(name()).toBe("Profilo A · modificato");
+    expect(undo("Profilo B")).toBeDefined();
+
+    // Il profilo di prima è di nuovo quello che si salva.
+    await pickProfileMenu(space, "Salva in «Profilo A»");
+    expect(saves[0]!.id).toBe("a");
+    space.close();
+    expect(undo("Profilo B")).toBeUndefined();
   });
 
   it("una regolazione fatta mentre un salvataggio è in corso non va persa alla sua fine", async () => {

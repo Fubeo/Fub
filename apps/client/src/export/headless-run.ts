@@ -60,10 +60,12 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       scheduler: deps.scheduler,
       waitMs: deps.waitMs,
       measure: deps.measure,
+      settleLimitMs: deps.settleLimitMs,
     }, pipeline);
     // Impaginata a cavallo di un cambio di vault, la resa può essere
     // dell'omonima: non si scrive.
     sameVault();
+    if (laid.baseLate) deps.notify(t("pdf_export.headless.base_late", { doc: title }), "info");
     const memory = laid.memory;
     const list = pageListOf(laid.sheets, laid.layout.page, { title, bookmarks: profile.frontespizio.segnalibri ? laid.bookmarks : [] }, {
       vectorOf: (img) => pipeline.vectorOf(img, memory),
@@ -186,6 +188,8 @@ export interface OffscreenPages {
   readonly memory: DiagramMemory;
   /// Le regole `@font-face` dei caratteri del vault caricati per i fogli.
   readonly fontFaces: readonly string[];
+  /// Una Base non ha disegnato entro il limite: i fogli sono senza le sue righe.
+  readonly baseLate: boolean;
   dispose(): void;
 }
 
@@ -291,7 +295,8 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
       if (inFlight > 0 || measuredAt !== wanted) return;
       const host = paginator.host;
       const left = limit - (Date.now() - started);
-      if (left > 0 && p.basesPending(host)) {
+      const baseLate = p.basesPending(host);
+      if (left > 0 && baseLate) {
         // Il Contenuto guarda le Basi e misura da capo quando disegnano; se
         // non disegnano entro il limite, i fogli escono come sono.
         window.clearTimeout(settleTimer);
@@ -307,7 +312,7 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
         sheetsHost.replaceChildren(...sheets);
         const bookmarks = bookmarksOf(result, headings, decor.front, settings.layout.page.margin.top, sheets.length);
         // Il paginatore ha finito: i fogli restano, la resa misurata no.
-        resolve({ sheets, layout: settings.layout, bookmarks, memory, fontFaces: fonts.fontFaces(), dispose });
+        resolve({ sheets, layout: settings.layout, bookmarks, memory, fontFaces: fonts.fontFaces(), baseLate, dispose });
       } catch (error) {
         dispose();
         reject(error);
