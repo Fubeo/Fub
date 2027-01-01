@@ -21,14 +21,14 @@ describe("che cosa scrive il riquadro", () => {
     expect(linkSyntax("il viaggio", "Viaggio")).toBe("[[Viaggio|il viaggio]]");
     expect(linkSyntax("sito", "https://esempio.it")).toBe("[sito](https://esempio.it)");
     expect(linkSyntax("", "www.esempio.it")).toBe("[www.esempio.it](https://www.esempio.it)");
-    expect(linkSyntax("a [b]", "https://x.it/a b")).toBe("[a \\[b\\]](<https://x.it/a b>)");
+    expect(linkSyntax("a [b]", "https://x.it/a b")).toBe("[a \\[b\\]](https://x.it/a%20b)");
     expect(isAddress("mailto:a@b.it")).toBe(true);
     expect(isAddress("Diario/Oggi")).toBe(false);
   });
 
   it("trova il collegamento sotto il cursore, link o wikilink", () => {
     const doc = "a [testo](https://x.it) b [[Nota|alias]] c ![[foto.png]]";
-    expect(linkAt(stateOf(doc), { from: 4, to: 4 })).toEqual({ from: 2, to: 23, kind: "markdown", text: "testo", target: "https://x.it" });
+    expect(linkAt(stateOf(doc), { from: 4, to: 4 })).toEqual({ from: 2, to: 23, kind: "markdown", text: "testo", target: "https://x.it", destination: { from: 10, to: 22 } });
     expect(linkAt(stateOf(doc), { from: 30, to: 30 })).toEqual({ from: 26, to: 40, kind: "wikilink", text: "alias", target: "Nota" });
     expect(linkAt(stateOf(doc), { from: 50, to: 50 })).toBeNull();
     expect(linkAt(stateOf(doc), { from: 0, to: 0 })).toBeNull();
@@ -102,6 +102,41 @@ describe("il riquadro «Collegamento»", () => {
     action("remove").click();
     await settle();
     expect(second.view.state.doc.toString()).toBe("a alias b");
+  });
+
+  it("modificando un link resta ciò che non si è toccato: titolo, percorso, immagine, a capo", async () => {
+    const edit = async (doc: string, text: string | null, target: string | null) => {
+      const { view, pressK } = mount(doc, 2);
+      pressK();
+      for (const [index, value] of [text, target].entries()) {
+        if (value === null) continue;
+        field(index).value = value;
+        field(index).dispatchEvent(new Event("input"));
+      }
+      action("apply").click();
+      await settle();
+      await settle();
+      const out = view.state.sliceDoc();
+      view.destroy();
+      return out;
+    };
+    expect(await edit('[sito](https://x.it "Titolo")', "pagina", null)).toBe('[pagina](https://x.it "Titolo")');
+    expect(await edit('[sito](https://x.it "Titolo")', null, "https://y.it/a b")).toBe('[sito](https://y.it/a%20b "Titolo")');
+    expect(await edit("[foto](foto%20mia.pdf)", "scatto", null)).toBe("[scatto](foto%20mia.pdf)");
+    expect(await edit("[a \\[b\\]](https://x.it)", null, "https://y.it")).toBe("[a \\[b\\]](https://y.it)");
+    expect(await edit("[![logo](l.png) qui](https://x.it)", "![logo](l.png) là", null)).toBe("[![logo](l.png) là](https://x.it)");
+    expect(await edit("[uno\ndue](https://x.it)", null, "https://y.it")).toBe("[uno\ndue](https://y.it)");
+  });
+
+  it("una selezione su due righe non attacca le parole", async () => {
+    const { view, pressK } = mount("uno\ndue", 0, 7);
+    pressK();
+    expect(field(0).value).toBe("uno due");
+    field(1).value = "https://x.it";
+    field(1).dispatchEvent(new Event("input"));
+    action("apply").click();
+    await settle();
+    expect(view.state.sliceDoc()).toBe("[uno due](https://x.it)");
   });
 
   it("in una nota CRLF togliere un link su due righe lascia il testo e il cursore dopo, come in LF (#394)", async () => {

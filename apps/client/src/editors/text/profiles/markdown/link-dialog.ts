@@ -14,6 +14,7 @@ import { wikilink } from "../../../../rules/syntax";
 import type { CompletionSources } from "./completions";
 import { liveStrings } from "./strings";
 import { withLineBreaks } from "../../line-breaks";
+import { decodeDestination, escapeLinkLabel, linkDestination } from "./link-syntax";
 
 /// Il collegamento che contiene una posizione.
 export interface FoundLink {
@@ -22,6 +23,9 @@ export interface FoundLink {
   kind: "markdown" | "wikilink";
   text: string;
   target: string;
+  /// Di un link Markdown, dove sta la destinazione scritta: ciò che la segue
+  /// (un titolo, `"…"`) resta quando il link si modifica.
+  destination?: { from: number; to: number };
 }
 
 /// Il collegamento sotto `range`: un link Markdown con la sua destinazione o un
@@ -49,7 +53,8 @@ export function linkAt(state: EditorState, range: { from: number; to: number }):
         // Con "\n" fra le righe: il testo rimesso al posto del link conta le
         // posizioni come il documento anche in una nota CRLF (#394).
         text: state.doc.sliceString(marks[0]!.to, marks[1]!.from),
-        target: href.startsWith("<") && href.endsWith(">") ? href.slice(1, -1) : href,
+        target: decodeDestination(href),
+        destination: { from: url.from, to: url.to },
       };
     }
     if (!node.parent) break;
@@ -68,13 +73,26 @@ export function linkSyntax(text: string, target: string): string {
   const goal = target.trim();
   if (isAddress(goal)) {
     const href = /^www\./i.test(goal) ? `https://${goal}` : goal;
-    const destination = /[\s()<>]/.test(href) ? `<${href.replace(/[<>]/g, "")}>` : href;
-    const label = (text || goal).replace(/([\\[\]])/g, "\\$1");
-    return `[${label}](${destination})`;
+    return `[${escapeLinkLabel(text || goal)}](${linkDestination(href)})`;
   }
   const page = goal.replace(/[[\]|]/g, "");
   const label = text.replace(/[[\]|]/g, "").trim();
   return label && label !== page ? `[[${page}|${label}]]` : `[[${page}]]`;
+}
+
+/// Un'immagine dentro l'etichetta di un link: le sue parentesi sono sintassi.
+const LABEL_IMAGE = /(!\[[^\]\n]*\]\([^)\n]*\))/;
+
+/// L'etichetta di un link che c'è già, riscritta: il campo ne mostra la
+/// sorgente, quindi un'immagine resta un'immagine.
+function editedLabel(text: string): string {
+  return text.split(LABEL_IMAGE).map((part, index) => (index % 2 ? part : escapeLinkLabel(part))).join("");
+}
+
+/// Un testo su più righe nel campo, che ne ha una sola: gli a capo diventano
+/// spazi, invece di sparire e attaccare due parole.
+function oneLine(text: string): string {
+  return text.replace(/\s*\n\s*/g, " ");
 }
 
 type Answer = "apply" | "remove" | null;
@@ -117,14 +135,29 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
     if (items.length) preview.before(suggestions);
     else suggestions.remove();
   };
+  // Ciò che chi scrive non ha toccato resta com'è nella nota: un a capo nel
+  // testo, un percorso relativo, il titolo del link.
+  const source = found ? found.text : state.doc.sliceString(selection.from, selection.to);
+  const shownText = oneLine(source);
+  const written = (target: string): string => {
+    const text = textField_.value();
+    const at = found?.destination;
+    const sameTarget = target === found?.target;
+    if (!found || !at || (!sameTarget && !isAddress(target))) return linkSyntax(text, target);
+    const label = text === shownText && text ? source : editedLabel(text || target);
+    const destination = sameTarget
+      ? state.doc.sliceString(at.from, at.to)
+      : linkDestination(/^www\./i.test(target) ? `https://${target}` : target);
+    return `[${label}](${destination}${state.doc.sliceString(at.to, found.to)}`;
+  };
   const update = (): void => {
     const target = chosenTarget(targetField.value(), offered, create);
-    code.textContent = target ? linkSyntax(textField_.value(), target) : "";
+    code.textContent = target ? written(target) : "";
     preview.hidden = !target;
   };
   const textField_ = textField({
     label: t("live.link.text"),
-    value: found ? found.text : state.doc.sliceString(selection.from, selection.to),
+    value: shownText,
     lifetime: own,
     onInput: update,
   });
@@ -200,14 +233,14 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
   void dialog.result.then(async (answer) => {
     // Invio subito dopo l'ultima battuta aspetta le note proposte.
     if (answer === "apply") await searching;
-    const text = textField_.value();
     const target = chosenTarget(targetField.value(), offered, create);
+    const link = target ? written(target) : "";
     own.close();
     if (!answer || view.state.doc !== state.doc) {
       view.focus();
       return;
     }
-    const insert = answer === "remove" ? found!.text : linkSyntax(text, target);
+    const insert = answer === "remove" ? found!.text : link;
     view.dispatch({
       changes: { from: replaceFrom, to: replaceTo, insert: withLineBreaks(view.state, insert) },
       selection: EditorSelection.cursor(replaceFrom + insert.length),

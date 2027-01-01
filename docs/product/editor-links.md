@@ -228,6 +228,16 @@ Non tutto diventa un link:
   senza link e senza scelta;
 - durante una composizione (IME) l'incolla entra come testo.
 
+## Modificare un link
+
+In Scrittura, col cursore su un link, «Link» (Ctrl K) apre il riquadro coi suoi
+valori. Ciò che non si tocca resta com'è nella nota: cambiando solo il testo
+restano l'indirizzo, anche relativo, e il titolo del link (`"…"`); cambiando
+solo l'indirizzo restano il testo, con un'immagine o un a capo che contiene, e
+il titolo. Scegliere una nota al posto dell'indirizzo ne fa un wikilink. Un
+testo su più righe si vede nel campo su una riga sola, con gli spazi al posto
+degli a capo (`link-dialog.ts`).
+
 ## I segnalibri web
 
 Un indirizzo `http` o `https` scritto da solo in un paragrafo, fuori dal
