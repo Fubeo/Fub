@@ -10,6 +10,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
 import { subtreeEnd } from "./model";
+import { closerOf } from "./pieces";
 import { headingAddress, withoutClosing } from "../heading-address";
 import { ID_AT_END, LONE_ID_LINE } from "../../../../core/section-anchor";
 
@@ -102,7 +103,10 @@ export function blockAnchor(state: EditorState, blocks: readonly Block[], index:
   }
   // Il `^id` su una riga sua, attaccato al blocco dal modello.
   const tail = state.doc.lineAt(block.to);
-  const lone = LONE_ID_LINE.exec(tail.text);
+  // In un blocco lasciato aperto in fondo alla nota ogni riga è sua, anche una
+  // che sembra un id: si chiude, e l'id va dopo.
+  const closer = closerOf(state, block);
+  const lone = closer === "" ? LONE_ID_LINE.exec(tail.text) : null;
   if (lone && tail.from > block.from) return { fragment: `^${lone[1]}`, changes: null };
   const id = freshId(state, random);
   if (before === null) {
@@ -114,7 +118,7 @@ export function blockAnchor(state: EditorState, blocks: readonly Block[], index:
   // Attaccato alla riga dopo aprirebbe il suo paragrafo, e non sarebbe più un
   // indirizzo.
   const next = tail.number < state.doc.lines ? state.doc.line(tail.number + 1).text.trim() : "";
-  return { fragment: `^${id}`, changes: { from: block.to, insert: withLineBreaks(state, `\n\n^${id}${next === "" ? "" : "\n"}`) } };
+  return { fragment: `^${id}`, changes: { from: block.to, insert: withLineBreaks(state, `${closer && `\n${closer}`}\n\n^${id}${next === "" ? "" : "\n"}`) } };
 }
 
 /// Il link wiki al blocco, nella nota `page` (vuota: questa nota).
