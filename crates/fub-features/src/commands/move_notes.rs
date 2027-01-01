@@ -202,7 +202,7 @@ pub(super) fn catalog_it(catalog: StringCatalog) -> StringCatalog {
              si spostano lo stesso.",
         )
         .with("note.move.docs.title", "Note da spostare")
-        .with("note.move.docs.desc", "Gli id delle note da spostare.")
+        .with("note.move.docs.desc", "Le note da spostare, una o più.")
         .with("note.move.folder.title", "Cartella")
         .with(
             "note.move.folder.desc",
@@ -259,7 +259,7 @@ pub(super) fn catalog_en(catalog: StringCatalog) -> StringCatalog {
              the others move anyway.",
         )
         .with("note.move.docs.title", "Notes to move")
-        .with("note.move.docs.desc", "The ids of the notes to move.")
+        .with("note.move.docs.desc", "The notes to move, one or more.")
         .with("note.move.folder.title", "Folder")
         .with(
             "note.move.folder.desc",

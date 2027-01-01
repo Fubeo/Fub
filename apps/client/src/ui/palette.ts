@@ -31,7 +31,7 @@ import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
 import { allCommands, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, readBinding, type CommandEntry } from "./commands";
 import { whenRoomFor, type RoomForNew } from "./creates-and-opens";
-import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
+import { confirmLabel, needsPlan, planApplies, planList, planSummary } from "./palette-plan";
 export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
 import { placeActions } from "../kit/dialog-order";
@@ -534,7 +534,7 @@ export async function openSlashPalette(
         heading.textContent = entry.title;
         const summary = document.createElement("div");
         summary.className = "palette-summary";
-        summary.textContent = plan.summary;
+        summary.textContent = planSummary(spec, plan);
         const actions = document.createElement("div");
         actions.className = "palette-actions";
         const apply = document.createElement("button");
@@ -1314,7 +1314,7 @@ function showLayer(
   title.textContent = spec.title;
   const summary = document.createElement("div");
   summary.className = "palette-summary";
-  summary.textContent = plan.summary;
+  summary.textContent = planSummary(spec, plan);
   box.append(title, summary);
 
   box.append(...planList(plan));

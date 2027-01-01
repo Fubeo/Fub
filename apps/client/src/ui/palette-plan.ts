@@ -42,6 +42,12 @@ export function planApplies(spec: CommandSpec, plan: CommandPlan): boolean {
   return spec.scope.reach !== "document" && spec.scope.reach !== "documents";
 }
 
+/// Che cosa si approva, in una riga. Un piano senza una frase sua (la
+/// manutenzione del vault) lo dice con la descrizione del comando.
+export function planSummary(spec: CommandSpec, plan: CommandPlan): string {
+  return plan.summary || spec.description;
+}
+
 /// Il piano in righe leggibili: il riassunto, poi una riga per nota.
 ///
 /// Una riga dice il nome della pagina. Quando due note del piano hanno lo
