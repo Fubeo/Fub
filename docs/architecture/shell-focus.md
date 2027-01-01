@@ -49,6 +49,11 @@
   (la palette, il testo), non al pulsante che il clic ha messo a fuoco
   (`focusBeforePress` in `ui/a11y.ts`); aperti da tastiera, lo rendono al
   pulsante. Guardie: `ui/notify.dom.test.ts`, `panels/activity.test.ts`.
+- **Fuoco dopo un avviso in basso.** La crocetta, un gesto («Annulla») e
+  «+N altri» rendono il fuoco a ciò che lo aveva prima di entrare negli avvisi,
+  mai a `body`, e lo fanno prima del gesto: una finestra che il gesto apre sa
+  così dove tornare. Un avviso che se ne va senza tenere il fuoco non lo
+  sposta. Guardia: `ui/notify.dom.test.ts`.
 - **Fuoco dopo una cartella nuova annullata.** Esc, o un nome vuoto, sul
   campo della cartella nuova lo tolgono e il fuoco torna alla riga
   dell'albero da cui si era partiti (o alla cartella madre), mai a `body`;
