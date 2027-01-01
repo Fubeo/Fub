@@ -463,15 +463,6 @@ impl MountRegistry {
         }
     }
 
-    /// Il documento schema 1 (solo per ispezione; scrivere richiede `update`).
-    pub fn config_doc(&self) -> String {
-        let config = Self::config_path(&self.root);
-        String::from_utf8(
-            encode(self.mounts.keys().map(|n| self.stored(n)), &config).expect("serializzabile"),
-        )
-        .expect("JSON UTF-8")
-    }
-
     /// Commit merge-aware di una sola aggiunta già preparata. Il callback di
     /// update legge soltanto `.fub/`: nessuno stat esterno attraversa il lock.
     /// Scrive il mount nel registro del vault (`vault`) dopo aver verificato che

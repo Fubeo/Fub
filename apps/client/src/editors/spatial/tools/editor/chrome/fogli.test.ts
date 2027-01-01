@@ -1,12 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openLifetime } from "../../../../../ui/lifetime";
-import { highlightDockHome, openFloatingSheet, placementForSide } from "./fogli";
+import { openFloatingSheet, placementForSide } from "./fogli";
 
 describe("fogli che galleggiano (Piano 8 T9)", () => {
   afterEach(() => {
     document.body.innerHTML = "";
-    vi.useRealTimers();
   });
 
   it("calcola il posizionamento rispetto al lato dell'astuccio", () => {
@@ -98,21 +96,5 @@ describe("fogli che galleggiano (Piano 8 T9)", () => {
     sheet.popover.close("manual");
     document.body.append(element);
     expect(press(rows[0]!, "ArrowDown").defaultPrevented).toBe(false);
-  });
-
-  it("highlightDockHome accende la casella per 1200 ms e si pulisce alla chiusura", () => {
-    vi.useFakeTimers();
-    const host = document.createElement("div");
-    const btn = document.createElement("button");
-    btn.dataset.tool = "star";
-    host.append(btn);
-    const life = openLifetime();
-
-    highlightDockHome(host, "star", life);
-    expect(btn.classList.contains("draw-astuccio-casa")).toBe(true);
-
-    vi.advanceTimersByTime(1200);
-    expect(btn.classList.contains("draw-astuccio-casa")).toBe(false);
-    life.close();
   });
 });

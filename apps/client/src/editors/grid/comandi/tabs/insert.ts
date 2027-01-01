@@ -103,42 +103,35 @@ export function chartEntries(id: string, kinds: readonly ChartKind[], view: Ribb
   }));
 }
 
-export function chartMenu(id: string, label: RibbonKey, keytip: string, icon: string, kinds: readonly ChartKind[]): MenuControl {
-  return { kind: "menu", label, keytip, icon, labelled: true, items: (view) => chartEntries(id, kinds, view) };
+export function chartMenu(id: string, label: RibbonKey, icon: string, kinds: readonly ChartKind[]): MenuControl {
+  return { kind: "menu", label, icon, items: (view) => chartEntries(id, kinds, view) };
 }
 
 export const INSERT: RibbonTab = {
   id: "insert",
   label: "ribbon.tab.insert",
-  keytip: "N",
   groups: [
     {
       id: "tables",
       label: "ribbon.group.tables",
       icon: "gr-table",
-      keytip: "ZT",
-      columns: [{ kind: "button", id: "insert.table", dialog: "createTable", label: "ribbon.insert.table", keytip: "T", icon: "gr-table", size: "large" }],
+      columns: [{ kind: "button", id: "insert.table", dialog: "createTable", label: "ribbon.insert.table", icon: "gr-table" }],
     },
     {
       id: "illustrations",
       label: "ribbon.group.illustrations",
       icon: "gr-shapes",
-      keytip: "ZI",
       columns: [
         {
           kind: "menu",
           label: "ribbon.insert.shapes",
-          keytip: "SH",
           icon: "gr-shapes",
-          size: "large",
           items: () => SHAPES.map(({ kind, key, icon }) => ({ label: key, id: "insert.shape", params: { kind }, icon })),
         },
         {
           kind: "menu",
           label: "ribbon.insert.icons",
-          keytip: "Y1",
           icon: "gr-icons",
-          size: "large",
           items: () => ICON_NAMES.map(({ name, key }) => ({ label: key, id: "insert.icons", params: { name } })),
         },
       ],
@@ -147,20 +140,19 @@ export const INSERT: RibbonTab = {
       id: "charts",
       label: "ribbon.group.charts",
       icon: "gr-chart-column",
-      keytip: "ZC",
       columns: [
-        { kind: "button", id: "insert.recommendedCharts", label: "ribbon.insert.recommended_charts", keytip: "R", icon: "gr-chart-recommended", size: "large" },
+        { kind: "button", id: "insert.recommendedCharts", label: "ribbon.insert.recommended_charts", icon: "gr-chart-recommended" },
         {
           rows: [
-            [chartMenu("insert.chart", "ribbon.chart.family.column", "C1", "gr-chart-column", COLUMN_CHARTS)],
-            [chartMenu("insert.chart", "ribbon.chart.family.line", "N", "gr-chart-line", LINE_CHARTS)],
-            [chartMenu("insert.chart", "ribbon.chart.family.pie", "Q", "gr-chart-pie", PIE_CHARTS)],
+            [chartMenu("insert.chart", "ribbon.chart.family.column", "gr-chart-column", COLUMN_CHARTS)],
+            [chartMenu("insert.chart", "ribbon.chart.family.line", "gr-chart-line", LINE_CHARTS)],
+            [chartMenu("insert.chart", "ribbon.chart.family.pie", "gr-chart-pie", PIE_CHARTS)],
           ],
         },
         {
           rows: [
-            [chartMenu("insert.chart", "ribbon.chart.family.scatter", "D", "gr-chart-scatter", SCATTER_CHARTS)],
-            [chartMenu("insert.chart", "ribbon.chart.family.other", "A", "gr-chart-other", OTHER_CHARTS)],
+            [chartMenu("insert.chart", "ribbon.chart.family.scatter", "gr-chart-scatter", SCATTER_CHARTS)],
+            [chartMenu("insert.chart", "ribbon.chart.family.other", "gr-chart-other", OTHER_CHARTS)],
           ],
         },
       ],
@@ -169,21 +161,17 @@ export const INSERT: RibbonTab = {
       id: "controls",
       label: "ribbon.group.cell_controls",
       icon: "gr-checkbox",
-      keytip: "ZK",
-      columns: [{ kind: "button", id: "insert.checkbox", label: "ribbon.insert.checkbox", keytip: "CB", icon: "gr-checkbox", size: "large" }],
+      columns: [{ kind: "button", id: "insert.checkbox", label: "ribbon.insert.checkbox", icon: "gr-checkbox" }],
     },
     {
       id: "symbols",
       label: "ribbon.group.symbols",
       icon: "gr-symbol",
-      keytip: "ZY",
       columns: [
         {
           kind: "menu",
           label: "ribbon.insert.symbol",
-          keytip: "U",
           icon: "gr-symbol",
-          size: "large",
           items: () => SYMBOLS.map((char) => ({ label: { raw: char }, id: "insert.symbol", params: { char } })),
         },
       ],
@@ -192,15 +180,13 @@ export const INSERT: RibbonTab = {
       id: "links",
       label: "ribbon.group.links",
       icon: "gr-link",
-      keytip: "ZL",
-      columns: [{ kind: "button", id: "insert.link", dialog: "insertLink", label: "ribbon.insert.link", keytip: "I", icon: "gr-link", size: "large" }],
+      columns: [{ kind: "button", id: "insert.link", dialog: "insertLink", label: "ribbon.insert.link", icon: "gr-link" }],
     },
     {
       id: "text",
       label: "ribbon.group.text",
       icon: "gr-text-box",
-      keytip: "ZX",
-      columns: [{ kind: "button", id: "insert.textBox", label: "ribbon.insert.text_box", keytip: "X", icon: "gr-text-box", size: "large" }],
+      columns: [{ kind: "button", id: "insert.textBox", label: "ribbon.insert.text_box", icon: "gr-text-box" }],
     },
   ],
 };

@@ -109,18 +109,3 @@ export function openFloatingSheet(opts: FloatingSheetOptions): FloatingSheetHand
     },
   };
 }
-
-/// Accende per 1200 ms la casella dell'astuccio dove abita uno strumento (`svzCasa`, T9).
-export function highlightDockHome(root: ParentNode, toolId: string, lifetime?: Lifetime): () => void {
-  const safeId = toolId.replace(/["\\]/g, "\\$&");
-  const target = root.querySelector<HTMLElement>(`[data-tool="${safeId}"]`);
-  if (!target) return () => {};
-  target.classList.add("draw-astuccio-casa");
-  const timer = setTimeout(() => target.classList.remove("draw-astuccio-casa"), 1200);
-  const stop = () => {
-    clearTimeout(timer);
-    target.classList.remove("draw-astuccio-casa");
-  };
-  lifetime?.add(stop);
-  return stop;
-}

@@ -8,8 +8,7 @@
 //   finestra dell'IME, e un incolla arriva come testo. La casella non tiene
 //   niente: ogni parola scritta parte e la casella torna vuota.
 // - **Gli indici.** L'IME dice il pezzo attivo in unità di JavaScript (UTF-16);
-//   il motore lo vuole in caratteri Unicode (`daUtf16`). Il motore conta i suoi
-//   cursori in byte UTF-8 (`daUtf8` li porta a indici di JavaScript).
+//   il motore lo vuole in caratteri Unicode (`daUtf16`).
 // - **Gli a capo.** Un testo incollato da Windows porta `\r\n`: il motore farebbe
 //   di `\r` un altro a capo, e una riga vuota in più. Si manda `\n` (`righeUnix`).
 // - **I tasti dell'editor.** Mentre si scrive, le lettere e i tasti di modifica
@@ -71,22 +70,6 @@ export function daUtf16(testo: string, indice: number): number {
     caratteri++;
   }
   return caratteri;
-}
-
-/// L'indice UTF-16 di `byte`, un indice in byte UTF-8 di `testo` (come li conta
-/// il motore). Un byte a metà di un carattere vale l'inizio del carattere;
-/// oltre la fine, la fine.
-export function daUtf8(testo: string, byte: number): number {
-  let contati = 0;
-  let i = 0;
-  while (i < testo.length) {
-    const punto = testo.codePointAt(i)!;
-    const lungo = punto < 0x80 ? 1 : punto < 0x800 ? 2 : punto < 0x10000 ? 3 : 4;
-    if (contati + lungo > byte) return i;
-    contati += lungo;
-    i += punto > 0xffff ? 2 : 1;
-  }
-  return testo.length;
 }
 
 /// `testo` con gli a capo di Windows e del vecchio Mac come `\n`.

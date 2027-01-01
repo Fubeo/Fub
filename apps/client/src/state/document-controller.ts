@@ -217,7 +217,6 @@ export {
   peekSurfaceIn,
   peekLink,
   peekDocument,
-  notePeekState,
   sheetCellOf,
 } from "./document-controller-ports";
 export {
@@ -289,7 +288,6 @@ export {
   toggleRecorder,
   presentSlides,
   presentPrint,
-  hasUnknownPersistedMode,
   runSlashCommand,
   publishContext,
   offeredSourceView,

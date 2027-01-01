@@ -48,7 +48,6 @@ import { elemToOut, type Elem } from "../scene/serialize";
 import { elemOf, Plan, type Arranged } from "./arrange";
 import { moveOps, pageFor, type NewIds } from "./edit";
 import type { Unit } from "./hit";
-import { NAME_MAX } from "./naming";
 
 /// Lo spazio fra la tavola più a destra e quella nuova che le nasce dopo, in
 /// unità della scena.
@@ -154,28 +153,6 @@ export function freshBoardName(taken: readonly string[], nameFor: (n: number) =>
   let n = from;
   while (names.has(nameFor(n))) n++;
   return nameFor(n);
-}
-
-/// `wrap(base)`, non oltre [`NAME_MAX`] caratteri: se è più lungo si accorcia
-/// `base`, dalla fine, e non ciò che `wrap` gli mette attorno.
-function fitName(base: string, wrap: (base: string) => string): string {
-  const length = (text: string): number => Array.from(text).length;
-  const chars = Array.from(base);
-  let name = wrap(base);
-  let keep = chars.length - (length(name) - NAME_MAX);
-  while (length(name) > NAME_MAX && keep >= 0) {
-    name = wrap(chars.slice(0, keep).join("").trimEnd());
-    keep--;
-  }
-  return name;
-}
-
-/// Il nome della copia di una tavola che si chiama `name`: `copy(name, n)`
-/// col primo `n`, da 1, che nessuna di `taken` porta già. Non supera
-/// [`NAME_MAX`] caratteri: se serve si accorcia `name`, non ciò che la
-/// lingua gli aggiunge.
-export function copyName(taken: readonly string[], name: string, copy: (name: string, n: number) => string): string {
-  return freshBoardName(taken, (n) => fitName(name, (base) => copy(base, n)), 1);
 }
 
 /// La tavola sotto il punto `p`: fra quelle che lo contengono, bordi
@@ -373,10 +350,6 @@ export function moveBoardOps(model: DocumentModel, board: Board, dx: number, dy:
   growPage(plan, page, coverOf(rect, carried, dx, dy));
   return plan.finish([board.id]);
 }
-
-/// Perché una tavola non si duplica: quelli di [`AddRefusal`], o un oggetto
-/// che porta e che non si copia, perché ha parti estranee (`"content"`).
-export type DuplicateRefusal = AddRefusal | "content";
 
 /// Le operazioni che tolgono la tavola `board`; il disegno resta com'è.
 /// Con lei se ne vanno le sue carte, tranne con l'ultima tavola: allora la

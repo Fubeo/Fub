@@ -14,9 +14,6 @@
 
 import { commonEnds } from "../../core/text-operation";
 
-/// Il BOM UTF-8 come carattere.
-export const BOM = "﻿";
-
 /// Con che terminatore va a capo un file, come `Newline` di `fub-abi`.
 export type LineEnding = "lf" | "crlf" | "cr" | "mixed";
 

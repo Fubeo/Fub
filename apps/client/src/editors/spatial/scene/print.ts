@@ -42,8 +42,6 @@ export const BLEED_MAX_MM = 25;
 export const MARK_GAP_MM = 3;
 export const MARK_LENGTH_MM = 5;
 export const REGISTRATION_RADIUS_MM = 1.75;
-/// Lo spessore delle linee dei segni, in punti.
-export const MARK_WEIGHT_PT = 0.25;
 
 export type Orientation = "auto" | "portrait" | "landscape";
 export type PrintFit = "shrink" | "page";

@@ -1,9 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import {
-  allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, cellText, deriveBaseRows, fitsOneField, expectedProperty, fetchAllDocuments, linkedNotes,
-  parseBaseEmbed, parseBaseViews, planBaseView, prepareBaseMutations,
-  persistBaseView, restoreBaseView, setBaseViewKey, writtenLines, type BaseSurfaceDeps,
+  allowedBaseTileUrl,
+  baseRowsToCsv,
+  baseTileUrl,
+  cellText,
+  deriveBaseRows,
+  fitsOneField,
+  expectedProperty,
+  fetchAllDocuments,
+  linkedNotes,
+  listBaseViews,
+  parseBaseEmbed,
+  planBaseView,
+  prepareBaseMutations,
+  persistBaseView,
+  restoreBaseView,
+  setBaseViewKey,
+  writtenLines,
+  type BaseSurfaceDeps,
 } from "./data";
 import { linkedFromKey, linkedFromLabel } from "./linked-from";
 import { readOnlyColumn } from "./sort";
@@ -23,9 +38,9 @@ const source = "views:\n  - {name: Board, type: kanban, order: [status]}\n";
 describe("Base contract", () => {
   it("rejects malformed and future definitions instead of inventing empty views", async () => {
     const bridge = deps(async () => custom({ views: ["A", 12] }));
-    await expect(parseBaseViews(bridge, source)).rejects.toThrow("viste");
+    await expect(listBaseViews(bridge, source)).rejects.toThrow("viste");
     const future = deps(async () => { throw { kind: "bad_args", message: "unsupported version" }; });
-    await expect(parseBaseViews(future, "version: 999\n")).rejects.toMatchObject({ kind: "bad_args" });
+    await expect(listBaseViews(future, "version: 999\n")).rejects.toMatchObject({ kind: "bad_args" });
   });
 
   it("reads the calendar and the timeline, and refuses a kind the surface does not draw", async () => {

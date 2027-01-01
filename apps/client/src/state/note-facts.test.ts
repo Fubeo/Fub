@@ -24,9 +24,7 @@ import {
   INDEX_PORTS,
   INDEX_WATCH,
   modifiedFromEntries,
-  noFacts,
   readNoteFacts,
-  sameFacts,
   type NoteFacts,
   type NoteFactsPorts,
 } from "./note-facts";
@@ -70,14 +68,6 @@ describe("i tre dati di una nota", () => {
       modified: async () => { throw new Error("niente anagrafe"); },
     }));
     expect(facts).toEqual({ modified: null, links: 0, tags: ["tema", "banco"] });
-  });
-
-  it("le parti vuote: una nota senza niente non ha riga, una con la sola data sì", () => {
-    expect(noFacts({ modified: null, links: 0, tags: [] })).toBe(true);
-    expect(noFacts({ modified: 5, links: 0, tags: [] })).toBe(false);
-    expect(noFacts({ modified: null, links: 0, tags: ["a"] })).toBe(false);
-    expect(sameFacts({ modified: 1, links: 2, tags: ["a"] }, { modified: 1, links: 2, tags: ["a"] })).toBe(true);
-    expect(sameFacts({ modified: 1, links: 2, tags: ["a"] }, { modified: 1, links: 2, tags: ["b"] })).toBe(false);
   });
 
   it("le porte vere: etichette e collegamenti dall'indice, la data dall'anagrafe della cartella", async () => {

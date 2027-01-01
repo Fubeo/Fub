@@ -5,9 +5,7 @@ import type { RenderedDocument } from "../../host/contract";
 import { setSanitizedHtml } from "../../ui/sanitize";
 import { openLifetime } from "../../ui/lifetime";
 import { adoptSheet } from "../../ui/stylesheets";
-import { writeClipboardText } from "../../platform/clipboard";
 import { t } from "../../i18n/strings";
-import { errorText } from "../../host/errors";
 
 export interface PrintOptions {
   title: string;
@@ -50,13 +48,6 @@ function printPage(title: string): { page: HTMLElement; body: HTMLElement } {
   body.className = "print-body markdown-rendered";
   page.append(heading, body);
   return { page, body };
-}
-
-/** Costruisce il documento stampabile: titolo, reso sanitizzato, contatore. */
-export function buildPrintDocument(options: PrintOptions): HTMLElement {
-  const { page, body } = printPage(options.title);
-  setSanitizedHtml(body, options.rendered.html);
-  return page;
 }
 
 /// Ciò che si carica dopo il montaggio: diagrammi e formule dichiarano
@@ -542,14 +533,4 @@ export function printPages(
     throw error;
   }
   return teardown;
-}
-
-/** Copia testo negli appunti, con errore che dice cosa e' fallito. */
-export async function copyRenderedText(text: string): Promise<void> {
-  if (!text) throw new Error(t("errors.print.nothing_to_copy"));
-  try {
-    await writeClipboardText(text);
-  } catch (error) {
-    throw new Error(t("errors.print.copy_failed", { reason: errorText(error, "specie") }));
-  }
 }

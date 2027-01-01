@@ -3,7 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { DX_ATTR } from "../../editors/documenti/attrs";
 import { XL_ATTR } from "../../editors/grid/attrs-xlsx";
-import { OF_ATTR } from "../../kit/office-bar/attrs";
+
+/// Gli attributi della barra d'ufficio, che la pelle veste (`data-*`).
+const OF_ATTR = { ctx: 1, tight: 1, slim: 1, off: 1, nocol: 1, quiet: 1, on: 1, none: 1, gone: 1 };
 
 /// Il codice di produzione delle tre cartelle, senza i file che dichiarano gli
 /// attributi.

@@ -1255,17 +1255,3 @@ export function combine(kind: BooleanKind, shapes: readonly Shape[], limit = Inf
 // ---------------------------------------------------------------------------
 // Le regioni.
 // ---------------------------------------------------------------------------
-
-/// Una regione dell'arrangiamento: una faccia dentro almeno una forma, con
-/// le facce troppo sottili che le stanno accanto.
-export interface Region {
-  /// Le forme che la coprono, dalla più in basso.
-  readonly cover: readonly number[];
-  /// Il contorno, con le curve delle forme.
-  readonly segments: readonly Segment[];
-  readonly area: number;
-  /// Il baricentro, che può cadere fuori, come in una mezzaluna.
-  readonly center: Point;
-  readonly min: Point;
-  readonly max: Point;
-}

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { SPAZI_COMPLETO } from "../tools/registry";
 import type { Caricatore } from "./carica";
-import { applicaSpazio, presetDi, PRESET, SPAZIO_COMPLETO, type EffettiSpazio } from "./spazi";
+import { applicaSpazio, presetDi, PRESET, type EffettiSpazio } from "./spazi";
 
 /// Un caricatore finto: registra le famiglie chieste, senza caricare niente.
 function caricatoreFinto(): { caricatore: Caricatore; chieste: string[] } {
@@ -45,10 +45,6 @@ describe("i preset del Disegno completo", () => {
     for (const preset of PRESET) expect(presetDi(preset.id)).toBe(preset);
     expect(presetDi("full")).toBeNull();
     expect(presetDi("inventato")).toBeNull();
-  });
-
-  it("lo spazio di serie non apre niente e non prepara niente", () => {
-    expect(SPAZIO_COMPLETO).toMatchObject({ id: "full", scheda: "design", sezione: null, famiglie: [] });
   });
 
   it("Automazione apre i Livelli, la sezione Azioni e prepara la sua famiglia", () => {

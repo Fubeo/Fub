@@ -477,19 +477,6 @@ impl Workspace {
         self.indexes.plan_of(query)
     }
 
-    /// Le rotte dichiarate: chi serve cosa, oggi, in questo montaggio.
-    ///
-    /// Non attraversa il contratto — l'inventario di ciò che è attivo è il §7.6
-    /// — ma è ciò che rende il routing ispezionabile invece che descritto.
-    pub fn query_routes(&self) -> Vec<(QueryRoute, String)> {
-        self.indexes
-            .routes
-            .declared()
-            .into_iter()
-            .map(|(route, target)| (route, self.indexes.name_of(target)))
-            .collect()
-    }
-
     /// Porta gli indici a un punto di consistenza (vedi
     /// [`IndexProvider::flush`]). Da chiamare quando un lotto di modifiche è
     /// finito: il kernel non decide da solo *quando* è finito un lotto.

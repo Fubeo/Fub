@@ -11,14 +11,6 @@ import { catalog } from "../../../i18n/strings";
 
 /// Il catalogo italiano, che è anche la forma degli altri.
 const IT = {
-  "ribbon.label": "Barra multifunzione",
-  "ribbon.collapse": "Comprimi la barra multifunzione",
-  "ribbon.expand": "Mostra la barra multifunzione",
-  "ribbon.unavailable": "{label}: {reason}",
-  "ribbon.menu.empty": "Nessuna voce",
-  "ribbon.color.choose": "Altri colori: {label}",
-  "ribbon.color.theme": "Colori del tema",
-  "ribbon.color.standard": "Colori standard",
   "ribbon.color.lighter": "{name}, più chiaro {percent}%",
   "ribbon.color.darker": "{name}, più scuro {percent}%",
   "ribbon.color.theme.0": "Sfondo 1",
@@ -554,21 +546,12 @@ const IT = {
   "ribbon.view.zoom_dialog": "Zoom…",
   "ribbon.table.resize": "Ridimensiona tabella",
   "ribbon.context.table": "Tabella",
-  "ribbon.context.mini": "Formato rapido",
 } as const;
 
 export type RibbonKey = keyof typeof IT;
 
 /// L'inglese, coi nomi di Excel in inglese.
 const EN: Record<RibbonKey, string> = {
-  "ribbon.label": "Ribbon",
-  "ribbon.collapse": "Collapse the ribbon",
-  "ribbon.expand": "Show the ribbon",
-  "ribbon.unavailable": "{label}: {reason}",
-  "ribbon.menu.empty": "No items",
-  "ribbon.color.choose": "More colors: {label}",
-  "ribbon.color.theme": "Theme Colors",
-  "ribbon.color.standard": "Standard Colors",
   "ribbon.color.lighter": "{name}, Lighter {percent}%",
   "ribbon.color.darker": "{name}, Darker {percent}%",
   "ribbon.color.theme.0": "Background 1",
@@ -1104,7 +1087,6 @@ const EN: Record<RibbonKey, string> = {
   "ribbon.view.zoom_dialog": "Zoom…",
   "ribbon.table.resize": "Resize Table",
   "ribbon.context.table": "Table",
-  "ribbon.context.mini": "Quick format",
 };
 
 export const ribbonStrings = catalog(IT, { en: EN });

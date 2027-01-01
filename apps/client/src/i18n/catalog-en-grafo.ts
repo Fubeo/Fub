@@ -3,8 +3,6 @@
 
 export const EN_GRAFO = {
   // Commands, modes, states and undo
-  "grafo.cmd.edit": "Graph: Edit",
-  "grafo.cmd.explore": "Graph: Explore",
   "grafo.cmd.path": "Graph: path to…",
   "grafo.cmd.path.desc": "The shortest path between the open note and another one, lit in the graph.",
   "grafo.cmd.mode": "Graph: Explore or Edit",
@@ -81,8 +79,6 @@ export const EN_GRAFO = {
   "grafo.count.summary": "{notes} notes · {links} links",
   "grafo.say.fake": "Test note",
   "grafo.say.fake.toast": "This is a test note used to see how well the graph holds up.",
-  "grafo.say.ghost.toast": "“{title}” is mentioned but does not exist yet.",
-  "grafo.say.ghost.create": "Create note",
   "grafo.say.file.toast": "“{title}” is an attachment.",
   "grafo.say.links.one": "{n} link",
   "grafo.say.links.other": "{n} links",
@@ -335,10 +331,5 @@ export const EN_GRAFO = {
   "grafo.path.not_in_graph": "The path goes through notes the graph doesn't show yet: refresh it.",
   "grafo.path.same_note": "“{title}” is where the path starts: pick another note.",
   "grafo.path.open_first": "Open a note first: the path starts there.",
-  "grafo.path.no_route": "no path",
   "grafo.path.placeholder": "From “{from}” to which note?",
-  "grafo.path.label": "To which note",
-  "grafo.path.foot": "↵ lights up the path · Esc closes",
-  "grafo.path.foot_none": "No note with this name · Esc closes",
-  "grafo.path.foot_dis": "No chain of links reaches this note · Esc closes",
 } as const;

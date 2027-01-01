@@ -39,17 +39,11 @@ export interface MenuEntry<K extends string> {
 /// Ciò che ogni controllo ha.
 export interface ControlBase<V, K extends string> {
   readonly label: K;
-  /// I tasti dopo la lettera della scheda.
-  readonly keytip: string;
   /// Un'icona del repertorio, o un segno scritto come «B». Un segno che
   /// cambia con la lingua («G» in italiano, «B» in inglese) è una funzione,
   /// e si rilegge quando la barra si rinomina.
   readonly icon?: string;
   readonly glyph?: string | (() => string);
-  /// Grande: icona sopra il nome. Piccolo: in una fila, con il nome soltanto
-  /// se `labelled`.
-  readonly size?: "large" | "small";
-  readonly labelled?: boolean;
   /// Si vede soltanto se vale, oltre al catalogo: un controllo che serve a un
   /// tipo di oggetto e non agli altri.
   readonly when?: (view: V) => boolean;
@@ -70,14 +64,13 @@ export interface ButtonControl<V, K extends string> extends ControlBase<V, K> {
 }
 
 /// Un pulsante diviso: la parte grande dà il comando, la freccia apre un menu
-/// di varianti. Con `remember`, la parte grande ripete l'ultima scelta.
+/// di varianti.
 export interface SplitControl<V, K extends string> extends ControlBase<V, K> {
   readonly kind: "split";
   readonly id: string;
   readonly params?: Params;
   readonly menu: (view: V) => readonly MenuEntry<K>[];
   readonly menuLabel: K;
-  readonly remember?: boolean;
   readonly pressed?: (view: V) => boolean;
 }
 
@@ -148,15 +141,12 @@ export interface RibbonGroup<C, K extends string> {
   readonly label: K;
   /// L'icona del gruppo raccolto, quando la barra è stretta.
   readonly icon: string;
-  /// Il tasto del gruppo raccolto.
-  readonly keytip: string;
   readonly columns: readonly RibbonColumn<C>[];
 }
 
 export interface RibbonTab<C, K extends string> {
   readonly id: string;
   readonly label: K;
-  readonly keytip: string;
   readonly groups: readonly RibbonGroup<C, K>[];
   /// Una scheda che c'è soltanto in un contesto: quale, lo dice chi la
   /// dichiara.

@@ -8,9 +8,6 @@
 // array JSON di numeri), `resource_close`, `resource_write` (corpo `Uint8Array`
 // grezzo + metadati in header, mai base64/JSON), `viewer_open`.
 import type { ResourceWriteOptions, ResourceWriteReceipt } from "../../host/contract";
-import type { ResourceDescriptor } from "./media-types";
-import type { ResourceTransport } from "./resource-port";
-import type { AttachmentDeposit } from "./attachment-target";
 
 /// La ricevuta di un deposito binario: id fenced + revisione dei byte
 /// (`Revision::of_bytes`) + `reused`. Niente handle: chi vuole leggere apre la
@@ -30,28 +27,6 @@ export type TauriInvoke = <T>(
 /// Nome dell'header che porta i metadati del deposito (gemello Rust
 /// `RESOURCE_WRITE_HEADER`): l'unico parametro JSON di `resource_write`.
 export const RESOURCE_WRITE_HEADER = "x-fub-resource-write";
-
-/** Il trasporto sopra i comandi reali, con `invoke` iniettata. */
-export function makeResourceTransport(invoke: TauriInvoke, vault?: string): ResourceTransport {
-  return {
-    open: (id: string, scope?: string) =>
-      invoke<ResourceDescriptor>("resource_open", {
-        id,
-        vault: scope ?? vault ?? null,
-      }),
-    read_chunk: async (handle: string, offset: number, len: number): Promise<ArrayBuffer> => {
-      const raw = await invoke<unknown>("resource_read_chunk", { handle, offset, len });
-      if (raw instanceof ArrayBuffer) return raw;
-      if (raw instanceof Uint8Array) {
-        return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
-      }
-      throw new Error(
-        "resource_read_chunk did not return binary bytes: the IPC bridge is not serving Response",
-      );
-    },
-    close: (handle: string) => invoke<void>("resource_close", { handle }).then(() => {}),
-  };
-}
 
 /**
  * Deposita byte veri via corpo grezzo + metadati in header, mai JSON/base64.
@@ -144,20 +119,6 @@ function isBadArgs(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { kind?: unknown }).kind === "bad_args";
 }
 
-/** Binds paste/drop/recorder deposits to the native create-only write. */
-export function makeAttachmentDeposit(
-  invoke: TauriInvoke,
-  folder: string,
-  fromDocument: string,
-  vault?: string,
-): AttachmentDeposit {
-  return {
-    folder,
-    fromDocument,
-    write: (id, bytes) => writeResource(invoke, id, bytes, null, vault),
-  };
-}
-
 /** Open only under an explicit remote policy; native rechecks every URL. */
 export async function openViewer(
   invoke: TauriInvoke,
@@ -183,10 +144,3 @@ export function saveViewer(
     url, title, allowlist: [...allowlist], attachmentFolder, vault: vault ?? null,
   });
 }
-
-/** Il riferimento al loader pdf.js in bundle (entry + worker locali, mai CDN). */
-export const PDF_LOADER_REF = {
-  version: "6.3.289",
-  entry: "pdf.min.mjs",
-  worker: "pdf.worker.min.mjs",
-} as const;

@@ -171,59 +171,6 @@ pub fn is_safe_href(href: &str) -> bool {
     true
 }
 
-/// Dynamic content that has no business running on the publish server.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EmbedKind {
-    /// A transcluded note or file embed.
-    Embed,
-    /// A kanban/board view.
-    Board,
-    /// A dataview-style live query.
-    Dataview,
-    /// Any third-party plugin block, named.
-    Plugin,
-}
-
-/// Preflight for dynamic content: embeds/boards/dataviews/plugins publish
-/// only with a verified static projection. Without one this is a hard error —
-/// arbitrary plugins never run on the server to fill the gap.
-pub fn check_static_projection(
-    kind: EmbedKind,
-    has_projection: bool,
-) -> Result<(), PreflightError> {
-    if has_projection {
-        return Ok(());
-    }
-    Err(match kind {
-        EmbedKind::Embed => PreflightError::EmbedNeedsProjection,
-        EmbedKind::Board => PreflightError::BoardNeedsProjection,
-        EmbedKind::Dataview => PreflightError::DataviewNeedsProjection,
-        EmbedKind::Plugin => PreflightError::PluginNeedsProjection,
-    })
-}
-
-/// Enforce per-asset and per-site byte quotas before anything is staged.
-pub fn check_asset_quota(
-    asset_len: u64,
-    staged_total: u64,
-    max_asset_bytes: u64,
-    max_site_bytes: u64,
-) -> Result<(), PreflightError> {
-    if asset_len > max_asset_bytes {
-        return Err(PreflightError::AssetTooLarge {
-            len: asset_len,
-            max: max_asset_bytes,
-        });
-    }
-    if staged_total.saturating_add(asset_len) > max_site_bytes {
-        return Err(PreflightError::SiteTooLarge {
-            total: staged_total.saturating_add(asset_len),
-            max: max_site_bytes,
-        });
-    }
-    Ok(())
-}
-
 /// Hex SHA-256 of bytes, via ring. Manifest `sha` fields are checked against
 /// this on commit — a page/asset that does not match its manifest is rejected.
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -315,22 +262,6 @@ pub struct PublishedPage {
 pub struct PublishedAsset {
     pub path: String,
     pub bytes: Vec<u8>,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum PreflightError {
-    #[error("embed needs a verified static projection")]
-    EmbedNeedsProjection,
-    #[error("board needs a verified static projection")]
-    BoardNeedsProjection,
-    #[error("dataview needs a verified static projection")]
-    DataviewNeedsProjection,
-    #[error("plugin content needs a verified static projection")]
-    PluginNeedsProjection,
-    #[error("asset too large: {len} bytes exceeds {max}")]
-    AssetTooLarge { len: u64, max: u64 },
-    #[error("site too large: {total} bytes exceeds {max}")]
-    SiteTooLarge { total: u64, max: u64 },
 }
 
 #[derive(Debug, thiserror::Error)]

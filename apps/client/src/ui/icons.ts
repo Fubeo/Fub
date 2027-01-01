@@ -354,18 +354,6 @@ export function themeIcons(): Record<string, string[]> {
   return Object.fromEntries(Object.entries(THEMED_SOURCE).map(([name, paths]) => [name, [...paths]]));
 }
 
-/**
- * I nomi del set del tema che oggi nessuno disegna: né la serie né un modulo
- * registrato. Non rifiutano il tema (un modulo può registrarli caricandosi):
- * sono un avviso per chi scrive il tema.
- */
-export function undrawnThemeIcons(): string[] {
-  return Object.keys(THEMED_SOURCE).filter((name) => {
-    const key = canonical(name);
-    return !own(SVG, key) && !REGISTERED.has(key);
-  });
-}
-
 /** La figura nuova di un nome: i figli da clonare, e i `d` se sono tutti tracciati. */
 interface IconModel {
   readonly children: DocumentFragment;

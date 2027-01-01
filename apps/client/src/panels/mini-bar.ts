@@ -50,7 +50,6 @@ export const LINK_ACTION = "markdown.link.edit";
 /// I nove colori dei Blocchi, nell'ordine del prototipo: «Predefinito» non è
 /// un campione, si toglie un colore scegliendolo di nuovo.
 export const MINIBAR_COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
-export type MiniBarColor = (typeof MINIBAR_COLORS)[number];
 
 /// Le due righe del colore: l'azione che le dà il nome.
 const COLOR_ROWS = [

@@ -32,17 +32,6 @@ export function numberField(row: HTMLElement): HTMLInputElement | null {
   return row.querySelector<HTMLInputElement>(".setting-control input.setting-number");
 }
 
-/// La tendina che la vista ha messo nella riga.
-export function choiceField(row: HTMLElement): HTMLSelectElement | null {
-  return row.querySelector<HTMLSelectElement>(".setting-control select");
-}
-
-/// Scrive una scelta dalla strada della riga.
-export function chooseThrough(field: HTMLSelectElement, value: string): void {
-  field.value = value;
-  field.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
 /// Scrive un numero dalla strada della riga.
 export function writeThrough(field: HTMLInputElement, value: number): void {
   field.value = String(value);

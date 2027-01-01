@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, formatColor, hslToRgb, hsvToRgb, oklchOutsideScreen, parseColor, parseHex, rgbToHsl, rgbToHsv, toHexText } from "./model";
+import { formatColor, hslToRgb, hsvToRgb, oklchOutsideScreen, parseColor, parseHex, rgbToHsl, rgbToHsv, toHexText } from "./model";
 
 describe("i conti del colore", () => {
   it("l'esadecimale si legge corto e lungo, con l'alfa, e si scrive minuscolo", () => {
@@ -36,11 +36,6 @@ describe("i conti del colore", () => {
     expect(parseColor("hsl(0, 100%, 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
     expect(parseColor("rosso")).toBeNull();
     expect(parseColor("rgb(1 2)")).toBeNull();
-  });
-
-  it("il contrasto è quello di WCAG", () => {
-    expect(contrastRatio(parseHex("#000")!, parseHex("#fff")!)).toBeCloseTo(21, 5);
-    expect(contrastRatio(parseHex("#f0e442")!, parseHex("#fff")!)).toBeLessThan(3);
   });
 });
 

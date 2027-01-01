@@ -466,10 +466,6 @@ export function setWatcherOff(off: boolean, reopen?: () => Promise<void>): void 
   redraw();
 }
 
-export function isWatcherOff(): boolean {
-  return watcherOff;
-}
-
 export function clearHistory(): void {
   history = [];
   unreadCount = 0;

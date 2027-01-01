@@ -263,8 +263,6 @@ pub const FIGCRAFT_THUMBNAIL: &str = "thumbnail.png";
 /// Il separatore dopo il quale un `.vectorcraft` dalla versione 4 tiene i
 /// blob: il JSON finisce prima.
 pub const VECTORCRAFT_BLOBS: &[u8] = b"\n\0VCBLOBS\0";
-/// Dove sta l'anteprima nel JSON di un `.vectorcraft`.
-pub const VECTORCRAFT_PREVIEW_POINTER: &str = "/preview/data";
 
 /// I due byte con cui comincia uno gzip.
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];

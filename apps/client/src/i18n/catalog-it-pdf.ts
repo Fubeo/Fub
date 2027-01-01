@@ -11,7 +11,6 @@ export const IT_PDF = {
   // Vassoio, zoom, miniature e carta
   "pdf.bar.label": "Comandi del PDF",
   "pdf.thumbs.toggle": "Miniature",
-  "pdf.thumbs.label": "Miniature delle pagine",
   "pdf.zoom.label": "Ingrandimento",
   "pdf.zoom.in": "Ingrandisci",
   "pdf.zoom.out": "Rimpicciolisci",
@@ -31,8 +30,6 @@ export const IT_PDF = {
   "pdf.find.next": "Risultato successivo",
   "pdf.find.none": "Nessun risultato",
   "pdf.find.count": "{current} di {total}",
-  "pdf.find.case": "Distingui maiuscole",
-  "pdf.find.whole": "Parole intere",
 
   // Stati, errori e password
   "pdf.state.loading": "Apro il PDF…",
@@ -41,17 +38,11 @@ export const IT_PDF = {
   "pdf.state.failed_hint": "Riprova, o aprilo con un altro programma.",
   "pdf.state.retry": "Riprova",
   "pdf.password.prompt": "Questo PDF è protetto da una password.",
-  "pdf.password.placeholder": "Password",
-  "pdf.password.open": "Apri",
-  "pdf.password.wrong": "Password sbagliata. Riprova.",
 
   // Riga di stato e firme
   "pdf.status.page_only": "pagina {n} di {total}",
   "pdf.status.page_ann.one": "pagina {n} di {total} · {count} annotazione",
   "pdf.status.page_ann.other": "pagina {n} di {total} · {count} annotazioni",
-  "pdf.signed": "Firmato",
-  "pdf.signed.locked": "Firmato · non si può annotare",
-  "pdf.signed.certified_notice": "Questo PDF è certificato: non si può annotare senza invalidare la firma.",
 
   // Menu contestuale (le chiavi media.open_external, media.pdf.copy_link, media.pdf.annotate si riusano)
   "pdf.menu.show_annotations": "Mostra le annotazioni",

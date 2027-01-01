@@ -105,18 +105,6 @@ export function readRepeat(value: string): Repeat | null {
   }
 }
 
-/// Quante copie ha `repeat`, l'originale escluso.
-export function copyCount(repeat: Repeat): number {
-  switch (repeat.kind) {
-    case "radial":
-      return repeat.count - 1;
-    case "grid":
-      return repeat.columns * repeat.rows - 1;
-    case "mirror":
-      return 1;
-  }
-}
-
 /// Le trasformazioni delle copie di `repeat`, nelle coordinate del gruppo e
 /// nell'ordine in cui si scrivono dopo l'originale:
 ///

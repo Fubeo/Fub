@@ -1,8 +1,8 @@
 //! Publish client (P17, F36): Web2 `PublishClient` su ureq.
 //!
 //! Chiama `dry_run` / `commit` / `unpublish` / `rollback` / `status` del
-//! backend, con assert sul protocollo `fub-publish/1` via `GET /v1/hello`
-//! (campo `publish_protocol`). Strutture serde proprie che rispecchiano i
+//! backend, e manda il protocollo `fub-publish/1` in ogni richiesta che
+//! scrive. Strutture serde proprie che rispecchiano i
 //! nomi wire del backend — nessuna dipendenza da `fub-services` (il server
 //! resta fuori dall'host per decisione Main).
 //!
@@ -365,59 +365,6 @@ struct SiteStatusWire {
     password_protected: bool,
 }
 
-/// Owner-plane intent. DNS and certificate provisioning remain external; the
-/// wire never carries password hashes and the response never echoes secrets.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SiteTlsIntent {
-    pub domain: String,
-    pub path_prefix: String,
-    pub provisioned: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CollaboratorRole {
-    Reader,
-    Writer,
-    Admin,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SiteGrant {
-    pub account_id: String,
-    pub role: CollaboratorRole,
-}
-
-#[derive(Clone, Debug, Default, serde::Serialize)]
-pub struct SiteAdminChange {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub password: Option<String>,
-    pub clear_password: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tls: Option<SiteTlsIntent>,
-    pub clear_tls: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub theme_css: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub favicon: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub grant: Option<SiteGrant>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub revoke: Option<String>,
-}
-
-#[derive(Clone, Debug, serde::Deserialize)]
-pub struct SiteAdminStatus {
-    pub site_id: String,
-    pub owner: String,
-    pub collaborators: std::collections::BTreeMap<String, CollaboratorRole>,
-    pub tls: Option<SiteTlsIntent>,
-    pub theme_css: Option<String>,
-    pub favicon: Option<String>,
-    pub password_protected: bool,
-    pub revoked: Vec<String>,
-}
-
 /// Errori del client publish. Portano solo metodo + path-base + status:
 /// mai URL, mai query, mai token/corpi (redazione per costruzione).
 /// `MissingCredentials` non ha né metodo né path: il token manca prima
@@ -570,34 +517,6 @@ impl PublishClient {
         self.token
             .as_deref()
             .ok_or(PublishClientError::MissingCredentials)
-    }
-
-    /// `GET /v1/hello` + assert su `publish_protocol` (mismatch = errore duro).
-    /// Il corpo hello non valido è un errore di protocollo, mai un ok.
-    pub fn check_hello(&self) -> Result<(), PublishClientError> {
-        const PATH: &str = "/v1/hello";
-        let token = self.require_token()?;
-        let (status, body) =
-            crate::remote::get(&self.base, PATH, Some(token)).map_err(|detail| {
-                PublishClientError::Transport {
-                    method: "GET".to_string(),
-                    path: PATH.to_string(),
-                    detail,
-                }
-            })?;
-        if !(200..300).contains(&status) {
-            return Err(PublishClientError::Rejected {
-                method: "GET".to_string(),
-                path: PATH.to_string(),
-                status,
-            });
-        }
-        crate::publish::assert_hello_publish(&body).map_err(|detail| PublishClientError::Protocol {
-            method: "GET".to_string(),
-            path: PATH.to_string(),
-            status: None,
-            detail,
-        })
     }
 
     fn ensure_site(method: &str, path: &str, site_id: &str) -> Result<(), PublishClientError> {
@@ -781,38 +700,6 @@ impl PublishClient {
             })?;
         Self::ensure_reply_site("POST", "/v1/publish/commit", site_id, &reply.site_id)?;
         Ok(reply.version)
-    }
-
-    pub fn administer_site(
-        &self,
-        site_id: &str,
-        change: &SiteAdminChange,
-    ) -> Result<SiteAdminStatus, PublishClientError> {
-        const PATH: &str = "/v1/publish/site";
-        Self::ensure_site("POST", PATH, site_id)?;
-        let mut payload =
-            serde_json::to_value(change).map_err(|_| PublishClientError::Protocol {
-                method: "POST".into(),
-                path: PATH.into(),
-                status: None,
-                detail: "invalid site administration change".into(),
-            })?;
-        let fields = payload
-            .as_object_mut()
-            .expect("admin change is a JSON object");
-        fields.insert("protocol".into(), serde_json::json!(PUBLISH_PROTOCOL));
-        fields.insert("site_id".into(), serde_json::json!(site_id));
-        let reply: SiteAdminStatus =
-            serde_json::from_value(self.post(PATH, &payload)?).map_err(|_| {
-                PublishClientError::Protocol {
-                    method: "POST".into(),
-                    path: PATH.into(),
-                    status: None,
-                    detail: "missing or mistyped site administration response".into(),
-                }
-            })?;
-        Self::ensure_reply_site("POST", PATH, site_id, &reply.site_id)?;
-        Ok(reply)
     }
 
     /// `unpublished` è obbligatorio: assenza/tipo errato = errore di protocollo.

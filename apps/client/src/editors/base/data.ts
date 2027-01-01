@@ -14,7 +14,7 @@ import { declaredType, OPTION_GROUPS, optionsOf, type PropertyOption, type Prope
 
 import { BASE_QUERY_NS, BASE_RENDERER_NS } from "./ids";
 
-export { BASE_FAMILY, BASE_FORMAT, BASE_OWNER, BASE_PROFILE, BASE_QUERY_NS, BASE_RENDERER_NS } from "./ids";
+export { BASE_FORMAT, BASE_OWNER, BASE_PROFILE, BASE_QUERY_NS, BASE_RENDERER_NS } from "./ids";
 export const BASE_STATE_KEY = "base.active-view";
 /// La chiave di macchina con gli host da cui la vista Mappa può scaricare
 /// tessere (`fub-host`, `map_tiles::MAP_TILE_HOSTS`). Vuota di serie.
@@ -211,9 +211,6 @@ async function baseQuery(deps: BaseSurfaceDeps, query: unknown): Promise<Record<
   const response = await deps.queryIndex({ kind: "custom", ns: BASE_QUERY_NS, query });
   if (response.kind !== "custom") throw new Error("base: risposta fuori tema");
   return object(response.value, "risposta");
-}
-export async function parseBaseViews(deps: BaseSurfaceDeps, source: string): Promise<string[]> {
-  return (await listBaseViews(deps, source)).names;
 }
 /// Le viste del file: i nomi e, nello stesso ordine, il tipo di ognuna
 /// (`null` quando il core non lo dice), per le figure delle linguette.
@@ -481,25 +478,6 @@ export interface BaseFetchWindow { readonly offset: number; readonly limit: numb
 // rather than silently returning its first N rows as the complete answer.
 const MAX_DERIVE_ROWS = 20_000;
 
-/// La cartella dei modelli, per «Nuova da un modello»: la convenzione di
-/// `note.from_template` (`fub-features/src/template.rs`).
-const TEMPLATES_FOLDER = "Templates";
-/// Quanti modelli offre il menu di «Nuova».
-const TEMPLATE_LIMIT = 100;
-
-/// I modelli della cartella `Templates`, in ordine di nome, per il menu di «Nuova».
-export async function listBaseTemplates(deps: BaseSurfaceDeps): Promise<{ path: string; label: string }[]> {
-  const response = await deps.queryIndex({
-    kind: "documents",
-    matching: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: TEMPLATES_FOLDER, descendants: true } }] }] },
-    sort: null, select: { kind: "keys", keys: [] }, page: { offset: 0, limit: TEMPLATE_LIMIT }, excerpts: "omit",
-  });
-  if (response.kind !== "documents") throw new Error("base: risposta modelli fuori tema");
-  return response.value.items
-    .filter((item) => typeof item.doc === "string" && /\.md$/i.test(item.doc))
-    .map((item) => ({ path: item.doc, label: item.doc.slice(item.doc.lastIndexOf("/") + 1).replace(/\.md$/i, "") }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-}
 
 /// Tutte le note che `matching` trova, a partire da `window.offset`. La prima
 /// domanda chiede `window.limit` righe e dice quante sono in tutto; se ce ne

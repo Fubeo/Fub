@@ -23,11 +23,6 @@ const MAX_STEPS = 200;
 
 type Read = ExvFile & { ok: true };
 
-/** Porta in `text` il cambiamento da `from` a `to`; `null` se ciò che tocca è cambiato altrove. */
-export function replay(text: string, from: string, to: string, codec?: ExvCodec): string | null {
-  return replayAll(text, [[from, to]], codec).text;
-}
-
 /**
  * Porta in `text` un passo dopo l'altro: `done` sono quelli riusciti, `text` è
  * il risultato (`null` se nessuno). I passi si applicano alla scena letta e il

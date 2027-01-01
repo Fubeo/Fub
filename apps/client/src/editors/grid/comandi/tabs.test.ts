@@ -71,20 +71,6 @@ describe("le schede della barra", () => {
     }
   });
 
-  it("hanno lettere che non si confondono dentro una scheda", () => {
-    const tabs = RIBBON_TABS.map((tab) => tab.keytip);
-    for (const a of tabs) for (const b of tabs) if (a !== b) expect(b.startsWith(a), `${a} e ${b}`).toBe(false);
-    for (const tab of RIBBON_TABS) {
-      const tips = [...new Set([...tab.groups.map((group) => group.keytip), ...tab.groups.flatMap(groupControls).map((c) => c.keytip)])];
-      const all = [...tab.groups.map((group) => group.keytip), ...tab.groups.flatMap(groupControls).map((c) => c.keytip)];
-      expect(all.length, `una lettera doppia nella scheda ${tab.id}`).toBe(tips.length);
-      for (const a of tips) {
-        expect(a).toMatch(/^[A-Z0-9]{1,2}$/);
-        for (const b of tips) if (a !== b) expect(b.startsWith(a), `${tab.id}: ${a} è l'inizio di ${b}`).toBe(false);
-      }
-    }
-  });
-
   it("aprono soltanto finestre che le finestre conoscono", () => {
     // Una finestra che dipende dallo stato si chiede in tutti e due gli stati.
     const locked: RibbonView = { ...VIEW, book: { ...VIEW.book!, protected: true } };

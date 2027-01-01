@@ -410,8 +410,6 @@ export function deriveExport(svg: string, scope: ExportScope, background: Export
 export const SIDE_MAX = 16_384;
 /// Quanti pixel può avere un'immagine: 32 milioni.
 export const AREA_MAX = 33_554_432;
-/// La scala più grande che si può chiedere.
-export const SCALE_MAX = 8;
 
 /// Come si chiede la misura: una scala, o una larghezza in pixel.
 export type ExportSize = { readonly scale: number } | { readonly pixels: number };

@@ -12,7 +12,6 @@
 //   da `fub:geom` trova lo stesso tracciato.
 
 import type { Segment } from "../scene/geometry";
-import type { Point } from "../scene/matrix";
 import { pathData } from "../scene/serialize";
 import { readVarWidth, spineOf, widthSpans, writeVarWidth, type WidthCap, type WidthJoin, type WidthPoint } from "../scene/varwidth";
 import { profileArea, type Refusal } from "./offset";
@@ -30,31 +29,12 @@ export interface WidthShape {
 /// lato all'altro.
 export const profileWidth = (profile: readonly WidthPoint[]): number => Math.max(0, ...profile.map(([, left, right]) => left + right));
 
-/// Lo spessore di `profile` se è uniforme, uguale ai due lati lungo tutta la
-/// linea; altrimenti `null`.
-export function uniformWidth(profile: readonly WidthPoint[]): number | null {
-  const [, h] = profile[0]!;
-  return profile.every(([, left, right]) => left === h && right === h) ? 2 * h : null;
-}
-
 /// `profile` con le larghezze moltiplicate per `k`.
 export const scaledProfile = (profile: readonly WidthPoint[], k: number): WidthPoint[] => profile.map(([at, left, right]) => [at, left * k, right * k]);
 
 // ---------------------------------------------------------------------------
 // La linea centrale.
 // ---------------------------------------------------------------------------
-
-/// Dove un punto è più vicino alla linea centrale: la frazione della
-/// lunghezza, il punto, il verso della linea lì, la distanza, e da che
-/// parte sta: 1 a destra di chi percorre la linea sullo schermo, -1 a
-/// sinistra.
-export interface SpineSpot {
-  readonly u: number;
-  readonly at: Point;
-  readonly along: Point;
-  readonly distance: number;
-  readonly side: 1 | -1;
-}
 
 // ---------------------------------------------------------------------------
 // Il contorno.

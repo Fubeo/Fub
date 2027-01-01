@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRangesKey, documentIntent, editingIntent, fillKey, sheetIntent, structureKey, wholeKey, type KeyLike } from "./keys";
+import { addRangesKey, editingIntent, fillKey, sheetIntent, structureKey, wholeKey, type KeyLike } from "./keys";
 
 const press = (key: string, mods: Partial<KeyLike> = {}): KeyLike => ({ key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -72,38 +72,6 @@ describe("i tasti della Tabella", () => {
     expect(editingIntent(press("i", { ctrlKey: true }), "edit")).toEqual({ kind: "format", which: "italic" });
   });
 
-  it("nel documento: Tab fra le celle, Maiusc+freccia oltre il testo sceglie celle", () => {
-    const inside = { start: false, end: false };
-    expect(documentIntent(press("Tab"), inside)).toEqual({ kind: "tab", step: 1 });
-    expect(documentIntent(press("ArrowRight", { shiftKey: true }), inside)).toBeNull();
-    expect(documentIntent(press("ArrowRight", { shiftKey: true }), { start: false, end: true }))
-      .toEqual({ kind: "move", rows: 0, columns: 1, extend: true });
-    expect(documentIntent(press("ArrowUp", { shiftKey: true }), { start: true, end: false }))
-      .toEqual({ kind: "move", rows: -1, columns: 0, extend: true });
-    expect(documentIntent(press("ArrowDown"), { start: true, end: true })).toBeNull();
-  });
-
-  it("nel documento: i gesti del foglio che il testo non usa valgono sempre, gli altri con celle scelte", () => {
-    const edge = { start: true, end: true };
-    const cells = { cells: true, adding: false };
-    expect(documentIntent(press(" ", { ctrlKey: true }), edge)).toEqual({ kind: "whole", which: "column" });
-    expect(documentIntent(press(" ", { ctrlKey: true, shiftKey: true }), edge)).toEqual({ kind: "whole", which: "table" });
-    expect(documentIntent(press("F8", { shiftKey: true }), edge)).toEqual({ kind: "add-ranges" });
-    // Nel testo Maiusc+Spazio scrive, Invio va a capo, Ctrl+R allinea.
-    expect(documentIntent(press(" ", { shiftKey: true }), edge)).toBeNull();
-    expect(documentIntent(press("Enter"), edge)).toBeNull();
-    expect(documentIntent(press("r", { ctrlKey: true, code: "KeyR" }), edge)).toBeNull();
-    expect(documentIntent(press("+", { ctrlKey: true, shiftKey: true, code: "Equal" }), edge)).toBeNull();
-    expect(documentIntent(press(" ", { shiftKey: true }), edge, cells)).toEqual({ kind: "whole", which: "row" });
-    expect(documentIntent(press("Enter", { shiftKey: true }), edge, cells)).toEqual({ kind: "enter", step: -1 });
-    expect(documentIntent(press("d", { ctrlKey: true, code: "KeyD" }), edge, cells)).toEqual({ kind: "fill", direction: "down" });
-    expect(documentIntent(press("-", { ctrlKey: true, code: "Minus" }), edge, cells)).toEqual({ kind: "structure", change: "delete" });
-    // Ctrl con una freccia resta del testo.
-    expect(documentIntent(press("ArrowDown", { ctrlKey: true }), edge, cells)).toBeNull();
-    expect(documentIntent(press("ArrowRight"), edge, { cells: true, adding: true })).toEqual({ kind: "move", rows: 0, columns: 1, extend: false });
-    expect(documentIntent(press("ArrowRight"), edge, cells)).toBeNull();
-  });
-
   it("i gesti nuovi: Alt con le frecce, Alt+=, Ctrl+;", () => {
     expect(sheetIntent(press("ArrowDown", { altKey: true }))).toEqual({ kind: "shift-lines", axis: "rows", by: 1 });
     expect(sheetIntent(press("ArrowLeft", { altKey: true }))).toEqual({ kind: "shift-lines", axis: "columns", by: -1 });
@@ -136,15 +104,6 @@ describe("i tasti della Tabella", () => {
     expect(editingIntent(press("ArrowDown"), "edit")).toEqual({ kind: "commit", rows: 1, columns: 0 });
   });
 
-  it("nel documento Ctrl+; vale sempre, Alt con le frecce solo con celle scelte, Alt+= mai", () => {
-    const edge = { start: true, end: true };
-    const cells = { cells: true, adding: false };
-    expect(documentIntent(press(";", { ctrlKey: true }), edge)).toEqual({ kind: "today" });
-    expect(documentIntent(press("ArrowDown", { altKey: true }), edge)).toBeNull();
-    expect(documentIntent(press("ArrowDown", { altKey: true }), edge, cells)).toEqual({ kind: "shift-lines", axis: "rows", by: 1 });
-    expect(documentIntent(press("=", { altKey: true }), edge, cells)).toBeNull();
-  });
-
   it("nel foglio gli accordi con Alt che non sono della Tabella restano nulli", () => {
     expect(sheetIntent(press("Backspace", { altKey: true }))).toBeNull();
     expect(sheetIntent(press("Delete", { ctrlKey: true, altKey: true }))).toBeNull();
@@ -156,6 +115,5 @@ describe("i tasti della Tabella", () => {
     const back = press("Unidentified", { shiftKey: true, code: "Tab" });
     expect(sheetIntent(back)).toEqual({ kind: "tab", step: -1 });
     expect(editingIntent(back, "edit")).toEqual({ kind: "commit-tab", step: -1 });
-    expect(documentIntent(back, { start: false, end: false })).toEqual({ kind: "tab", step: -1 });
   });
 });

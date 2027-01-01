@@ -353,8 +353,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   e le frecce della cronologia a sinistra (senza pillola centrale né menubar
   orizzontale); il marchio `#brand-menu` sta in cima al binario (`#rail`) e al
   clic o al tasto `Alt` apre un menu unico con le voci rapide (Nuova nota,
-  Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto) seguite
-  dai cinque sottomenu (`appSubmenus`: File, Modifica, Vista, Vai, Strumenti).
+  Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto), senza
+  sottomenu: gli altri comandi si trovano con «Cerca o esegui».
   Sul telefono il marchio e la pillola restano quelli della cornice mobile.
 - **Il menu del vault** (`frame/vault-chip.ts`). Senza un vault il chip apre
   subito la scelta di una cartella. Con un vault aperto apre, nell'ordine del

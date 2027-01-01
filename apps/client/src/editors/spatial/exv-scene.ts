@@ -19,7 +19,6 @@
 // `ExvCodec` (quello vero è `lz-string.ts`): senza, un file compresso non si
 // apre come disegno e resta una nota.
 import { jsonEqual } from "../../kit/json-equal";
-import { EXV_SUFFIX, excalidrawByHeader } from "../core/component-surfaces";
 
 /** Un elemento della scena: i campi che Fub usa; gli altri passano intatti. */
 export interface ExvElement {
@@ -108,12 +107,6 @@ const DUMMY = /\n*\^_dummy!_\n+/y;
 const MARK = / \^([^\s^]+)\n(?=\n|$|##? |%%)/g;
 
 const lf = (text: string): string => text.replaceAll("\r\n", "\n");
-
-/** Fub riconosce un disegno di Excalidraw dal nome o dall'intestazione, come il plugin. */
-export function looksLikeExcalidraw(name: string, text?: string): boolean {
-  if (name.toLowerCase().endsWith(EXV_SUFFIX)) return true;
-  return text !== undefined && excalidrawByHeader(text);
-}
 
 /** Legge il file; con `ok:false` non c'è scena e il file non si riscrive. */
 export function exvParse(text: string, codec?: ExvCodec): ExvFile {

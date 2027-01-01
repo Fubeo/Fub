@@ -36,14 +36,6 @@ pub const QUERIES_DELETE: &str = "queries.delete";
 const STORE: &str = "queries.json";
 const LAST: &str = "last";
 const SCHEMA: u32 = 1;
-/// Il nome della query incorporata in un blocco di codice (`query` per
-/// default): è la convenzione con cui una nota incorpora una ricerca salvata
-/// senza duplicarne l'espressione. La forma resta JSON di [`QueryExpr`] o
-/// testo libero — la stessa di `queries.save`, risolta da [`embed_expr`] — e
-/// la porta esistente è `query_index` con `Documents`: nessun nuovo canale,
-/// nessun nuovo comando.
-#[allow(dead_code)]
-pub const EMBED_DEFAULT_NAME: &str = "query";
 
 const RUN: &str = "run";
 const DELETE: &str = "delete";

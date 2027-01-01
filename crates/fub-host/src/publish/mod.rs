@@ -73,23 +73,6 @@ fn glob_one(pattern: &str, text: &str) -> bool {
     i == px.len()
 }
 
-/// Verifica `GET /v1/hello` lato publish (`publish_protocol`).
-pub fn assert_hello_publish(body: &[u8]) -> Result<(), String> {
-    #[derive(serde::Deserialize)]
-    struct Hello {
-        publish_protocol: String,
-    }
-    let hello: Hello = serde_json::from_slice(body).map_err(|_| "bad hello body".to_string())?;
-    if hello.publish_protocol == PUBLISH_PROTOCOL {
-        Ok(())
-    } else {
-        Err(format!(
-            "protocol mismatch: got {}, want {PUBLISH_PROTOCOL}",
-            hello.publish_protocol
-        ))
-    }
-}
-
 /// Sottocartella di stato publish dell'istanza: `config_root.join("publish")`
 /// (Main). Il bundle TRUSTED la riceve già scoped; questo helper serve ai
 /// chiamanti che partono dalla radice (mai cwd/env inventate).

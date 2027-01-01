@@ -428,17 +428,6 @@ export async function presentPrint(r: Pane, doc: string): Promise<void> {
   }
 }
 
-/// Presidio locale: nessun mode con id ignoto persiste oltre il riquadro (U24).
-/// Ritorna true se il mode persistito era sconosciuto (conservato, non cancellato).
-export function hasUnknownPersistedMode(paneId: string): boolean {
-  const r = panes.get(paneId);
-  const modes = r?.surface?.modes ?? [];
-  if (!r?.surface || modes.length === 0) return false;
-  if (documentModeKey(r) !== null) return false;
-  const requested = paneState(paneId)?.modes[r.surface.family];
-  return requested !== undefined && !modes.some((mode) => mode.id === requested);
-}
-
 // --- contesto di sessione (decisione 0007) ----------------------------------
 //
 // La shell è l'unica a sapere quale riquadro ha il focus, che nota mostra, cosa

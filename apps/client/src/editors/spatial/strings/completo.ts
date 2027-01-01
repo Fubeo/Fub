@@ -70,7 +70,6 @@ export const COMPLETO_IT = {
   "draw.workspace.manage.none": "Non hai ancora salvato nessuno spazio di lavoro",
   "draw.workspace.manage.rename": "Rinomina",
   "draw.workspace.manage.delete": "Elimina",
-  "draw.workspace.manage.close": "Chiudi",
   "draw.workspace.manage.rename.done": "Spazio rinominato",
   "draw.workspace.manage.delete.done": "Spazio eliminato",
   // I tasti del motore (K6 T9b, `completo/esegui.ts`): il comando che aspetta, che
@@ -450,7 +449,6 @@ export const COMPLETO_IT = {
   "draw.paragrafo.sinistra": "Allinea a sinistra",
   "draw.paragrafo.centro": "Allinea al centro",
   "draw.paragrafo.destra": "Allinea a destra",
-  "draw.allinea.a": "Allinea a",
   "draw.allinea.selezione": "Selezione",
   "draw.allinea.tavola": "Tavola",
   "draw.allinea.gruppo.orizzontale": "Orizzontale",
@@ -600,7 +598,6 @@ export const COMPLETO_IT = {
   "draw.recolor.casuali.saturazione": "Saturazione e luminosità casuali",
   "draw.recolor.seme": "Seme",
   "draw.guida.titolo": "Guida colori",
-  "draw.guida.descrizione": "Le varianti del colore scelto: un clic lo dà al lato attivo.",
   "draw.guida.nessun.disegno": "Apri un disegno per vedere la guida dei colori.",
   "draw.guida.senza.colore": "Il lato attivo non ha un colore: scegline uno nella sezione Colore.",
   "draw.guida.caricamento": "Calcolo le armonie…",
@@ -711,14 +708,12 @@ export const COMPLETO_IT = {
   "draw.oggettiTracciato.punto.6": "In basso a sinistra",
   "draw.oggettiTracciato.punto.7": "In basso al centro",
   "draw.oggettiTracciato.punto.8": "In basso a destra",
-  "draw.oggettiTracciato.opzione": "Opzione degli oggetti sul tracciato",
   // La Quota (strumento, finestra delle opzioni, sezione del Design), con le parole di VectorCraft.
   "draw.quota.titolo": "Quota",
   "draw.quota.opzioni": "Opzioni strumento Quota",
   "draw.quota.opzioniQuota": "Opzioni quota…",
   "draw.quota.aggiorna": "Aggiorna quote",
   "draw.quota.applicaATutti": "Applica a tutti",
-  "draw.quota.predefinito": "Imposta come predefinito",
   "draw.quota.tipo": "Tipo",
   "draw.quota.tipo.linear": "Lineare",
   "draw.quota.tipo.angular": "Angolare",
@@ -763,7 +758,6 @@ export const COMPLETO_IT = {
   "draw.quota.fuori": "Da {min} a {max}.",
   "draw.quota.annulla": "Annulla",
   "draw.quota.ok": "OK",
-  "draw.quota.nonQuota": "Seleziona una quota.",
 } as const;
 
 /// Chiave del catalogo del disegno: la stessa forma di `COMPLETO_IT`.
@@ -830,7 +824,6 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.workspace.manage.none": "You have not saved any workspace yet",
   "draw.workspace.manage.rename": "Rename",
   "draw.workspace.manage.delete": "Delete",
-  "draw.workspace.manage.close": "Close",
   "draw.workspace.manage.rename.done": "Workspace renamed",
   "draw.workspace.manage.delete.done": "Workspace deleted",
   "draw.completo.key.waiting": "The part of the drawing for this command is on its way: the command runs as soon as it is ready.",
@@ -1208,7 +1201,6 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.paragrafo.sinistra": "Align left",
   "draw.paragrafo.centro": "Align center",
   "draw.paragrafo.destra": "Align right",
-  "draw.allinea.a": "Align to",
   "draw.allinea.selezione": "Selection",
   "draw.allinea.tavola": "Artboard",
   "draw.allinea.gruppo.orizzontale": "Horizontal",
@@ -1356,7 +1348,6 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.recolor.casuali.saturazione": "Random saturation and brightness",
   "draw.recolor.seme": "Seed",
   "draw.guida.titolo": "Color guide",
-  "draw.guida.descrizione": "The variants of the chosen color: one click gives it to the active side.",
   "draw.guida.nessun.disegno": "Open a drawing to see the color guide.",
   "draw.guida.senza.colore": "The active side has no color: choose one in the Color section.",
   "draw.guida.caricamento": "Working out the harmonies…",
@@ -1465,13 +1456,11 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.oggettiTracciato.punto.6": "Bottom left",
   "draw.oggettiTracciato.punto.7": "Bottom center",
   "draw.oggettiTracciato.punto.8": "Bottom right",
-  "draw.oggettiTracciato.opzione": "Objects on Path option",
   "draw.quota.titolo": "Dimension",
   "draw.quota.opzioni": "Dimension Tool Options",
   "draw.quota.opzioniQuota": "Dimension Options…",
   "draw.quota.aggiorna": "Update Dimensions",
   "draw.quota.applicaATutti": "Apply to All",
-  "draw.quota.predefinito": "Set as Default",
   "draw.quota.tipo": "Mode",
   "draw.quota.tipo.linear": "Linear",
   "draw.quota.tipo.angular": "Angular",
@@ -1516,7 +1505,6 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.quota.fuori": "From {min} to {max}.",
   "draw.quota.annulla": "Cancel",
   "draw.quota.ok": "OK",
-  "draw.quota.nonQuota": "Select a dimension.",
 };
 
 /// La colonna e il cassetto del Disegno completo (K6 T8): la casella «Tutti

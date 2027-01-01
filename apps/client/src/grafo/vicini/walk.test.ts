@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readWalk, walkCount } from "./walk";
+import { readWalk } from "./walk";
 
 describe("grafo/vicini/walk", () => {
   it("legge un payload a 1, 2 e 3 salti nei tre versi con fw/bw e total", () => {
@@ -21,7 +21,6 @@ describe("grafo/vicini/walk", () => {
     expect(w.depth).toBe(3);
     expect(w.dir).toBe("out");
     expect(w.total).toBe(165);
-    expect(walkCount(w)).toBe(3);
     expect(w.d.get("A.md")).toBe(0);
     expect(w.d.get("D.md")).toBe(3);
     expect(w.via.get("C.md")).toBe("B.md");
@@ -47,7 +46,6 @@ describe("grafo/vicini/walk", () => {
     if (!w) return;
     expect(w.depth).toBe(1);
     expect(w.dir).toBe("both");
-    expect(walkCount(w)).toBe(1);
     expect(w.total).toBe(1);
     expect(w.d.has("Orfano.md")).toBe(false);
     expect(w.d.has("Figlio.md")).toBe(false);

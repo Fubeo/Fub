@@ -125,10 +125,6 @@ export function placeOf(key: string): SettingPlace | undefined {
   return index().get(key);
 }
 
-export function pageOf(key: string): LayoutPage | undefined {
-  return index().get(key)?.page;
-}
-
 /// Dove cade una chiave del core che la mappa non nomina esplicitamente,
 /// secondo il gruppo dichiarato dall'host.
 export function fallbackPage(key: string, group: string): string {

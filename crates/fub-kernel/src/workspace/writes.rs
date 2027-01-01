@@ -515,22 +515,6 @@ impl Workspace {
         }
     }
 
-    /// Come `commit_document_write`, conservando però la semantica di journal
-    /// dell'edit chirurgico invece di registrarlo come una scrittura generica.
-    pub fn commit_document_edit(
-        &mut self,
-        prepared: PreparedDocumentWrite,
-        source: &str,
-        model: DocumentModel,
-        before_write: std::result::Result<(), PluginError>,
-        base: Revision,
-        report: &EditReport,
-    ) -> Result<PreparedDocumentFeed> {
-        self.indexes.ensure_mutation_available()?;
-        let placed = prepared.place(source, before_write)?;
-        Ok(self.commit_placed_document_edit(placed, model, base, report))
-    }
-
     /// Come [`commit_placed_document_write`](Self::commit_placed_document_write),
     /// con la semantica di journal dell'edit chirurgico.
     pub fn commit_placed_document_edit(

@@ -144,13 +144,6 @@ function yieldsToField(e: KeyboardEvent): boolean {
   return isWritingField(e.target);
 }
 
-/// Solo per i banchi e per chi chiude un vault: una sequenza a metà che
-/// sopravvive a ciò che l'ha iniziata è lo stato che questo modulo esiste per
-/// non lasciare in giro.
-export function cancelSequence(): void {
-  stopWaiting();
-}
-
 function waitFor(newItem: Waiting): void {
   waiting = newItem;
   show(newItem.label);

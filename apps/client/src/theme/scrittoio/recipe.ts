@@ -765,15 +765,6 @@ export function palette(
   };
 }
 
-/// Il velo come lo vede chi guarda: per i presidi che misurano una coppia il
-/// cui fondo è un velo.
-export function composedOn(veilValue: string, background: string): string {
-  const match = veilValue.match(/^rgb\((\d+) (\d+) (\d+) \/ (\d+(?:\.\d+)?)%\)$/);
-  if (!match) return veilValue;
-  const hex = `#${[match[1], match[2], match[3]].map((value) => Number(value).toString(16).padStart(2, "0")).join("")}`;
-  return composed(hex, Number(match[4]), background);
-}
-
 /**
  * Ciò che non dipende né dalla luce né dall'accento: scala, forma, caratteri,
  * tempi, molle. Sta nel foglio e non nella struttura perché è **del tema**: un

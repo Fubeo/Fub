@@ -1057,16 +1057,10 @@ export function showSurfacePanels(
 
 /// Sceglie la scheda dell'ispettore costruito adesso, come un clic.
 let selectTab: (viewId: string) => boolean = () => false;
-let focusMarginHandle: () => boolean = () => false;
 
 /// Porta in vista la scheda `viewId`, se l'ispettore ce l'ha; `false` se no.
 export function selectInspectorTab(viewId: string): boolean {
   return selectTab(viewId);
-}
-
-/// Porta il fuoco sulla scheda scelta del margine (desktop); `false` sul telefono.
-export function focusMargin(): boolean {
-  return focusMarginHandle();
 }
 
 /// Ogni giro dell'ispettore ha il suo numero: una lettura arrivata tardi non
@@ -1077,7 +1071,6 @@ function buildInspector(): void {
   const round = (inspectorRound += 1);
   stopFollowing();
   stopFollowing = () => {};
-  focusMarginHandle = () => false;
   const all = [...viewsRightEl.querySelectorAll<HTMLElement>(".declared-view-panel")];
   // Prima le schede della nota, poi quelle del vault (`inspector-tabs.ts`).
   const panels = orderByGroup(all.filter((p) => surfacePanels.includes(p) || !coveredViews.has(p.dataset.viewId ?? "")));
@@ -1104,7 +1097,6 @@ function buildInspector(): void {
     });
     const stopShown = watchInspectorShown(() => panels.filter((p) => !p.hidden));
     selectTab = handle.open;
-    focusMarginHandle = handle.focus;
     stopFollowing = () => {
       stopShown();
       handle.teardown();

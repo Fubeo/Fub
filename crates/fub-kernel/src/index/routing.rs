@@ -157,22 +157,6 @@ impl RouteTable {
             .map(|v| v.as_slice())
             .unwrap_or(&[])
     }
-
-    /// Tutte le rotte dichiarate, per chi vuole ispezionare il montaggio (§7.6:
-    /// l'inventario di ciò che è attivo non esiste ancora, ma questa metà sì).
-    pub(crate) fn declared(&self) -> Vec<(QueryRoute, Target)> {
-        let mut all: Vec<(QueryRoute, Target)> = self
-            .queries
-            .iter()
-            .map(|(k, t)| (QueryRoute::Query(k.clone()), *t))
-            .collect();
-        for (kind, targets) in &self.predicates {
-            for target in targets {
-                all.push((QueryRoute::Predicate(kind.clone()), *target));
-            }
-        }
-        all
-    }
 }
 
 #[cfg(test)]

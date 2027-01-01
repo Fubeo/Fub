@@ -155,11 +155,6 @@ export function closestOnEdge(p: EdgePoint, a: EdgePoint, b: EdgePoint): { point
   return best;
 }
 
-/** Quanto dista `p` dal filo da `a` a `b`, nel mondo. */
-export function distanceToEdge(p: EdgePoint, a: EdgePoint, b: EdgePoint): number {
-  return closestOnEdge(p, a, b).distance;
-}
-
 /** Il rettangolo che contiene la curva: i quattro punti la racchiudono. */
 function curveBounds(a: EdgePoint, b: EdgePoint): EdgeBox {
   const xs = edgeCurve(a, b).map((point) => point.x);

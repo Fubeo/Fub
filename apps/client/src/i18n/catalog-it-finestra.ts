@@ -48,9 +48,6 @@ export const IT_FINESTRA = {
   // fine T8
 
   // T9 · Testata del riquadro
-  "finestra.head.switch_tip": "Passa a un altro file aperto",
-  "finestra.head.switch_label": "{name}. Passa a un altro file aperto",
-  "finestra.head.tabs_label": "File aperti in questo riquadro",
   "finestra.head.count_label": "{count} file aperti in questo riquadro",
   "finestra.head.split": "Dividi a destra",
   "finestra.head.split_tip": "Dividi a destra · con Maiusc: in basso",
@@ -83,7 +80,6 @@ export const IT_FINESTRA = {
 
   // T13 · Campanella e avvisi
   "finestra.bell.running": "In corso",
-  "finestra.bell.watcher_off": "La cartella non è più osservata: i cambi esterni non arrivano da soli.",
   // fine T13
 
   // T14 · Levitazione

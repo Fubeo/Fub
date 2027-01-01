@@ -20,15 +20,8 @@
 
 import { pathOf, scopeOf, type ElementPart } from "../scene/model";
 import { elemToOut, type Elem } from "../scene/serialize";
-import { Plan, type Arranged } from "./arrange";
+import { Plan } from "./arrange";
 import type { NewIds } from "./edit";
-
-/// «Oggetto in tracciato» pronto: le operazioni, quanti oggetti diventano
-/// tracciati, e quanti non possono.
-export interface Traced extends Arranged {
-  readonly changed: number;
-  readonly refused: number;
-}
 
 /// Vero se un'operazione sa scrivere `elem` al posto di `node`. Un'operazione
 /// non dichiara namespace: un attributo di un altro programma col prefisso

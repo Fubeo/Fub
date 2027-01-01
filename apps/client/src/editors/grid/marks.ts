@@ -67,8 +67,6 @@ export interface ClipOptions {
   readonly bleed?: number;
 }
 
-const NO_CUT: Cut = { top: false, right: false, bottom: false, left: false };
-
 /// Lo scostamento del livello di `zone` dall'origine del piano: il livello
 /// della colonna ferma comincia sotto la testa.
 export function layerOrigin(zone: Zone, bands: Bands): { readonly x: number; readonly y: number } {
@@ -164,13 +162,6 @@ export function cornerSeen(
 export function wholeRect(zone: Zone, rect: Rect, bands: Bands): Rect {
   const origin = layerOrigin(zone, bands);
   return { x: rect.x - origin.x, y: rect.y - origin.y, w: rect.w, h: rect.h };
-}
-
-/// Un segno d'angolo: un pezzo solo, intero, nel livello della zona del suo
-/// angolo (x, y). `rect` è il segno nelle coordinate del piano.
-export function cornerPiece(rect: Rect, corner: { readonly x: number; readonly y: number; readonly start: boolean }, bands: Bands): Piece {
-  const zone = cornerZone(corner.x, corner.y, corner.start, bands);
-  return { zone, rect: wholeRect(zone, rect, bands), cut: NO_CUT };
 }
 
 /// Il rettangolo `rect` (coordinate del piano) schiacciato nella zona `zone`,

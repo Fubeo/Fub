@@ -109,50 +109,6 @@ export interface DrawingImagePort {
   pick?(from: string): Promise<string | null>;
 }
 
-/** Signature precisa del mount per Main: factory + modes + fallback. */
-export interface CanvasMountSignature {
-  readonly owner: typeof CANVAS_OWNER;
-  readonly family: typeof CANVAS_FAMILY;
-  readonly defaultProfile: typeof CANVAS_PROFILE;
-  readonly profiles: readonly [typeof CANVAS_PROFILE, typeof CANVAS_SOURCE_PROFILE, typeof VECTOR_PROFILE, typeof PDF_PROFILE];
-  readonly formats: {
-    readonly [CANVAS_FORMAT]: typeof CANVAS_PROFILE;
-    readonly [SVG_FORMAT]: typeof VECTOR_PROFILE;
-    readonly [FUBANN_FORMAT]: typeof PDF_PROFILE;
-  };
-  readonly modes: readonly [
-    { id: "canvas"; presentation: "surface"; contextMode: "live_preview" },
-    { id: "source"; presentation: "surface"; contextMode: "source" },
-    { id: "draw"; presentation: "surface"; contextMode: "live_preview" },
-    { id: "read"; presentation: "rendered"; contextMode: "reading" },
-    { id: "svg-source"; presentation: "surface"; contextMode: "source" },
-  ];
-  /** «Apri come sorgente»: a drawing, and annotations, are also SVG text, with the preview beside. */
-  readonly sourceViews: {
-    readonly [VECTOR_PROFILE]: { readonly family: "text"; readonly profile: "svg" };
-    readonly [PDF_PROFILE]: { readonly family: "text"; readonly profile: "svg" };
-  };
-}
-
-export const CANVAS_MOUNT: CanvasMountSignature = {
-  owner: CANVAS_OWNER,
-  family: CANVAS_FAMILY,
-  defaultProfile: CANVAS_PROFILE,
-  profiles: [CANVAS_PROFILE, CANVAS_SOURCE_PROFILE, VECTOR_PROFILE, PDF_PROFILE],
-  formats: { [CANVAS_FORMAT]: CANVAS_PROFILE, [SVG_FORMAT]: VECTOR_PROFILE, [FUBANN_FORMAT]: PDF_PROFILE },
-  modes: [
-    { id: "canvas", presentation: "surface", contextMode: "live_preview" },
-    { id: "source", presentation: "surface", contextMode: "source" },
-    { id: "draw", presentation: "surface", contextMode: "live_preview" },
-    { id: "read", presentation: "rendered", contextMode: "reading" },
-    { id: "svg-source", presentation: "surface", contextMode: "source" },
-  ],
-  sourceViews: {
-    [VECTOR_PROFILE]: { family: "text", profile: "svg" },
-    [PDF_PROFILE]: { family: "text", profile: "svg" },
-  },
-};
-
 /**
  * La vista ricordata delle lavagne (T36), negli stati di vista di questo
  * computer: una sola memoria per tutte le superfici, così la lavagna

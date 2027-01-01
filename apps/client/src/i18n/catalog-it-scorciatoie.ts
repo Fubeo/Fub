@@ -4,8 +4,6 @@ export const IT_SCORCIATOIE = {
   "commands.jump.title": "Salta a ciò che vedi",
   "commands.jump.description": "Mostra una lettera su ogni controllo visibile della finestra per arrivarci da tastiera.",
   "jump.empty": "Qui non c'è niente da raggiungere.",
-  "jump.hint.type": "Batti la lettera per arrivarci",
-  "jump.hint.close": "chiudi",
   "settings.shortcuts.fixed.title": "Tasti fissi",
   "settings.shortcuts.fixed.hint": "Scorciatoie fisse dell'applicazione, non modificabili.",
   "settings.shortcuts.fixed.open_link": "Apri il collegamento sotto il cursore",

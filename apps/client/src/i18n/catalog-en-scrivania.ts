@@ -43,7 +43,6 @@ export const EN_SCRIVANIA: Record<keyof typeof IT_SCRIVANIA, string> = {
   "scrivania.tasks.empty_title": "No tasks for today.",
   "scrivania.tasks.empty_detail": "Tasks due today appear here.",
   "scrivania.tasks.unserved": "Tasks are read through search, which is off in this vault.",
-  "scrivania.tasks.failed": "Could not load tasks.",
   "scrivania.tasks.unread": "{n} more notes with due dates were not read.",
   "scrivania.tasks.unread.one": "One more note with due dates was not read.",
   "scrivania.more.notes": "and {n} more",
@@ -85,5 +84,4 @@ export const EN_SCRIVANIA: Record<keyof typeof IT_SCRIVANIA, string> = {
   "scrivania.sheet_empty.pinned": "Pinned",
   "scrivania.sheet_empty.health": "Needs attention",
   "scrivania.sheet_empty.open_desk": "Open Desk",
-  "scrivania.sheet_empty.broken_link": "broken link: {target}",
 };

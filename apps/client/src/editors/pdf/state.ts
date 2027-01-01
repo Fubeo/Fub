@@ -1,5 +1,5 @@
 // Stato condiviso di una singola vista PDF e piccolo bus sincrono fra i suoi pezzi (T5).
-import type { Lifetime, Teardown } from "../../ui/lifetime";
+import type { Teardown } from "../../ui/lifetime";
 import type { PdfAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle, PdfTileNight } from "./doc";
 import type { PdfAnchor, PdfLayout, PdfZoomFit } from "./layout";
@@ -109,8 +109,6 @@ export interface PdfViewState {
   onEvent<K extends PdfViewEvent>(event: K, listener: (payload: PdfViewEventMap[K]) => void): Teardown;
   emit<K extends PdfViewEvent>(event: K, payload: PdfViewEventMap[K]): void;
 }
-
-export type PdfViewWire = (state: PdfViewState, life: Lifetime) => void;
 
 export const DEFAULT_TONE: PdfTone = { night: null, key: "g" };
 

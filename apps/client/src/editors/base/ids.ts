@@ -8,6 +8,5 @@
 export const BASE_OWNER = "fub.shell.base";
 export const BASE_PROFILE = "base";
 export const BASE_FORMAT = "base";
-export const BASE_FAMILY = "structured" as const;
 export const BASE_QUERY_NS = "fub.base";
 export const BASE_RENDERER_NS = "fub:base";

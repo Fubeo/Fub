@@ -76,19 +76,6 @@ export async function readNoteFacts(doc: string, ports: NoteFactsPorts = INDEX_P
   return { modified, links: Math.max(0, links), tags: [...tags] };
 }
 
-/// Vero se non c'è niente da scrivere: la riga allora non c'è.
-export function noFacts(facts: NoteFacts): boolean {
-  return facts.modified === null && facts.links === 0 && facts.tags.length === 0;
-}
-
-/// Lo stesso contenuto, per non ridisegnare una riga uguale.
-export function sameFacts(a: NoteFacts | null, b: NoteFacts | null): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a.modified === b.modified && a.links === b.links
-    && a.tags.length === b.tags.length && a.tags.every((tag, index) => tag === b.tags[index]);
-}
-
 /// Quando rileggere: `again` a ogni occasione, `doc()` per sapere se un evento
 /// riguarda la nota. Torna lo smontaggio.
 export type NoteFactsWatch = (doc: () => string, again: () => void) => () => void;

@@ -358,19 +358,6 @@ export function hexColor(input: string | undefined | null): string | null {
   return null;
 }
 
-/// L'opacità di un colore `#rrggbbaa` o `rgba()`, da 0 a 1; 1 senza alfa.
-export function alphaOf(input: string | undefined | null): number {
-  if (input === undefined || input === null) return 1;
-  const text = input.trim().toLowerCase();
-  const long = /^#[0-9a-f]{6}([0-9a-f]{2})$/.exec(text);
-  if (long !== null) return parseInt(long[1]!, 16) / 255;
-  const short = /^#[0-9a-f]{3}([0-9a-f])$/.exec(text);
-  if (short !== null) return parseInt(short[1]! + short[1]!, 16) / 255;
-  const rgba = /^rgba\(.*,\s*([\d.]+)\s*\)$/.exec(text);
-  if (rgba !== null) return Math.min(1, Math.max(0, Number(rgba[1])));
-  return 1;
-}
-
 /// I nomi di colore che i due programmi scrivono davvero.
 const NAMED: Readonly<Record<string, string>> = {
   black: "#000000",

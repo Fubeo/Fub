@@ -10,7 +10,6 @@ import {
   worldNear,
   worldPrep,
   worldSeed,
-  worldShake,
   worldShock,
   worldStep,
   worldWake,
@@ -232,7 +231,6 @@ describe("grafo/sim", () => {
       for (let i = 0; i < 500; i++) {
         worldStep(w, P);
         if (i === 200) {
-          worldShake(w, 3000);
           worldShock(w, 10, 10, 300, 4000);
           w.drag = -1;
         }

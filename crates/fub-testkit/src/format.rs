@@ -49,17 +49,6 @@ impl SampleText {
         }
     }
 
-    /// Su più estensioni in una volta.
-    pub fn by_extensions(exts: &[&str]) -> Self {
-        let id = format!("sample.{}", exts.join("-"));
-        SampleText {
-            id,
-            extensions: exts.iter().map(|and| and.to_string()).collect(),
-            pre: false,
-            syntax: OptionMap::new(),
-        }
-    }
-
     /// Un id esplicito, dove il test asserisce sul nome del formato.
     pub fn with_id(mut self, id: &str) -> Self {
         self.id = id.to_string();

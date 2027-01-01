@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exvParse, exvWrite, looksLikeExcalidraw, type ExvCodec, type ExvElement, type ExvScene } from "./exv-scene";
+import { exvParse, exvWrite, type ExvCodec, type ExvElement, type ExvScene } from "./exv-scene";
 
 const HEAD = "---\n\nexcalidraw-plugin: parsed\ntags: [excalidraw]\nmia-chiave: resta\n\n---\n==⚠  Switch to EXCALIDRAW VIEW ⚠==\n\n\n";
 const scene = {
@@ -22,13 +22,6 @@ const plain = (json = JSON.stringify(scene, null, "\t")) =>
 const fake: ExvCodec = { decompress: (d) => atob(d), compress: (j) => btoa(j) };
 
 describe("exv-scene", () => {
-  it("riconosce un disegno dal nome o dall'intestazione", () => {
-    expect(looksLikeExcalidraw("a/B.Excalidraw.md")).toBe(true);
-    expect(looksLikeExcalidraw("a/B.md")).toBe(false);
-    expect(looksLikeExcalidraw("a/B.md", plain())).toBe(true);
-    expect(looksLikeExcalidraw("a/B.md", "# Nota\nexcalidraw-plugin: no\n")).toBe(false);
-  });
-
   it("un file non toccato si riscrive identico al byte, anche con JSON scritto in altro modo", () => {
     const md = plain();
     const f = exvParse(md);

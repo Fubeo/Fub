@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   ThemeCssError,
-  missingThemeRoles,
   sanitizeThemeCss,
   sanitizeUserCss,
   themeAssetReferences,
   themeCssViolations,
-  unknownThemeHooks,
   type ThemeCssPolicy,
 } from "./sanitize-css";
 
@@ -225,18 +223,6 @@ describe("allowlist CSS", () => {
     expect(themeCssViolations(skin, { ...POLICY, kind: "skin", requiredRoles: [] }).map(({ code }) => code)).toEqual([
       "at-rule",
     ]);
-  });
-});
-
-describe("presidi puri del contratto", () => {
-  it("elenca ogni ruolo mancante nell'ordine del contratto, una volta sola", () => {
-    expect(missingThemeRoles(":root { --text: #fff; }", ["bg", "text", "accent", "bg"]))
-      .toEqual(["bg", "accent"]);
-  });
-
-  it("elenca solo gli hook fuori vocabolario, una volta sola", () => {
-    expect(unknownThemeHooks(".brand.bad, .bad:hover, .worse {}", ["brand"]))
-      .toEqual(["bad", "worse"]);
   });
 });
 

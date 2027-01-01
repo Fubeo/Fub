@@ -50,9 +50,6 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T8
 
   // T9 · Testata del riquadro
-  "finestra.head.switch_tip": "Switch to another open file",
-  "finestra.head.switch_label": "{name}. Switch to another open file",
-  "finestra.head.tabs_label": "Open files in this pane",
   "finestra.head.count_label": "{count} open files in this pane",
   "finestra.head.split": "Split right",
   "finestra.head.split_tip": "Split right · with Shift: down",
@@ -85,7 +82,6 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
 
   // T13 · Campanella e avvisi
   "finestra.bell.running": "In progress",
-  "finestra.bell.watcher_off": "The folder is no longer watched: external changes won't arrive automatically.",
   // fine T13
 
   // T14 · Levitazione

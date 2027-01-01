@@ -25,9 +25,6 @@ use fub_abi::text::Text;
 use fub_abi::traits::HostApi;
 use fub_abi::{CommandProvider, PluginError};
 
-/// Provider id (registration namespace).
-pub const PUBLISH_COMMANDS_ID: &str = "fub.publish.commands";
-
 /// Command ids (stable: shortcuts, macros and automations name these).
 pub const PUBLISH_DRY_RUN: &str = "publish.dry_run";
 pub const PUBLISH_COMMIT: &str = "publish.commit";
