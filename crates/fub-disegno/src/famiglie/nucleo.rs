@@ -75,7 +75,9 @@ impl StatoFamiglia for Stato {
     /// oggetto. Lo si dice come `unmapped`. Lo stesso per Copia e Taglia di un
     /// oggetto col ritaglio o la maschera scritti su di lui: il motore li tiene
     /// in un gruppo attorno, e negli appunti andrebbe l'oggetto nudo. Duplica,
-    /// per lo stesso motivo, è rifiutata dalla differenza.
+    /// per lo stesso motivo, è rifiutata dalla differenza. E per un oggetto con
+    /// dentro un filtro che il motore non legge: incollato dove l'originale non
+    /// c'è, lo perderebbe; Duplica lo tiene.
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
         let tratto = |nome: &String| {
             copia
@@ -85,9 +87,12 @@ impl StatoFamiglia for Stato {
                 .is_some_and(|e| e.ruolo == Role::Stroke)
         };
         let nudo = |nome: &String| senza_il_suo_involucro(copia, nome);
+        let perde = |nome: &String| {
+            crate::filtri_scritti::perde_un_filtro(&copia.mappa, &copia.documento, nome)
+        };
         let rifiutato = match id {
             "object.setProps" => selezione.iter().any(tratto),
-            "edit.copy" | "edit.cut" => selezione.iter().any(nudo),
+            "edit.copy" | "edit.cut" => selezione.iter().any(|n| nudo(n) || perde(n)),
             _ => false,
         };
         rifiutato.then_some(DrawingRefusal::Unmapped)

@@ -106,7 +106,7 @@ impl Lavoro<'_> {
 
     /// `valore` dell'attributo `nome` rivolto alle copie delle risorse private
     /// che usa, fatte qui; `copiate` dice quelle che la copia ha già.
-    fn con_le_sue_risorse(
+    pub(super) fn con_le_sue_risorse(
         &mut self,
         nome: &str,
         valore: &str,
@@ -125,7 +125,9 @@ impl Lavoro<'_> {
                 continue;
             }
             let Some(mut elem) = privata.cloned() else {
-                return Err(no("la maschera o il filtro del livello non si sa copiare"));
+                return Err(no(
+                    "una maschera o un filtro dell'originale non si sa copiare",
+                ));
             };
             let nuovo = self.id_nuovo(Specie::Risorsa)?;
             elem["attrs"]["id"] = json!(nuovo);

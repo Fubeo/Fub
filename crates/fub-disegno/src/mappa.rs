@@ -684,7 +684,7 @@ impl Mappa {
             };
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
-        self.effetti_dei_livelli = EffettiDeiLivelli::leggi(testo, items);
+        self.effetti_dei_livelli = EffettiDeiLivelli::leggi(testo, items, &coperti);
         self.testi_bloccati(testo, items, doc);
         self.lega_i_commenti(commenti, items);
         let mut con_id = HashMap::new();

@@ -592,6 +592,24 @@ impl Ricette {
         self.applicate.contains(id)
     }
 
+    /// La ricetta di `id` per la sua copia `nuovo`, scritta come `corpo`.
+    pub(crate) fn per_la_copia(&self, id: &str, nuovo: &str, corpo: &str) -> Option<String> {
+        let voce = self
+            .voci
+            .iter()
+            .find(|v| v.per == id && v.stato == Stato::Valida)?;
+        let (_, attr) = crate::apertura::attributi(&voce.testo, 0)?;
+        let mut testo = voce.testo.clone();
+        for a in attr.iter().rev() {
+            match a.nome.as_str() {
+                "for" => testo.replace_range(a.valore_da..a.valore_a, nuovo),
+                "hash" => testo.replace_range(a.valore_da..a.valore_a, &impronta(corpo)),
+                _ => {}
+            }
+        }
+        Some(testo)
+    }
+
     /// Quante ricette porta il file.
     pub fn quante(&self) -> usize {
         self.voci.len()
