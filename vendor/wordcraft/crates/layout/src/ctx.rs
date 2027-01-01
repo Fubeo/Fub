@@ -83,6 +83,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) header_repeats: usize,
     /// The formatting resolved lately.
     pub(crate) resolved: super::resolved::Resolved,
+    /// Il blocco del corpo più avanti guardato finora, che ci sia o no ([`Ctx::body`]).
+    pub(crate) seen: std::cell::Cell<usize>,
 }
 
 /// A paragraph going on from the line of the one before, whose mark is hidden (#3986): a copy of
@@ -220,6 +222,19 @@ pub(crate) fn picture_outline(
     }
     outlines.insert(key, (Arc::downgrade(bytes), outline.clone(), alphas.cost(bytes)));
     outline
+}
+
+impl<'a> Ctx<'a> {
+    /// Il blocco `i` del corpo, segnato come guardato: riprendendo da una pagina conta anche
+    /// quello che i blocchi prima hanno chiesto di quelli dopo.
+    pub(crate) fn body(&self, i: usize) -> Option<&'a Arc<Block>> {
+        self.look(i);
+        self.doc.body.get(i)
+    }
+
+    pub(crate) fn look(&self, i: usize) {
+        self.seen.set(self.seen.get().max(i));
+    }
 }
 
 impl Ctx<'_> {
@@ -638,6 +653,7 @@ mod tests {
             alphas: Default::default(),
             header_repeats: 0,
             resolved: Default::default(),
+            seen: Default::default(),
         };
 
         ctx.fitted_boxes(&p);

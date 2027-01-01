@@ -55,6 +55,9 @@ async function prepara(page, caso) {
     view.focus();
   }, { testo: intero(caso), fine: intero(caso).length });
   if (caso.aspetta) await page.waitForSelector(caso.aspetta, { timeout: 15_000 });
+  // «1 commento» sotto il titolo arriva o se ne va poco dopo il testo, e può
+  // mandare a capo la sua riga: contato prima, non sposta la nota a metà misura.
+  await page.waitForFunction((atteso) => (document.querySelector(".pane.focus .note-fact-comments") !== null) === atteso, caso.testo.includes("{>>"), { timeout: 15_000 });
   await ferma(page);
 }
 

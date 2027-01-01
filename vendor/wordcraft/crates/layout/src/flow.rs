@@ -214,7 +214,7 @@ fn frame_float_areas(ctx: &mut Ctx, p: &Paragraph, page: PageFrame, rect: wordcr
 /// section starting a new page retains its paragraph line.
 fn place_para_alone(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block: usize, body_top: f32) {
     if !pb.web && ctx.quiet_marks.binary_search(&block).is_ok() {
-        let follows_section = block.checked_sub(1).and_then(|i| ctx.doc.body.get(i)).and_then(|b| b.as_para()).is_some_and(|p| p.section.is_some());
+        let follows_section = block.checked_sub(1).and_then(|i| ctx.body(i)).and_then(|b| b.as_para()).is_some_and(|p| p.section.is_some());
         let section = pb.sect_idx;
         let own_page = pb.page().is_some_and(|page| page.section == section);
         // Word keeps the line when a new page's section contains only this mark.
@@ -322,6 +322,7 @@ impl Rooms {
     /// Whether body paragraph `block` shares its borders with the one above and the one below:
     /// asked once per paragraph, as it doesn't depend on how the paragraph is laid out.
     fn joins(ctx: &Ctx, block: usize) -> (bool, bool) {
+        ctx.look(block + 1);
         let to = |other| joined(ctx, &ctx.doc.body, block, other, None);
         (to(block.checked_sub(1)), to(Some(block + 1)))
     }
@@ -574,7 +575,7 @@ impl<'a> Flow<'a> {
         // nothing: what follows is not on this page (Word ignores Keep with next there; measured for a next-page break, odd and even by analogy).
         let closes_page = pb.next_starts_page && self.p.section.is_some();
         // A table starts below the paragraph's space after.
-        let gap = if matches!(ctx.doc.body.get(self.block + 1).map(|b| &**b), Some(Block::Table(_))) { rp.space_after } else { 0.0 };
+        let gap = if matches!(ctx.body(self.block + 1).map(|b| &**b), Some(Block::Table(_))) { rp.space_after } else { 0.0 };
         let need = height
             + if rp.keep_next && !closes_page {
                 gap + next_first_line(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut ctx.counters.clone())
@@ -1144,7 +1145,7 @@ fn line_numbers(ctx: &mut Ctx, pb: &mut PageBuilder, pl: &ParaLayout, (l0, l1): 
 /// the `raised` ones among them (its floating objects) to be drawn over the page's text.
 fn add_items(pb: &mut PageBuilder, behind: Vec<Placed>, items: Vec<Placed>, raised: std::ops::Range<usize>) {
     let n_behind = behind.len();
-    if let Some(pg) = pb.pages.last_mut() {
+    if let Some(pg) = pb.pages.last_mut().map(Arc::make_mut) {
         let at = pg.items.len().saturating_sub(pb.behind.last().copied().unwrap_or(0));
         if !raised.is_empty()
             && let Some(f) = pb.front.last_mut()
@@ -1336,7 +1337,7 @@ fn space_after_kept(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::Resolv
     if after <= 0.0 {
         return 0.0;
     }
-    if let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) {
+    if let Some(Block::Para(next)) = ctx.body(block + 1).map(|b| &**b) {
         let nrp = ctx.resolve_para(&next.props);
         if nrp.style == rp.style && rp.contextual_spacing {
             return 0.0;
@@ -1357,7 +1358,7 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
     if after <= 0.0 {
         return 0.0;
     }
-    let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) else { return after };
+    let Some(Block::Para(next)) = ctx.body(block + 1).map(|b| &**b) else { return after };
     let nrp = ctx.resolve_para(&next.props);
     // The next paragraph's contextual spacing, and automatic spacing between two list items,
     // drop its own space before.
@@ -1377,12 +1378,12 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
 fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_page: bool, counters: &mut Counters) -> f32 {
     // Where the paragraph at `block` ends a section, the lists that start over after a section
     // break do before the next one counts, as when it is placed (#7382).
-    if let Some(Block::Para(prev)) = ctx.doc.body.get(block).map(|b| &**b)
+    if let Some(Block::Para(prev)) = ctx.body(block).map(|b| &**b)
         && prev.section.is_some()
     {
         counters.section_break(&ctx.doc.numbering);
     }
-    match ctx.doc.body.get(block + 1).map(|b| &**b) {
+    match ctx.body(block + 1).map(|b| &**b) {
         Some(Block::Para(p)) => {
             // Keep list indents and label metrics without consuming the document counters.
             let rp = ctx.resolve_para(&p.props);
@@ -1417,9 +1418,10 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
             };
             // Its border room, unless it joins the paragraph before (or after) in one box.
             let own = Edges::own(&pl, 0, pl.lines.len());
+            ctx.look(block + 2);
             let top = if joined(ctx, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
             // Contextual spacing and automatic spacing between list items drop this paragraph's space before (#9208).
-            let prev_para = ctx.doc.body.get(block).and_then(|b| match &**b {
+            let prev_para = ctx.body(block).and_then(|b| match &**b {
                 Block::Para(prev) => Some(prev),
                 _ => None,
             });

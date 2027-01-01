@@ -27,6 +27,7 @@ mod nested_table;
 mod numeral;
 mod pages;
 mod resolved;
+mod resume;
 mod styleref;
 mod table_contact;
 mod table_first_line;
@@ -4083,7 +4084,7 @@ fn a_click_by_a_floating_table_with_no_upright_text_beside_it_prefers_turned_tex
     };
     let lay_bare = |d: &Document| {
         let mut l = lay(d);
-        l.pages[0].items.retain(|it| !matches!(it, Placed::Lines { path, .. } if path.0.len() == 1));
+        Arc::make_mut(&mut l.pages[0]).items.retain(|it| !matches!(it, Placed::Lines { path, .. } if path.0.len() == 1));
         l
     };
     let cell_area = |l: &DocLayout, t: u32| {
@@ -6263,7 +6264,7 @@ fn grouped_text_box_areas_turn_with_the_group_and_work_in_headers() {
     assert_eq!(wordcraft_geom::Rect::new(rect.x + r.x, rect.y + r.y, r.w, r.h), want);
     // A header's group: its box is where a click in the header edits text.
     let page = Page { header: vec![group(wordcraft_geom::Rect::new(100.0, 30.0, 200.0, 100.0))], ..Default::default() };
-    let l = DocLayout { pages: vec![page], ..Default::default() };
+    let l = DocLayout { pages: vec![page.into()], ..Default::default() };
     assert_eq!(l.header_footer_text_box_at(0, 150.0, 100.0), Some(id));
     assert_eq!(l.header_footer_text_box_at(0, 150.0, 40.0), None, "the group's bar is not text");
 }
@@ -6289,7 +6290,7 @@ fn click_in_overlapping_grouped_text_boxes_enters_the_top_one() {
         header: vec![group(wordcraft_geom::Rect::new(100.0, 100.0, 150.0, 150.0))],
         ..Default::default()
     };
-    let l = DocLayout { pages: vec![page], ..Default::default() };
+    let l = DocLayout { pages: vec![page.into()], ..Default::default() };
     // Overlap (page 175, 175 is inside both boxes): the top box takes the click, and typing.
     assert_eq!(l.story_at(0, 175.0, 175.0), Some(StoryRef::Part(top)));
     assert_eq!(l.header_footer_text_box_at(0, 175.0, 175.0), Some(top));
@@ -14825,9 +14826,9 @@ fn footer_page_total_needs_one_body_pass() {
             &mut LayoutCache::new(),
             &LayoutOptions::default(),
             (&HashMap::new(), None, &Default::default()),
-            &totals,
-            true,
+            (&totals, true),
             (&EarlyFloats::new(), true),
+            None,
         )
     };
     assert!(matches!(first(&d), Pass::Done(l) if l.pages.len() == 3), "the footer's total asked for another pass");
@@ -19006,9 +19007,9 @@ fn last_rewrap_pass_keeps_early_floats_clear_of_text() {
             &mut LayoutCache::new(),
             &LayoutOptions::default(),
             (&HashMap::new(), None, &Default::default()),
-            &totals,
-            false,
+            (&totals, false),
             (&EarlyFloats::new(), false),
+            None,
         );
         let Pass::Done(l) = pass else { panic!("a last pass is done") };
         let (under, n) = text_under_shapes(&l);

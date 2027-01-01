@@ -3682,12 +3682,11 @@ fn preview_layout_shows_a_command_without_running_it() {
     let mut s = Session::new(wordcraft_doc::Document::from_text("Lanterns"));
     run(&mut s, "caret.docEnd", json!({}));
     let (doc, sel, rev) = (s.doc.clone(), s.sel.clone(), s.rev());
-    let cells = |l: &wordcraft_layout::DocLayout| l.index.keys().filter(|(st, p)| *st == StoryRef::Body && p.0.len() == 4).count();
+    let cells = |l: &wordcraft_layout::DocLayout| l.body_paths().into_iter().filter(|p| p.0.len() == 4).count();
     let (_, _, preview) = s.preview_layout("insert.table", &json!({"rows": 4, "cols": 3})).expect("a table can be inserted here");
     assert_eq!(cells(&preview), 12, "four rows of three cells");
     // At the caret: after "Lanterns", the second block.
-    let tables: std::collections::BTreeSet<u32> =
-        preview.index.keys().filter(|(st, p)| *st == StoryRef::Body && p.0.len() == 4).map(|(_, p)| p.0[0]).collect();
+    let tables: std::collections::BTreeSet<u32> = preview.body_paths().into_iter().filter(|p| p.0.len() == 4).map(|p| p.0[0]).collect();
     assert_eq!(tables, [1].into(), "the table goes where the caret is");
     assert_eq!(s.doc, doc);
     assert_eq!((&s.sel, s.rev(), s.dirty), (&sel, rev, false));
@@ -3705,11 +3704,11 @@ fn preview_layout_comes_with_the_document_it_lays_out() {
     run(&mut s, "caret.docStart", json!({}));
     run(&mut s, "caret.end", json!({}));
     let (doc, _, preview) = s.preview_layout("insert.table", &json!({"rows": 2, "cols": 2})).expect("a table can be inserted here");
-    for (story, path) in preview.index.keys().filter(|(st, _)| *st == StoryRef::Body) {
-        assert!(doc.para(*story, path).is_some(), "{path:?} names a paragraph of the previewed document");
+    for path in preview.body_paths() {
+        assert!(doc.para(StoryRef::Body, path).is_some(), "{path:?} names a paragraph of the previewed document");
     }
-    let kites = preview.index.keys().find(|(st, p)| *st == StoryRef::Body && doc.para(*st, p).is_some_and(|p| p.text == "Kites"));
-    assert!(kites.is_some_and(|(_, p)| p.0.len() == 1 && p.0[0] > 1), "Kites is laid out after the table: {kites:?}");
+    let kites = preview.body_paths().into_iter().find(|p| doc.para(StoryRef::Body, p).is_some_and(|p| p.text == "Kites"));
+    assert!(kites.is_some_and(|p| p.0.len() == 1 && p.0[0] > 1), "Kites is laid out after the table: {kites:?}");
     assert_eq!(s.doc.plain_text(StoryRef::Body), "Lanterns\nKites", "the document itself has no table");
 }
 

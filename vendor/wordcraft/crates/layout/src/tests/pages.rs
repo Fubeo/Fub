@@ -608,9 +608,9 @@ fn outputs_first_pass_shows_stored_page_references() {
         &mut LayoutCache::new(),
         &output,
         (&std::collections::HashMap::new(), None, &Default::default()),
-        &totals,
-        true,
+        (&totals, true),
         (&crate::floats::EarlyFloats::new(), true),
+        None,
     );
     let crate::ctx::Pass::Done(l) = first else { panic!("one page needs no other pass") };
     assert_eq!(shown_in(&l, 0, StoryRef::Body), ["9"]);
