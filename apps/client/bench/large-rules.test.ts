@@ -6,7 +6,7 @@
 // elementi costa meno di 60 ms, e un giro con tre compiti lunghi del runner
 // nella finestra lo ha portato a 184.
 import { describe, expect, it } from "vitest";
-import { OPEN_BASE, REPEATS, judgeSamples, median, openLimit, worst } from "./large-rules.mjs";
+import { CONFIRM_REPEATS, OPEN_BASE, REPEATS, judgeConfirmed, judgeSamples, median, needsConfirm, openLimit, worst } from "./large-rules.mjs";
 
 describe("i passi ripetuti del banco delle scene grandi", () => {
   it("si ripetono un numero dispari di volte", () => {
@@ -60,6 +60,48 @@ describe("i passi ripetuti del banco delle scene grandi", () => {
     expect(median([4, 1, 2, 3])).toBe(2.5);
     expect(() => median([])).toThrow(RangeError);
     expect(() => median([Number.NaN])).toThrow(RangeError);
+  });
+});
+
+describe("i giri di conferma dei compiti lunghi fuori dai passi", () => {
+  // Il peggiore di ogni giro della scelta a 49 900 elementi, in CI: rossi su
+  // commit che non toccavano il disegno.
+  const disputed = [
+    [211, 0, 60],
+    [81, 58, 0],
+    [75, 0, 58],
+  ];
+
+  it("due giri storti su tre non bastano: se gli altri stanno sotto non è rosso", () => {
+    for (const first of disputed) {
+      expect(needsConfirm(first, 50), String(first)).toBe(true);
+      expect(judgeConfirmed(first, [0, 0, 0, 0], 50).pass, String(first)).toBe(true);
+      // Anche con un altro storto fra quelli di conferma.
+      expect(judgeConfirmed(first, [0, 58, 0, 0], 50).pass, String(first)).toBe(true);
+    }
+  });
+
+  it("un compito che torna in quasi ogni giro resta rosso", () => {
+    expect(judgeConfirmed([211, 0, 60], [58, 61, 0, 57], 50).pass).toBe(false);
+    expect(judgeConfirmed([0, 54, 60], [55, 53, 56, 58], 50).pass).toBe(false);
+    // Basta la metà dei giri di conferma: sono quattro su sette.
+    expect(judgeConfirmed([211, 0, 60], [58, 0, 0, 57], 50).pass).toBe(false);
+  });
+
+  it("i giri d'accordo decidono subito, senza conferma", () => {
+    expect(needsConfirm([80, 80, 51], 50)).toBe(false);
+    expect(judgeConfirmed([80, 80, 51], [0, 0, 0, 0], 50).pass).toBe(false);
+    expect(needsConfirm([486, 0, 0], 50)).toBe(false);
+    expect(judgeConfirmed([486, 0, 0], [80, 80, 80, 80], 50).pass).toBe(true);
+    expect(needsConfirm([50, 50, 50], 50)).toBe(false);
+  });
+
+  it("senza i giri di conferma il rosso resta", () => {
+    expect(judgeConfirmed([211, 0, 60], [], 50).pass).toBe(false);
+  });
+
+  it("i giri in tutto sono dispari", () => {
+    expect((REPEATS + CONFIRM_REPEATS) % 2).toBe(1);
   });
 });
 

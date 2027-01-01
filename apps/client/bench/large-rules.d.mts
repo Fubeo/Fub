@@ -19,6 +19,12 @@ export declare function worst(values: readonly number[]): number;
 
 export declare function judgeSamples(samples: readonly number[], limits: number | readonly number[]): Judged;
 
+export declare const CONFIRM_REPEATS: number;
+
+export declare function needsConfirm(samples: readonly number[], limit: number): boolean;
+
+export declare function judgeConfirmed(samples: readonly number[], extra: readonly number[], limit: number): Judged;
+
 export declare const OPEN_BASE: number;
 
 export declare const OPEN_SCALE: ReadonlyMap<number, { ratio: number; capMs: number }>;
