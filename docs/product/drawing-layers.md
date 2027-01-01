@@ -228,7 +228,7 @@ ognuno è un passo di annulla.
   nome non apre il campo e l'editor dice di sbloccarlo. Il lucchetto e
   l'occhio restano attivi.
 - **Un livello nuovo** nasce subito sopra quello corrente, anche se è nascosto o
-  bloccato, col primo nome «Livello N» libero, e diventa quello in cui si disegna.
+  bloccato, col primo nome «Livello N» («Layer N» in inglese) libero, e diventa quello in cui si disegna.
 - **Il «Menu dei livelli»**, in testa alla scheda, ha i comandi di sempre e
   altri che fa il motore: **Duplica** copia il livello subito sopra, con la
   sua opacità, il suo modo di fusione e il suo isolamento, e si disegna sulla

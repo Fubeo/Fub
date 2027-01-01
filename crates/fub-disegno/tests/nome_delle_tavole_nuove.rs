@@ -5,6 +5,7 @@
 
 use crate::common::applica::applica;
 use crate::ritagli::{comando, motore, un_passo};
+use fub_disegno::catalogo::Lingua;
 use fub_disegno::motore::Disegno;
 use serde_json::{json, Value};
 
@@ -20,7 +21,19 @@ fn disegno(da: &str, a: &str) -> String {
 
 /// I nomi delle tavole nel file dopo il comando.
 fn nomi_dopo(testo: &str, id: &str, scelti: &[&str], valore: Value) -> (Vec<String>, String) {
+    nomi_dopo_in(Lingua::It, testo, id, scelti, valore)
+}
+
+/// [`nomi_dopo`] per chi usa Fub in `lingua`.
+fn nomi_dopo_in(
+    lingua: Lingua,
+    testo: &str,
+    id: &str,
+    scelti: &[&str],
+    valore: Value,
+) -> (Vec<String>, String) {
     let mut d = Disegno::apri_con(&motore(), testo).expect("si apre").0;
+    d.parla(lingua);
     let esito = comando(&mut d, id, scelti, valore);
     let dopo = applica(testo, &un_passo(&esito)).expect("si applica");
     let nomi = dopo
@@ -43,6 +56,20 @@ fn una_tavola_nuova_non_prende_un_nome_gia_usato() {
     // Il nome scritto da chi disegna resta, anche doppio.
     let (nomi, _) = nomi_dopo(&testo, "artboard.new", &[], json!({"name": "Tavola 3"}));
     assert_eq!(nomi, ["Tavola 1", "Tavola 3", "Tavola 3"]);
+}
+
+#[test]
+fn in_inglese_la_tavola_nuova_e_artboard_e_le_altre_restano() {
+    // «Tavola 3» occupa il 3 anche per chi disegna in inglese.
+    let testo = disegno("Tavola 2", "Tavola 3");
+    let nuova = |testo: &str, lingua| nomi_dopo_in(lingua, testo, "artboard.new", &[], json!({}));
+    let (nomi, dopo) = nuova(&testo, Lingua::En);
+    assert_eq!(nomi, ["Tavola 1", "Tavola 3", "Artboard 4"]);
+    let (nomi, _) = nuova(&dopo, Lingua::En);
+    assert_eq!(nomi, ["Tavola 1", "Tavola 3", "Artboard 4", "Artboard 5"]);
+    // E «Artboard 4» occupa il 4 per chi disegna in italiano.
+    let (nomi, _) = nuova(&dopo, Lingua::It);
+    assert_eq!(nomi, ["Tavola 1", "Tavola 3", "Artboard 4", "Tavola 5"]);
 }
 
 #[test]

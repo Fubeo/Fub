@@ -939,7 +939,7 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.colorPicker.misto": "The chosen objects have different colors, or a gradient or a pattern: choose one, and it will go to all of them.",
   "draw.colorGroup.title": "New Color Group",
   "draw.colorGroup.nome": "Group name",
-  "draw.colorGroup.nomeDiSerie": "Without a name, the group is called “Gruppo colori”.",
+  "draw.colorGroup.nomeDiSerie": "Without a name, the group is called “Color group”.",
   "draw.colorGroup.campioni": "Swatches in the group",
   "draw.colorGroup.nessuno": "The drawing has no solid colour swatches: a group is made only of those.",
   "draw.colorGroup.vuoto": "An empty colour group is not saved: choose at least one swatch.",

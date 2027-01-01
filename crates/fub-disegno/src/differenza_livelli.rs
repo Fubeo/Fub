@@ -466,7 +466,8 @@ impl Lavoro<'_> {
 
     /// Il nome di un livello nuovo. Duplica livello nomina la copia «X copy»
     /// col nome del livello nel motore, che per un livello di Fub è il suo
-    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia». Un
+    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia»
+    /// (« copy» in inglese). Un
     /// sottolivello copiato dentro di lui tiene il suo nome e basta.
     pub(super) fn nome_della_copia(&self, nome: &str) -> String {
         let vero = |id: &str| {
@@ -475,7 +476,10 @@ impl Lavoro<'_> {
         };
         let copia = nome.strip_suffix(" copy").and_then(vero);
         copia
-            .map(|vero| format!("{vero} copia"))
+            .map(|vero| match self.copia.mappa.lingua {
+                crate::catalogo::Lingua::It => format!("{vero} copia"),
+                crate::catalogo::Lingua::En => format!("{vero} copy"),
+            })
             .or_else(|| vero(nome).map(str::to_string))
             .unwrap_or_else(|| nome.to_string())
     }

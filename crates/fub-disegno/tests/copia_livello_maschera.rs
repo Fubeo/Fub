@@ -338,3 +338,40 @@ fn la_copia_si_disegna_come_l_originale() {
     }
     assert!(diversi.is_empty(), "{diversi:#?}");
 }
+
+#[test]
+fn la_copia_di_un_livello_e_un_livello_nuovo_parlano_la_lingua_di_chi_disegna() {
+    use fub_disegno::catalogo::Lingua;
+    let svg = disegno("", "", false);
+    let dopo = |lingua: Lingua, id: &str| {
+        let mut d = apri(&svg);
+        d.parla(lingua);
+        let valore = if id == "layer.duplicate" {
+            json!({"ids": [common::nodo(&mut d, DUE)]})
+        } else {
+            json!({})
+        };
+        let esito = d
+            .comando(DrawingCommandRequest {
+                revision: 0,
+                id: format!("disegno.{id}"),
+                selection: vec![],
+                value: valore,
+                preview: false,
+            })
+            .expect("il comando risponde");
+        let ops: Value = serde_json::from_str(esito.ops.as_ref().expect("un passo")).unwrap();
+        applica(&svg, &ops).expect("si applica")
+    };
+    for (lingua, id, nome) in [
+        (Lingua::It, "layer.duplicate", "Due copia"),
+        (Lingua::En, "layer.duplicate", "Due copy"),
+        (Lingua::It, "layer.new", "Livello 3"),
+        (Lingua::En, "layer.new", "Layer 3"),
+    ] {
+        let svg = dopo(lingua, id);
+        livello(&svg, nome, DUE);
+        livello(&svg, "Uno", "");
+        livello(&svg, "Due", "");
+    }
+}

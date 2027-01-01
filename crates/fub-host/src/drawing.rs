@@ -647,6 +647,13 @@ impl Host {
     }
 }
 
+/// La lingua dei nomi che il motore dà a ciò che nasce. Si rilegge a ogni
+/// comando e a ogni gesto: si può cambiare col disegno aperto.
+#[cfg(feature = "engine-drawing")]
+fn drawing_language(locale: &fub_abi::locale::Locale) -> fub_disegno::catalogo::Lingua {
+    fub_disegno::catalogo::Lingua::della(locale.language_base())
+}
+
 impl Host {
     /// Apre un'istanza del motore sul testo di `doc` (a capo LF, come lo
     /// tiene il client), nel vault nominato. Due aperture dello stesso file
@@ -675,7 +682,7 @@ impl Host {
                 }
                 engine::EnginePrefs::Empty | engine::EnginePrefs::Current(_) => {}
             }
-            let (drawing, opened, warnings) =
+            let (mut drawing, opened, warnings) =
                 fub_disegno::motore::Disegno::apri_con_preferenze(&engine, text, &prefs.for_engine())
                     .inspect_err(|error| {
                         if matches!(error, PluginError::Internal(_)) {
@@ -685,6 +692,7 @@ impl Host {
             for warning in warnings {
                 tracing::warn!(%warning, "fub.disegno: una preferenza di draw.motore si salta");
             }
+            drawing.parla(drawing_language(&self.speaking_locale(Some(root.as_str()))));
             self.drawings
                 .insert(&root, opened.instance.clone(), drawing)?;
             // La chiusura del vault toglie le istanze dopo aver segnato la
@@ -744,7 +752,13 @@ impl Host {
         #[cfg(feature = "engine-drawing")]
         {
             gesture.validate()?;
-            self.with_drawing(vault, instance, |drawing| drawing.gesto(gesture))
+            let locale = self.speaking_locale_now(vault);
+            self.with_drawing(vault, instance, |drawing| {
+                if let Some(locale) = &locale {
+                    drawing.parla(drawing_language(locale));
+                }
+                drawing.gesto(gesture)
+            })
         }
         #[cfg(not(feature = "engine-drawing"))]
         {
@@ -817,7 +831,11 @@ impl Host {
                     return Ok(engine::prefs_refused(&request, perche));
                 }
             }
+            let locale = self.speaking_locale_now(vault);
             let (outcome, changed) = self.with_drawing(vault, instance, |drawing| {
+                if let Some(locale) = &locale {
+                    drawing.parla(drawing_language(locale));
+                }
                 let outcome = drawing.comando(request);
                 Ok((outcome, drawing.prendi_le_preferenze_cambiate()))
             })?;

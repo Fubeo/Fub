@@ -617,3 +617,56 @@ fn i_dopo_scritti_dal_client_si_riaprono_coi_gruppi() {
     let nomi: Vec<String> = gruppi(&ds, &predefiniti).into_iter().map(|g| g.0).collect();
     assert_eq!(nomi, ["Grigi", "Brillanti"]);
 }
+
+#[test]
+fn i_nomi_dei_campioni_di_serie_sono_nella_lingua_di_chi_disegna() {
+    use fub_disegno::catalogo::Lingua;
+    let ds = motore();
+    let in_lingua = |lingua: Lingua, svg: &str, id: &str, valore: Value| {
+        let (mut d, _) = Disegno::apri_con(&ds, svg).expect("si apre");
+        d.parla(lingua);
+        let esito = comando(&mut d, id, valore).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+        match esito.ops.as_deref() {
+            Some(ops) => common::applica::applica(svg, &serde_json::from_str(ops).expect("json"))
+                .expect("si applica"),
+            None => svg.to_string(),
+        }
+    };
+    let nomi = |svg: &str| -> Vec<String> {
+        gruppi(&ds, svg)
+            .into_iter()
+            .flat_map(|g| [vec![g.0], g.1].concat())
+            .collect()
+    };
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 400 300\" width=\"400\" height=\"300\">\n<rect id=\"fub-paper\" fub:role=\"paper\" x=\"0\" y=\"0\" width=\"400\" height=\"300\" fill=\"#ffffff\"/>\n</svg>\n";
+    let gruppo = in_lingua(
+        Lingua::En,
+        svg,
+        "swatch.newGroup",
+        json!({"colors": ["#123456"]}),
+    );
+    assert!(gruppo.contains("fub:group=\"Color group\""), "{gruppo}");
+
+    let serie = |lingua, svg: &str| {
+        in_lingua(
+            lingua,
+            svg,
+            "swatch.resetDefaults",
+            json!({"replace": false}),
+        )
+    };
+    let inglese = serie(Lingua::En, svg);
+    let italiano = serie(Lingua::It, svg);
+    assert!(nomi(&inglese).contains(&"Brights".to_string()), "{inglese}");
+    assert!(
+        nomi(&inglese).contains(&"Bright Red".to_string()),
+        "{inglese}"
+    );
+    assert!(
+        nomi(&italiano).contains(&"Brillanti".to_string()),
+        "{italiano}"
+    );
+    // I campioni di serie ci sono già, coi nomi dell'altra lingua: non tornano doppi.
+    assert_eq!(serie(Lingua::En, &italiano), italiano);
+    assert_eq!(serie(Lingua::It, &inglese), inglese);
+}

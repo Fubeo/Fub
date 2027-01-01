@@ -31,6 +31,8 @@ pub const MAX_NOME_LIVELLO: usize = 80;
 /// Il nome di serie di un livello nuovo, seguito dal suo numero: un documento
 /// nuovo ha «Livello 1» (formato della scena, §3).
 pub const NOME_DI_SERIE: &str = "Livello";
+/// [`NOME_DI_SERIE`] per chi usa Fub in inglese.
+const NOME_DI_SERIE_INGLESE: &str = "Layer";
 
 /// Perché `nome` non può essere il nome di un livello di Fub, o `None` se
 /// può: vuoto (o di soli spazi), più lungo di [`MAX_NOME_LIVELLO`] caratteri,
@@ -522,6 +524,9 @@ pub struct Mappa {
     /// I titoli di ogni estraneo con un id, anche di quelli che il motore ripete: nel motore l'id
     /// è un nome, che la copia porta con sé e che non è una parola di chi disegna.
     titoli_degli_estranei: HashMap<String, Vec<Titolo>>,
+    /// La lingua dei nomi che si danno a ciò che nasce (un livello, una tavola, un campione di
+    /// serie): la dice [`crate::motore::Disegno::parla`], e un import nuovo la riceve da lì.
+    pub(crate) lingua: crate::catalogo::Lingua,
 }
 
 impl Mappa {
@@ -610,6 +615,7 @@ impl Mappa {
             del_file: DelFile::default(),
             effetti_dei_livelli: EffettiDeiLivelli::default(),
             titoli_degli_estranei: HashMap::new(),
+            lingua: Default::default(),
         }
     }
 
@@ -1085,7 +1091,7 @@ impl Mappa {
         &self.ricette
     }
 
-    /// Il nome di un livello nuovo: «Livello N» col primo N, dal numero dei
+    /// Il nome di un livello nuovo: «Livello N», o «Layer N» in inglese, col primo N, dal numero dei
     /// livelli di Fub più uno, che nessun livello porta già (come
     /// `freshLayerName` del client).
     pub fn nome_libero(&self) -> String {
@@ -1096,8 +1102,12 @@ impl Mappa {
             .collect();
         let mut n = livelli.len() + 1;
         let presi: HashSet<&str> = livelli.into_iter().collect();
+        let serie = match self.lingua {
+            crate::catalogo::Lingua::It => NOME_DI_SERIE,
+            crate::catalogo::Lingua::En => NOME_DI_SERIE_INGLESE,
+        };
         loop {
-            let nome = format!("{NOME_DI_SERIE} {n}");
+            let nome = format!("{serie} {n}");
             if !presi.contains(nome.as_str()) {
                 return nome;
             }

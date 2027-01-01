@@ -5,10 +5,9 @@
 //! globali coi nomi inglesi, due gruppi (grigi e colori brillanti) e quattro sfumature. Il file ha
 //! solo colori pieni globali, quindi qui:
 //!
-//! - **i nomi** passano in italiano, con la tabella [`NOMI`]: Fub non ha ancora una via per dare al
-//!   motore la lingua dell'app, e le altre parole che `fub-disegno` dice al posto del motore sono in
-//!   italiano. Un nome italiano che il disegno ha già vuol dire che quel campione c'è: non torna una
-//!   seconda volta. Un gruppo che c'è già prende i membri che gli mancano;
+//! - **i nomi** sono nella lingua dell'app: in italiano con la tabella [`NOMI`], in inglese quelli
+//!   del motore. Un nome che il disegno ha già, in una delle due lingue, vuol dire che quel campione
+//!   c'è: non torna una seconda volta. Un gruppo che c'è già prende i membri che gli mancano;
 //! - **le sfumature** non entrano: sono una perdita dichiarata nell'esito (`unsupported`), una per
 //!   sfumatura;
 //! - **i colori CMYK o Lab** (un documento in CMYK) si scrivono `#rrggbb`: una perdita dichiarata
@@ -23,6 +22,8 @@ use std::collections::HashSet;
 use fub_abi::{DrawingLoss, DrawingLossKind};
 use vectorcraft_doc::color::{Color, Paint, Swatch, SwatchGroup};
 use vectorcraft_doc::Document;
+
+use crate::catalogo::Lingua;
 
 /// I nomi dei campioni e dei gruppi di serie del motore (`vectorcraft_color::swatch`), in italiano.
 /// I grigi (`K=90`…) hanno un nome che non si traduce.
@@ -79,6 +80,14 @@ pub(crate) fn in_italiano(nome: &str) -> &str {
         .map_or(nome, |(_, it)| it)
 }
 
+/// Il nome di un campione o di un gruppo di serie nella `lingua`, e nell'altra.
+fn nelle_due_lingue(nome: &str, lingua: Lingua) -> (&str, &str) {
+    match lingua {
+        Lingua::It => (in_italiano(nome), nome),
+        Lingua::En => (nome, in_italiano(nome)),
+    }
+}
+
 /// Il nome dell'elemento delle perdite che non sono di un campione solo.
 const CAMPIONI_PREDEFINITI: &str = "Campioni predefiniti";
 
@@ -88,6 +97,7 @@ const CAMPIONI_PREDEFINITI: &str = "Campioni predefiniti";
 pub(crate) fn porta_i_predefiniti(
     prima: &Document,
     dopo: &Document,
+    lingua: Lingua,
 ) -> (Document, Vec<DrawingLoss>) {
     // I campioni del disegno sono tutti globali, quelli di serie che il motore rimette non lo sono
     // mai: così si distinguono anche con lo stesso nome. Un gruppo è del disegno se ha i suoi campioni.
@@ -114,7 +124,8 @@ pub(crate) fn porta_i_predefiniti(
         if s.is_reserved() || campione_del_disegno(s) {
             return Some(s.clone());
         }
-        let nome = in_italiano(&s.name).to_string();
+        let (nome, altro) = nelle_due_lingue(&s.name, lingua);
+        let nome = nome.to_string();
         let Paint::Solid { color, .. } = &s.paint else {
             perdite.push(DrawingLoss {
                 element: nome.clone(),
@@ -125,7 +136,7 @@ pub(crate) fn porta_i_predefiniti(
             });
             return None;
         };
-        if !presi.insert(nome.clone()) {
+        if (altro != nome && presi.contains(altro)) || !presi.insert(nome.clone()) {
             return None;
         }
         approssimati |= !matches!(color, Color::Rgb { .. } | Color::Gray { .. });
@@ -148,7 +159,12 @@ pub(crate) fn porta_i_predefiniti(
         let mut nome = if del_file {
             g.name.clone()
         } else {
-            in_italiano(&g.name).to_string()
+            let (nome, altro) = nelle_due_lingue(&g.name, lingua);
+            dopo.swatch_groups
+                .iter()
+                .find(|x| x.name == altro && gruppo_del_disegno(x))
+                .map_or(nome, |x| x.name.as_str())
+                .to_string()
         };
         let membri: Vec<Swatch> = g
             .swatches
