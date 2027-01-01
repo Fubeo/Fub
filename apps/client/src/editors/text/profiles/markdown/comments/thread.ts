@@ -229,6 +229,8 @@ export function discussionView(discussion: Discussion, me: string | null, action
       if (!actions.reply(text, written)) return;
       reply!.input.value = "";
       reply!.input.dispatchEvent(new Event("input"));
+      // Il pulsante si è appena spento: col fuoco lì Esc non chiuderebbe più.
+      reply!.input.focus();
       // Il nome è scritto: le risposte dopo lo portano già.
       if (written !== null && written.trim() !== "") {
         name?.element.remove();

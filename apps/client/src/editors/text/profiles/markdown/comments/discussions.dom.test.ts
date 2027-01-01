@@ -1064,6 +1064,90 @@ describe("il pannello", () => {
     unmount();
   });
 
+  it("aperta dal segno nel testo, Esc rende il fuoco al segno anche dopo una risposta", async () => {
+    const { view } = mount("Il {==a==}{>>@Anna: uno<<} resta.\n", 0);
+    await vi.waitFor(() => expect(view.contentDOM.querySelector(".cm-fub-comment-sign")).not.toBeNull());
+    const sign = () => view.contentDOM.querySelector<HTMLElement>(".cm-fub-comment-sign")!;
+    const escape = () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    for (const reply of [false, true]) {
+      sign().focus();
+      sign().click();
+      await settle();
+      const input = popover()!.querySelector<HTMLTextAreaElement>(".cm-fub-comment-input")!;
+      if (reply) {
+        input.value = "due";
+        input.dispatchEvent(new Event("input"));
+        popover()!.querySelector<HTMLButtonElement>(".cm-fub-comment-send")!.click();
+      }
+      input.focus();
+      escape();
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(sign());
+    }
+  });
+
+  it("una risposta inviata col pulsante lascia il fuoco nel campo", async () => {
+    const { comments } = mount("Il {==a==}{>>@Anna: uno<<} resta.\n", 0);
+    comments.open(6);
+    await settle();
+    const input = popover()!.querySelector<HTMLTextAreaElement>(".cm-fub-comment-input")!;
+    const send = popover()!.querySelector<HTMLButtonElement>(".cm-fub-comment-send")!;
+    input.value = "due";
+    input.dispatchEvent(new Event("input"));
+    send.focus();
+    send.click();
+    expect(popover()!.querySelectorAll(".cm-fub-comment-message")).toHaveLength(2);
+    expect(send.disabled).toBe(true);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("aperta con Invio da una scheda, Esc rende il fuoco alla scheda", async () => {
+    const { comments } = mount("Il {==a==}{>>@Anna: uno<<} e {==b==}{>>@Bea: due<<}.\n", 0);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const unmount = comments.panels.list()[0]!.mount(host);
+    const card = () => host.querySelectorAll<HTMLElement>(".cm-fub-comments-card")[1]!;
+    card().focus();
+    card().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(popover()!.contains(document.activeElement)).toBe(true);
+    expect(card().dataset.active).toBe("");
+    popover()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(card());
+    expect(card().dataset.active).toBeUndefined();
+    unmount();
+  });
+
+  it("una scheda col fuoco lo tiene quando il pannello si rifà", async () => {
+    const { view, comments } = mount("Il {==a==}{>>@Anna: uno<<} resta.\n", 0);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const unmount = comments.panels.list()[0]!.mount(host);
+    const card = () => host.querySelector<HTMLElement>(".cm-fub-comments-card")!;
+    card().focus();
+    const end = view.state.doc.toString().indexOf("<<}") + 3;
+    view.dispatch({ changes: { from: end, insert: "{>>@Bea: due<<}" } });
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(card().querySelector(".cm-fub-comments-replies")!.textContent).toBe("1 risposta");
+    expect(document.activeElement).toBe(card());
+    unmount();
+  });
+
+  it("«Svuota i risolti» porta il fuoco nel testo: il pulsante non c'è più", () => {
+    const { view, comments } = mount("Testo.\n\n%%fub:risolto 2026-11-16 14:02: c%%\n%%> @A: m%%\n", 0);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const unmount = comments.panels.list()[0]!.mount(host);
+    const clear = host.querySelector<HTMLButtonElement>("[data-action=clear]")!;
+    clear.focus();
+    clear.click();
+    expect(view.state.doc.toString()).toBe("Testo.\n");
+    expect(document.activeElement).toBe(view.contentDOM);
+    unmount();
+  });
+
   it("le discussioni aperte in ordine, poi i risolti, e il vuoto che dice come si comincia", async () => {
     const doc = "Il {==a==}{>>@Anna: uno<<}{>>@Luca: due<<} e {==b==}{>>@Bea: tre<<}.\n\n%%fub:risolto 2026-11-16 14:02: c%%\n%%> @A: m%%\n%%> @B: n%%\n";
     const { comments } = mount(doc, 0);
