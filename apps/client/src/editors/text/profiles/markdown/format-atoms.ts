@@ -4,7 +4,7 @@
 // `#**tag**` non è più un tag: il formato va attorno a tutto il tratto.
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { scanTags, wikilink } from "../../../../rules/syntax";
 import { ID_AT_END } from "../../../core/section-anchor";
 import { FOOTNOTE_DEFINITION } from "./grammar";
@@ -18,16 +18,21 @@ interface Span {
 /// `content` è la parte che si formatta da dentro: il testo di un link, il nome
 /// mostrato di un wikilink. `fixed`: neppure da fuori (l'id in coda a un blocco,
 /// l'etichetta di una definizione, una formula su più righe). `apart`: neppure
-/// insieme al testo che segue, perché vale solo in testa al suo blocco.
+/// insieme al testo che segue, perché vale solo in testa al suo blocco. `alone`:
+/// un'immagine, un incorporamento o una formula grande da soli nella riga: coi
+/// segni attorno non sarebbero più un blocco.
 interface Atom extends Span {
   readonly content?: Span;
   readonly fixed?: boolean;
   readonly apart?: boolean;
+  readonly alone?: boolean;
 }
 
-function containersAt(state: EditorState, from: number, to: number): SyntaxNode[] {
+type Read = (from: number, to: number) => string;
+
+function containersAt(tree: Tree, from: number, to: number): SyntaxNode[] {
   const found: SyntaxNode[] = [];
-  syntaxTree(state).iterate({
+  tree.iterate({
     from,
     to,
     enter: (ref) => {
@@ -39,9 +44,8 @@ function containersAt(state: EditorState, from: number, to: number): SyntaxNode[
   return found;
 }
 
-function atomsOf(state: EditorState, container: SyntaxNode): Atom[] {
+function atomsOf(read: Read, container: SyntaxNode): Atom[] {
   const base = container.from;
-  const read = (from: number, to: number) => state.doc.sliceString(from, to);
   if (container.name === "LinkReference") return [{ from: base, to: container.to, fixed: true, apart: true }];
   const text = read(base, container.to);
   if (!/[[`$#^<:@/.]/.test(text)) return [];
@@ -54,11 +58,13 @@ function atomsOf(state: EditorState, container: SyntaxNode): Atom[] {
     if (link.name === "Image" || !marks.length || !closer) return { from: link.from, to: link.to };
     return { from: link.from, to: link.to, content: { from: marks[0]!.to, to: closer.from } };
   }, formulas);
-  const atoms: Atom[] = formulas.map((math) => ({ from: math.from, to: math.to, fixed: math.display }));
+  const lone = (from: number, to: number) => /(?:^|\n)[\s>]*$/.test(text.slice(0, from - base)) && /^[ \t]*(?:\n|$)/.test(text.slice(to - base));
+  const atoms: Atom[] = formulas.map(({ from, to, display }) => ({ from, to, fixed: display, alone: display && lone(from, to) }));
   // I segni degli altri formati li conosce già il gesto, e un tag HTML pure.
   for (const native of natives) {
     const name = read(native.from, native.from + 1);
-    if (name === "[" || name === "!" || name === "`") atoms.push(native);
+    if (name === "!") atoms.push({ ...native, alone: lone(native.from, native.to) });
+    else if (name === "[" || name === "`") atoms.push(native);
   }
   const solid = atoms.filter((atom) => !atom.content);
   const addresses = container.cursor();
@@ -72,7 +78,7 @@ function atomsOf(state: EditorState, container: SyntaxNode): Atom[] {
     if (solid.some((atom) => atom.from < to && from < atom.to)) continue;
     const bar = text.indexOf("|", link.innerFrom);
     const alias = !link.embed && bar >= 0 && bar < link.innerA ? { from: base + bar + 1, to: base + link.innerA } : undefined;
-    atoms.push(alias ? { from, to, content: alias } : { from, to });
+    atoms.push(alias ? { from, to, content: alias } : { from, to, alone: link.embed && lone(from, to) });
   }
   for (const tag of scanTags(text)) atoms.push({ from: base + tag.from, to: base + tag.to });
   const note = FOOTNOTE_DEFINITION.exec(text);
@@ -83,13 +89,37 @@ function atomsOf(state: EditorState, container: SyntaxNode): Atom[] {
   return atoms;
 }
 
+function atomsIn(state: EditorState, from: number, to: number): Atom[] {
+  const read = (a: number, b: number) => state.doc.sliceString(a, b);
+  return containersAt(syntaxTree(state), from, to).flatMap((container) => atomsOf(read, container));
+}
+
+/// I tratti di `tree` dove ciò che somiglia a un segno è testo loro: `$a*b*c$`,
+/// `[[a **b** c]]`. Il testo di un link e il nome mostrato non ne fanno parte.
+export function solidOf(read: Read, tree: Tree, from: number, to: number): Span[] {
+  return containersAt(tree, from, to).flatMap((container) => atomsOf(read, container)).flatMap(({ from, to, content }) =>
+    content ? [{ from, to: content.from }, { from: content.to, to }] : [{ from, to }]);
+}
+
+export function solidIn(state: EditorState, from: number, to: number): Span[] {
+  return solidOf((a, b) => state.doc.sliceString(a, b), syntaxTree(state), from, to);
+}
+
+/// `[from, to)` finisce con un indirizzo nudo, che si prende anche gli `=` e i
+/// `^` scritti subito dopo.
+export function endsWithAddress(state: EditorState, from: number, to: number): boolean {
+  return atomsIn(state, from, to).some((atom) =>
+    !atom.content && atom.to === to && /^(?:[a-z][\w+.-]*:|www\.)|^[^#`$![<]+@/i.test(state.doc.sliceString(atom.from, atom.to)));
+}
+
 /// `[from, to)` allargato ai tratti che taglia, e fuori da quelli che non
-/// prendono formati: dove vanno i segni. `null` se non ne resta. Un cursore in mezzo a un tratto lo
-/// prende tutto.
-export function wholeAtoms(state: EditorState, from: number, to: number): Span | null {
+/// prendono formati: dove vanno i segni. `null` se non ne resta. Un cursore in
+/// mezzo a un tratto lo prende tutto. `alone`: è proprio un tratto da solo nella
+/// sua riga, che può perdere dei segni ma non prenderne.
+export function wholeAtoms(state: EditorState, from: number, to: number): (Span & { readonly alone?: boolean }) | null {
   let a = from;
   let b = to;
-  const atoms = containersAt(state, from, to).flatMap((container) => atomsOf(state, container));
+  const atoms = atomsIn(state, from, to);
   // Un formato non passa da una riga all'altra di un tratto.
   const fixed = (atom: Atom) => atom.fixed || state.doc.lineAt(atom.from).to < atom.to;
   const cut = (atom: Atom) => a < atom.to && atom.from < b && !(a <= atom.from && atom.to <= b && !atom.apart)
@@ -119,5 +149,6 @@ export function wholeAtoms(state: EditorState, from: number, to: number): Span |
   if (!text.trim()) return null;
   a += text.length - text.trimStart().length;
   b -= text.length - text.trimEnd().length;
-  return atoms.some(cut) ? null : { from: a, to: b };
+  if (atoms.some(cut)) return null;
+  return { from: a, to: b, alone: atoms.some((atom) => atom.alone === true && atom.from === a && atom.to === b) };
 }

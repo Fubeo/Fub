@@ -447,7 +447,9 @@ const pasteHandler = EditorView.domEventHandlers({
       view.dispatch(view.state.replaceSelection(carried), { userEvent: "input.paste" });
       return true;
     }
-    const cells = pastedCells(view, event.clipboardData);
+    // Con più cursori le celle entrano come testo in ognuno: una tabella vuole
+    // un blocco suo.
+    const cells = view.state.selection.ranges.length > 1 ? null : pastedCells(view, event.clipboardData);
     if (cells !== null) {
       event.preventDefault();
       const { from, to } = view.state.selection.main;

@@ -92,6 +92,24 @@ function editor(extra: Extension = []) {
 }
 
 describe("il menu «/» nel testo", () => {
+  it("il fuoco torna alla nota prima della voce: chi apre un suo campo lo tiene", () => {
+    const { view, type, pick, chosen, destroy } = editor();
+    try {
+      const order: string[] = [];
+      const focus = view.focus.bind(view);
+      view.focus = () => {
+        order.push(`fuoco dopo ${chosen.length} voci`);
+        focus();
+      };
+      type("/");
+      pick("formula");
+      expect(chosen).toHaveLength(1);
+      expect(order).toEqual(["fuoco dopo 0 voci"]);
+    } finally {
+      destroy();
+    }
+  });
+
   it("si apre a inizio riga, riceve ciò che si scrive, e la scelta toglie la query in un solo passo", () => {
     const { engine, view, type, panel, pick, chosen, destroy } = editor();
     try {

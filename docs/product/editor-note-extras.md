@@ -18,7 +18,11 @@ rendono e il sanitizzatore lascia passare da sola:
 
 «Colore» li scrive dalla barra (`markdown.color.*` e `markdown.background.*`
 in [`ipc-contract`](../reference/ipc-contract.md)), dal «/» e dal menu del
-blocco: sulla selezione, o sul testo della riga dopo i segni del blocco. In
+blocco: sulla selezione, o sul testo della riga dopo i segni del blocco e il
+tipo di un riquadro. Senza una selezione, su una proprietà, una riga di
+codice o un'immagine sola nella riga non c'è testo da colorare e «Colore» non fa
+niente; in una tabella prende la cella del cursore, o il testo scelto, cella per
+cella. In
 una riga ancora vuota il colore aspetta la prima lettera in una coppia
 nascosta, come il grassetto: nella Live, se il cursore esce o Esc rinuncia
 prima di scrivere, la coppia se ne va e nel file non resta un tag vuoto (in
@@ -116,7 +120,8 @@ Ne parlo con [[Persone/Anna Bianchi|Anna Bianchi]].
 ```
 
 Se nessuna si chiama così, «Nuova persona» scrive lo stesso link e crea la
-nota nella cartella. Come nel prototipo, l'elenco di `@` mette prima le
+nota nella cartella; dopo uno spazio la proposta resta solo se la parola
+comincia maiuscola («Mario Rossi»), così in «@Mario ieri» Invio va a capo. Come nel prototipo, l'elenco di `@` mette prima le
 persone, poi le [date](#le-date), e in fondo il gruppo «Nuova». Il link a una nota della cartella si mostra come una
 pastiglia con la `@` davanti in Scrittura; in Lettura e negli altri programmi resta un
 wikilink.

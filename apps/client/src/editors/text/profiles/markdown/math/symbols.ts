@@ -272,29 +272,3 @@ function levenshtein(a: string, b: string): number {
   return previous[b.length]!;
 }
 
-/// Il pezzo che entra quando il nome `name`, scritto dopo la `\`, finisce con
-/// `next` (niente se lo finisce un tasto): `\left` prende le parentesi scritte,
-/// `\sqrt[3]` la radice con l'indice, `\begin{…}` il suo ambiente. `eats`: quel
-/// segno sta già nel pezzo. Un pezzo che ha già il suo argomento (`\mathbb{R}`)
-/// si sceglie dall'elenco, mai al posto di ciò che si sta per scrivere.
-/// Un ambiente fuori dal catalogo (`bmatrix`, `aligned`) entra vuoto, col suo nome.
-export function typedPiece(name: string, next = ""): { readonly symbol: MathSymbol; readonly eats: boolean } | undefined {
-  const opened = `\\${name}${next}`;
-  const grows = /^(?:left|begin)(?![a-zA-Z])/.test(name);
-  const index = next === "]" ? /^sqrt\[(.*)$/.exec(name)?.[1] : undefined;
-  const root = index !== undefined && SYMBOLS.find((each) => each.template.startsWith("\\sqrt["));
-  if (root) return { symbol: { ...root, template: `\\sqrt[${index}]{}` }, eats: true };
-  if (next && grows) {
-    const symbol = SYMBOLS.find((each) => each.template.startsWith(opened));
-    if (symbol) return { symbol, eats: true };
-    const env = next === "}" ? /^begin\{([a-zA-Z]+\*?)$/.exec(name)?.[1] : undefined;
-    const model = env && SYMBOLS.find((each) => each.template.startsWith("\\begin{pmatrix}"));
-    if (model) {
-      const template = /matrix\*?$/.test(env) ? model.template.replaceAll("pmatrix", env) : `\\begin{${env}} § \\end{${env}}`;
-      return { symbol: { ...model, template }, eats: true };
-    }
-    if (/[^a-zA-Z]/.test(name) || /[^\s\d]/.test(next)) return undefined;
-  }
-  const symbol = SYMBOLS.find((each) => commandName(each) === `\\${name}` && (grows || !/^\\[a-zA-Z]+\{[^}§]/.test(each.template)));
-  return symbol && { symbol, eats: false };
-}

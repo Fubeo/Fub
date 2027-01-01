@@ -86,7 +86,9 @@ export function retitleView(view: EditorView, before: string, after: string): bo
 /// non legge non scrive niente; una voce con un commento, un'ancora, un
 /// alias o in una forma che la riscrittura perderebbe non la tocca, e apre lo
 /// YAML su di lei; un valore uguale a quello che c'è non lo riscrive.
-function writeProperty(view: EditorView, key: string, value: PropertyWrite | null): void {
+/// `gone` è una voce che valeva per il valore di prima (`cover-y` per
+/// `cover`): se ne va nella stessa scrittura, se la testata la sa riscrivere.
+function writeProperty(view: EditorView, key: string, value: PropertyWrite | null, gone?: string): void {
   if (view.state.readOnly) return;
   const block = propertyBlock(view.state);
   if (block?.unreadable) return;
@@ -100,8 +102,9 @@ function writeProperty(view: EditorView, key: string, value: PropertyWrite | nul
       return;
     }
   }
-  const change = setProperty(view.state, key, value);
-  if (change) view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
+  const stale = gone !== undefined && block ? lastEntry(block.entries, gone) : undefined;
+  const changes = [setProperty(view.state, key, value), stale?.simple ? setProperty(view.state, gone!, null) : null].filter((change) => change !== null);
+  if (changes.length > 0) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: "input" });
 }
 
 /// La scrittura di un editor delle proprietà (T8): come `writeProperty`, ma
@@ -373,7 +376,7 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
   return {
     writing: true,
     mountImage: keptCoverMount(root, options.mountImage),
-    writeProperty: (key, value) => writeProperty(view, key, value),
+    writeProperty: (key, value, gone) => writeProperty(view, key, value, gone),
     writePropertyChecked: (key, value, expected) => writePropertyChecked(view, key, value, expected),
     removeProperty: (key, expected) => removePropertyInNote(view, key, expected),
     currentProperty: (key) => {

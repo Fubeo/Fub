@@ -336,13 +336,6 @@ export function insertText(state: MathState, text: string): Outcome {
 /// coi suoi segni (`\left\`).
 const PENDING = /^\\(?:[a-zA-Z]*|begin\{[a-zA-Z]*\*?|sqrt\[[^\]\\{}]*|(?:left|right)\\[a-zA-Z]*)$/;
 
-/// `ch` allunga il comando che si sta scrivendo dalla `\` in `from`, invece di
-/// finirlo: una lettera, o ciò che `\begin`, `\sqrt[`, `\left` e `\right` vogliono dopo.
-export function growsPending(state: MathState, from: number, ch: string): boolean {
-  const text = state.tex.slice(from, state.caret);
-  return text !== "\\" || /[a-zA-Z]/.test(ch) ? PENDING.test(text + ch) : false;
-}
-
 /// Un segno in più nel comando che si sta scrivendo.
 export function grown({ tex, caret }: MathState, ch: string): MathState {
   return { tex: tex.slice(0, caret) + ch + tex.slice(caret), caret: caret + 1 };
@@ -399,24 +392,6 @@ export function insertSymbol(
     return edit(joined.tex, at);
   }
   return NONE;
-}
-
-/// `\right` in sospeso da `from`, finito da `next` (`\right]`): il comando se
-/// ne va, e il cursore esce dalle parentesi che crescono in cui sta, chiuse da
-/// quel segno (`|` chiude anche quelle che una riga di tabella scrive
-/// `\vert`). `null` se non ci sta, o se le chiude un altro segno.
-export function leaveFence(state: MathState, from: number, next: string): MathState | null {
-  const name = pendingName(state, from);
-  if (!next || !name || !/^right\\?$/.test(name)) return null;
-  const closer = name.slice("right".length) + next;
-  const closers = closer === "|" ? ["|", "\\vert"] : [closer];
-  const { tex } = withoutPending(state, from);
-  const map = mapFormula(tex);
-  const atom = enclosing(map, from)?.atom;
-  if (!atom) return null;
-  const text = tex.slice(atom.from, atom.to);
-  if (!/^\\left(?![a-zA-Z])/.test(text) || !closers.some((each) => text.endsWith(`\\right${each}`))) return null;
-  return { tex, caret: snap(map, atom.to) };
 }
 
 /// Finisce il comando che comincia in `from` (la sua `\`) e arriva al cursore:

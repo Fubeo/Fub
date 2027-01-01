@@ -623,6 +623,18 @@ describe("celle incollate da un foglio (T52)", () => {
     host.remove();
   });
 
+  it("con più cursori le celle entrano in ognuno, come testo, e nessuno resta senza", () => {
+    const two = EditorSelection.create([EditorSelection.cursor(5), EditorSelection.cursor(11)]);
+    const { engine, event, host, view } = paste("", "a\tb", "", two, true, BLANK);
+    // Il testo semplice lo scrive CodeMirror; qui conta che la tabella non vada in un cursore solo.
+    const text = event.defaultPrevented ? engine.getDoc() : null;
+    expect(text === null || text.split("a\tb").length === 3).toBe(true);
+    expect(engine.getDoc()).not.toContain("| a");
+    expect(view.state.selection.ranges).toHaveLength(2);
+    engine.destroy();
+    host.remove();
+  });
+
   it("le celle di un foglio del vault offrono «Incolla come scheda», che scrive l'embed", () => {
     // Il foglio copia col formato di GridCraft: i numeri prendono i separatori della nota.
     const shown = "Voce\tImporto\nAffitto\t1,240.50 €\n";

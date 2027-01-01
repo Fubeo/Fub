@@ -36,7 +36,7 @@ import { threadsIn } from "./comments/threads";
 import { mayCutComments } from "./comments/syntax";
 import { textSpans } from "../../../../rules/syntax";
 import { calloutMark, fixedLine } from "./text-parts";
-import { wholeAtoms } from "./format-atoms";
+import { endsWithAddress, solidIn, solidOf, wholeAtoms } from "./format-atoms";
 import { signsHidden } from "../../live-reveal";
 import { type CursorElement, elementMarksAt, HTML_TWIN, type ElementMarks } from "./cursor-elements";
 import { emptyPairsOf, heldPairAt, openedPair, type EmptyPair } from "./empty-pair";
@@ -117,8 +117,13 @@ function readSignsOf(text: string): SignsRead {
   const tree = markdownGrammar.parser.parse(text.slice(indent));
   const signs = new Set<number>();
   const elements = new Map<string, Read>();
+  // Ciò che somiglia a un segno in una formula o in un indirizzo è testo suo
+  // (`$a*b*c$`): non si perde e non si salva.
+  const solid = solidOf((from, to) => text.slice(from + indent, to + indent), tree, 0, tree.length);
+  const inSolid = (from: number, to: number) => solid.some((range) => range.from <= from && to <= range.to);
   tree.iterate({
     enter: (node) => {
+      if (solid.length && inSolid(node.from, node.to)) return false;
       const element = ELEMENT_OF[node.name];
       if (element) {
         const marks = node.node.getChildren(node.node.firstChild?.name ?? "");
@@ -130,8 +135,9 @@ function readSignsOf(text: string): SignsRead {
           elements.set(keyOf(read.marks), read);
         }
       }
-      if (!node.name.endsWith("Mark")) return;
+      if (!node.name.endsWith("Mark")) return undefined;
       for (let at = node.from + indent; at < node.to + indent; at++) if (SIGN_CHARS.has(text[at]!)) signs.add(at);
+      return undefined;
     },
   });
   // L'evidenziato non è nell'albero: i suoi `==` sono quelli che la Live
@@ -444,7 +450,9 @@ function wrapping(
     const to = pre.mapPos(span.to, 1);
     return doc.sliceString(Math.max(0, from - 1), from) === signs.open[0] || doc.sliceString(to, to + 1) === signs.close[signs.close.length - 1];
   }))
-    || (element in OTHER_LEAF && spans.some((span) => /[*_~^=<>`[\]$]/.test(state.doc.sliceString(span.from, span.to))));
+    || (element in OTHER_LEAF && spans.some((span) => /[*_~^=<>`[\]$#]/.test(state.doc.sliceString(span.from, span.to))))
+    // Un indirizzo nudo si prende anche gli `=` e i `^` che lo seguono.
+    || (/[=^]/.test(signs.close[0]!) && spans.some((span) => endsWithAddress(state, span.from, span.to)));
   const fits = !crowded && sound(state, build(signs, true), node ?? "", (changes) => spans.map((span) => {
     if (span.from !== span.to) return { from: changes.mapPos(span.from, 1), to: changes.mapPos(span.to, -1) };
     const at = changes.mapPos(span.from, -1) + signs.open.length;
@@ -635,7 +643,8 @@ function wrapSpan(
   place: (changes: ChangeSet) => SelectionRange,
   probeAt?: number,
 ): Outcome {
-  const inner = elementsTouching(state, from, to, element);
+  const solid = solidIn(state, from, to);
+  const inner = elementsTouching(state, from, to, element).filter((marks) => !within(solid, marks));
   for (const marks of inner) {
     from = Math.min(from, marks.from);
     to = Math.max(to, marks.to);
@@ -645,6 +654,10 @@ function wrapSpan(
   const { edits } = wrapping(state, element, spans, [...inner, ...swapped].flatMap(unmark), SIGNS[element], probeAt);
   return { changes: edits, range: place(state.changes(specs(edits))) };
 }
+
+/// `marks` sta tutto dove i segni sono testo.
+const within = (solid: readonly { from: number; to: number }[], marks: ElementMarks): boolean =>
+  solid.some((range) => range.from <= marks.from && marks.to <= range.to);
 
 const ELEMENTS: readonly FormatElement[] = ["strong", "em", "strike", "underline", "sup", "sub", "highlight"];
 
@@ -659,9 +672,11 @@ function pieces(
   element: FormatElement,
 ): { spans: { from: number; to: number }[]; swapped: ElementMarks[] } {
   const cuts = new Set<number>();
+  const solid = solidIn(state, from, to);
   for (const kind of ELEMENTS) {
     if (kind === element) continue;
     for (const marks of elementsTouching(state, from, to, kind)) {
+      if (within(solid, marks)) continue;
       const inside = from <= marks.from && marks.to <= to;
       const around = marks.openTo <= from && to <= marks.closeFrom;
       if (inside || around) continue;
@@ -849,14 +864,31 @@ function offSign(state: EditorState, pos: number): number {
   return pos;
 }
 
+/// Il cursore sta dove un formato non ha testo da prendere: le proprietà, un
+/// blocco di codice o una formula a blocco, i trattini di una tabella, la
+/// definizione di un link, l'indirizzo del blocco.
+export function closedAt(state: EditorState, pos: number): boolean {
+  const { doc } = state;
+  const yaml = frontmatterRange(doc);
+  if (yaml && pos < yaml.to) return true;
+  const line = doc.lineAt(pos);
+  const kind = fixedLine(doc, line, syntaxTree(state))?.kind;
+  if (kind === "opaque") return true;
+  const id = ID_AT_END.exec(line.text);
+  return id !== null && pos > line.from + id.index + id[0].indexOf("^") && pos < line.to;
+}
+
 function atCursor(state: EditorState, cursor: number, element: FormatElement): Outcome {
+  if (!emptyPairsOf(state).some((pair) => pair.from + pair.open === cursor)) {
+    if (closedAt(state, cursor)) return { changes: [], range: EditorSelection.cursor(cursor) };
+  }
   const pos = offSign(state, cursor);
   const here = { from: pos, to: pos, empty: true };
   const stay = (changes: ChangeSet) => EditorSelection.cursor(changes.mapPos(pos, 1));
   const peeled = peel(state, pos, element);
   if (peeled) return peeled;
   const atom = wholeAtoms(state, pos, pos);
-  if (!atom) return { changes: [], range: EditorSelection.cursor(cursor) };
+  if (!atom || atom.alone) return { changes: [], range: EditorSelection.cursor(cursor) };
   if (atom.from < atom.to) return aroundAtom(state, pos, atom, element);
   const pair = emptyPairAt(state, pos, element);
   if (pair) return { changes: [{ from: pair.from, to: pair.to }], range: EditorSelection.cursor(pair.from) };
@@ -1002,20 +1034,28 @@ function toggleRange(state: EditorState, range: SelectionRange, element: FormatE
 /// segni. Restano fuori il segno che apre il blocco, l'indirizzo che lo chiude,
 /// gli spazi ai bordi e ciò che non è testo. `flows`: il formato va a capo dentro
 /// il paragrafo, se `holds`; se no si legge riga per riga.
-export function* textParts(state: EditorState, from: number, to: number, flows: boolean, holds: (from: number, to: number) => boolean = () => true): Generator<{ from: number; to: number }> {
+export function* textParts(state: EditorState, from: number, to: number, flows: boolean, holds?: (from: number, to: number) => boolean): Generator<{ from: number; to: number }> {
+  for (const part of blockParts(state, from, to, flows, holds)) if (!part.alone) yield part;
+}
+
+/// Come `textParts`, con gli elementi soli nella loro riga (`FormatAtom.alone`).
+export function* blockParts(state: EditorState, from: number, to: number, flows: boolean, holds: (from: number, to: number) => boolean = () => true): Generator<{ from: number; to: number; alone: boolean }> {
   const { doc } = state;
   const single = to <= doc.lineAt(from).to;
-  const yaml = single ? null : frontmatterRange(doc);
+  const yaml = frontmatterRange(doc);
   const trimmed = (a: number, b: number) => {
     const text = doc.sliceString(a, b);
     if (!text.trim() || onlyMarks(state, a, b)) return [];
     const [start, end] = wholeComments(state, a + text.length - text.trimStart().length, b - text.length + text.trimEnd().length);
     const whole = wholeAtoms(state, start, end);
-    return whole ? [whole] : [];
+    return whole ? [{ from: whole.from, to: whole.to, alone: whole.alone === true }] : [];
   };
   for (let at = Math.max(from, yaml?.to ?? 0); at < to;) {
     const line = doc.lineAt(at);
-    const fixed = single ? null : fixedLine(doc, line, syntaxTree(state));
+    const found = fixedLine(doc, line, syntaxTree(state));
+    // Una scelta in una riga sola può stare nel testo di un blocco HTML, o
+    // accanto a una formula grande.
+    const fixed = single && (found?.kind === "html" || found?.kind === "math") ? null : found;
     const paragraph = flows && !single ? paragraphAt(state, at) : line;
     let last = paragraph.from <= line.to && line.to <= paragraph.to ? doc.lineAt(paragraph.to) : line;
     const start = Math.max(at, blockPrefixAt(state, line)?.textFrom ?? line.from, line.from + calloutMark(line));

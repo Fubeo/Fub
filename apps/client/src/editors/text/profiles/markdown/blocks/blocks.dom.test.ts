@@ -1318,7 +1318,7 @@ describe("«Porta su una lavagna» (E25)", () => {
       .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 3, clientY: 3 }));
     const items = [...document.querySelectorAll<HTMLElement>("#context-menu [role^=menuitem]")];
     expect(items.map((each) => each.querySelector(".menu-label")?.textContent))
-      .toEqual(["Trasforma in", "Colore", "Mostra come", "Porta su una lavagna", "Duplica", "Copia il link al blocco", "Elimina"]);
+      .toEqual(["Trasforma in", "Mostra come", "Porta su una lavagna", "Duplica", "Copia il link al blocco", "Elimina"]); // Niente «Colore»: in un tag la scheda non è più un blocco.
     const entry = items.find((each) => each.querySelector(".menu-label")?.textContent === "Porta su una lavagna")!;
     expect(entry.textContent).toContain("le schede scelte diventano una lavagna, e viceversa");
     entry.click();

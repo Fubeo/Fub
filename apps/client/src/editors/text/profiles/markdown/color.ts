@@ -8,16 +8,16 @@
 // cursore, dopo i segni del blocco; in una riga vuota apre la coppia vuota
 // del colore, che aspetta la prima lettera e, come quella del grassetto
 // (`empty-pair.ts`), se ne va se il cursore esce o si preme Esc senza
-// scrivere. Se quel testo è già avvolto da un tag di colore, cambia la sua classe invece di avvolgerlo di nuovo; «Predefinito»
-// toglie la classe, e con l'ultima il tag.
+// scrivere. Se quel testo è già avvolto da un tag di colore, cambia la sua
+// classe invece di avvolgerlo di nuovo; «Predefinito» toglie la classe, e con
+// l'ultima il tag.
 import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand, type StateEffect } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { CONTENT_COLORS } from "../../../../ui/sanitize";
 import { blockGesture } from "./block-gesture";
 import { textEnd } from "./block-id";
 import { openedPair } from "./empty-pair";
-import { textParts } from "./format-toggle";
-import { frontmatterRange } from "./frontmatter-range";
+import { closedAt, textParts } from "./format-toggle";
 import { isStrictlyInsideCode } from "./parser";
 import { liveStrings } from "./strings";
 import { calloutMark, fixedLine } from "./text-parts";
@@ -48,11 +48,9 @@ export function colorRange(state: EditorState): { from: number; to: number } | n
   return lineText(state, main.head, main.head);
 }
 
-/// In `pos` non si scrive testo ma proprietà o codice: un tag lì si leggerebbe.
-function literalAt(state: EditorState, pos: number): boolean {
-  const yaml = frontmatterRange(state.doc);
-  return (yaml !== null && state.doc.lineAt(pos).from < yaml.to) || isStrictlyInsideCode(state, pos);
-}
+/// Un'immagine o un incorporamento da soli nella riga: dentro un tag non
+/// sarebbero più un blocco, e non c'è testo da colorare.
+const LONE_MEDIA = /^!(?:\[\[[^\]\n]*\]\]|\[[^\]\n]*\]\([^)\n]*\))$/;
 
 /// Il testo delle righe da `from` a `to`, dopo i segni del blocco della prima e
 /// quello del richiamo (`[!note]`). Di una tabella è la cella di `from`; dove
@@ -67,8 +65,14 @@ export function lineText(state: EditorState, from: number, to: number): { from: 
   }
   const start = line.from + Math.max(BLOCK_MARKS.exec(line.text)?.[0].length ?? 0, calloutMark(line));
   const end = textEnd(state.doc.lineAt(Math.max(from, to)));
-  if (start >= end) return null;
+  if (start >= end || LONE_MEDIA.test(state.doc.sliceString(start, end).trim())) return null;
   return inside(state, start, end);
+}
+
+/// In `pos` non si scrive testo ma proprietà, codice o un segno del blocco: un
+/// tag lì si leggerebbe.
+function literalAt(state: EditorState, pos: number): boolean {
+  return closedAt(state, pos) || isStrictlyInsideCode(state, pos);
 }
 
 /// Il tratto su cui lavorare in `start`–`end`.
@@ -92,8 +96,21 @@ function inside(state: EditorState, start: number, end: number): { from: number;
 /// I tratti di `start`–`end` che un colore può avvolgere. Una scelta che
 /// comincia o finisce dentro un tratto già colorato ne prende un tag solo:
 /// lì si divide, o i tag si incrocerebbero (`<a>…<b>…</a>…</b>`). Nessuno, se
-/// fra i tag ci sono soltanto spazi.
+/// fra i tag ci sono soltanto spazi. In una riga sola una scelta prende
+/// interi i collegamenti che taglia, e di una tabella le celle (`textParts`);
+/// di più righe i tratti sono già quelli.
 export function colorPieces(state: EditorState, start: number, end: number): { from: number; to: number }[] {
+  if (end > state.doc.lineAt(start).to) return piecesOf(state, start, end);
+  const parts = [...textParts(state, start, end, true)];
+  const blank = (from: number, to: number) => from >= to || !state.doc.sliceString(from, to).trim();
+  // Gli spazi ai bordi della scelta si colorano con lei.
+  if (parts.length === 1 && blank(start, parts[0]!.from) && blank(parts[0]!.to, end)) {
+    return piecesOf(state, Math.min(start, parts[0]!.from), Math.max(end, parts[0]!.to));
+  }
+  return parts.flatMap((part) => piecesOf(state, part.from, part.to));
+}
+
+function piecesOf(state: EditorState, start: number, end: number): { from: number; to: number }[] {
   const whole = inside(state, start, end);
   const text = state.doc.sliceString(start, end);
   if (whole.from !== start || whole.to !== end || !/<\/?(?:span|mark)\b/i.test(text)) return [whole];
@@ -166,7 +183,9 @@ export function colorsAt(state: EditorState): { text: ContentColor | null; fill:
 
 /// Una riga che aspetta il suo testo: vuota, o coi soli segni del blocco.
 function waitsForText(state: EditorState, pos: number): boolean {
-  return !literalAt(state, pos) && fixedLine(state.doc, state.doc.lineAt(pos), syntaxTree(state)) === null;
+  const line = state.doc.lineAt(pos);
+  return !literalAt(state, pos) && fixedLine(state.doc, line, syntaxTree(state)) === null
+    && pos >= line.from + calloutMark(line) && !LONE_MEDIA.test(line.text.replace(BLOCK_MARKS, "").trim());
 }
 
 /// Ciò che «Colore» farebbe sul tratto: niente (`null`), la coppia vuota in

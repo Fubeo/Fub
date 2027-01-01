@@ -366,6 +366,15 @@ describe("la formattazione delle celle", () => {
     expect(toggleWrap(data, { ...range, right: 0 }, "**").rows[0]![0]).toBe("****uno** e **due****");
   });
 
+  it("una cella di soli segni non è un testo formattato: cancellare la formattazione non la svuota", () => {
+    for (const text of ["====", "~~~~", "== ==", "****", "***"]) {
+      const data: TableData = { rows: [[text]], aligns: [null] };
+      const range = { top: 0, left: 0, bottom: 0, right: 0 };
+      expect(clearFormatting(data, range).rows).toEqual([[text]]);
+      expect(isWrapped(text, text.slice(0, 2), text.slice(0, 2))).toBe(false);
+    }
+  });
+
   it("il codice nella cella usa i backtick che servono al contenuto (D05)", () => {
     const data: TableData = { rows: [["a`b", "`x", "a ``b`` c", " y "]], aligns: [null, null, null, null] };
     const range = { top: 0, left: 0, bottom: 0, right: 3 };

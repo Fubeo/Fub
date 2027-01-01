@@ -52,6 +52,11 @@ const definedLabels = StateField.define<ReadonlySet<string>>({
   },
 });
 
+/// La nota ha la definizione dell'etichetta `label`.
+export function isDefinedLabel(state: EditorState, label: string): boolean {
+  return (state.field(definedLabels, false) ?? scanLabels(state)).has(normalizeLabel(label));
+}
+
 function linkAround(tree: Tree, pos: number): SyntaxNode | null {
   for (let node: SyntaxNode | null = tree.resolveInner(pos, 1); node; node = node.parent) {
     if (node.name === "Link" || node.name === "Image") return node;

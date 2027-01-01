@@ -424,4 +424,29 @@ describe("annidare e portare fuori col gesto di lato", () => {
     expect(reindent("- a\n\n  testo", "", "  ")).toBe("  - a\n\n    testo");
     expect(reindent("  - a\n    b", "  ", "")).toBe("- a\n  b");
   });
+
+  it("il rientro nuovo conta le colonne: un segno rientrato con una tabulazione resta annidato", () => {
+    // Spazi fuori, tabulazione dentro, e il contrario.
+    expect(reindent("  - a\n\t- figlia", "  ", "")).toBe("- a\n  - figlia");
+    expect(reindent("\t- a\n      - figlia", "\t", "")).toBe("- a\n  - figlia");
+    expect(reindent("- a\n\t- figlia", "", "   ")).toBe("   - a\n       - figlia");
+    // Dove la tabulazione vale lo stesso resta una tabulazione.
+    expect(reindent("- a\n\t- figlia", "", "\t")).toBe("\t- a\n\t\t- figlia");
+    // Una continuazione pigra prende il rientro nuovo.
+    expect(reindent("    - a\npigra", "    ", "  ")).toBe("  - a\n  pigra");
+  });
+
+  it("sotto una voce con la figlia sulla stessa riga la voce portata resta annidata", () => {
+    const nest = (doc: string, under: (state: EditorState) => number) => {
+      const state = stateOf(doc);
+      const c = indexAt(state, "- c");
+      return apply(state, nestRun(state, blocksOf(state), { first: c, last: c }, under(state))).doc.toString();
+    };
+    expect(nest("- - a\n- c", () => 0)).toBe("- - a\n  - c");
+    expect(nest("-\ta\n- c", () => 0)).toBe("-\ta\n    - c");
+    // Sotto la figlia: il rientro conta tutti e due i segni.
+    const state = stateOf("- - a\n  - c");
+    const c = indexAt(state, "  - c") >= 0 ? indexAt(state, "  - c") : indexAt(state, "- c");
+    expect(apply(state, nestRun(state, blocksOf(state), { first: c, last: c }, 1)).doc.toString()).toBe("- - a\n    - c");
+  });
 });
