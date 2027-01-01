@@ -47,6 +47,30 @@ describe("Invio che allinea", () => {
     expect(reads(next.tex)).toBe(true);
   });
 
+  it("l'uguale fra parentesi alte o in una matrice non prende la `&`", () => {
+    for (const [tex, row] of [
+      ["\\left(a=b\\right)+c", "\\left(a=b\\right)+c"],
+      ["\\left\\{a=b\\right\\} = c", "\\left\\{a=b\\right\\} &= c"],
+      ["\\begin{pmatrix}a=1 & b\\end{pmatrix} = M", "\\begin{pmatrix}a=1 & b\\end{pmatrix} &= M"],
+    ] as const) {
+      const next = alignEnter({ tex, caret: tex.length });
+      expect(next.tex).toBe(`\\begin{aligned}\n${row} \\\\\n&= \n\\end{aligned}`);
+      expect(reads(next.tex)).toBe(true);
+    }
+  });
+
+  it("fra parentesi alte, o accanto a una matrice, la riga non si spezza a metà", () => {
+    const wrap = (body: string) => `\\begin{aligned}\n${body}\n\\end{aligned}`;
+    const paren = wrap("x &= \\left(a+b\\right) \\\\\n&= 3");
+    const inParen = alignEnter({ tex: paren, caret: paren.indexOf("+b") });
+    expect(inParen.tex).toBe(wrap("x &= \\left(a+b\\right) \\\\\n&= \\\\\n&= 3"));
+    expect(reads(inParen.tex)).toBe(true);
+    const nested = wrap("x &= \\frac{\\begin{matrix}a \\\\ b\\end{matrix}}{2}");
+    const inFraction = alignEnter({ tex: nested, caret: nested.indexOf("a \\\\") });
+    expect(inFraction.tex).toBe(wrap("x &= \\frac{\\begin{matrix}a \\\\ b\\end{matrix}}{2} \\\\\n&= "));
+    expect(reads(inFraction.tex)).toBe(true);
+  });
+
   it("nella formula che si tocca il cursore resta sulla riga nuova, e ciò che si scrive ci entra", () => {
     const next = alignEnter({ tex: "y = mx + q", caret: 10 });
     // Sulla riga nuova vuota l'unico punto buono è davanti a `\end`: ciò che
