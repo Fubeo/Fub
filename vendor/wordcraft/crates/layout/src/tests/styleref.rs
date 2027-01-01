@@ -7,7 +7,7 @@ use wordcraft_doc::props::{CharProps, NumRef};
 use wordcraft_doc::section::NumFormat;
 use wordcraft_doc::{ListKind, PartKind, Pos, para_block};
 
-fn field(instr: &str) -> InlineObject {
+pub(super) fn field(instr: &str) -> InlineObject {
     InlineObject::Field { instr: instr.into(), result: "stale".into(), locked: false, dirty: false, code: false, form: String::new() }
 }
 

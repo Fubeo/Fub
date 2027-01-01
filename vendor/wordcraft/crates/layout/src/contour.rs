@@ -224,6 +224,13 @@ pub(crate) struct Alphas {
 }
 
 impl Alphas {
+    /// Se nessuna figura è stata decodificata o messa in conto: il tetto sui pixel è di tutto il
+    /// documento, e una passata parziale non lo saprebbe.
+    pub(crate) fn untouched(&self) -> bool {
+        let Alphas { seen, charged, costs, refused, decoded } = self;
+        seen.is_empty() && charged.is_empty() && costs.is_empty() && refused.is_empty() && *decoded == 0
+    }
+
     /// The outline of picture `bytes`'s opaque pixels within `crop` (left, top, right, bottom
     /// fractions), in unit coordinates of the cropped picture. `None` for pictures without
     /// transparency (or that don't decode), and [`OverBudget`] past the budget: their rectangle

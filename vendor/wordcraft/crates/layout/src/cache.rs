@@ -1,8 +1,9 @@
 use super::ctx::Outlines;
-use super::placed::Placed;
+use super::index::PageIndex;
+use super::resume::Kept;
 use super::{
-    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, Page, ParaLayout, Paragraph, SectionProps,
-    StoryRef, ViewMode, fields, styleref,
+    Arc, Blocks, Document, Hash, HashMap, HashSet, Hasher, HideDeleted, InlineObject, LayoutOptions, ParaLayout, Paragraph, ViewMode, fields,
+    styleref,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -62,6 +63,8 @@ pub struct LayoutCache {
     /// (shared, so an edited block is a different pointer) and `env` (styles and numbering). Kept
     /// while both are unchanged, so headers using STYLEREF don't rebuild it on every pass.
     pub(crate) styleref: Option<(Blocks, u64, Arc<styleref::StyleIndex>)>,
+    /// Quello che serve a riprendere l'impaginazione da una pagina ([`crate::resume`]).
+    pub(crate) kept: Option<Box<Kept>>,
     pub hits: u64,
     pub misses: u64,
     /// How many body blocks the passes placed, and how many style chains they walked for it: the
@@ -86,6 +89,7 @@ impl LayoutCache {
         self.outlines.clear();
         self.styles_env = None;
         self.styleref = None;
+        self.kept = None;
     }
 
     /// The STYLEREF style index for `doc`, rebuilt only when the body or the styles changed.
@@ -265,26 +269,11 @@ impl Totals {
     }
     /// Count each section on every page containing its body, including a shared continuous
     /// start page. The page owner still selects headers and footers; empty sections count one.
-    pub(crate) fn of(pages: &[Page], sections: &[(usize, &SectionProps)]) -> Totals {
-        let mut per = vec![0u32; sections.len()];
-        for page in pages {
-            let mut present = HashSet::from([page.section]);
-            for item in &page.items {
-                let path = match item {
-                    Placed::Lines { story: StoryRef::Body, path, .. }
-                    | Placed::Image { story: StoryRef::Body, path, .. }
-                    | Placed::Graphic { story: StoryRef::Body, path, .. }
-                    | Placed::Object { story: StoryRef::Body, path, .. }
-                    | Placed::Cell { story: StoryRef::Body, table: path, .. } => path,
-                    _ => continue,
-                };
-                let Some(&block) = path.0.first() else { continue };
-                present.insert(sections.partition_point(|(end, _)| *end < block as usize));
-            }
-            for section in present {
-                if let Some(n) = per.get_mut(section) {
-                    *n = n.saturating_add(1);
-                }
+    pub(crate) fn of(pages: &[Arc<PageIndex>], sections: usize) -> Totals {
+        let mut per = vec![0u32; sections];
+        for section in pages.iter().flat_map(|p| &p.sections) {
+            if let Some(n) = per.get_mut(*section) {
+                *n = n.saturating_add(1);
             }
         }
         for n in &mut per {

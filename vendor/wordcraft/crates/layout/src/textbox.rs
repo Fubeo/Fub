@@ -240,7 +240,7 @@ pub(crate) const MAX_CHAIN_PASSES: usize = 2;
 
 /// The linked boxes sized as a share of the page or a margin that `pages` draw on an even page,
 /// for the next pass to split their chains' text at the size they have there ([`chain_sizes`]).
-pub(crate) fn chain_pages(doc: &wordcraft_doc::Document, pages: &[crate::Page]) -> BTreeSet<u32> {
+pub(crate) fn chain_pages(doc: &wordcraft_doc::Document, pages: &[Arc<crate::Page>]) -> BTreeSet<u32> {
     let linked: BTreeSet<u32> = doc.text_box_chains().into_iter().flatten().collect();
     if linked.is_empty() {
         return BTreeSet::new();
