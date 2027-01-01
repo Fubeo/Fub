@@ -151,6 +151,23 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand).toHaveBeenCalledWith("cmd.beta", {}, "apply");
   });
 
+  it("un piano senza una frase sua dice che cosa fa il comando", async () => {
+    fake.invokeCommand.mockResolvedValue({
+      notify: null,
+      effect: { kind: "plan", summary: "", docs: [], edits: [] },
+      undo: null,
+      partial: null,
+    });
+    const { overlay, input } = await openPalette([{
+      ...command("vault.cmd", "Sul vault"),
+      description: "Scrive un rapporto in un file.",
+      scope: { writes: true, reach: "vault", reversible: false },
+    }]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-summary")).not.toBeNull());
+    expect(overlay.querySelector(".palette-summary")?.textContent).toBe("Scrive un rapporto in un file.");
+  });
+
   it("un piano sul vault senza note si approva e poi si applica", async () => {
     const vaultCommand: CommandSpec = {
       ...command("vault.cmd", "Sul vault"),

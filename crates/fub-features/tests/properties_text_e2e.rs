@@ -5,7 +5,7 @@
 //! righe delle altre, ciò che la persona digita e il registro dei tipi.
 
 use camino::Utf8PathBuf;
-use fub_abi::command::{CommandOutcome, InvokeMode};
+use fub_abi::command::{CommandEffect, CommandOutcome, InvokeMode};
 use fub_abi::error::PluginError;
 use fub_abi::event::Actor;
 use fub_abi::model::DocId;
@@ -16,8 +16,8 @@ use fub_abi::ui::{FieldValue, UiAction, UiKind, UiNode, UiValue, ViewUpdate};
 use fub_features::{
     CoreCommands, PropertiesCommands, PropertiesView, COMMANDS_ID, NOTES_ALIAS_ADD,
     NOTES_PROPERTIES_CLEAR, NOTES_PROPERTY_REMOVE, NOTES_PROPERTY_SET, NOTES_TYPE_SET,
-    PROPERTIES_ID, PROPERTIES_VIEW, PROPERTY_KEY_DELETE, PROPERTY_KEY_RENAME, PROPERTY_OPTION_SET,
-    PROPERTY_TARGET_SET, PROPERTY_TYPE_SET, VAULT_UNDO,
+    PROPERTIES_ID, PROPERTIES_VIEW, PROPERTY_KEYS_MIGRATE, PROPERTY_KEY_DELETE,
+    PROPERTY_KEY_RENAME, PROPERTY_OPTION_SET, PROPERTY_TARGET_SET, PROPERTY_TYPE_SET, VAULT_UNDO,
 };
 use fub_format_markdown::MarkdownProvider;
 use fub_kernel::{FormatRegistry, Workspace, MAIN_PANE};
@@ -865,6 +865,31 @@ fn removing_the_last_property_removes_the_block() {
             assert_eq!(vault.read("n.md"), wanted, "{command}: {source:?}");
             undo(&mut ws).unwrap();
             assert_eq!(vault.read("n.md"), source, "annullo di {command}");
+        }
+    }
+}
+
+#[test]
+fn a_command_on_every_note_says_when_no_note_is_concerned() {
+    let (_vault, mut ws) = Vault::with(&[("a.md", "---\ntags: [uno]\n---\n")]);
+    for (command, args) in [
+        (PROPERTY_KEYS_MIGRATE, json!({})),
+        (PROPERTY_KEY_DELETE, json!({"key": "stato"})),
+        (
+            PROPERTY_KEY_RENAME,
+            json!({"old_key": "stato", "new_key": "fase"}),
+        ),
+    ] {
+        for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+            let said = ws
+                .invoke_command(command, args.clone(), mode, Actor::User)
+                .unwrap();
+            assert!(
+                !matches!(said.effect, CommandEffect::Plan(_)),
+                "{command}: niente da approvare"
+            );
+            assert!(said.notify.is_some(), "{command}");
+            assert!(said.undo.is_none(), "{command}");
         }
     }
 }

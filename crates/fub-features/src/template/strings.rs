@@ -235,7 +235,7 @@ pub(super) fn catalog_it() -> StringCatalog {
             "Accoda o prepone note a una destinazione; le sorgenti vanno nel cestino solo a destinazione sicura.",
         )
         .with("note.merge.from.title", "Note da unire")
-        .with("note.merge.from.desc", "Gli id delle note da unire nella destinazione.")
+        .with("note.merge.from.desc", "Le note da unire nella destinazione, una o più.")
         .with("note.merge.into.title", "Destinazione")
         .with(
             "note.merge.into.desc",
@@ -536,7 +536,7 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Appends or prepends notes into a destination; sources go to trash only when the destination is safe.",
         )
         .with("note.merge.from.title", "Notes to merge")
-        .with("note.merge.from.desc", "The ids of the notes to merge into the destination.")
+        .with("note.merge.from.desc", "The notes to merge into the destination, one or more.")
         .with("note.merge.into.title", "Destination")
         .with(
             "note.merge.into.desc",
