@@ -601,7 +601,8 @@ impl Lavoro<'_> {
             let nodo = fratelli[i];
             // Prima dei rami, che scrivono ciascuno il suo `add`: nessuna
             // copia resta fuori.
-            if let Some(nome) = self.nome_di_prima(nodo) {
+            let negli_appunti = || self.negli_appunti(nodo)?.1.name.as_deref();
+            if let Some(nome) = self.nome_di_prima(nodo).or_else(negli_appunti) {
                 copie.push(Copiato {
                     nodo: nodo.id,
                     originale: nome.to_string(),

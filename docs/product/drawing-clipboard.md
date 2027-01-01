@@ -91,14 +91,17 @@ altro programma resta una sola.
 - Un filtro che Fub non legge, come una turbolenza, non va negli appunti: Copia
   e Taglia si rifiutano. Resta invece nella copia quando si duplica il livello,
   o un gruppo che ha dentro l'oggetto.
-- Se l'originale non c'è più, perché tagliato, se è cambiato dopo la copia, o se
-  si incolla in un altro disegno, il filtro è quello che il motore ne ha letto:
-  l'aspetto può cambiare un po', con i colori lineari, con una zona stretta o
-  con un'ombra su un oggetto semitrasparente.
-- Se l'originale è stato tagliato, o è cambiato dopo la copia, un'immagine non
-  si incolla, e una linea si incolla senza le punte.
+- **Dopo un Taglia**, o se l'originale è cambiato dopo la copia, nello stesso
+  disegno si incolla l'oggetto com'era quando è stato copiato: la stessa
+  immagine, le stesse punte, lo stesso filtro, con le risorse che usava. Un
+  connettore tagliato con i suoi oggetti resta agganciato a loro. Vale fino
+  alla copia seguente, o finché il disegno resta aperto.
+- In un altro disegno il filtro è quello che il motore ne ha letto: l'aspetto
+  può cambiare un po', con i colori lineari, con una zona stretta o con
+  un'ombra su un oggetto semitrasparente.
 - La copia che non si sa fare si rifiuta, e il disegno resta com'è: per esempio
-  fuori da un gruppo che dà i colori con uno `style`.
+  fuori da un gruppo che dà i colori con uno `style`, o il carattere, o se la
+  punta di un altro programma che la linea usava non è più nel disegno.
 
 Un contorno stirato, più largo da una parte che dall'altra, resta così nella
 copia dello stesso disegno. Un gruppo con un'opacità o una fusione che ne ha

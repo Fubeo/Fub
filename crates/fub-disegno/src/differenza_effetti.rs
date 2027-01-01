@@ -11,6 +11,7 @@ use serde_json::{json, Map, Value};
 use vectorcraft_doc::{Node, NodeId};
 use vectorcraft_geom::Affine;
 
+use super::com_era::{ComErano, Uso};
 use super::{no, scrivi_matrice, Lavoro, Rifiuto};
 use crate::effetti_dei_livelli::rivolto;
 use crate::id::Specie;
@@ -72,7 +73,7 @@ impl Lavoro<'_> {
                 // gruppo fra i figli, che se lo porta: qui sarebbe doppio.
                 continue;
             }
-            let valore = self.con_le_sue_risorse(nome, valore, &mut copiate)?;
+            let valore = self.con_le_sue_risorse(nome, valore, &mut copiate, None)?;
             attrs.insert((*nome).into(), json!(valore));
         }
         Ok(())
@@ -109,12 +110,15 @@ impl Lavoro<'_> {
     }
 
     /// `valore` dell'attributo `nome` rivolto alle copie delle risorse private
-    /// che usa, fatte qui; `copiate` dice quelle che la copia ha già.
+    /// che usa, fatte qui; `copiate` dice quelle che la copia ha già. Ciò che
+    /// viene dagli `appunti` rimette nel file anche le condivise che non ci
+    /// sono più.
     pub(super) fn con_le_sue_risorse(
         &mut self,
         nome: &str,
         valore: &str,
         copiate: &mut HashMap<String, String>,
+        appunti: Option<&ComErano>,
     ) -> Result<String, Rifiuto> {
         let usate = std::cell::RefCell::new(Vec::new());
         rivolto(nome, valore, &|id| {
@@ -122,44 +126,52 @@ impl Lavoro<'_> {
             None
         });
         for id in usate.into_inner() {
-            let Some(privata) = self.copia.mappa.effetti_dei_livelli.privata(&id) else {
-                continue;
-            };
             if copiate.contains_key(&id) {
                 continue;
             }
-            let Some(mut elem) = privata.cloned() else {
+            let (elem, torna) = match self.uso_della_risorsa(&id, appunti) {
+                Uso::Resta => continue,
+                Uso::Nuova(elem) => (elem, false),
+                Uso::Torna(elem) => (elem, true),
+                Uso::Persa => {
+                    return Err(no("una risorsa dell'originale nel file non c'è più"));
+                }
+            };
+            let Some(mut elem) = elem else {
                 return Err(no(
                     "una maschera o un filtro dell'originale non si sa copiare",
                 ));
             };
-            let nuovo = self.id_nuovo(Specie::Risorsa)?;
-            elem["attrs"]["id"] = json!(nuovo);
-            copiate.insert(id, nuovo);
             // Gli id dentro prima dei rimandi: una risorsa può usare un suo pezzo.
-            for figlio in figli(&mut elem) {
-                self.id_dentro(figlio, copiate)?;
-            }
-            self.rivolgi(&mut elem, copiate)?;
+            self.id_dentro(&mut elem, copiate, torna)?;
+            self.rivolgi(&mut elem, copiate, appunti)?;
             // Dopo quelle che usa: la scena vuole la risorsa prima di chi la usa.
             self.sfumature.push(elem);
         }
         Ok(rivolto(nome, valore, &|id| copiate.get(id).cloned()))
     }
 
-    /// Un id nuovo a `elem`, se ne ha uno, e ai suoi figli.
+    /// Un id nuovo a `elem`, se ne ha uno, e ai suoi figli; lo stesso di prima
+    /// se `torna` nel file.
     fn id_dentro(
         &mut self,
         elem: &mut Value,
         copiate: &mut HashMap<String, String>,
+        torna: bool,
     ) -> Result<(), Rifiuto> {
         if let Some(id) = elem["attrs"]["id"].as_str().map(str::to_string) {
-            let nuovo = self.id_nuovo(Specie::Risorsa)?;
+            let nuovo = match torna {
+                false => self.id_nuovo(Specie::Risorsa)?,
+                true if self.copia.mappa.id_preso(&id) || !self.dati.insert(id.clone()) => {
+                    return Err(no("l'id di una risorsa da rimettere è di un'altra"));
+                }
+                true => id.clone(),
+            };
             elem["attrs"]["id"] = json!(nuovo);
             copiate.insert(id, nuovo);
         }
         for figlio in figli(elem) {
-            self.id_dentro(figlio, copiate)?;
+            self.id_dentro(figlio, copiate, torna)?;
         }
         Ok(())
     }
@@ -169,14 +181,15 @@ impl Lavoro<'_> {
         &mut self,
         elem: &mut Value,
         copiate: &mut HashMap<String, String>,
+        appunti: Option<&ComErano>,
     ) -> Result<(), Rifiuto> {
         for (nome, v) in attributi_di(elem) {
             if let Some(valore) = v.as_str() {
-                *v = json!(self.con_le_sue_risorse(nome, valore, copiate)?);
+                *v = json!(self.con_le_sue_risorse(nome, valore, copiate, appunti)?);
             }
         }
         for figlio in figli(elem) {
-            self.rivolgi(figlio, copiate)?;
+            self.rivolgi(figlio, copiate, appunti)?;
         }
         Ok(())
     }

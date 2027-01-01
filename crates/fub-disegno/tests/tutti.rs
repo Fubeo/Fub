@@ -87,6 +87,8 @@ mod sposta_tracciato_fori;
 mod strumenti_grafici;
 mod strumenti_simboli;
 mod strumenti_testo;
+#[cfg(feature = "completo")]
+mod taglia_e_incolla;
 mod temi_colore;
 mod testo_in_area;
 mod testo_in_gruppo;

@@ -11,7 +11,10 @@
 //! - Ciò che non si sa copiare così si rifiuta, per non perdere niente in
 //!   silenzio. Ma un oggetto che il comando ha anche cambiato, come il pezzo di
 //!   un taglio, non è una copia: si scrive come ogni altro nuovo.
+//! - Ciò che si incolla è com'era quando si è copiato, non com'è adesso
+//!   l'originale, che può non esserci più (`differenza_com_era.rs`).
 
+use super::com_era::ComEra;
 use super::copie::{capo_della_copia, copia_mossa, in_un_attributo, Copiato};
 use super::copie::{CAPI, DELL_ORIGINALE};
 use super::*;
@@ -253,15 +256,23 @@ impl<'a> Lavoro<'a> {
         let copia = self.copia;
         let mappa = &copia.mappa;
         let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
-        if scritti_nel_file.nessuno() {
-            return Ok(None);
-        }
-        let Some((prima, percorso)) = self.scritto_come(nodo) else {
-            return Ok(None);
+        let dal_file;
+        let (prima, era, percorso, appunti) = match self.negli_appunti(nodo) {
+            Some((_, _, None)) => return Ok(None),
+            Some((appunti, prima, Some(era))) => (prima, era, None, Some(&appunti.com_erano)),
+            None if scritti_nel_file.nessuno() => return Ok(None),
+            None => {
+                let Some((prima, percorso)) = self.scritto_come(nodo) else {
+                    return Ok(None);
+                };
+                let Some(era) = ComEra::di(copia, percorso) else {
+                    return Ok(None);
+                };
+                dal_file = era;
+                (prima, &dal_file, Some(percorso), None)
+            }
         };
-        let Some(scritto) = scritti_nel_file.com_e_scritto(percorso) else {
-            return Ok(None);
-        };
+        let scritto: &str = &era.scritto;
         // Gli oggetti dentro un gruppo nuovo hanno un'identità loro, che
         // nella copia non conta.
         let mut stessi = nodo.clone();
@@ -269,7 +280,8 @@ impl<'a> Lavoro<'a> {
         let non_si_legge = || no("un oggetto non si sa copiare com'è scritto");
         let Some((m, con_tratti)) = copia_mossa(prima, &stessi) else {
             // Cambiato: il motore ne scrive i filtri, se li ha letti.
-            return match scritti_nel_file.ne_perde(percorso, prima, mappa) {
+            // Un incollato no: qui arriva com'era.
+            return match percorso.is_none_or(|p| scritti_nel_file.ne_perde(p, prima, mappa)) {
                 true => Err(non_si_legge()),
                 false => Ok(None),
             };
@@ -278,7 +290,7 @@ impl<'a> Lavoro<'a> {
             // Metà di una linea tagliata sembra una copia più corta, ma
             // l'originale non c'è più.
             let resta = dopo.node(prima.id).is_some_and(|ora| ora == prima);
-            if !resta && !scritti_nel_file.ha_un_filtro(percorso) {
+            if percorso.is_some_and(|p| !resta && !scritti_nel_file.ha_un_filtro(p)) {
                 return Ok(None);
             }
             return Err(no(
@@ -288,19 +300,7 @@ impl<'a> Lavoro<'a> {
         let scritti = elementi(scritto).ok_or_else(non_si_legge)?;
         let (dopo_il_nome, radice) = attributi(scritto, 0).ok_or_else(non_si_legge)?;
 
-        // Il posto: il genitore di prima e la sua matrice.
-        let sopra = &percorso[..percorso.len().saturating_sub(1)];
-        let (di_prima, ctm_genitore) = if sopra.is_empty() {
-            (None, Some(copia.radice))
-        } else {
-            let e = mappa.elementi().iter().find(|e| e.percorso == sopra);
-            let e = e.ok_or_else(non_si_legge)?;
-            (e.nodo, e.ctm())
-        };
-        // `None` anche quando a muoverlo è uno `style` o un foglio.
-        let nome = scritto[1..].split(|c: char| c.is_whitespace() || "/>".contains(c));
-        let propria = mappa.propria(nome.into_iter().next().unwrap_or_default(), &radice);
-        let (Some(ctm_genitore), Some(propria)) = (ctm_genitore, propria) else {
+        let (Some(ctm_genitore), Some(propria)) = (era.ctm_genitore, era.propria) else {
             return Err(no("una transform dell'originale non si legge"));
         };
         let t = locale * m * ctm_genitore * propria;
@@ -319,14 +319,14 @@ impl<'a> Lavoro<'a> {
                 ));
             }
             if let Some(id) = crate::apertura::valore(&attr, "id") {
-                let risorsa = id.starts_with('r') && mappa.dell_id(id).is_none();
+                let risorsa = id.starts_with('r') && !era.oggetti.contains(id);
                 let specie = if risorsa {
                     Specie::Risorsa
                 } else {
                     Specie::Oggetto
                 };
                 let nuovo = self.id_nuovo(specie)?;
-                if !e.percorso.is_empty() && mappa.dell_id(id).is_some() {
+                if !e.percorso.is_empty() && era.oggetti.contains(id) {
                     copie.push(Copiato {
                         nodo: nodo.id,
                         originale: id.to_string(),
@@ -345,9 +345,7 @@ impl<'a> Lavoro<'a> {
         };
 
         let mut in_testa = un_attributo("id", &id);
-        for (nome, valore) in
-            self.ereditati(&scritto[1..dopo_il_nome], sopra, di_prima, genitore)?
-        {
+        for (nome, valore) in self.ereditati(&scritto[1..dopo_il_nome], era, genitore)? {
             if crate::apertura::valore(&radice, nome).is_none() {
                 in_testa.push_str(&un_attributo(nome, &valore));
             }
@@ -390,7 +388,7 @@ impl<'a> Lavoro<'a> {
                 let valore = if nome == "id" {
                     nuovi.get(&a.valore).cloned().unwrap_or_default()
                 } else {
-                    self.con_le_sue_risorse(nome, &a.valore, &mut copiate)?
+                    self.con_le_sue_risorse(nome, &a.valore, &mut copiate, appunti)?
                 };
                 if valore != a.valore || nome != a.nome {
                     cambi.push((a.da..a.a, un_attributo(nome, &valore)));
@@ -398,7 +396,7 @@ impl<'a> Lavoro<'a> {
             }
         }
         let raw = cambiato(scritto, cambi);
-        self.ricette_dentro(&raw, &nuovi)?;
+        self.ricette_dentro(&raw, &nuovi, era)?;
         if capi {
             self.coi_capi.push(ConICapi {
                 posto: self.add.len(),
@@ -414,40 +412,38 @@ impl<'a> Lavoro<'a> {
         Ok(Some(raw))
     }
 
-    /// La pittura che l'originale, un `tag` dentro `sopra`, eredita e che nel
-    /// posto nuovo sarebbe un'altra.
+    /// La pittura che l'originale, un `tag`, ereditava e che nel posto nuovo
+    /// sarebbe un'altra.
     fn ereditati(
         &self,
         tag: &str,
-        sopra: &[usize],
-        di_prima: Option<NodeId>,
+        era: &ComEra<'_>,
         genitore: Option<NodeId>,
     ) -> Result<Vec<(&'static str, String)>, Rifiuto> {
         let mappa = &self.copia.mappa;
         let genitore = genitore.filter(|g| !mappa.e_radice(*g));
-        if di_prima == genitore {
-            return Ok(Vec::new());
-        }
         let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
         let mut corrente = genitore;
-        let mut qui = None;
+        let mut qui = Vec::new();
         while let Some(g) = corrente {
             if let Some(e) = mappa.del_nodo(g).and_then(|i| mappa.elemento(i)) {
-                qui = scritti_nel_file.stile_da(&e.percorso);
+                qui = scritti_nel_file.stili_da(&e.percorso);
                 break;
             }
             corrente = self.gruppi_nuovi.get(&g).copied().flatten();
         }
         let mut fuori = Vec::new();
-        for (i, voce) in PITTURE.iter().enumerate() {
-            let ereditava = self.pittura_dentro(di_prima, i);
+        for (i, (voce, ereditava)) in PITTURE.iter().zip(&era.pittura).enumerate() {
+            let ereditava = ereditava.as_deref();
             if ereditava != self.pittura_dentro(genitore, i) {
                 let valore = ereditava.unwrap_or(voce.predefinito);
                 fuori.push((voce.nome, valore.to_string()));
             }
         }
         // Un'istanza non ha una pittura sua.
-        if scritti_nel_file.stile_da(sopra) != qui || (tag == "use" && !fuori.is_empty()) {
+        let stessi_stili =
+            era.stili.len() == qui.len() && era.stili.iter().zip(&qui).all(|(a, b)| a.uguale(b));
+        if !stessi_stili || (tag == "use" && !fuori.is_empty()) {
             return Err(no(
                 "un oggetto da copiare com'è scritto prende colori o stile dal gruppo in cui sta",
             ));
@@ -464,13 +460,11 @@ impl<'a> Lavoro<'a> {
         &mut self,
         raw: &str,
         nuovi: &HashMap<String, String>,
+        era: &ComEra<'_>,
     ) -> Result<(), Rifiuto> {
-        let copia = self.copia;
-        let (mappa, ricette) = (&copia.mappa, &copia.mappa.ricette);
-        let con_ricetta: HashMap<&str, &str> = nuovi
+        let con_ricetta: HashMap<&str, Option<&str>> = nuovi
             .iter()
-            .filter(|(prima, _)| ricette.applicata(prima))
-            .map(|(prima, nuovo)| (nuovo.as_str(), prima.as_str()))
+            .filter_map(|(prima, nuovo)| Some((nuovo.as_str(), era.ricette.get(prima)?.as_deref())))
             .collect();
         if con_ricetta.is_empty() {
             return Ok(());
@@ -478,15 +472,12 @@ impl<'a> Lavoro<'a> {
         for e in elementi(raw).into_iter().flatten() {
             let attr = attributi(raw, e.tratto.start).map(|x| x.1);
             let id = attr.as_ref().and_then(|a| crate::apertura::valore(a, "id"));
-            let Some((id, prima)) = id.and_then(|id| Some((id, *con_ricetta.get(id)?))) else {
+            let Some((id, ricetta)) = id.and_then(|id| Some((id, *con_ricetta.get(id)?))) else {
                 continue;
             };
-            let coi_capi = mappa
-                .dell_id(prima)
-                .and_then(|i| copia.documento.node(mappa.elemento(i)?.nodo?))
-                .is_none_or(copie::ha_capi);
-            let ricetta = ricette.per_la_copia(prima, id, &raw[e.tratto.clone()]);
-            let Some(ricetta) = ricetta.filter(|_| !coi_capi) else {
+            let corpo = &raw[e.tratto.clone()];
+            let ricetta = ricetta.and_then(|r| ricetta::Ricette::per_la_copia(r, id, corpo));
+            let Some(ricetta) = ricetta else {
                 return Err(no(
                     "un gruppo da copiare com'è scritto ha dentro un oggetto che non si sa copiare",
                 ));
