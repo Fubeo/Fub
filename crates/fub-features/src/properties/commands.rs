@@ -1007,6 +1007,12 @@ impl Applied {
     }
 }
 
+/// Nessuna nota ha la chiave: lo si dice, anche nella simulazione, invece di
+/// far approvare un piano che non cambia niente.
+fn no_note_has(key: &str) -> CommandOutcome {
+    CommandOutcome::notify(Text::message(P_NO_NOTE, vec![Arg::text(KEY, key)]))
+}
+
 fn rename_property_key(
     args: Args<'_>,
     mode: InvokeMode,
@@ -1026,6 +1032,9 @@ fn rename_property_key(
     // Un tipo incompatibile si dice prima di toccare le note.
     let carried = carried_type(host, old, new)?;
     let docs = docs_with(host, old)?;
+    if docs.is_empty() {
+        return Ok(no_note_has(old));
+    }
     let batch = Batch::prepare(host, docs, |_, source, model| {
         if model.frontmatter.get(old).is_none() {
             return Ok(Vec::new()); // già rinominata
@@ -1220,6 +1229,9 @@ fn delete_property_key(
 ) -> Result<CommandOutcome, PluginError> {
     let key = key_from(args)?;
     let docs = docs_with(host, &key)?;
+    if docs.is_empty() {
+        return Ok(no_note_has(&key));
+    }
     let batch = Batch::prepare(host, docs, |_, source, model| {
         if model.frontmatter.get(&key).is_none() {
             return Ok(Vec::new()); // già tolta
@@ -1257,6 +1269,9 @@ fn migrate_property_keys(
                 docs.push(doc);
             }
         }
+    }
+    if docs.is_empty() {
+        return Ok(CommandOutcome::notify(Text::key(P_NOTHING_OLD)));
     }
     let batch = Batch::prepare(host, docs, |doc, source, model| {
         let mut edits = Vec::new();

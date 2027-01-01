@@ -706,7 +706,7 @@ impl Mappa {
             };
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
-        self.effetti_dei_livelli = EffettiDeiLivelli::leggi(testo, items);
+        self.effetti_dei_livelli = EffettiDeiLivelli::leggi(testo, items, &coperti);
         self.testi_bloccati(testo, items, doc);
         self.lega_i_commenti(commenti, items);
         let mut con_id = HashMap::new();
@@ -785,6 +785,11 @@ impl Mappa {
     /// Vero se un foglio muoverebbe un elemento che `ops` aggiungono.
     pub(crate) fn un_foglio_muove(&self, ops: &[serde_json::Value]) -> bool {
         self.del_file.trasformati.prende(ops)
+    }
+
+    /// La `transform` di un elemento `tag`; `None` se non si legge o se a muoverlo è un CSS.
+    pub(crate) fn propria(&self, tag: &str, a: &[crate::apertura::Attributo]) -> Option<Affine> {
+        self.del_file.trasformati.propria(tag, a)
     }
 
     /// La `transform` con cui `e` si dipinge, anche da un foglio; `None` se non si legge.

@@ -55,9 +55,13 @@ fn forme(id: &str, a: &str) -> [(&'static str, String); 4] {
 }
 
 pub(crate) fn foglio(dentro: &str) -> String {
+    foglio_con(DEFS, dentro)
+}
+
+pub(crate) fn foglio_con(defs: &str, dentro: &str) -> String {
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 400 300" width="400" height="300">
-{DEFS}
+{defs}
 <rect id="fub-paper" fub:role="paper" x="0" y="0" width="400" height="300" fill="#ffffff"/>
 <g id="{LIVELLO}" fub:layer="Uno">
 {dentro}
@@ -68,7 +72,7 @@ pub(crate) fn foglio(dentro: &str) -> String {
 }
 
 /// Fa `comandi` uno dopo l'altro sullo stesso disegno: l'esito dell'ultimo.
-fn esegui(svg: &str, comandi: &[(&str, &[&str], Value)]) -> DrawingOutcome {
+pub(crate) fn esegui(svg: &str, comandi: &[(&str, &[&str], Value)]) -> DrawingOutcome {
     let ds = common::disegni();
     ds.filtra(Filtro::Tutte);
     let (mut d, aperto) = Disegno::apri_con(&ds, svg).expect("il disegno si apre");
@@ -120,7 +124,7 @@ pub(crate) fn copia(svg: &str, modo: &str) -> DrawingOutcome {
 }
 
 /// Il file dopo la copia, fatta in un passo solo di Annulla.
-fn copiato(svg: &str, modo: &str) -> String {
+pub(crate) fn copiato(svg: &str, modo: &str) -> String {
     let esito = copia(svg, modo);
     assert_eq!(esito.refused, None, "{modo}: {svg}");
     let ops: Value = serde_json::from_str(esito.ops.as_ref().expect("le operazioni")).unwrap();
@@ -174,11 +178,18 @@ const ARROTONDATI: u64 = 5;
 /// La copia di `dentro`, da sola sul foglio, ha i pixel dell'originale. Dà il
 /// file senza l'originale.
 fn copia_uguale(dentro: &str, modo: &str) -> String {
-    let svg = foglio(dentro);
+    copia_uguale_con(DEFS, dentro, modo)
+}
+
+pub(crate) fn copia_uguale_con(defs: &str, dentro: &str, modo: &str) -> String {
+    let svg = foglio_con(defs, dentro);
     let tolto = if modo == "livello" { LIVELLO } else { SCELTO };
     let sola = senza(&copiato(&svg, modo), tolto);
     let atteso = if modo == "sposta" {
-        foglio(&format!(r#"<g transform="translate(100 0)">{dentro}</g>"#))
+        foglio_con(
+            defs,
+            &format!(r#"<g transform="translate(100 0)">{dentro}</g>"#),
+        )
     } else {
         svg
     };
@@ -231,7 +242,7 @@ fn girata_o_specchiata_tiene_opacita_e_tratteggio() {
     }
 }
 
-/// Con un filtro la copia passa dalla ricetta, come quella di un tracciato.
+/// Con un filtro la copia è com'è scritto l'originale (`copia_col_filtro.rs`).
 #[test]
 fn la_copia_tiene_la_sfocatura_e_l_ombra() {
     for filtro in [r#"url(#sfoca)" opacity="0.5"#, "url(#r8k2m4p1q)"] {

@@ -11,6 +11,7 @@ use serde_json::{json, Map, Value};
 
 use crate::apertura::{attributi, sciogli, valore};
 use crate::espansa::fine_del_tag;
+use crate::filtri_scritti::{elementi as scritti_in, Filtrati};
 
 /// Gli attributi che applicano una risorsa al livello intero. Il `clip-path`
 /// non c'è: il ritaglio è nel motore, e si riscrive con la sua forma.
@@ -38,11 +39,17 @@ pub(crate) struct EffettiDeiLivelli {
     /// Le risorse private che usano, anche attraverso altre, come `elem` di
     /// un'operazione; `None` per una che un `elem` non sa dire.
     private: HashMap<String, Option<Value>>,
+    /// Gli oggetti col filtro: la loro copia usa le stesse risorse private.
+    pub(crate) filtrati: Filtrati,
 }
 
 impl EffettiDeiLivelli {
-    pub(crate) fn leggi(testo: &str, items: &[Item]) -> EffettiDeiLivelli {
-        let mut fuori = EffettiDeiLivelli::default();
+    /// Quelli di `testo`; `coperti` sono gli oggetti con la ricetta.
+    pub(crate) fn leggi(testo: &str, items: &[Item], coperti: &[&[usize]]) -> EffettiDeiLivelli {
+        let mut fuori = EffettiDeiLivelli {
+            filtrati: Filtrati::leggi(testo, items, coperti),
+            ..EffettiDeiLivelli::default()
+        };
         let elementi = || {
             items.iter().filter_map(|i| match i {
                 Item::Element(e) => Some(e),
@@ -65,7 +72,7 @@ impl EffettiDeiLivelli {
                     .insert(e.path.clone(), Effetti { scritti, transform });
             }
         }
-        if fuori.livelli.is_empty() {
+        if fuori.livelli.is_empty() && fuori.filtrati.nessuno() {
             return fuori;
         }
         let risorse: HashMap<&str, [usize; 2]> = elementi()
@@ -77,6 +84,7 @@ impl EffettiDeiLivelli {
             .values()
             .flat_map(|e| e.scritti.iter().flat_map(|(_, v)| rimandi(v)))
             .collect();
+        usate_in(fuori.filtrati.testo(), &mut da_leggere);
         while let Some(id) = da_leggere.pop() {
             let Some(&[da, a]) = risorse.get(id.as_str()) else {
                 continue;
@@ -131,6 +139,21 @@ fn rimandi(valore: &str) -> Vec<String> {
         .into_iter()
         .map(|(da, a)| valore[da..a].to_string())
         .collect()
+}
+
+/// Gli id delle risorse che gli elementi di `testo` usano.
+fn usate_in(testo: &str, fuori: &mut Vec<String>) {
+    for e in scritti_in(testo).into_iter().flatten() {
+        for a in attributi(testo, e.tratto.start)
+            .into_iter()
+            .flat_map(|x| x.1)
+        {
+            fuori.extend(rimandi(&a.valore));
+            if matches!(a.nome.as_str(), "href" | "xlink:href") {
+                fuori.extend(a.valore.strip_prefix('#').map(str::to_string));
+            }
+        }
+    }
 }
 
 /// Gli id delle risorse che gli attributi di `elem` e dei suoi figli usano.

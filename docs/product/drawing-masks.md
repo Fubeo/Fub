@@ -67,7 +67,11 @@ ancora dal pannello; Modifica contenuto sceglie i pezzi, Modifica maschera la
 forma che ritaglia, anche in un ritaglio dentro un altro. Un pezzo bloccato non
 si cambia, e Fub lo dice. Tutto questo vuole il livello Completo: negli altri un
 pezzo scelto non si cambia, e Fub dice perché. Mentre trascini un pezzo si muove
-la sua cornice; il pezzo la raggiunge quando lasci.
+la sua cornice; il pezzo la raggiunge quando lasci. L'elenco degli oggetti ha i
+pezzi del gruppo, uno per riga, come prima della riscrittura: di lì si scelgono,
+ma non si rinominano, non si spostano, e non si bloccano o nascondono; a chi
+prova a rinominarli o spostarli Fub lo dice. Di un gruppo che tiene cose che Fub
+non sa elencare non si dice quanti oggetti ha.
 
 **Un gruppo ritoccato con un altro programma resta un gruppo.** Se Inkscape o un
 altro programma salva il file scrivendolo in un altro modo, il gruppo si apre
@@ -113,7 +117,8 @@ nascosto del tutto si sceglie dall'albero degli oggetti.
 - **Duplicare un livello** porta con la copia il ritaglio, la maschera e il
   filtro, suoi e dei suoi sottolivelli. Una maschera o un filtro di un altro
   programma resta uno solo, usato da tutti e due; uno che Fub non sa leggere fa
-  rifiutare il comando, e il disegno resta com'è.
+  rifiutare il comando, e il disegno resta com'è. Gli oggetti che hanno dentro
+  un filtro lo tengono com'è ([Appunti](drawing-clipboard.md#nel-disegno-completo)).
 - **In Visualizzazione e nell'[export](drawing-export.md)**, in PNG, JPEG, PDF e
   SVG pulito, i ritagli e le maschere sono quelli del foglio.
 

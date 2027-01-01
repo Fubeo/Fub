@@ -173,7 +173,7 @@ fn catalog_it() -> StringCatalog {
              singola. Simulandolo si ottiene l'elenco di dove finirebbe ciascuna.",
         )
         .with("vault.archive.docs.title", "Note da archiviare")
-        .with("vault.archive.docs.desc", "Gli id delle note da spostare.")
+        .with("vault.archive.docs.desc", "Le note da archiviare, una o più.")
         .with("vault.archive.folder.title", "Cartella")
         .with(
             "vault.archive.folder.desc",
@@ -920,7 +920,7 @@ fn catalog_en() -> StringCatalog {
              Simulating it gives the list of where each one would end up.",
         )
         .with("vault.archive.docs.title", "Notes to archive")
-        .with("vault.archive.docs.desc", "The ids of the notes to move.")
+        .with("vault.archive.docs.desc", "The notes to archive, one or more.")
         .with("vault.archive.folder.title", "Folder")
         .with(
             "vault.archive.folder.desc",

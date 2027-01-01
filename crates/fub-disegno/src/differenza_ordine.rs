@@ -572,6 +572,7 @@ impl Lavoro<'_> {
                     });
                 }
                 self.lega_all_originale(l);
+                self.gemelli_del_livello(l)?;
                 self.livello_nuovo(dopo, i)?;
                 // Il contenuto di un livello nuovo: gli oggetti nuovi
                 // (Duplica livello) dentro, dopo il `g`, ciascuno col suo
@@ -614,6 +615,15 @@ impl Lavoro<'_> {
                 return Err(no("il genitore ha una transform che non si inverte"));
             }
             let riscritto = self.riscritti.contains(&nodo.id);
+            // Prima di ogni traduzione: la copia di un oggetto con un filtro.
+            if !prima.nodi.contains_key(&nodo.id) && !nodo.is_layer() {
+                if let Some(raw) = self.copia_com_e_scritta(nodo, genitore, locale, &mut copie)? {
+                    let pos = self.posto(genitore, &fratelli, i)?;
+                    self.add
+                        .push(json!({ "op": "add", "parent": parent, "pos": pos, "raw": raw }));
+                    continue;
+                }
+            }
             if !prima.nodi.contains_key(&nodo.id) {
                 self.lega_all_originale(nodo);
             }

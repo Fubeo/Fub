@@ -19,8 +19,9 @@
 //!   del posto nuovo; girati, con quelle dell'originale e la `transform`.
 //!   Così anche col tratto stirato (`differenza_tratto.rs`); inclinati
 //!   diventano un tracciato. Succede solo se i loro attributi dicono tutto
-//!   l'aspetto, con l'opacità e il tratteggio: con un filtro o un altro
-//!   costrutto che non dicono, la copia va con la sua ricetta.
+//!   l'aspetto, con l'opacità e il tratteggio: con un altro costrutto la
+//!   copia va con la sua ricetta, e con un filtro del file è com'è scritto
+//!   l'originale (`differenza_com_e_scritta.rs`), come quella di ogni oggetto.
 //! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
 //!   titolo, se il comando lo ha solo spostato.
 
@@ -32,9 +33,10 @@ use vectorcraft_doc::{ForeignAttribute, LiveShape};
 
 /// Gli attributi dell'originale che una copia non porta: chi scrive l'oggetto
 /// nuovo li mette da sé.
-const DELL_ORIGINALE: [&str; 5] = ["id", "transform", "display", "fub:locked", "fub:guide"];
+pub(super) const DELL_ORIGINALE: [&str; 5] =
+    ["id", "transform", "display", "fub:locked", "fub:guide"];
 
-const CAPI: [&str; 4] = ["fub:from", "fub:to", "fub:along", "fub:inside"];
+pub(super) const CAPI: [&str; 4] = ["fub:from", "fub:to", "fub:along", "fub:inside"];
 
 /// Fra gli attributi di un `<text>` copiato, ciò che ha dentro: non è un
 /// attributo, e [`Lavoro::aggancia_le_copie`] ne fa il testo dell'elemento.
@@ -468,6 +470,15 @@ impl Lavoro<'_> {
                 };
             }
         }
+        for c in &self.coi_capi {
+            c.aggancia(&mut add, |nodo, originale, id| {
+                let mie = per_id.get(originale)?;
+                let k = mie
+                    .iter()
+                    .position(|x| Some(*x) == self.ids.get(&nodo).map(String::as_str))?;
+                per_id.get(id)?.get(k).copied()
+            });
+        }
         for op in &mut add {
             testo_per_intero(op);
         }
@@ -526,7 +537,7 @@ fn testo_per_intero(op: &mut Value) {
 
 /// `valore` in un attributo: a capo e tabulazioni come riferimenti, che letti
 /// tali e quali diventerebbero spazi.
-fn in_un_attributo(valore: &str) -> String {
+pub(super) fn in_un_attributo(valore: &str) -> String {
     fub_abi::html::escape(valore)
         .replace('\n', "&#10;")
         .replace('\r', "&#13;")
@@ -591,7 +602,7 @@ fn numero(per_id: &PerId<'_>, c: &Copiato, id: &str) -> Option<usize> {
 
 /// Il capo `valore` rivolto alla copia del suo oggetto, che `copia` dà dal suo
 /// id; `None` se l'oggetto non è copiato.
-fn capo_della_copia<'a>(
+pub(super) fn capo_della_copia<'a>(
     nome: &str,
     valore: &str,
     copia: impl Fn(&str) -> Option<&'a str>,
@@ -642,7 +653,7 @@ fn cambia_i_capi<'a>(n: &mut Node, copia: &dyn Fn(&str) -> Option<&'a str>) {
 
 /// La matrice che porta `prima` su `copia`, se `copia` è `prima` mosso e
 /// niente altro, e se i tratti hanno seguito la scala.
-fn copia_mossa(prima: &Node, copia: &Node) -> Option<(Affine, bool)> {
+pub(super) fn copia_mossa(prima: &Node, copia: &Node) -> Option<(Affine, bool)> {
     let m = adatta(prima, copia)
         .filter(|m| m.determinant().abs() > 1e-9)
         .or_else(|| retta_mossa(prima, copia))?;

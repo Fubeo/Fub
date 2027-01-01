@@ -34,6 +34,7 @@ mod espansa;
 /// Le famiglie del Disegno completo, ognuna con il suo stato pigro.
 #[cfg(feature = "completo")]
 pub mod famiglie;
+mod filtri_scritti;
 /// Ciò che il file dice di una forma e il motore non tiene.
 mod forma_letta;
 /// `fub:geom` di una forma portato dove la forma è andata.
@@ -48,6 +49,8 @@ mod guide;
 pub mod id;
 /// La lingua dei nomi che il motore dà a ciò che crea.
 pub mod lingua;
+/// I livelli senza oggetti, che l'import del motore salta.
+mod livelli_vuoti;
 /// La mappa fra gli elementi della scena di Fub e gli oggetti del motore.
 pub mod mappa;
 /// Il motore iscritto in `fub-motori`, costruito alla prima richiesta.

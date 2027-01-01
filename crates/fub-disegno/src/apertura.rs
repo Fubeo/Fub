@@ -28,6 +28,7 @@ use vectorcraft_doc::{Document, LayerColor, Node, NodeKind, WidthProfile};
 use vectorcraft_geom::Affine;
 
 use crate::campioni::{self, CampioniDelFile};
+use crate::livelli_vuoti;
 use crate::mappa::{Elemento, Mappa};
 use crate::perdite::{self, Perdite};
 use crate::ricetta;
@@ -169,9 +170,9 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     }
     let tavole = crate::tavole::leggi(testo, &scena.items, base, &mut documento);
     gruppi_di_fub(&elementi, &mut documento);
-    livelli_vuoti(&elementi, &mut documento);
+    livelli_vuoti::aggiungi(&elementi, &mut documento);
     if senza_carta {
-        cima_vuota_via(&elementi, &mut documento);
+        livelli_vuoti::cima_via(&elementi, &mut documento);
     }
     // Le ricette dopo l'import, prima della mappa: gli elementi dentro un
     // oggetto rifatto restano fuori dalla mappa.
@@ -340,62 +341,6 @@ impl Sciogli<'_> {
                 self.applica(c, gruppo);
             }
         }
-    }
-}
-
-/// I livelli di Fub che l'import non porta nel motore diventano livelli
-/// vuoti del motore con il loro nome, perché ci si possa disegnare: il
-/// lettore SVG del motore toglie i gruppi senza figli, e un disegno nuovo
-/// comincia proprio con un livello vuoto. Solo i livelli sotto la radice;
-/// ognuno va sotto il livello del motore del primo livello di Fub che lo
-/// segue, se c'è, altrimenti in cima. Uno nascosto resta nascosto; quelli
-/// bloccati li blocca [`Mappa::nuova`].
-fn livelli_vuoti(elementi: &[Elemento], doc: &mut Document) {
-    let mut livelli: Vec<&Elemento> = elementi
-        .iter()
-        .filter(|e| e.ruolo == Role::Layer && e.genitore.is_none() && e.motivo.is_none())
-        .collect();
-    livelli.sort_by(|a, b| a.percorso.cmp(&b.percorso));
-    let mut nomi: HashSet<String> = HashSet::new();
-    doc.walk(|n| {
-        if let Some(nome) = &n.name {
-            nomi.insert(nome.clone());
-        }
-    });
-    for (i, e) in livelli.iter().enumerate() {
-        if nomi.contains(&e.nome) {
-            continue;
-        }
-        let sopra = livelli[i + 1..].iter().find_map(|s| {
-            doc.layers
-                .iter()
-                .position(|l| l.name.as_deref() == Some(s.nome.as_str()))
-        });
-        let mut livello = Node::layer(doc.alloc_id(), &e.nome, LayerColor::Preset(0));
-        livello.visible = !e.nascosto;
-        let livello = Arc::new(livello);
-        match sopra {
-            Some(j) => doc.layers.insert(j, livello),
-            None => doc.layers.push(livello),
-        }
-        nomi.insert(e.nome.clone());
-    }
-}
-
-/// Senza la carta, un disegno di soli livelli vuoti (un disegno nuovo) non
-/// ha niente da importare, e l'import fa un livello vuoto suo che starebbe
-/// per la radice accanto ai livelli di Fub di [`livelli_vuoti`]: si toglie,
-/// così il primo oggetto disegnato va nel livello di Fub e la cima del
-/// motore è quella del file. Si toglie solo un livello vuoto che non viene
-/// da un elemento di Fub, e solo se resta almeno un livello.
-fn cima_vuota_via(elementi: &[Elemento], doc: &mut Document) {
-    let di_fub: HashSet<&str> = elementi.iter().map(|e| e.nome.as_str()).collect();
-    let estraneo = |l: &Arc<Node>| {
-        l.children().is_some_and(|c| c.is_empty())
-            && !l.name.as_deref().is_some_and(|n| di_fub.contains(n))
-    };
-    if doc.layers.iter().any(|l| !estraneo(l)) {
-        doc.layers.retain(|l| !estraneo(l));
     }
 }
 

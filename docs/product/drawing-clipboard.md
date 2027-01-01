@@ -67,12 +67,31 @@ incollare passano dal motore del disegno: un oggetto che il motore conosce, con
 i suoi campioni e i suoi stili, resta tale fra due disegni del Completo.
 Nello stesso disegno anche un rettangolo, un cerchio o un'ellisse restano tali,
 con le loro misure, l'opacità e il tratteggio; incollati in un altro disegno, o
-copiati quando sono inclinati o hanno un effetto, diventano un tracciato.
+copiati quando sono inclinati o hanno un effetto del motore, diventano un
+tracciato.
+
+**Un oggetto con un filtro**, suo o di ciò che ha dentro (un'ombra, una
+sfocatura, anche di un altro programma), nello stesso disegno si copia e si
+duplica com'è scritto: resta la stessa forma, con lo stesso aspetto. Un filtro
+privato dell'originale si copia con lui, così cambiare l'effetto di uno non
+cambia l'altro; un filtro condiviso o di un altro programma resta uno solo.
+
+- Un filtro che Fub non legge, come una turbolenza, non va negli appunti: Copia
+  e Taglia si rifiutano. Resta invece nella copia quando si duplica il livello,
+  o un gruppo che ha dentro l'oggetto.
+- Se l'originale non c'è più, perché tagliato, se è cambiato dopo la copia, o se
+  si incolla in un altro disegno, il filtro è quello che il motore ne ha letto:
+  l'aspetto può cambiare un po', con i colori lineari, con una zona stretta o
+  con un'ombra su un oggetto semitrasparente.
+- La copia che non si sa fare si rifiuta, e il disegno resta com'è: per esempio
+  fuori da un gruppo che dà i colori con uno `style`.
+
 Un contorno stirato, più largo da una parte che dall'altra, resta così nella
 copia dello stesso disegno. Un gruppo con un'opacità o una fusione che ne ha
 dentro di stirati in modi diversi, o uno stirato da un elemento o da uno stile
 che Fub non legge, non si duplica e non si incolla, e Fub lo dice: dopo un Taglia lo
 riporta Annulla.
+
 Un oggetto che porta su di sé un ritaglio o una maschera scritti da un altro
 programma non si copia, non si taglia e non si duplica, e Fub lo dice: la copia
 li perderebbe. Il livello che lo contiene si duplica intero.

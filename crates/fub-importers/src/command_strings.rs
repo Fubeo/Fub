@@ -140,22 +140,22 @@ const PHRASES: &[Phrase] = &[
     (
         PREPARE_TITLE,
         "Prepara un'importazione",
-        "Prepare import",
+        "Prepare an import",
     ),
     (
         PREPARE_DESC,
         "Deposita una sorgente e ne prepara l'anteprima completa, senza scrivere niente nel vault.",
-        "Stage a source and receive its complete preview. source_json is a serialized ImportSource with in-hand bytes; request_json is an optional serialized ImportRequest. Stream handles expire before jobs run.",
+        "Store a source and prepare its complete preview, without writing anything in the vault.",
     ),
     (
         SAMPLE_TITLE,
         "Mostra un esempio di un'importazione in anteprima",
-        "Sample import preview",
+        "Show a sample of an import in preview",
     ),
     (
         SAMPLE_DESC,
         "Elenca al più 20 note che l'importazione creerebbe, con ciò che non passa.",
-        "Read at most 20 planned documents and the loss report from a staged import.",
+        "List at most 20 notes the import would create, with what does not carry over.",
     ),
     (
         STATUS_TITLE,
@@ -165,47 +165,47 @@ const PHRASES: &[Phrase] = &[
     (
         STATUS_DESC,
         "Dice a che punto è un'importazione: in anteprima, completata, o interrotta e da recuperare dopo un riavvio.",
-        "Inspect a staged import and its commit/recovery state after restart.",
+        "Say how far an import is: in preview, complete, or interrupted and to recover after a restart.",
     ),
     (
         COMMIT_TITLE,
         "Completa un'importazione in anteprima",
-        "Commit staged import",
+        "Complete an import in preview",
     ),
     (
         COMMIT_DESC,
         "Ricontrolla l'anteprima e le note di partenza, poi importa. Ripeterla restituisce la ricevuta di prima.",
-        "Recheck preview and preimages, then apply; repeat returns its prior receipt.",
+        "Check the preview and the starting notes again, then import. Repeating it gives back the earlier receipt.",
     ),
     (
         CANCEL_TITLE,
         "Scarta un'importazione in anteprima",
-        "Cancel staged import",
+        "Discard an import in preview",
     ),
     (
         CANCEL_DESC,
         "Toglie la sorgente depositata e mai importata. Un'importazione interrotta va prima annullata.",
-        "Remove uncommitted staged input. An active journal must be rolled back first.",
+        "Remove the stored source that was never imported. An interrupted import must be rolled back first.",
     ),
     (
         ROLLBACK_TITLE,
         "Annulla un'importazione",
-        "Roll back import",
+        "Roll back an import",
     ),
     (
         ROLLBACK_DESC,
         "Rimette le note com'erano prima dell'importazione, se nessuno le ha cambiate dopo.",
-        "Restore preimages if no later user edit conflicts.",
+        "Put the notes back as they were before the import, if nobody changed them since.",
     ),
     (
         ABANDON_TITLE,
         "Lascia com'è un'importazione interrotta",
-        "Abandon interrupted import",
+        "Leave an interrupted import as it is",
     ),
     (
         ABANDON_DESC,
         "Tiene il vault com'è: dimentica il registro e le copie di un'importazione interrotta senza toccare le note. Serve quando l'annullamento non sa dire quali note sono dell'importazione; un'importazione completata si annulla.",
-        "Keep the vault as it is: discard the journal and preimages of an interrupted import without touching any target. Use it when rollback cannot prove which targets are the import's. A committed import is rolled back instead.",
+        "Keep the vault as it is: forget the record and the copies of an interrupted import without touching the notes. Use it when rolling back cannot tell which notes come from the import; a complete import is rolled back instead.",
     ),
     (
         EXPORT_TITLE,
@@ -215,7 +215,7 @@ const PHRASES: &[Phrase] = &[
     (
         EXPORT_DESC,
         "Esporta con un formato registrato: le copie arrivano nel centro attività.",
-        "Run a registered export target; job result contains portable artifact bytes. request_json is a serialized ExportRequest.",
+        "Export with a registered format: the copies arrive in the activity center.",
     ),
     (
         NORMALIZE_TITLE,
@@ -239,29 +239,29 @@ const PHRASES: &[Phrase] = &[
     ),
     (
         DEDUPE_TITLE,
-        "Salta le importazioni ripetute",
-        "Dedupe repeated imports",
+        "Trova le importazioni ripetute",
+        "Find repeated imports",
     ),
     (
         DEDUPE_DESC,
-        "Prepara il salto delle note che hanno lo stesso id o la stessa impronta della sorgente.",
-        "Plan skips for notes with identical source ids/hashes.",
+        "Trova le note importate più volte dalla stessa sorgente e dice quali sono. Non ne toglie nessuna.",
+        "Find the notes imported more than once from the same source and say which ones. None is removed.",
     ),
     (PARAM_JOB, "Importazione", "Import"),
-    (PARAM_NEW_JOB, "Id della nuova importazione", "New import ID"),
-    (PARAM_SOURCE, "Sorgente (ImportSource in JSON)", "ImportSource JSON"),
-    (PARAM_REQUEST, "Richiesta (ImportRequest in JSON)", "ImportRequest JSON"),
+    (PARAM_NEW_JOB, "Nome interno della nuova importazione", "Internal name of the new import"),
+    (PARAM_SOURCE, "Sorgente (ImportSource in JSON)", "Source (ImportSource in JSON)"),
+    (PARAM_REQUEST, "Richiesta (ImportRequest in JSON)", "Request (ImportRequest in JSON)"),
     (
         PARAM_EXPORT_REQUEST,
         "Richiesta (ExportRequest in JSON)",
-        "ExportRequest JSON",
+        "Request (ExportRequest in JSON)",
     ),
-    (PARAM_COUNT, "Quante note mostrare", "Sample size"),
-    (PARAM_DOCS, "Note", "Documents"),
+    (PARAM_COUNT, "Quante note mostrare", "How many notes to show"),
+    (PARAM_DOCS, "Note", "Notes"),
     (
         JOB_STAGED,
         "{name} — in anteprima, {when}",
-        "{name} — staged, {when}",
+        "{name} — in preview, {when}",
     ),
     (
         JOB_WAITING,
@@ -271,7 +271,7 @@ const PHRASES: &[Phrase] = &[
     (
         JOB_COMMITTED,
         "{name} — importata, {when}",
-        "{name} — committed, {when}",
+        "{name} — imported, {when}",
     ),
     (
         JOB_INTERRUPTED,
@@ -281,7 +281,7 @@ const PHRASES: &[Phrase] = &[
     (
         JOB_COMMITTED_UNDATED,
         "{name} — importata",
-        "{name} — committed",
+        "{name} — imported",
     ),
     (
         JOB_INTERRUPTED_UNDATED,
@@ -322,8 +322,8 @@ const PHRASES: &[Phrase] = &[
     ),
     (
         DEDUPE_PLAN,
-        "Copie ripetute da saltare: {count} su {total} note",
-        "Repeated copies to skip: {count} of {total} notes",
+        "Copie ripetute: {count} su {total} note",
+        "Repeated copies: {count} of {total} notes",
     ),
     (
         DEDUPE_DONE,
@@ -586,9 +586,9 @@ mod tests {
             title("it", IMPORT_CANCEL),
             "Scarta un'importazione in anteprima"
         );
-        assert_eq!(title("it", IMPORT_DEDUPE), "Salta le importazioni ripetute");
+        assert_eq!(title("it", IMPORT_DEDUPE), "Trova le importazioni ripetute");
         assert_eq!(title("it", EXPORT_RUN), "Esporta documenti");
-        assert_eq!(title("en", IMPORT_CANCEL), "Cancel staged import");
+        assert_eq!(title("en", IMPORT_CANCEL), "Discard an import in preview");
         assert_eq!(title("en", EXPORT_RUN), "Export documents");
     }
 }

@@ -3,27 +3,27 @@
   "testi": {
     "importers.abandon.desc": {
       "it": "Tiene il vault com'è: dimentica il registro e le copie di un'importazione interrotta senza toccare le note. Serve quando l'annullamento non sa dire quali note sono dell'importazione; un'importazione completata si annulla.",
-      "en": "Keep the vault as it is: discard the journal and preimages of an interrupted import without touching any target. Use it when rollback cannot prove which targets are the import's. A committed import is rolled back instead."
+      "en": "Keep the vault as it is: forget the record and the copies of an interrupted import without touching the notes. Use it when rolling back cannot tell which notes come from the import; a complete import is rolled back instead."
     },
     "importers.abandon.title": {
       "it": "Lascia com'è un'importazione interrotta",
-      "en": "Abandon interrupted import"
+      "en": "Leave an interrupted import as it is"
     },
     "importers.cancel.desc": {
       "it": "Toglie la sorgente depositata e mai importata. Un'importazione interrotta va prima annullata.",
-      "en": "Remove uncommitted staged input. An active journal must be rolled back first."
+      "en": "Remove the stored source that was never imported. An interrupted import must be rolled back first."
     },
     "importers.cancel.title": {
       "it": "Scarta un'importazione in anteprima",
-      "en": "Cancel staged import"
+      "en": "Discard an import in preview"
     },
     "importers.commit.desc": {
       "it": "Ricontrolla l'anteprima e le note di partenza, poi importa. Ripeterla restituisce la ricevuta di prima.",
-      "en": "Recheck preview and preimages, then apply; repeat returns its prior receipt."
+      "en": "Check the preview and the starting notes again, then import. Repeating it gives back the earlier receipt."
     },
     "importers.commit.title": {
       "it": "Completa un'importazione in anteprima",
-      "en": "Commit staged import"
+      "en": "Complete an import in preview"
     },
     "importers.convert_legacy.desc": {
       "it": "Mette un segno accanto ai collegamenti di Bear e Craft, che nel vault non portano a niente. I collegamenti restano. Con anteprima.",
@@ -50,20 +50,20 @@
       "en": "marking links to other apps · Notes: {count}"
     },
     "importers.dedupe.desc": {
-      "it": "Prepara il salto delle note che hanno lo stesso id o la stessa impronta della sorgente.",
-      "en": "Plan skips for notes with identical source ids/hashes."
+      "it": "Trova le note importate più volte dalla stessa sorgente e dice quali sono. Non ne toglie nessuna.",
+      "en": "Find the notes imported more than once from the same source and say which ones. None is removed."
     },
     "importers.dedupe.done": {
       "it": "Copie ripetute trovate: {count} su {total} note",
       "en": "Repeated copies found: {count} of {total} notes"
     },
     "importers.dedupe.plan": {
-      "it": "Copie ripetute da saltare: {count} su {total} note",
-      "en": "Repeated copies to skip: {count} of {total} notes"
+      "it": "Copie ripetute: {count} su {total} note",
+      "en": "Repeated copies: {count} of {total} notes"
     },
     "importers.dedupe.title": {
-      "it": "Salta le importazioni ripetute",
-      "en": "Dedupe repeated imports"
+      "it": "Trova le importazioni ripetute",
+      "en": "Find repeated imports"
     },
     "importers.error.abandon_committed": {
       "it": "L'importazione di «{name}» è completata: annullala invece di lasciarla com'è.",
@@ -143,7 +143,7 @@
     },
     "importers.export.desc": {
       "it": "Esporta con un formato registrato: le copie arrivano nel centro attività.",
-      "en": "Run a registered export target; job result contains portable artifact bytes. request_json is a serialized ExportRequest."
+      "en": "Export with a registered format: the copies arrive in the activity center."
     },
     "importers.export.title": {
       "it": "Esporta documenti",
@@ -151,11 +151,11 @@
     },
     "importers.job.committed": {
       "it": "{name} — importata, {when}",
-      "en": "{name} — committed, {when}"
+      "en": "{name} — imported, {when}"
     },
     "importers.job.committed.undated": {
       "it": "{name} — importata",
-      "en": "{name} — committed"
+      "en": "{name} — imported"
     },
     "importers.job.interrupted": {
       "it": "{name} — interrotta, {when}",
@@ -167,7 +167,7 @@
     },
     "importers.job.staged": {
       "it": "{name} — in anteprima, {when}",
-      "en": "{name} — staged, {when}"
+      "en": "{name} — in preview, {when}"
     },
     "importers.job.waiting": {
       "it": "{name} — senza anteprima",
@@ -199,31 +199,31 @@
     },
     "importers.param.count": {
       "it": "Quante note mostrare",
-      "en": "Sample size"
+      "en": "How many notes to show"
     },
     "importers.param.docs": {
       "it": "Note",
-      "en": "Documents"
+      "en": "Notes"
     },
     "importers.param.export_request_json": {
       "it": "Richiesta (ExportRequest in JSON)",
-      "en": "ExportRequest JSON"
+      "en": "Request (ExportRequest in JSON)"
     },
     "importers.param.job": {
       "it": "Importazione",
       "en": "Import"
     },
     "importers.param.new_job": {
-      "it": "Id della nuova importazione",
-      "en": "New import ID"
+      "it": "Nome interno della nuova importazione",
+      "en": "Internal name of the new import"
     },
     "importers.param.request_json": {
       "it": "Richiesta (ImportRequest in JSON)",
-      "en": "ImportRequest JSON"
+      "en": "Request (ImportRequest in JSON)"
     },
     "importers.param.source_json": {
       "it": "Sorgente (ImportSource in JSON)",
-      "en": "ImportSource JSON"
+      "en": "Source (ImportSource in JSON)"
     },
     "importers.plan.abandon": {
       "it": "Dimentica l'importazione interrotta di «{name}» e lascia le note come sono adesso.",
@@ -251,11 +251,11 @@
     },
     "importers.prepare.desc": {
       "it": "Deposita una sorgente e ne prepara l'anteprima completa, senza scrivere niente nel vault.",
-      "en": "Stage a source and receive its complete preview. source_json is a serialized ImportSource with in-hand bytes; request_json is an optional serialized ImportRequest. Stream handles expire before jobs run."
+      "en": "Store a source and prepare its complete preview, without writing anything in the vault."
     },
     "importers.prepare.title": {
       "it": "Prepara un'importazione",
-      "en": "Prepare import"
+      "en": "Prepare an import"
     },
     "importers.queued.abandon": {
       "it": "L'importazione interrotta di «{name}» si lascia com'è: lo segui nel centro attività.",
@@ -283,15 +283,15 @@
     },
     "importers.rollback.desc": {
       "it": "Rimette le note com'erano prima dell'importazione, se nessuno le ha cambiate dopo.",
-      "en": "Restore preimages if no later user edit conflicts."
+      "en": "Put the notes back as they were before the import, if nobody changed them since."
     },
     "importers.rollback.title": {
       "it": "Annulla un'importazione",
-      "en": "Roll back import"
+      "en": "Roll back an import"
     },
     "importers.sample.desc": {
       "it": "Elenca al più 20 note che l'importazione creerebbe, con ciò che non passa.",
-      "en": "Read at most 20 planned documents and the loss report from a staged import."
+      "en": "List at most 20 notes the import would create, with what does not carry over."
     },
     "importers.sample.empty": {
       "it": "«{name}» non crea nessuna nota · Problemi: {problems}",
@@ -303,7 +303,7 @@
     },
     "importers.sample.title": {
       "it": "Mostra un esempio di un'importazione in anteprima",
-      "en": "Sample import preview"
+      "en": "Show a sample of an import in preview"
     },
     "importers.status.committed": {
       "it": "L'importazione di «{name}» è completata · Note importate: {notes} · Problemi: {problems}",
@@ -311,7 +311,7 @@
     },
     "importers.status.desc": {
       "it": "Dice a che punto è un'importazione: in anteprima, completata, o interrotta e da recuperare dopo un riavvio.",
-      "en": "Inspect a staged import and its commit/recovery state after restart."
+      "en": "Say how far an import is: in preview, complete, or interrupted and to recover after a restart."
     },
     "importers.status.interrupted": {
       "it": "L'importazione di «{name}» si è interrotta: annullala, o lasciala com'è · Note: {notes} · Problemi: {problems}",

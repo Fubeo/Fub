@@ -118,12 +118,14 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(GLOBAL_DOCS, "Apri {doc}")
             .with(
                 P_RENAME,
-                "Rinominata «{old_key}» in «{new_key}»: {count} note",
+                "Rinominata «{old_key}» in «{new_key}» · Note: {count}",
             )
             .with(U_RENAME, "Annulla rinomina «{old_key}» in «{new_key}»")
-            .with(P_DELETE, "Tolta «{key}»: {count} note")
+            .with(P_DELETE, "Tolta «{key}» · Note: {count}")
             .with(U_DELETE, "Annulla rimozione di «{key}» dal vault")
-            .with(P_MIGRATE, "Proprietà vecchie convertite: {count} note")
+            .with(P_MIGRATE, "Proprietà vecchie convertite · Note: {count}")
+            .with(P_NO_NOTE, "Nessuna nota ha la proprietà «{key}».")
+            .with(P_NOTHING_OLD, "Nessuna nota ha proprietà vecchie da convertire.")
             .with(U_MIGRATE, "Annulla la conversione delle proprietà vecchie")
             .with(
                 "property.keys.migrate.title",
@@ -356,12 +358,14 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(GLOBAL_DOCS, "Open {doc}")
             .with(
                 P_RENAME,
-                "Renamed «{old_key}» to «{new_key}» in {count} notes",
+                "Renamed «{old_key}» to «{new_key}» · Notes: {count}",
             )
             .with(U_RENAME, "Undo rename «{old_key}» to «{new_key}»")
-            .with(P_DELETE, "Removed «{key}» from {count} notes")
+            .with(P_DELETE, "Removed «{key}» · Notes: {count}")
             .with(U_DELETE, "Undo removing «{key}» from the vault")
-            .with(P_MIGRATE, "Converted old properties: {count} notes")
+            .with(P_MIGRATE, "Old properties converted · Notes: {count}")
+            .with(P_NO_NOTE, "No note has the property «{key}».")
+            .with(P_NOTHING_OLD, "No note has old properties to convert.")
             .with(U_MIGRATE, "Undo converting old properties")
             .with("property.keys.migrate.title", "Convert old properties")
             .with(
@@ -557,7 +561,7 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         .with(E_GROUP_NOT_STATUS, "Il gruppo vale solo per lo Stato, e «{key}» è una Selezione.")
         .with(
             E_TYPES_CHANGED,
-            "I tipi delle proprietà sono cambiati nel frattempo: riprova sul registro di adesso.",
+            "I tipi delle proprietà sono cambiati nel frattempo: riprova.",
         )
         .with(
             E_TYPES_UNREADABLE,
@@ -604,7 +608,7 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             "property.types.restore.desc",
-            "Rimette il registro dei tipi a un testo di prima, se nessuno l'ha cambiato: è l'annullo delle opzioni e della rinomina di una proprietà.",
+            "Rimette i tipi delle proprietà com'erano, se nessuno li ha cambiati dopo: serve ad annullare una modifica alle opzioni o la rinomina di una proprietà.",
         )
         .with("property.types.restore.value.title", "Registro di prima")
         .with(
@@ -689,7 +693,7 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
         .with(E_GROUP_NOT_STATUS, "Groups are only for Status, and «{key}» is a Select.")
         .with(
             E_TYPES_CHANGED,
-            "The property types changed in the meantime: try again on the current registry.",
+            "The property types changed in the meantime: try again.",
         )
         .with(
             E_TYPES_UNREADABLE,
@@ -730,7 +734,7 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
         .with("property.types.restore.title", "Put back property types")
         .with(
             "property.types.restore.desc",
-            "Put the type registry back to an earlier text, if nobody changed it: the undo of options and of renaming a property.",
+            "Put the property types back as they were, if nobody changed them since: it undoes a change to the options or the renaming of a property.",
         )
         .with("property.types.restore.value.title", "Earlier registry")
         .with("property.types.restore.value.desc", "The text to put back.")

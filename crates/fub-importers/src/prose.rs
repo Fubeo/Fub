@@ -520,6 +520,11 @@ fn is_heading(text: &str) -> bool {
 /// Quante volte costa di più `work` su un testo quattro volte più lungo: circa 4
 /// se il costo cresce con la lunghezza, 16 se cresce col suo quadrato.
 ///
+/// Misura un testo sedici volte più lungo e ne dà la radice: una quadrupla sola
+/// che esce dalla memoria veloce costa il doppio del dovuto, e un costo lineare
+/// sembrava quasi quadratico (8,4 in CI). Su sedici volte quel doppio pesa 1,4, e
+/// il quadrato dà lo stesso 16.
+///
 /// Conta il giro migliore delle due misure, prese una accanto all'altra: una
 /// macchina occupata le rallenta insieme, e un rallentamento durato solo una
 /// delle due se ne va coi giri dopo. Per questo, finché il conto resta alto, si
@@ -533,10 +538,10 @@ pub(crate) fn growth(n: usize, work: impl Fn(usize)) -> f64 {
     };
     let (mut small, mut large) = (f64::INFINITY, f64::INFINITY);
     let mut grows = f64::INFINITY;
-    for round in 1..=100 {
+    for round in 1..=40 {
         small = small.min(time(n));
-        large = large.min(time(n * 4));
-        grows = large / small.max(1e-6);
+        large = large.min(time(n * 16));
+        grows = (large / small.max(1e-6)).sqrt();
         if round >= 5 && grows < 8.0 {
             break;
         }
