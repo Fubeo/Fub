@@ -41,6 +41,10 @@ impl Lavoro<'_> {
                 return Ok(fatto);
             }
         }
+        // L'opacità, la fusione e l'isolamento che si dicono con gli attributi
+        // non fanno riscrivere l'oggetto. Se non si possono scrivere, uno
+        // ricco si riscrive e un altro rifiuta.
+        let scritta = self.trasparenza_scritta(b, a, livello);
         if let Some(e) = oggetto {
             // Una linea a spessore variabile, prima o dopo, e un oggetto con la sua ricetta:
             // spostati, ruotati o scalati cambia solo la loro `transform`, e `fub:geom` o la
@@ -74,6 +78,10 @@ impl Lavoro<'_> {
             // Gli oggetti di un gruppo, e quelli con una ricetta loro, non
             // fanno ricco questo: il confronto scende fino a loro, e ognuno si
             // scrive per sé (spostato, o riscritto con la sua ricetta).
+            let (b, attrs) = match &scritta {
+                Ok(Some((nuovo, attrs))) => (nuovo, Some(attrs.clone())),
+                _ => (b, None),
+            };
             let (propria_a, propria_b) = (self.propria(a), self.propria(b));
             if ricetta::esito_albero(&propria_a) > Esito::Corpo {
                 // Ricco. Se i suoi costrutti cambiano, gli attributi non li
@@ -108,7 +116,7 @@ impl Lavoro<'_> {
                     self.tracciati_dei_testi.len(),
                     self.nel_loro_d.clone(),
                 );
-                match self.confronta_comune(b, a, prima, radice, livello) {
+                match self.confronta_velato(b, a, prima, (radice, livello), attrs) {
                     Ok(()) => return Ok(()),
                     Err(_) => {
                         let (
@@ -137,7 +145,11 @@ impl Lavoro<'_> {
                 }
             }
         }
-        self.confronta_comune(b, a, prima, radice, livello)
+        let (b, attrs) = match scritta? {
+            Some((nuovo, attrs)) => (nuovo, Some(attrs)),
+            None => (b.clone(), None),
+        };
+        self.confronta_velato(&b, a, prima, (radice, livello), attrs)
     }
 
     /// Un'istanza scritta come `use` di un simbolo del file, che resta

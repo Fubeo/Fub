@@ -338,6 +338,15 @@ export function trapFocus(root: HTMLElement, close: () => void, options: TrapOpt
   // trappola lo veda.
   lifetime.listen(document, "keydown", onKey, { capture: true });
 
+  // WebKitGTK scrive dove sta la **selezione**, non dove sta il fuoco: con il
+  // fuoco sulla superficie e non in un suo campo, uno spazio sostituiva il
+  // testo scelto nella nota di sotto. Ciò che si batte qui non esce di qui.
+  lifetime.listen(document, "beforeinput", (e) => {
+    if (trapStack[trapStack.length - 1] !== io) return;
+    if (!root.contains(document.activeElement)) return;
+    if (e.target instanceof Node && !root.contains(e.target)) e.preventDefault();
+  }, { capture: true });
+
   if (options.moveFocus !== false) {
     const inside = focusableElements(root);
     // Senza scorrere: una superficie si apre dall'inizio. Il browser porta in

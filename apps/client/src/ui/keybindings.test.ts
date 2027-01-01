@@ -165,12 +165,14 @@ const KNOWN_COLLISIONS: readonly CollisionPair[] = [
   // toolbar) cambiano nota, dentro l'editor restano il salto di sintassi.
   ["alt-arrowleft", "shell.pane.back", "cursorSyntaxLeft"],
   ["alt-arrowright", "shell.pane.forward", "cursorSyntaxRight"],
+  // Solo a barra di ricerca aperta: chiusa, il tasto passa al grafo.
+  ["mod-shift-g", "graph.open", "run"],
 ];
 
 /// Gli accordi dei due registri dichiarati, in forma canonica, con chi li porta.
 function declared(): Map<string, string> {
   const for_chord = new Map<string, string>();
-  for (const [id, k] of [...Object.entries(kernelKeys), ...Object.entries(SHELL_KEYS)]) {
+  for (const [id, k] of [...Object.entries(kernelKeys), ...Object.entries(SHELL_KEYS), ["graph.open", "Mod-Shift-g"]]) {
     const canonicalChord = k === null ? null : normalize(k as string);
     if (canonicalChord) for_chord.set(canonicalChord, id);
   }
@@ -192,10 +194,14 @@ describe("il terzo insieme: gli accordi che l'editor monta", () => {
       // `linux` prima di `key`: una keymap di CodeMirror può dichiarare la
       // variante per piattaforma, e la CI gira su Linux come la maggior parte di
       // chi sviluppa. È la stessa scelta con cui la voce ha contato.
-      const canonicalChord = normalize(b.linux ?? b.key ?? "");
-      const declared = canonicalChord ? known.get(canonicalChord) : undefined;
-      if (canonicalChord && declared) {
-        found.add(formatCollision([canonicalChord, declared, b.run?.name ?? "(anonimo)"]));
+      const key = b.linux ?? b.key ?? "";
+      // `shift` è un secondo accordo della stessa riga, con Maiuscole.
+      for (const [chord, run] of [[key, b.run], [b.shift ? `Shift-${key}` : "", b.shift]] as const) {
+        const canonicalChord = normalize(chord);
+        const declared = canonicalChord ? known.get(canonicalChord) : undefined;
+        if (canonicalChord && declared) {
+          found.add(formatCollision([canonicalChord, declared, run?.name ?? "(anonimo)"]));
+        }
       }
     }
     expect([...found].sort()).toEqual(KNOWN_COLLISIONS.map(formatCollision).sort());

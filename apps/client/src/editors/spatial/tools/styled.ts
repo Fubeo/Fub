@@ -49,7 +49,7 @@ import { buildFragment, elementChildren, indentOf, parseFragment, scopeOf, tagNa
 import { ROOT, type Op, type Pos, type Target } from "../scene/ops";
 import { escapeAttribute, formatTransform, type Elem } from "../scene/serialize";
 import { SourceText } from "../scene/text";
-import { length as svgLength, NAMED_COLORS, paint, transform as parseTransform } from "../scene/values";
+import { length as svgLength, NAMED_COLORS, paint, transform as parseTransform, withoutDeclarations } from "../scene/values";
 import { FUB_NS, isSpace, parseXml, SVG_NS, XLINK_NS, XML_URI, type Attr, type ElementNode, type XmlDocument } from "../scene/xml";
 import { formatNumber } from "../number";
 import {
@@ -821,7 +821,12 @@ class Keeper {
     let done = false;
     if (kind === "set") {
       const value = attr === null ? null : editableText(node.local, p, attr);
-      done = value !== null && attempt(() => node.setAttr(p, value));
+      done = value !== null && attempt(() => {
+        node.setAttr(p, value);
+        // Un gruppo che lo diceva nello `style` ora lo dice nell'attributo.
+        const style = node.attr("style");
+        if (style !== null) node.setAttr("style", withoutDeclarations(style, [p]));
+      });
     } else {
       done = attr !== null && node.uri === SVG_NS && !this.work.styled(node, p) && attempt(() => node.setAttr(p, attr));
       const style = node.attr("style") ?? "";

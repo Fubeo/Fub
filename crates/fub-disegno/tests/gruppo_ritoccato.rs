@@ -346,6 +346,95 @@ fn il_gruppo_intero_trasparente_o_nascosto() {
     assert_eq!(letto(&dopo), format!("{atteso} nascosto"));
 }
 
+/// Gli stessi cambi scritti nello `style` del gruppo, come fa Inkscape: resta il gruppo di Fub, e un
+/// comando sul gruppo dà il valore scelto.
+#[test]
+fn l_opacita_e_lo_stato_del_gruppo_nel_suo_stile() {
+    let svg = riscritto();
+    let con = |stile: &str| {
+        ritocca(
+            &svg,
+            "<g id=\"g1a2b3c4d\">",
+            &format!("<g id=\"g1a2b3c4d\" {stile}>"),
+        )
+    };
+    let opaco = con("style=\"opacity:0.5\"");
+    assert_eq!(letto(&opaco), INTERO.replace("50%", "25%"));
+    // Come con l'attributo: il gruppo è di Fub, e si dice che cosa è cambiato.
+    assert_eq!(avvisi(&opaco), avvisi(&con("opacity=\"0.5\"")));
+    // Lo stile batte l'attributo.
+    assert_eq!(
+        letto(&con("opacity=\"0.1\" style=\"opacity:0.5\"")),
+        INTERO.replace("50%", "25%")
+    );
+    assert_eq!(
+        letto(&con("display=\"none\" style=\"display:inline\"")),
+        INTERO
+    );
+    si_modifica(
+        &opaco,
+        "ob2b2b2b2",
+        &INTERO.replace("50%", "25%").replace("200,20", "205,20"),
+        &[],
+    );
+    let dopo = fa(&opaco, "object.setProps", GRUPPO, json!({ "opacity": 80 }));
+    assert_eq!(letto(&dopo), INTERO.replace("50%", "80%"));
+    let nascosto = con("style=\"display:none\"");
+    assert_eq!(letto(&nascosto), format!("{INTERO} nascosto"));
+    assert_eq!(avvisi(&nascosto), "");
+    let dopo = fa(
+        &nascosto,
+        "object.move",
+        "ob2b2b2b2",
+        json!({ "dx": 5, "dy": 0 }),
+    );
+    assert_eq!(
+        letto(&dopo),
+        format!("{} nascosto", INTERO.replace("200,20", "205,20"))
+    );
+    // Ciò che non si sa dire resta grafica semplice, com'è nel file.
+    for stile in [
+        "visibility:hidden",
+        "opacity:0.5;filter:blur(2px)",
+        "opacity:0.5 !important",
+    ] {
+        let svg = con(&format!("style=\"{stile}\""));
+        assert!(!letto(&svg).contains("testo"), "{stile}");
+    }
+}
+
+/// Un gruppo senza ricetta con l'opacità nello `style`, ritagliato o no: ogni comando che la cambia
+/// dà il valore scelto, e nessuno la conta due volte.
+#[test]
+fn un_gruppo_senza_ricetta_con_l_opacita_nello_stile() {
+    let ritaglio = " clip-path=\"url(#r1c1c1c1c)\"";
+    for base in [SEMPLICE.to_string(), ritocca(SEMPLICE, ritaglio, "")] {
+        let svg = ritocca(
+            &base,
+            "<g id=\"g1a2b3c4d\"",
+            "<g id=\"g1a2b3c4d\" style=\"opacity:0.4\"",
+        );
+        assert!(letto(&svg).ends_with("] al 40%"), "{}", letto(&svg));
+        for (id, valore, atteso) in [
+            ("object.setProps", json!({ "opacity": 80 }), "] al 80%"),
+            (
+                "object.setProps",
+                json!({ "opacity": 30, "blend": "multiply" }),
+                "] al 30%",
+            ),
+            (
+                "object.setProps",
+                json!({ "blend": "multiply" }),
+                "] al 40%",
+            ),
+            ("object.scale", json!({ "sx": 150, "sy": 150 }), "] al 40%"),
+        ] {
+            let dopo = fa(&svg, id, GRUPPO, valore.clone());
+            assert!(letto(&dopo).ends_with(atteso), "{valore}: {dopo}");
+        }
+    }
+}
+
 /// Un gruppo dentro il gruppo ritagliato si ricompone anche lui pezzo per pezzo.
 #[test]
 fn un_gruppo_dentro_tiene_i_pezzi_non_cambiati() {

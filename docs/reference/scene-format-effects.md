@@ -175,6 +175,14 @@ gli attributi di presentazione con lo stesso nome:
   collegamento o un livello, un `isolation` con `isolate` o `auto`; ognuna
   al più una volta, con un `;` facoltativo in fondo, in minuscolo. Ogni
   altro `style` lascia estraneo l'elemento (formato della scena, §8).
+- **Un gruppo, un collegamento o un livello** può dire nello `style` anche
+  `opacity` e `display`, coi valori dei loro attributi, al più una volta: lì li
+  scrivono altri programmi, come Inkscape, e come in CSS valgono più
+  dell'attributo. FubDraw scrive sempre l'attributo, e quando lo cambia toglie
+  quella dichiarazione ([operazioni](scene-operations.md)). Resta estraneo un
+  contenitore con `visibility`, che i figli ereditano e possono riaccendere, con
+  `!important` o con un valore che l'attributo non ammette; e, con `opacity` o
+  `display` nello `style`, ogni altro elemento.
 - **FubDraw scrive** `mix-blend-mode: multiply`, `isolation: isolate`, o le
   due in quest'ordine, separate da `; `. Il modo `normal` e `isolation`
   spento non si scrivono, e uno `style` vuoto se ne va.
@@ -209,4 +217,5 @@ gli attributi di presentazione con lo stesso nome:
 versione 1 conserva senza leggerlo; il filtro è una risorsa privata, che un
 lettore che conosce le risorse conserva e disegna. Lo `style` con la sola
 fusione è nuovo: un lettore che non lo conosce lascia estraneo l'elemento, e
-lo disegna com'è. La versione resta 1.
+lo disegna com'è. Così anche per `opacity` e `display` nello `style` di un
+gruppo, che FubDraw non scrive mai. La versione resta 1.

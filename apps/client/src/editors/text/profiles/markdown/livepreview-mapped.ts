@@ -6,7 +6,7 @@ import { dispatchTaskToggles } from "./task-toggle";
 import { linkModifier } from "./link-gesture";
 import type { MarkdownBlock } from "./render-types";
 import { mountMarkdown } from "./mount";
-import { withLineBreaks } from "../../line-breaks";
+import { fenceBodyChange } from "./fence-edit";
 import { observeResize } from "./view-resize";
 import type { LivePreviewCallbacks } from "./livepreview-model";
 
@@ -308,18 +308,9 @@ export class MarkdownWidget extends WidgetType {
         view.focus();
       },
       editFence: this.readOnly ? undefined : (position: number, body: string, edit: { from: number; to: number; insert: string }) => {
-        const doc = view.state.doc;
-        if (view.state.readOnly || position < 0 || position > doc.length) return;
-        // Il corpo comincia alla riga dopo quella che apre il recinto, e deve
-        // essere ancora il testo che la resa ha letto: un recinto dentro una
-        // citazione o un elenco ha prefissi per riga, e lì non si scrive.
-        const opener = doc.lineAt(position);
-        if (opener.number >= doc.lines) return;
-        const start = opener.to + 1;
-        if (edit.from < 0 || edit.to < edit.from || edit.to > body.length
-          || doc.sliceString(start, start + body.length) !== body) return;
-        // `body` e la modifica vanno a capo con "\n": nella nota entrano con i suoi a capo.
-        view.dispatch({ changes: { from: start + edit.from, to: start + edit.to, insert: withLineBreaks(view.state, edit.insert) }, userEvent: "input" });
+        if (view.state.readOnly) return;
+        const changes = fenceBodyChange(view.state, position, body, edit);
+        if (changes) view.dispatch({ changes, userEvent: "input" });
       },
     };
     const unmount = this.callbacks.mountRendered

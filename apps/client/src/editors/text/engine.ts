@@ -55,7 +55,7 @@ import {
   undoDepth,
   redoDepth,
 } from "@codemirror/commands";
-import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
 import type { SyntaxNode } from "@lezer/common";
 import { vim } from "@replit/codemirror-vim";
 import { insertedLineBreaks, openedFrom, sourceEffect, sourceOffset, sourceText } from "./line-breaks";
@@ -80,6 +80,7 @@ import { propertiesDisplay, propertiesDisplayOf, type PropertiesDisplay } from "
 import { liveGuide, liveReveal, MATH_DOLLAR_SETTING, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathDollar, mathHelp, mathHelpOf, mathSource, revealPolicyOf, type MathHelp, type RevealPolicy } from "./live-reveal";
 import { pasteHtml } from "./paste-html";
 import { indentGuides } from "./indent-guides";
+import { searchKeys } from "./search-keys";
 import { softCursor } from "./soft-cursor";
 import { typewriter } from "./typewriter";
 import { cursorBlock, refreshCursorBlock } from "./cursor-block";
@@ -1194,7 +1195,7 @@ export class TextEngine {
         { key: "Ctrl-p", run: moveCompletionSelection(false) },
         ...defaultKeymap,
         ...historyKeymap,
-        ...searchKeymap,
+        ...searchKeys,
         ...foldKeymap,
         ...completionKeymap,
         ...lintKeymap,

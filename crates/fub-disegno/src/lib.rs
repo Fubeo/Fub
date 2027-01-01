@@ -64,3 +64,4 @@ mod simboli;
 /// La sincronia fra il documento del motore e il file sul disco.
 pub mod sincronia;
 mod tavole;
+mod trasparenza;

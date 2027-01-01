@@ -118,6 +118,14 @@ export type Role =
   /// ripetizioni).
   | "copy";
 
+/// Vero se `element`, un elemento modificabile, è nascosto: lo dice il suo
+/// `display`, che lo `style` di un contenitore sostituisce.
+export function isHidden(element: ElementNode): boolean {
+  const style = valueOf(element, NS_NONE, "style");
+  const display = (style === undefined ? undefined : blendStyle(style, true)?.display) ?? valueOf(element, NS_NONE, "display");
+  return display !== undefined && trim(display) === "none";
+}
+
 /// L'id a cui rimanda un `use`: in SVG 2 `href` vince su `xlink:href`.
 export function useTarget(element: ElementNode): string | null {
   const value = valueOf(element, NS_NONE, "href") ?? valueOf(element, NS_XLINK, "href");
@@ -317,17 +325,18 @@ export class Context {
     const transformed = value("transform");
     const m = transformed === undefined ? null : transform(transformed);
     if (m !== null) matrix = compose(matrix, m);
-    const display = value("display");
+    const written = value("style");
+    const style = written === undefined ? null : blendStyle(written, true);
+    const display = style?.display ?? value("display");
     const hidden = this.hidden || (display !== undefined && trim(display) === "none");
     const fill = value("fill");
     const alpha = value("fill-opacity");
-    const groupAlpha = value("opacity");
+    const groupAlpha = style?.opacity ?? value("opacity");
     const group = groupAlpha === undefined ? null : opacity(groupAlpha);
     const size = value("font-size");
     const weight = value("font-weight");
     // Fuso con ciò che ha sotto, il suo colore non è quello che si vede.
-    const style = value("style");
-    const blend = style === undefined ? null : blendStyle(style, true)?.blend ?? null;
+    const blend = style?.blend ?? null;
     const effect = (blend !== null && blend !== "normal") || EFFECTS.some((name) => {
       const used = value(name);
       return used !== undefined && trim(used) !== "none";

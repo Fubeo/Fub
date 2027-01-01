@@ -225,21 +225,29 @@ export const BLEND_MODES: readonly string[] = [
 ];
 
 /// Ciò che dice lo `style` del formato: il modo di fusione e, su un
-/// contenitore, se isola la fusione di ciò che contiene.
+/// contenitore, se isola la fusione di ciò che contiene, la sua opacità e il
+/// suo `display`, com'è scritto, se li dice.
 export interface BlendStyle {
   readonly blend: string | null;
   readonly isolate: boolean | null;
+  readonly opacity?: string;
+  readonly display?: string;
 }
 
 /// Lo `style` che il formato ammette: le dichiarazioni `mix-blend-mode` e,
-/// con `container`, `isolation` (`isolate` o `auto`), ognuna al più una
-/// volta, separate da `;`, con un `;` facoltativo in fondo. I browser
-/// ignorano i due attributi di presentazione omonimi: per questo stanno in
-/// `style`. Nomi e valori in minuscolo; niente `!important`, commenti o
-/// altre proprietà, che lasciano estraneo l'elemento.
+/// con `container`, `isolation` (`isolate` o `auto`), `opacity` e `display`,
+/// questi due coi valori dei loro attributi, ognuna al più una volta, separate
+/// da `;`, con un `;` facoltativo in fondo. I browser ignorano gli attributi
+/// di presentazione `mix-blend-mode` e `isolation`: per questo stanno in
+/// `style`. `opacity` e `display` li scrivono così su un gruppo altri
+/// programmi, e come in CSS valgono più dell'attributo. `visibility` no: i
+/// figli la ereditano e uno può riaccendersi, e il gruppo non si potrebbe dire
+/// né mostrato né nascosto. Nomi e valori in minuscolo; niente `!important`,
+/// commenti o altre proprietà, che lasciano estraneo l'elemento.
 export function blendStyle(value: string, container: boolean): BlendStyle | null {
   let blend: string | null = null;
   let isolate: boolean | null = null;
+  const said: { opacity?: string; display?: string } = {};
   const declarations = value.split(";").map(trim);
   if (declarations[declarations.length - 1] === "") declarations.pop();
   if (declarations.length === 0) return null;
@@ -254,11 +262,42 @@ export function blendStyle(value: string, container: boolean): BlendStyle | null
     } else if (name === "isolation" && container && isolate === null) {
       if (given !== "isolate" && given !== "auto") return null;
       isolate = given === "isolate";
+    } else if (name === "opacity" && container && said.opacity === undefined) {
+      if (opacity(given) === null) return null;
+      said.opacity = given;
+    } else if (name === "display" && container && said.display === undefined) {
+      if (!keyword("display", given)) return null;
+      said.display = given;
     } else {
       return null;
     }
   }
-  return { blend, isolate };
+  return { blend, isolate, ...said };
+}
+
+/// Le proprietà che un contenitore può dire nello `style` invece che nel loro
+/// attributo.
+const STYLED: readonly ("opacity" | "display")[] = ["opacity", "display"];
+
+/// `attrs`, gli attributi senza namespace di un elemento `tag`, con l'opacità
+/// e il `display` che valgono: quelli dello `style` di un `g` o di un `a`,
+/// quando li dice, al posto dei loro attributi.
+export function effective<T extends readonly [string, string]>(tag: string, attrs: T[]): (T | readonly [string, string])[] {
+  const style = tag === "g" || tag === "a" ? attrs.find(([name]) => name === "style") : undefined;
+  const said = style === undefined ? null : blendStyle(style[1], true);
+  if (said === null || STYLED.every((name) => said[name] === undefined)) return attrs;
+  const own = STYLED.flatMap((name) => (said[name] === undefined ? [] : [[name, said[name]] as const]));
+  return [...attrs.filter(([name]) => !own.some(([other]) => other === name)), ...own];
+}
+
+/// `style` senza le sue dichiarazioni `names`, e il resto com'è scritto;
+/// `null` se non resta niente. Uno `style` che non le ha torna com'è.
+export function withoutDeclarations(style: string, names: readonly string[]): string | null {
+  const all = style.split(";");
+  const kept = all.filter((each) => !names.includes(trim(each.slice(0, Math.max(0, each.indexOf(":"))))));
+  if (kept.length === all.length) return style;
+  const text = trim(kept.join(";"));
+  return text === "" ? null : text;
 }
 
 /// `letter-spacing`: `normal`, che vale 0, o una lunghezza, anche negativa.

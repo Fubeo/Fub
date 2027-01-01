@@ -2,9 +2,9 @@ import { closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete"
 import { defaultKeymap, historyKeymap, indentWithTab, undoDepth } from "@codemirror/commands";
 import { foldKeymap } from "@codemirror/language";
 import { lintKeymap } from "@codemirror/lint";
-import { searchKeymap } from "@codemirror/search";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { obsidianKeymap } from "./profiles/markdown/commands";
+import { searchKeys } from "./search-keys";
 
 /// Recupera la vista montata nel contenitore di una superficie testuale.
 export function findTextEditor(parent: HTMLElement): EditorView | null {
@@ -45,7 +45,7 @@ export const editorKeymap: readonly KeyBinding[] = [
   ...obsidianKeymap,
   ...closeBracketsKeymap,
   ...defaultKeymap,
-  ...searchKeymap,
+  ...searchKeys,
   ...historyKeymap,
   ...foldKeymap,
   ...completionKeymap,

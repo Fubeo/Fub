@@ -5,7 +5,7 @@
 import { BrushError, parseInkBrush } from "../../../../ink/brush";
 import { decodeInk, inkDuration, inkLength, unknownChannels, type Ink } from "../../ink/codec";
 import { InkError } from "../../../../ink/sample";
-import { isContainer, useTarget, type Role, type Stroke, type Tool } from "../analysis";
+import { isContainer, isHidden, useTarget, type Role, type Stroke, type Tool } from "../analysis";
 import type { Code } from "../diagnostics";
 import { readLabelPlace, type LabelPlace } from "../connectors";
 import { readInside } from "../labels";
@@ -13,7 +13,7 @@ import type { Repeat } from "../repeat";
 import type { Polygonal } from "../parametric";
 import type { VarWidth } from "../varwidth";
 import type { Span } from "../text";
-import { trim, wrapWidth } from "../values";
+import { wrapWidth } from "../values";
 import { isSvg, NS_FUB, NS_NONE, valueOf, type ElementNode, type NodeId, type XmlDocument } from "../xml";
 import type { ConnectorFacts, ElementItem, Layer, Lifecycle, MotifFacts, StyleFacts, SwatchFacts, Tag, Tags } from "./types";
 import { characterData, firstTitle, lineText, textPathOf, textPathTarget } from "./attributes";
@@ -154,11 +154,10 @@ export function describe(doc: XmlDocument, id: NodeId, tag: Tag, role: Role): { 
   };
   let problems: StrokeProblem[] = [];
   if (role === "layer") {
-    const display = valueOf(element, NS_NONE, "display");
     details.layer = {
       name: valueOf(element, NS_FUB, "layer") ?? "",
       locked: valueOf(element, NS_FUB, "locked") === "true",
-      hidden: display !== undefined && trim(display) === "none",
+      hidden: isHidden(element),
     };
   }
   // Si bloccano e si nascondono i livelli e ciò che si disegna, non il
@@ -200,8 +199,7 @@ export function describe(doc: XmlDocument, id: NodeId, tag: Tag, role: Role): { 
     if (board !== undefined) details.board = board;
   } else if (role !== "title" && role !== "desc" && role !== "defs") {
     if (valueOf(element, NS_FUB, "locked") === "true") details.locked = true;
-    const display = valueOf(element, NS_NONE, "display");
-    if (display !== undefined && trim(display) === "none") details.hidden = true;
+    if (isHidden(element)) details.hidden = true;
     if (GUIDE_TAGS.has(tag) && valueOf(element, NS_FUB, "guide") === "true") details.guide = true;
     const title = isContainer(role) ? null : firstTitle(doc, element);
     if (title !== null) details.title = title;

@@ -137,7 +137,11 @@ describe("il corpus di SVG scritti da altri", () => {
       "[4, 4] foreign [1, 2]",
       "[4] foreign [5, 6]",
       "[4, 6] image",
-      "[] foreign [5, 7]",
+      // Il livello nascosto, che Inkscape dice con `style="display:none"`;
+      // il suo testo ha lo stile suo.
+      "[5] group",
+      "[5] foreign [0, 1]",
+      "[] foreign [6, 7]",
     ]);
   });
 

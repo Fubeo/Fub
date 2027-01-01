@@ -47,7 +47,8 @@ dentro l'immagine. Si scrive lì: un clic, il testo, poi Invio o un clic fuori l
 scrivono nel sorgente (una modifica, un passo d'annulla); Esc la rimette com'era.
 Il titolo si aggiunge, si riscrive o si toglie nel frontmatter del recinto; un
 frontmatter che resta vuoto se ne va; caratteri che YAML leggerebbe in un altro
-modo (`:`, `#`, virgolette) vanno fra virgolette. Vuota non occupa spazio; col
+modo (`:`, `#`, virgolette) vanno fra virgolette. In un riquadro, o in un suo
+elenco, le righe nuove prendono i segni di quelle attorno. Vuota non occupa spazio; col
 sorgente aperto mostra il suo invito, ma soltanto sotto un disegno: un sorgente
 che non si è ancora disegnato ha la riga dell'errore e nessuna didascalia. Dalla tastiera il titolo si scrive nel
 sorgente, nella riga `title:`: la didascalia non sta nel percorso di Tab, che

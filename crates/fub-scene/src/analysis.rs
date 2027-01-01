@@ -239,7 +239,10 @@ impl<'s> Context<'s> {
         if let Some(m) = value("transform").and_then(transform) {
             context.matrix = context.matrix.then(m);
         }
-        if value("display").is_some_and(|d| trim(d) == "none") {
+        let style = value("style")
+            .and_then(|style| blend_style(style, true))
+            .unwrap_or_default();
+        if is_hidden(element) {
             context.hidden = true;
         }
         if let Some(fill) = value("fill") {
@@ -251,7 +254,7 @@ impl<'s> Context<'s> {
         if let Some(rule) = value("fill-rule") {
             context.evenodd = trim(rule) == "evenodd";
         }
-        if let Some(alpha) = value("opacity").and_then(opacity) {
+        if let Some(alpha) = style.opacity.or_else(|| value("opacity").and_then(opacity)) {
             context.opacity *= alpha;
         }
         if let Some(size) = value("font-size") {
@@ -267,11 +270,7 @@ impl<'s> Context<'s> {
             context.effect = true;
         }
         // Fuso con ciò che ha sotto, il suo colore non è quello che si vede.
-        if value("style")
-            .and_then(|style| blend_style(style, true))
-            .and_then(|style| style.blend)
-            .is_some_and(|mode| mode != "normal")
-        {
+        if style.blend.is_some_and(|mode| mode != "normal") {
             context.effect = true;
         }
         context
@@ -389,6 +388,19 @@ pub(crate) fn board_name(doc: &Document<'_>, element: &Element<'_>) -> String {
         }
     }
     element.value(NS_NONE, "id").unwrap_or_default().to_owned()
+}
+
+/// Vero se `element`, un elemento modificabile, è nascosto: lo dice il suo
+/// `display`, che lo `style` di un contenitore sostituisce.
+pub(crate) fn is_hidden(element: &Element<'_>) -> bool {
+    element
+        .value(NS_NONE, "style")
+        .and_then(|style| blend_style(style, true)?.hidden)
+        .unwrap_or_else(|| {
+            element
+                .value(NS_NONE, "display")
+                .is_some_and(|d| trim(d) == "none")
+        })
 }
 
 /// L'id a cui rimanda un `use`: in SVG 2 `href` vince su `xlink:href`.
