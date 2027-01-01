@@ -1,12 +1,14 @@
-//! La copia di un oggetto che ha un filtro, o lo ha dentro: un pezzo del file,
-//! non una traduzione di ciò che il motore ne ha letto.
+//! La copia di un oggetto che ha, o ha dentro, qualcosa che il motore non
+//! tiene com'è: un filtro, un'immagine, le punte di una linea
+//! (`oggetti_scritti.rs`). È un pezzo del file, non una traduzione di ciò che
+//! il motore ne ha letto.
 //!
-//! - Il filtro e tutto il resto restano com'erano scritti; il posto nuovo sta
-//!   nella `transform`, che muove anche la zona del filtro.
+//! - Tutto resta com'era scritto; il posto nuovo sta nella `transform`, che
+//!   muove anche la zona di un filtro.
 //! - Ogni id è nuovo. Le risorse private si copiano con lui, le altre si
 //!   condividono (formato delle risorse, §7).
 //! - Gli oggetti dentro che hanno la ricetta ne prendono una uguale.
-//! - Ciò che non si sa copiare così si rifiuta, per non perdere il filtro in
+//! - Ciò che non si sa copiare così si rifiuta, per non perdere niente in
 //!   silenzio. Ma un oggetto che il comando ha anche cambiato, come il pezzo di
 //!   un taglio, non è una copia: si scrive come ogni altro nuovo.
 
@@ -14,8 +16,8 @@ use super::copie::{capo_della_copia, copia_mossa, in_un_attributo, Copiato};
 use super::copie::{CAPI, DELL_ORIGINALE};
 use super::*;
 use crate::apertura::attributi;
-use crate::filtri_scritti::elementi;
 use crate::mappa::PITTURE;
+use crate::oggetti_scritti::elementi;
 
 /// Un `add` scritto qui che ha dentro i capi di un connettore o di
 /// un'etichetta.
@@ -100,8 +102,8 @@ impl<'a> Lavoro<'a> {
             }
         }
         let copia = self.copia;
-        let filtrati = &copia.mappa.effetti_dei_livelli.filtrati;
-        if filtrati.nessuno() {
+        let scritti_nel_file = &copia.mappa.effetti_dei_livelli.come_scritti;
+        if scritti_nel_file.nessuno() {
             return Ok(());
         }
         let suo = self.originale(l).and_then(|e| {
@@ -111,13 +113,88 @@ impl<'a> Lavoro<'a> {
         let Some((prima, percorso)) = suo else {
             return Ok(());
         };
-        if filtrati.ne_perde_senza_id(&percorso, prima, &copia.mappa) {
+        if scritti_nel_file.ne_perde_il_livello(&percorso, prima, &copia.mappa) {
             return Err(no(
-                "nel livello un oggetto senza id ha un filtro che Fub non legge",
+                "nel livello un oggetto ha qualcosa che Fub non legge e non sa copiare",
             ));
         }
         lega(prima, l, &mut self.gemelli);
         Ok(())
+    }
+
+    /// I `figli` di un livello nuovo senza le punte delle loro linee. Il motore
+    /// le tiene in un gruppo senza nome subito dopo la linea; nella copia le
+    /// porta la linea, che è com'era scritta.
+    pub(super) fn senza_le_punte<'n>(
+        &self,
+        figli: Vec<&'n Arc<Node>>,
+    ) -> Result<Vec<&'n Arc<Node>>, Rifiuto> {
+        let mappa = &self.copia.mappa;
+        let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
+        if self.gemelli.is_empty() {
+            return Ok(figli);
+        }
+        let percorsi: Vec<Option<&[usize]>> = figli
+            .iter()
+            .map(|n| {
+                self.gemelli
+                    .get(&n.id)
+                    .and(self.scritto_come(n))
+                    .map(|x| x.1)
+            })
+            .collect();
+        let mut fuori = Vec::with_capacity(figli.len());
+        let mut i = 0;
+        while i < figli.len() {
+            fuori.push(figli[i]);
+            i += 1;
+            let Some(linea) = percorsi[i - 1].filter(|p| scritti_nel_file.ha_le_punte(p)) else {
+                continue;
+            };
+            // Dopo la linea, senza un elemento, vengono le sue punte e gli
+            // oggetti estranei che la mappa non conosce.
+            let soli = percorsi[i..].iter().take_while(|p| p.is_none()).count();
+            let prossimo = percorsi.get(i + soli).copied().flatten();
+            let estranei = mappa
+                .estranei_in(&linea[..linea.len() - 1])
+                .filter(|p| *p > linea && prossimo.is_none_or(|q| *p < q))
+                .count();
+            if soli > estranei {
+                i += 1;
+            } else if soli > 0 {
+                return Err(no(
+                    "nel livello le punte di una linea non si distinguono dagli oggetti vicini",
+                ));
+            }
+        }
+        Ok(fuori)
+    }
+
+    /// Dove va nel file un oggetto nuovo dentro `genitore`: fuori dal gruppo che
+    /// il motore mette attorno a una linea con le punte, per la sua opacità o
+    /// la sua `transform`, e che nel file non c'è.
+    pub(super) fn fuori_dalla_busta(
+        &self,
+        genitore: Option<NodeId>,
+        prima: &Posti<'_>,
+    ) -> Option<NodeId> {
+        let mappa = &self.copia.mappa;
+        let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
+        let mut qui = genitore?;
+        while mappa.del_nodo(qui).is_none() && mappa.dall_estraneo(qui).is_none() {
+            let (Some(busta), Some(posto)) = (self.copia.documento.node(qui), prima.nodi.get(&qui))
+            else {
+                return genitore;
+            };
+            let punte = self
+                .percorso_dentro(busta)
+                .is_some_and(|p| scritti_nel_file.ha_le_punte(p));
+            match posto.genitore.filter(|_| punte) {
+                Some(sopra) => qui = sopra,
+                None => return genitore,
+            }
+        }
+        Some(qui)
     }
 
     /// L'oggetto di prima di cui `nodo` è la copia, e il percorso del suo
@@ -130,58 +207,82 @@ impl<'a> Lavoro<'a> {
             return Some((copia.documento.node(e.nodo?)?, &e.percorso));
         };
         let prima = copia.documento.node(*prima)?;
-        // Un ritaglio, una maschera o un collegamento stanno, nel motore, in
-        // un gruppo attorno all'oggetto, che viene per ultimo.
-        let mut dentro = prima;
+        Some((prima, self.percorso_dentro(prima)?))
+    }
+
+    /// Il percorso nel file di ciò che `nodo` del motore mostra. Un ritaglio,
+    /// una maschera, un collegamento, e l'opacità di una linea con le punte
+    /// stanno, nel motore, in un gruppo attorno all'oggetto, che viene per
+    /// ultimo o ha dopo solo le sue punte.
+    fn percorso_dentro(&self, nodo: &Node) -> Option<&'a [usize]> {
+        let copia = self.copia;
+        let mappa = &copia.mappa;
+        let percorso = |n: &Node| match mappa.del_nodo(n.id) {
+            Some(i) => mappa.elemento(i).map(|e| e.percorso.as_slice()),
+            None => mappa.dall_estraneo(n.id),
+        };
+        let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
+        let mut dentro = nodo;
         loop {
-            let percorso = match mappa.del_nodo(dentro.id) {
-                Some(i) => Some(mappa.elemento(i)?.percorso.as_slice()),
-                None => mappa.dall_estraneo(dentro.id),
-            };
-            if percorso.is_some() {
-                return percorso.map(|p| (prima, p));
+            if let Some(p) = percorso(dentro) {
+                return Some(p);
             }
-            dentro = dentro.children()?.last()?;
+            let figli = dentro.children()?;
+            let ultimo = figli.last()?;
+            if percorso(ultimo).is_none() {
+                let linea = figli.iter().rev().nth(1).and_then(|n| percorso(n));
+                if let Some(p) = linea.filter(|p| scritti_nel_file.ha_le_punte(p)) {
+                    return Some(p);
+                }
+            }
+            dentro = ultimo;
         }
     }
 
-    /// L'XML di `nodo`, nuovo, se è la copia di un oggetto con un filtro; va
-    /// dentro `genitore`, che ha `locale` come inversa della sua matrice, con
-    /// l'`add` che si scrive subito dopo.
+    /// L'XML di `nodo`, nuovo, se è la copia di un oggetto che si copia
+    /// com'è scritto; va dentro `genitore`, che ha `locale` come inversa della
+    /// sua matrice, con l'`add` che si scrive subito dopo.
     pub(super) fn copia_com_e_scritta(
         &mut self,
         nodo: &Node,
+        dopo: &Document,
         genitore: Option<NodeId>,
         locale: Affine,
         copie: &mut Vec<Copiato>,
     ) -> Result<Option<String>, Rifiuto> {
         let copia = self.copia;
         let mappa = &copia.mappa;
-        let filtrati = &mappa.effetti_dei_livelli.filtrati;
-        if filtrati.nessuno() {
+        let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
+        if scritti_nel_file.nessuno() {
             return Ok(None);
         }
         let Some((prima, percorso)) = self.scritto_come(nodo) else {
             return Ok(None);
         };
-        let Some(scritto) = filtrati.com_e_scritto(percorso) else {
+        let Some(scritto) = scritti_nel_file.com_e_scritto(percorso) else {
             return Ok(None);
         };
         // Gli oggetti dentro un gruppo nuovo hanno un'identità loro, che
         // nella copia non conta.
         let mut stessi = nodo.clone();
         identici(prima, &mut stessi);
-        let non_si_legge = || no("un oggetto con un filtro non si sa copiare com'è scritto");
+        let non_si_legge = || no("un oggetto non si sa copiare com'è scritto");
         let Some((m, con_tratti)) = copia_mossa(prima, &stessi) else {
             // Cambiato: il motore ne scrive i filtri, se li ha letti.
-            return match filtrati.ne_perde(percorso, prima, mappa) {
+            return match scritti_nel_file.ne_perde(percorso, prima, mappa) {
                 true => Err(non_si_legge()),
                 false => Ok(None),
             };
         };
         if !con_tratti {
+            // Metà di una linea tagliata sembra una copia più corta, ma
+            // l'originale non c'è più.
+            let resta = dopo.node(prima.id).is_some_and(|ora| ora == prima);
+            if !resta && !scritti_nel_file.ha_un_filtro(percorso) {
+                return Ok(None);
+            }
             return Err(no(
-                "la copia di un oggetto con un filtro non si scala tenendo gli spessori",
+                "la copia di un oggetto com'è scritto non si scala tenendo gli spessori",
             ));
         }
         let scritti = elementi(scritto).ok_or_else(non_si_legge)?;
@@ -214,7 +315,7 @@ impl<'a> Lavoro<'a> {
             let (fine, attr) = attributi(scritto, e.tratto.start).ok_or_else(non_si_legge)?;
             if scritto[e.tratto.start + 1..fine].contains(':') {
                 return Err(no(
-                    "un oggetto con un filtro ha dentro parti di un altro programma",
+                    "un oggetto da copiare com'è scritto ha dentro parti di un altro programma",
                 ));
             }
             if let Some(id) = crate::apertura::valore(&attr, "id") {
@@ -327,12 +428,12 @@ impl<'a> Lavoro<'a> {
         if di_prima == genitore {
             return Ok(Vec::new());
         }
-        let filtrati = &mappa.effetti_dei_livelli.filtrati;
+        let scritti_nel_file = &mappa.effetti_dei_livelli.come_scritti;
         let mut corrente = genitore;
         let mut qui = None;
         while let Some(g) = corrente {
             if let Some(e) = mappa.del_nodo(g).and_then(|i| mappa.elemento(i)) {
-                qui = filtrati.stile_da(&e.percorso);
+                qui = scritti_nel_file.stile_da(&e.percorso);
                 break;
             }
             corrente = self.gruppi_nuovi.get(&g).copied().flatten();
@@ -346,9 +447,9 @@ impl<'a> Lavoro<'a> {
             }
         }
         // Un'istanza non ha una pittura sua.
-        if filtrati.stile_da(sopra) != qui || (tag == "use" && !fuori.is_empty()) {
+        if scritti_nel_file.stile_da(sopra) != qui || (tag == "use" && !fuori.is_empty()) {
             return Err(no(
-                "un oggetto con un filtro prende colori o stile dal gruppo in cui sta",
+                "un oggetto da copiare com'è scritto prende colori o stile dal gruppo in cui sta",
             ));
         }
         if tag == "image" {
@@ -387,7 +488,7 @@ impl<'a> Lavoro<'a> {
             let ricetta = ricette.per_la_copia(prima, id, &raw[e.tratto.clone()]);
             let Some(ricetta) = ricetta.filter(|_| !coi_capi) else {
                 return Err(no(
-                    "un gruppo con un filtro ha dentro un oggetto che non si sa copiare",
+                    "un gruppo da copiare com'è scritto ha dentro un oggetto che non si sa copiare",
                 ));
             };
             self.ricette.nuove.push(ricetta);

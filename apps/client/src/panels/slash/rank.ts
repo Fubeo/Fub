@@ -6,6 +6,8 @@
 // iniziali; mai lettere sparse, mai la descrizione. Da tre lettere conta anche
 // ciò che sta dentro le parole, da quattro si perdona un errore di battitura.
 
+import { editDistanceAtMost1 } from "../../rules/edit-distance";
+
 /// Le abitudini e il posto: due numeri fra 0 e 1 per voce.
 export interface RankContext {
   /// Quanto la voce è stata scelta di recente o spesso.
@@ -33,21 +35,6 @@ export function fold(text: string): string {
 /// Le iniziali delle parole che contano.
 export function initials(label: string): string {
   return fold(label).split(/\s+/).filter((word) => word !== "" && !SMALL.has(word)).map((word) => word[0]).join("");
-}
-
-/// Al più un errore fra `a` e `b`: una lettera in più, in meno, cambiata, o
-/// due vicine scambiate.
-export function editDistanceAtMost1(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  if (a.length === b.length) {
-    if (a.slice(i + 1) === b.slice(i + 1)) return true;
-    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
-  }
-  const [long, short] = a.length > b.length ? [a, b] : [b, a];
-  return long.slice(i + 1) === short.slice(i);
 }
 
 /// Dove comincia, nel nome piegato, la prima parola che comincia con `q`.

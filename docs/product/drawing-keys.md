@@ -76,6 +76,7 @@ Lo zoom vale per il carattere: sulla tastiera italiana `Ctrl++` e `Ctrl+-`
 ingrandiscono e rimpiccioliscono, e Avanti di un posto (`Ctrl+]`) e Aggiungi
 riempimento (`Ctrl+/`), che cadrebbero lì, non mostrano un tasto: se ne sceglie
 uno in Impostazioni › Scorciatoie.
+`Ctrl+'` è la griglia anche lì, dove l'apostrofo sta al posto del `-` americano.
 Il menu ≡ e la ricerca dei comandi scrivono il segno che il tasto porta sulla
 tastiera di chi disegna: lo impara da ogni tasto premuto, o lo chiede al
 sistema dove la WebView lo dice; prima, per la lingua italiana, usa la

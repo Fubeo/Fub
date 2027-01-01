@@ -111,10 +111,10 @@ export function pageBody(context: SectionContext): HTMLElement {
     say(null);
     if (value === "proprio") {
       // La misura tua parte da quella di adesso, in verticale.
-      const [w, h] = paperSize({ ...page, orizzontale: false });
-      change(withPage(profile, { formato: "proprio", misura_propria: [Math.round(w * 10) / 10, Math.round(h * 10) / 10] }));
+      const [w, h] = paperSize({ ...context.profile.pagina, orizzontale: false });
+      change(withPage(context.profile, { formato: "proprio", misura_propria: [Math.round(w * 10) / 10, Math.round(h * 10) / 10] }));
     } else {
-      change(withPage(profile, { formato: value }));
+      change(withPage(context.profile, { formato: value }));
     }
   });
   body.append(row(t("pdf_export.page.format"), format));
@@ -162,18 +162,18 @@ export function pageBody(context: SectionContext): HTMLElement {
       t("pdf_export.page.orientation"),
       segments("export-page-orientation", t("pdf_export.page.orientation"), [[false, "pdf_export.page.vertical"], [true, "pdf_export.page.horizontal"]], page.orizzontale, (value) => {
         say(null);
-        change(withPage(profile, { orizzontale: value }));
+        change(withPage(context.profile, { orizzontale: value }));
       }),
     ),
     row(
       t("pdf_export.page.columns"),
-      segments("export-page-columns", t("pdf_export.page.columns"), [[1, "pdf_export.page.one_column"], [2, "pdf_export.page.two_column"]], textOf(profile).colonne, (value) => change(withText(profile, { colonne: value }))),
+      segments("export-page-columns", t("pdf_export.page.columns"), [[1, "pdf_export.page.one_column"], [2, "pdf_export.page.two_column"]], textOf(profile).colonne, (value) => change(withText(context.profile, { colonne: value }))),
     ),
     row(
       t("pdf_export.page.margins"),
       segments("export-page-margins", t("pdf_export.page.margins"), [["stretti", "pdf_export.page.narrow"], ["normali", "pdf_export.page.normal"], ["larghi", "pdf_export.page.wide"]], marginPreset(page.margini), (value) => {
         say(null);
-        change(withPage(profile, { margini: MARGIN_PRESETS[value] }));
+        change(withPage(context.profile, { margini: MARGIN_PRESETS[value] }));
       }),
     ),
   );
@@ -227,7 +227,7 @@ export function pageBody(context: SectionContext): HTMLElement {
     margins,
     note,
     guidesNote,
-    toggle("export-page-mirror", "pdf_export.page.mirror", "pdf_export.page.mirror_hint", page.specchio, () => change({ ...profile, pagina: { ...page, specchio: !page.specchio } })),
+    toggle("export-page-mirror", "pdf_export.page.mirror", "pdf_export.page.mirror_hint", page.specchio, () => change({ ...context.profile, pagina: { ...context.profile.pagina, specchio: !context.profile.pagina.specchio } })),
     row(t("pdf_export.page.watermark"), watermark),
   );
   return body;

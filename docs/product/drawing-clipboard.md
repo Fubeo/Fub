@@ -70,12 +70,24 @@ con le loro misure, l'opacità e il tratteggio; incollati in un altro disegno, o
 copiati quando sono inclinati o hanno un effetto del motore, diventano un
 tracciato.
 
-**Un oggetto con un filtro**, suo o di ciò che ha dentro (un'ombra, una
-sfocatura, anche di un altro programma), nello stesso disegno si copia e si
-duplica com'è scritto: resta la stessa forma, con lo stesso aspetto. Un filtro
-privato dell'originale si copia con lui, così cambiare l'effetto di uno non
-cambia l'altro; un filtro condiviso o di un altro programma resta uno solo.
+**Un oggetto con un filtro, un'immagine o una linea con le punte**, da soli o
+dentro un gruppo, nello stesso disegno si copiano e si duplicano come sono
+scritti: resta la stessa forma, con lo stesso aspetto, e l'immagine resta la
+stessa, senza ricodificarla. Una risorsa privata dell'originale si copia con
+lui, così cambiare l'effetto di uno non cambia l'altro; una condivisa o di un
+altro programma resta una sola.
 
+- Anche `vector-effect` e `shape-rendering` restano, duplicando il livello o
+  un gruppo che ha dentro l'oggetto. Un oggetto che li porta su di sé è di un
+  altro programma: da solo non si copia e non si duplica. Lo stesso vale per
+  le punte scritte in uno `style` e per `paint-order`.
+- Una linea con le punte e con l'opacità o una fusione si duplica, ma non va
+  negli appunti.
+- La copia di una linea con le punte o di un oggetto con un filtro non si fa a
+  misure diverse dall'originale tenendo gli spessori.
+- Un livello si rifiuta se la copia perderebbe qualcosa: un filtro,
+  `vector-effect` o `shape-rendering` su un oggetto senza un `id`, o una linea
+  con le punte che ne cambia l'ordine con `paint-order`.
 - Un filtro che Fub non legge, come una turbolenza, non va negli appunti: Copia
   e Taglia si rifiutano. Resta invece nella copia quando si duplica il livello,
   o un gruppo che ha dentro l'oggetto.
@@ -83,6 +95,8 @@ cambia l'altro; un filtro condiviso o di un altro programma resta uno solo.
   si incolla in un altro disegno, il filtro è quello che il motore ne ha letto:
   l'aspetto può cambiare un po', con i colori lineari, con una zona stretta o
   con un'ombra su un oggetto semitrasparente.
+- Se l'originale è stato tagliato, o è cambiato dopo la copia, un'immagine non
+  si incolla, e una linea si incolla senza le punte.
 - La copia che non si sa fare si rifiuta, e il disegno resta com'è: per esempio
   fuori da un gruppo che dà i colori con uno `style`.
 

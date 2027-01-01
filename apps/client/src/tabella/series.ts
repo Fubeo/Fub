@@ -96,7 +96,7 @@ function cycleSeries(seed: readonly string[], count: number, backward: boolean, 
     if (step > length / 2) step -= length;
     if (step === 0 && indexes.length > 1) return null;
     const last = indexes[indexes.length - 1]!;
-    const shape = caseOf(seed[seed.length - 1]!.trim());
+    const shape = caseOf(seed[0]!.trim());
     return Array.from({ length: count }, (_, i) => {
       const name = cycle.names[(((last + step * (i + 1)) % length) + length) % length]!;
       return shape === "upper" ? name.toLocaleUpperCase(cycle.language) : shape === "title" ? name[0]!.toLocaleUpperCase(cycle.language) + name.slice(1) : name;

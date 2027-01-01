@@ -79,14 +79,18 @@ impl Lavoro<'_> {
     }
 
     /// Gli oggetti del livello nuovo `l` da scrivere: senza la forma che
-    /// ritaglia, e quelli nella busta del filtro al posto suo.
-    pub(super) fn figli_del_livello_nuovo<'n>(&self, l: &'n Node) -> Vec<&'n Arc<Node>> {
+    /// ritaglia, quelli nella busta del filtro al posto suo, e senza le punte
+    /// delle linee copiate.
+    pub(super) fn figli_del_livello_nuovo<'n>(
+        &self,
+        l: &'n Node,
+    ) -> Result<Vec<&'n Arc<Node>>, Rifiuto> {
         let (da, forma) = match self.busta_del_filtro(l) {
             Some(busta) => (busta, false),
             None => (l, l.clips()),
         };
         let figli = da.children().into_iter().flatten();
-        figli.skip(usize::from(forma)).collect()
+        self.senza_le_punte(figli.skip(usize::from(forma)).collect())
     }
 
     /// Il gruppo che il motore mette dentro la copia `l` di un livello col

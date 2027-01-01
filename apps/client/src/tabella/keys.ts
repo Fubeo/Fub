@@ -18,6 +18,7 @@
 // esegue è la cornice o l'adattatore.
 
 import { composingKey } from "../kit/ime";
+import { writesSign } from "../kit/sign-key";
 
 /// Ciò che serve di un evento di tastiera.
 export interface KeyLike {
@@ -120,14 +121,15 @@ export function fillKey(event: KeyLike): FillDirection | null {
   return null;
 }
 
-/// Ctrl+«+» inserisce, Ctrl+«−» toglie. Come Excel conta il tasto fisico
-/// (Maiusc+«=» e il «+» del tastierino); conta anche il carattere, perché su
-/// una tastiera italiana «+» ha un tasto suo.
+/// Ctrl+«+» inserisce, Ctrl+«−» toglie. Conta il segno, non il posto: dove la
+/// tastiera americana ha «-» quella italiana ha «'», che non deve togliere
+/// righe. Il posto decide solo per il tastierino e per un tasto che non dice
+/// che cosa scrive; Maiusc+«=» è il «+» americano.
 export function structureKey(event: KeyLike): StructureChange | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
   const code = event.code ?? "";
-  if (code === "NumpadAdd" || (event.shiftKey && code === "Equal") || event.key === "+") return "insert";
-  if (code === "NumpadSubtract" || (!event.shiftKey && code === "Minus") || (!event.shiftKey && event.key === "-")) return "delete";
+  if (code === "NumpadAdd" || event.key === "+" || (event.shiftKey && code === "Equal" && writesSign(event, "=", "Equal"))) return "insert";
+  if (code === "NumpadSubtract" || (!event.shiftKey && writesSign(event, "-", "Minus"))) return "delete";
   return null;
 }
 

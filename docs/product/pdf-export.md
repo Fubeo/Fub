@@ -387,8 +387,8 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
 
 ## Comportamenti
 
-- Mentre si trascina un controllo il profilo cambia «dal vivo»: le pagine si
-  rifanno, il pannello no, così il controllo non perde il fuoco.
+- Mentre si trascina un controllo le pagine si rifanno «dal vivo», il pannello
+  no; finché il puntatore è giù aspetta, così il clic dopo un campo scritto vale.
 - Se la nota cambia in un altro riquadro, lo spazio la risalva e rifà le
   pagine dopo una pausa breve (400 ms). Se la resa nuova fallisce, l'errore
   si dice e restano le pagine di prima, che si finiscono di impaginare e

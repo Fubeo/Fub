@@ -187,6 +187,7 @@ fn read_folder(root: &Utf8Path, folder: String) -> Result<ThemeFolderCheck, Them
     if manifest.id == SERIES_ID {
         return Err(ThemeError::InvalidId(SERIES_ID.to_string()));
     }
+    reject_unread_names(root, &manifest.id)?;
     let namespace = manifest.asset_namespace.as_str();
     let read = discover::shell_assets(&manifest);
     let (assets, present) = asset_listing(root, namespace, &read)?;

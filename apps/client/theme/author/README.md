@@ -20,11 +20,42 @@ Dove una superficie offre anche `file` o `adattato` il cancello lo fa rispettare
 
 ## Struttura minima
 
-Una cartella installabile contiene `manifest.json`, un foglio per ogni luce dichiarata (`sheet-light.css` e/o `sheet-dark.css`), `skin.css` opzionale e asset locali. Il campione `sample/` è un bundle non-serie completo, generato dagli stessi cancelli.
+Una cartella installabile contiene `manifest.json`, un foglio per ogni luce dichiarata (`sheet-light.css` e/o `sheet-dark.css`), `skin.css` opzionale e asset locali. Il campione `sample/` è un bundle non-serie completo, generato dagli stessi cancelli: serve a chi porta tutto da sé. Per cambiare qualcosa si parte dai due esempi della sezione qui sotto.
 
 ## Partire dalla serie
 
 Con `"extends": "fub.serie"` nel manifest un tema parte dal tema di serie e porta solo ciò che cambia. I fogli diventano facoltativi: una luce senza foglio usa quello di serie della stessa luce e dello stesso contrasto, anche alto. Un foglio portato dal tema resta completo: passa i ruoli e i contrasti come ogni foglio. La pelle di serie resta montata, e `skin.css` si aggiunge dopo di lei: una regola del tema vince su quella di serie a parità di specificità, e un componente che il tema non nomina resta vestito dalla serie, anche quando arriva con una versione di Fub più nuova. Una `skin.css` assente o vuota è il caso normale. Quando la serie cambia, il tema eredita il cambio. Ereditare da un altro tema non si può.
+
+Due esempi pronti, da copiare:
+
+- `examples/skin/`: una pelle di cento righe (angoli vivi, filetti al posto delle ombre), senza fogli.
+- `examples/colors/`: soli colori, due fogli e nessuna pelle.
+
+### Passo per passo
+
+1. Copia la cartella dell'esempio fuori dal repository e cambia nel manifest `id`, `name` e `asset_namespace` (`theme://<id>/`). Il manifest intero è questo:
+
+   ```json
+   {
+     "id": "org.fub.example-skin",
+     "name": "Squadra",
+     "version": "1.0.0",
+     "engine": "theme-2",
+     "lights": ["dark", "light"],
+     "asset_namespace": "theme://org.fub.example-skin/",
+     "extends": "fub.serie"
+   }
+   ```
+
+2. In Fub accendi la modalità sviluppatore (Impostazioni › Avanzate › Sviluppo). Poi, in Impostazioni › Temi, «Collega una cartella…»: il tema compare fra gli installati, in sviluppo, e si rimonta a ogni salvataggio. «Installa da cartella…» ne fa invece una copia, e se l'id c'è già chiede se sostituirlo.
+3. Cambia la pelle o i colori e salva. Se un cancello rifiuta il tema, i motivi stanno in Impostazioni › Temi, sotto «Temi installati», col file, la riga e il perché. Un hook scritto male, o che non c'è più, è detto per nome, con quello vicino se esiste.
+
+Da sapere:
+
+- **Solo la pelle.** Non copiare `sample/skin.css`: è la pelle di serie intera. Scrivi le regole che cambiano, coi selettori della serie: una regola meno specifica di quella che vuoi battere perde senza avvisi. Usa i ruoli (`var(--accent)`), non colori fissi: così la regola vale in ogni luce e a ogni contrasto.
+- **Solo i colori.** Un foglio è sempre intero, coi 154 ruoli: parti da quelli dell'esempio e cambia i valori. Un foglio portato dal tema vale a ogni contrasto: il blocco `:root[data-contrast="high"]` in fondo dà i colori del contrasto alto, e il cancello lo misura come il resto.
+- **Le scelte della persona vincono sempre.** Carattere, corpo, interlinea e larghezza di lettura vengono dalle sue preferenze, non dal foglio; se sceglie una tinta diversa da quella di partenza, anche i colori.
+- **I nomi contano.** Un CSS nella radice che non è `sheet-light.css`, `sheet-dark.css` o `skin.css` ferma la cartella, e così un campo facoltativo del manifest scritto quasi giusto (`extend`, `font`): nessuno li leggerebbe. Le prove e gli appunti stanno in una sottocartella.
 
 Il manifest usa `engine: theme-2`; l'id deve essere un singolo componente di path sicuro e `asset_namespace` deve essere esattamente `theme://<id>/`. Il tema non dichiara permessi; può dichiarare impostazioni sue (`settings`), che la shell mostra nelle Preferenze. Un engine sconosciuto, un id insicuro, un namespace diverso, un manifest malformato o una luce non dichiarata vengono rifiutati. Un tema `theme-1` resta installato ma la shell non lo monta: lo segnala con una diagnosi e ricade sul tema di serie.
 
@@ -169,7 +200,7 @@ x-sub x-sup zoom-in
 - Caratteri: massimo 8 voci in `fonts`, 2 MiB per file e 6 MiB complessivi.
 - Icone: massimo 1024 nomi, 8 tracciati e 4 KiB per nome, 256 KiB per il file del set.
 - Link simbolici, traversal e file non regolari sono rifiutati.
-- L'installazione copia in `<config>/themes/.tmp-…` e pubblica con rename atomico; un id già presente è una collisione e non viene sovrascritto.
+- L'installazione copia in `<config>/themes/.tmp-…` e pubblica con rename atomico; un id già presente è una collisione: si sostituisce solo se la persona sceglie «Sostituisci».
 
 ## Fallback e anteprima
 
@@ -177,6 +208,6 @@ La shell valida ogni luce prima di mostrarla nel catalogo. Se un tema installato
 
 ## Ciclo autore
 
-Da `apps/client`: eseguire `npm run theme:generate`, poi `npm run theme:verify`; per la resa usare anche `npm run bench:verify` e `npm run bench:a11y`. Non modificare a mano `contract.json`, questo README o i file del campione: sono derivati e la verifica byte-per-byte deve restare verde.
+Da `apps/client`: eseguire `npm run theme:generate`, poi `npm run theme:verify`; per la resa usare anche `npm run bench:verify` e `npm run bench:a11y`. Non modificare a mano `contract.json`, questo README, i file del campione o i fogli di `examples/colors/`: sono derivati e la verifica byte-per-byte deve restare verde.
 
-Nell'app, con la modalità sviluppatore accesa, Impostazioni › Aspetto › «Tutti i componenti» apre una pagina con ogni componente che il tema veste, in ogni suo stato, poi la tavolozza, i caratteri e i primitivi del kit. Vale il tema in uso o quello in anteprima; i due interruttori in testa provano l'altra luce e il contrasto alto senza salvare niente, un clic su un componente ne mostra gli hook da copiare, e un tema rifiutato mostra lì la sua diagnosi.
+Nell'app, con la modalità sviluppatore accesa, Impostazioni › Temi › «Tutti i componenti» apre una pagina con ogni componente che il tema veste, in ogni suo stato, poi la tavolozza, i caratteri e i primitivi del kit. Vale il tema in uso o quello in anteprima; i due interruttori in testa provano l'altra luce e il contrasto alto senza salvare niente, un clic su un componente ne mostra gli hook da copiare, e un tema rifiutato mostra lì la sua diagnosi.

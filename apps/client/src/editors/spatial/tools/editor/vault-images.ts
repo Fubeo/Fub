@@ -14,6 +14,7 @@ import { toolForKey, type Feature, type ToolSpec } from "../registry";
 import { ROTATE_STEP, ZOOM_STEP } from "./constants";
 import type { Edge } from "../arrange";
 import type { EditorContext } from "./context";
+import { apostropheKey, writesSign } from "../../../../kit/sign-key";
 import { adattaTavola } from "./chrome/zoom-menu";
 import { cambiaUnita } from "./chrome/unita";
 import { uscitaDalFoglio } from "./chrome/pannelli-tab";
@@ -223,7 +224,7 @@ export function installVaultImages(ctx: EditorContext): void {
       ctx.setOutline(!ctx.outline);
       return true;
     }
-    if (event.code === "Quote" && !alt && has("grid")) {
+    if (apostropheKey(event) && !alt && has("grid")) {
       if (event.shiftKey) changeGrid({ ...ctx.grid, snap: !ctx.grid.snap });
       else changeGrid({ ...ctx.grid, shown: !ctx.grid.shown });
       return true;
@@ -245,11 +246,11 @@ export function installVaultImages(ctx: EditorContext): void {
       zoomBy(1 / ctx.camera.scale);
       return true;
     }
-    if ((event.code === "Equal" || event.key === "+" || event.key === "=") && !alt) {
+    if ((event.key === "+" || writesSign(event, "=", "Equal")) && !alt) {
       zoomBy(ZOOM_STEP);
       return true;
     }
-    if ((event.code === "Minus" || event.key === "-") && !alt && !event.shiftKey) {
+    if (writesSign(event, "-", "Minus") && !alt && !event.shiftKey) {
       zoomBy(1 / ZOOM_STEP);
       return true;
     }

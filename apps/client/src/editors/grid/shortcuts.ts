@@ -57,7 +57,6 @@ const CONTROL_SHIFT: Readonly<Record<string, ShortcutCommand>> = {
   Digit5: plain("home.percent"),
   Digit6: code("0.00E+00"),
   Digit7: borders("outside"),
-  Minus: borders("none"),
   Digit9: plain("home.unhideRows"),
   Digit0: plain("home.unhideColumns"),
   KeyL: plain("data.filter"),
@@ -129,6 +128,11 @@ export function shortcutCommand(event: KeyboardEvent, context: ShortcutContext):
   }
   const fill = fillKey(event);
   if (fill) return plain(fill === "down" ? "edit.fillDown" : "edit.fillRight");
+  // Togliere i bordi è il tasto di «-»: sulla tastiera italiana quel posto
+  // scrive «?», e «_» sta altrove.
+  if (event.shiftKey && (event.key === "_" || event.key === "-" || event.code === "Minus")) {
+    return event.key === "?" ? null : borders("none");
+  }
   if (event.shiftKey && event.code === "Digit4") return code(context.currency);
   return (event.shiftKey ? CONTROL_SHIFT : CONTROL)[event.code] ?? null;
 }
