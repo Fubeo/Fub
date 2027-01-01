@@ -837,8 +837,9 @@
 :is(.canvas-markdown, .canvas-card-note-content) pre {
   position: relative;
 }
+/* Qui il blocco non ha un margine interno: il bottone parte dal suo bordo. */
 :is(.canvas-markdown, .canvas-card-note-content) .markdown-code-copy {
-  position: absolute;
+  top: 0;
 }
 /* Una nota dà il testo di un compito in un paragrafo: sta accanto alla casella,
    e attaccato a ciò che segue, come nelle schede di testo e mentre si scrive. */
