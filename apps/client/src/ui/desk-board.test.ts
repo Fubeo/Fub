@@ -502,6 +502,42 @@ describe("desk-board (T12)", () => {
     teardown();
   });
 
+  it("nel mese le frecce spostano il fuoco, e oltre il bordo arriva al giorno nel mese nuovo", async () => {
+    registerDeskBoardRenderer();
+    const day = (date: string, out = false) => ({
+      date, day: Number(date.slice(-2)), out, note: null, lines: 0, tasks: 0, open: 0, late: false,
+      open_action: { action: "desk.day", payload: { date } },
+    });
+    const month = (number: number) => ({
+      v: 1, year: 2026, month: number, first_dow: 1, today: "2026-11-12",
+      weeks: [{ week: 49, days: [day("2026-11-29", number === 12), day("2026-11-30", number === 12), day("2026-12-01", number === 11)] }],
+      tasks: [], upcoming: [], unread: 0, tasks_unserved: false,
+      prev: { action: "desk.month.prev", payload: null }, next: { action: "desk.month.next", payload: null },
+      today_action: { action: "desk.month.today", payload: null },
+    });
+    const base = makePayload();
+    const node = (number: number) => ({
+      node: "custom", ns: DESK_NS, fallback: [],
+      payload: makePayload({ cols: [base.cols[0]!, [{ ...base.cols[1]![0]!, tile: "month", data: month(number) }]] }),
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const onAction = vi.fn();
+    const press = () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    const here = () => (document.activeElement as HTMLElement).dataset.day;
+    mountTree(container, node(11) as never, onAction);
+    container.querySelector<HTMLElement>('[data-day="2026-11-29"]')!.focus();
+    press();
+    expect(here()).toBe("2026-11-30");
+    expect(onAction).not.toHaveBeenCalled();
+    press();
+    expect(onAction.mock.calls.map(([ref]) => ref.action)).toEqual(["desk.month.next"]);
+    mountTree(container, node(12) as never, onAction);
+    await Promise.resolve();
+    expect(here()).toBe("2026-12-01");
+    container.remove();
+  });
+
   it("Esc rimette il divisore dov'era, il rilascio lo salva dov'è", async () => {
     const { element, memory, teardown } = renderDeskBoard(makePayload(), () => {});
     document.body.append(element);

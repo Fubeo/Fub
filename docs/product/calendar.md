@@ -29,8 +29,19 @@ fatto ha la casella piena con la spunta e il testo barrato; uno passato e ancora
 aperto porta la data in rosso.
 
 Dalla tastiera, sulla griglia: frecce (±1 e ±7 giorni), `PageUp` / `PageDown`
-(mese precedente e successivo), `Home` / `End` (inizio e fine settimana). Un
-clic su un giorno fuori dal mese sposta anche il mese.
+(stesso giorno del mese precedente e successivo, o l'ultimo che quel mese ha),
+`Home` / `End` (inizio e fine settimana). Una freccia che esce dal mese mostrato
+porta nel mese accanto, sul giorno giusto; un tasto tenuto premuto aspetta che
+il mese arrivi. Un clic su un giorno fuori dal mese sposta anche il mese.
+
+Il giorno scelto e il fuoco restano dove sono quando il calendario si aggiorna,
+per esempio dopo aver spuntato un compito. Con `‹` e `›` resta scelto lo stesso
+giorno se il mese nuovo lo mostra, altrimenti quello con lo stesso numero, e il
+fuoco resta sul bottone.
+
+Nel riquadro «Il mese» della Scrivania gli stessi tasti spostano il fuoco da un
+giorno all'altro: lì non c'è un giorno scelto né l'agenda, e `Invio` apre il
+giorno.
 
 ## Limiti
 
