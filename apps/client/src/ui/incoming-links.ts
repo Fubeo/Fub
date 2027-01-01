@@ -18,6 +18,7 @@
 import { api } from "../host/ipc";
 import type { CommandOutcome } from "../host/contract";
 import { errorText, isErrorKind } from "../host/errors";
+import { quotedValue } from "../rules/search-syntax";
 import { t } from "../i18n/strings";
 import type { ConfirmOptions } from "../platform/confirm";
 import type { Lifetime } from "./lifetime";
@@ -112,7 +113,7 @@ function placeOf(link: IncomingLink): OpenPlace {
 
 /// La ricerca che `fub://search` chiede, nella sintassi della barra.
 export function searchQuery(link: IncomingLink): string {
-  const quote = (value: string) => (/[\s"()[\]]/.test(value) ? `"${value.replace(/"/g, "")}"` : value);
+  const quote = (value: string) => (/[\s"()[\]]/.test(value) ? quotedValue(value) : value);
   return [
     link.q?.trim() ?? "",
     link.tag ? `tag:${quote(link.tag.replace(/^#/, ""))}` : "",

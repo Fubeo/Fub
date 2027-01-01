@@ -272,6 +272,7 @@ describe("collegamenti fub:// in arrivo", () => {
   it("la ricerca porta i filtri nella sintassi della barra", () => {
     expect(searchQuery({ raw: "", q: "lago", tag: "#viaggi", folder: "note di viaggio" }))
       .toBe('lago tag:viaggi folder:"note di viaggio"');
+    expect(searchQuery({ raw: "", folder: 'Casa "al mare"' })).toBe('folder:"Casa \\"al mare\\""');
   });
 
   it("non chiede la coda finché l'iscrizione non finisce, e gestisce un link arrivato nel frattempo", async () => {

@@ -143,6 +143,32 @@ describe("le cartelle", () => {
   });
 });
 
+describe("«Cerca nella cartella» e «Sposta in…»", () => {
+  it("una cartella con le virgolette o una barra rovescia nel nome si cerca col suo nome", async () => {
+    await start();
+    const { searchInFolder } = await import("./explorer-entries");
+    const { parseSearch } = await import("../rules/search-syntax");
+    const folder = 'Casa "al mare" \\ foto';
+    searchInFolder(folder);
+    const written = document.querySelector<HTMLInputElement>("#search-input")!.value;
+    expect(parseSearch(written)).toEqual({
+      ok: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: folder, descendants: true } }] }] },
+    });
+  });
+
+  it("se le cartelle non si leggono lo dice, e la scelta multipla resta", async () => {
+    const host = await start();
+    const { pickMoveFolders } = await import("./explorer-rows");
+    const real = host.module.api.queryIndex;
+    vi.spyOn(host.module.api, "queryIndex").mockImplementation((async (query, vault) => {
+      if (query.kind === "folders") throw { kind: "io", message: "disco staccato" };
+      return real(query, vault);
+    }) as typeof real);
+    expect(await pickMoveFolders(["Benvenuto.md", "Altra.md"])).toBe(false);
+    expect(toasts()).toContain("disco staccato");
+  });
+});
+
 describe("il filtro e lo spazio", () => {
   it("cambiando spazio l'elenco filtrato si richiede", async () => {
     await start();

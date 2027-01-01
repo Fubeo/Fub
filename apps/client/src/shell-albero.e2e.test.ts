@@ -480,6 +480,61 @@ describe("copia il link a questo punto", () => {
   });
 });
 
+describe("i link copiati portano alla nota anche coi segni nei nomi", () => {
+  /// Apre `name`, col cursore sul titolo in cima, e copia il link lì.
+  async function copiedFrom(files: Record<string, string>, name: string, style?: string): Promise<string> {
+    const setting = {
+      spec: {
+        key: "files.link-style",
+        label: "Nuovi link",
+        description: "",
+        group: "",
+        scope: "vault",
+        kind: { kind: "choice", default: "wiki", options: [{ value: "wiki", label: "Wikilink" }, { value: "markdown", label: "Link Markdown" }] },
+        program_writable: false,
+      },
+      value: style ?? "wiki",
+      source: "vault",
+    } as SettingEntry;
+    await start(files, [setting]);
+    const { openDocument } = await import("./panels/document");
+    await openDocument(name);
+    await settle();
+    const copied: string[] = [];
+    const { declareClipboard } = await import("./platform/clipboard");
+    const undeclare = declareClipboard(async (text) => { copied.push(text); });
+    const registry = await import("./ui/commands");
+    await registry.allCommands().find((entry) => entry.id === "shell.doc.copy_anchor_link")!.run!();
+    await waitFor("il link è negli appunti", () => copied.length === 1);
+    undeclare();
+    return copied[0]!;
+  }
+
+  it("un titolo col cancelletto in mezzo a una parola tiene il suo indirizzo", async () => {
+    // `[[A#Voce 1]]` cercherebbe `voce-1`; l'indirizzo di «Voce#1» è `voce1`.
+    expect(await copiedFrom({ "A.md": "# Voce#1\n" }, "A.md")).toBe("[[A#Voce1]]");
+  });
+
+  it("una parentesi nel titolo non chiude il link Markdown", async () => {
+    expect(await copiedFrom({ "A.md": "# 1) Inizio\n" }, "A.md", "markdown"))
+      .toBe("[1) Inizio](/A.md#1%29%20Inizio)");
+  });
+
+  it("una nota che un wikilink non sa nominare si copia come link Markdown", async () => {
+    expect(await copiedFrom({ "Appunti C#.md": "# Base\n" }, "Appunti C#.md"))
+      .toBe("[Base](/Appunti%20C%23.md#Base)");
+    const copied: string[] = [];
+    const { declareClipboard } = await import("./platform/clipboard");
+    const undeclare = declareClipboard(async (text) => { copied.push(text); });
+    const { copyNoteLinks, noteReference } = await import("./state/document-controller-modes");
+    await copyNoteLinks(["Appunti C#.md"]);
+    expect(copied).toEqual(["[Appunti C#](/Appunti%20C%23.md)"]);
+    expect(await noteReference("x/B.md", "Appunti C#.md", { style: "wiki", format: "shortest" }))
+      .toEqual({ kind: "note", name: "Appunti C#", link: "../Appunti%20C%23.md" });
+    undeclare();
+  });
+});
+
 describe("i menu dell'albero e della scheda", () => {
   const tree = (path: string) => document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"] > .tree-row`)!;
 

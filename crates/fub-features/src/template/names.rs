@@ -110,6 +110,8 @@ pub(super) fn unique(
 /// di chi la crea. È la stessa parola di `note.create`, ma con una voce sua:
 /// i moduli di feature non si nominano fra loro.
 pub(super) const N_UNTITLED: &str = "note.unique.untitled";
+/// La parola davanti al codice di un nome casuale, nella lingua di chi usa Fub.
+pub(super) const N_RANDOM: &str = "note.unique.random.word";
 
 pub(super) fn untitled(host: &dyn HostApi) -> String {
     Strings::new(&catalog(), "it", &host.user_locale()).render(&Text::key(N_UNTITLED))
@@ -187,7 +189,7 @@ pub(super) fn format_moment(format: &str, ctx: &Ctx) -> String {
     out
 }
 
-/// Un nome casuale leggibile: `Nota-<base32>` da 48 bit di entropia dell'host.
+/// Un nome casuale leggibile: `Nota-<base32>` (`Note-` in inglese) da 48 bit di entropia dell'host.
 /// Mai `SystemTime` diretto (non testabile, morto sotto sandbox): l'orologio
 /// e il caso sono capacità dell'host. Senza entropia si rifiuta nominando il
 /// permesso — un id di zeri collide con ogni altro id non generato.
@@ -205,7 +207,8 @@ pub(super) fn random_name(host: &dyn HostApi) -> Result<DocId, PluginError> {
         v >>= 5;
     }
     let extension = crate::formats::new_note_extension(host)?;
-    Ok(host.free_name(&DocId::new(format!("Nota-{out}.{extension}"))))
+    let word = Strings::new(&catalog(), "it", &host.user_locale()).render(&Text::key(N_RANDOM));
+    Ok(host.free_name(&DocId::new(format!("{word}-{out}.{extension}"))))
 }
 
 /// Apre una nota a caso fra quelle del vault (P05.3). Sola lettura: niente

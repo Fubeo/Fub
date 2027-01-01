@@ -258,8 +258,9 @@ Markdown) e `files.link-format` (il nome più corto che il vault risolve, il
 percorso relativo alla nota, o quello dalla radice). Un link Markdown è sempre
 un percorso, quindi «più corto» lo scrive relativo, e negli appunti, che non
 sanno dove andrà, parte dalla radice (`/cartella/Nota.md#Titolo`). Un wikilink
-non ha forma relativa: «relativo» lo scrive dalla radice. Il `[[` digitato
-resta un wikilink.
+non ha forma relativa: «relativo» lo scrive dalla radice. Una nota col
+nome che un wikilink non regge (`Appunti C#`) prende sempre il link Markdown. Il
+`[[` digitato resta un wikilink.
 
 Un merge che cestina una sorgente citata da altre note porta i loro link sulla
 destinazione, con alias e frammenti intatti. Il piano lo calcola il kernel come

@@ -260,7 +260,8 @@ use marks::{strip_marks, unmarked_properties};
 pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;
 use names::{
-    daily_template, folder_arg, insert_format, random, templates_folder, unique, N_UNTITLED,
+    daily_template, folder_arg, insert_format, random, templates_folder, unique, N_RANDOM,
+    N_UNTITLED,
 };
 #[cfg(test)]
 use names::{format_moment, random_name, unique_name};

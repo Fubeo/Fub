@@ -46,6 +46,9 @@ let sortMode: SearchSort = "relevance";
 let collapsedResults = false;
 /// «Più contesto»: sotto ogni occorrenza le righe attorno, lette dalla nota.
 let widerContext = false;
+/// «Sintassi»: gli operatori restano in vista finché non si chiudono dal menu,
+/// anche quando la lista si rifà perché si scrive o il vault cambia.
+let syntaxOpen = false;
 const excluded = new Set<string>();
 const excludedFolders = new Set<string>();
 let shownHits: DocumentMatch[] = [];
@@ -261,6 +264,13 @@ function runSearch(): Promise<boolean> {
   return answered;
 }
 
+/// Una sintassi a metà si dice nel riepilogo; i risultati restano dove sono.
+function showIncomplete(error: SearchSyntaxError): void {
+  race.cancel();
+  stopWaiting();
+  searchSummaryEl.textContent = t("search.syntax_incomplete", { reason: error.message });
+}
+
 /// Il giro di `runSearch`: vero se in lista ci sono le righe di questa ricerca.
 async function drawSearch(): Promise<boolean> {
   const query = searchInputEl.value.trim();
@@ -281,9 +291,7 @@ async function drawSearch(): Promise<boolean> {
     expression = currentExpression(query);
   } catch (error) {
     if (error instanceof SearchSyntaxError) {
-      race.cancel();
-      stopWaiting();
-      searchSummaryEl.textContent = t("search.syntax_incomplete", { reason: error.message });
+      showIncomplete(error);
       return false;
     }
     showSearchResults([], errorText(error, "specie"), false, 0);
@@ -459,9 +467,9 @@ function showSearchResults(
   // Gli operatori della barra, detti a parole: la sintassi c'è ed è ricca, ma
   // da un segnaposto non si scopre.
   const toggleSyntax = (): void => {
-    const open = tools.querySelector(".search-syntax");
-    if (open) open.remove();
-    else tools.append(syntaxHelp());
+    syntaxOpen = !syntaxOpen;
+    if (syntaxOpen) tools.append(syntaxHelp());
+    else tools.querySelector(".search-syntax")?.remove();
   };
   more.addEventListener("click", () => {
     const items: MenuItem[] = [];
@@ -480,7 +488,7 @@ function showSearchResults(
     items.push({
       label: t("search.syntax_help"),
       choice: "checkbox",
-      checked: tools.querySelector(".search-syntax") !== null,
+      checked: syntaxOpen,
       run: toggleSyntax,
     });
     if (hits.length > 0) {
@@ -510,6 +518,7 @@ function showSearchResults(
     showContextMenu(more, items, { onClose: () => more.setAttribute("aria-expanded", "false") });
   });
   tools.append(more);
+  if (syntaxOpen) tools.append(syntaxHelp());
   searchResultsEl.append(tools);
   // Le righe si montano **fuori dal documento** e si attaccano in una volta
   // sola. Non è cosmetica: una pagina di cinquanta note con le loro occorrenze
@@ -804,17 +813,21 @@ async function runSearchMore(): Promise<void> {
   const query = searchInputEl.value.trim();
   if (!query) return;
   const rows = shownHits.length + pageSize();
+  let expression: ReturnType<typeof searchExpression>;
+  try {
+    expression = currentExpression(query);
+  } catch (error) {
+    if (error instanceof SearchSyntaxError) showIncomplete(error);
+    else showSearchResults([], errorText(error, "specie"));
+    return;
+  }
+  const question = questionOf(expression);
   await race.last(async (expected) => {
     type SearchPage = { items: DocumentMatch[]; total: number };
-    let question = "";
     const indexing = stillIndexing();
     const page: SearchPage | { error: string } = await expected(
       Promise.resolve()
-        .then(() => {
-          const expression = currentExpression(query);
-          question = questionOf(expression);
-          return loadHits(expression, rows);
-        })
+        .then(() => loadHits(expression, rows))
         .catch((e: unknown) => ({ error: errorText(e, "specie") })),
     );
     if ("error" in page) {

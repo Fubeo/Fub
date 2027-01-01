@@ -1137,8 +1137,10 @@ fn tag_nodes(
 
 /// Un nodo per ogni destinazione di un link rotto scritto in una delle note
 /// `nodes`, con l'arco dalla nota che lo scrive. La destinazione è quella che
-/// il controllo di salute riporta, come era scritta; una che ha un'estensione
-/// che nessun formato legge è un allegato, e segue il filtro degli allegati.
+/// il controllo di salute riporta, come era scritta ma senza il titolo di un
+/// link Markdown (`Nota.md#Uno`): il nodo è la nota. Un allegato lo dice la
+/// tabella dei tipi, come per chi risolve i link (il punto di `Versione 1.2` è
+/// del nome), e segue il filtro degli allegati.
 fn missing_nodes(
     host: &dyn ReadApi,
     nodes: &mut Vec<String>,
@@ -1150,22 +1152,17 @@ fn missing_nodes(
     let mut ids = std::collections::BTreeSet::new();
     let mut seen = std::collections::BTreeSet::new();
     for issue in issues {
-        let Some(target) = issue.detail.as_deref().map(str::trim) else {
+        let Some(target) = issue.detail.as_deref() else {
             continue;
         };
+        let target = fub_abi::rules::path::split_fragment(target).0.trim();
         if target.is_empty() || !present.contains(issue.doc.as_str()) || present.contains(target) {
             continue;
         }
-        let has_extension = target
-            .rsplit_once('/')
-            .map_or(target, |(_, name)| name)
-            .contains('.');
-        if !show_attachments
-            && has_extension
-            && host
-                .format_of(&fub_abi::model::DocId::new(target))
-                .is_none()
-        {
+        let file = fub_abi::model::DocId::new(target);
+        let is_attachment =
+            fub_abi::rules::media::mime_of(&file).is_some() && host.format_of(&file).is_none();
+        if !show_attachments && is_attachment {
             continue;
         }
         if seen.insert((issue.doc.to_string(), target.to_string())) {

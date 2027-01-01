@@ -151,4 +151,18 @@ describe("il menu di una scheda, quando le schede cambiano sotto", () => {
     await settle();
     expect(docs()).toEqual(["Uno.md", "Tre.md", "Quattro.md"]);
   });
+
+  it("se la sua non c'è più, «Dividi a destra» e «Copia il percorso» non fanno niente", async () => {
+    const { layout, pane, pick, t } = await menuOf("Due.md");
+    const clipboard = await import("../platform/clipboard");
+    const copied = vi.spyOn(clipboard, "writeClipboardText").mockResolvedValue(undefined);
+    layout.closeTab(pane, 1);
+    await pick(t("tabmenu.split_right"));
+    expect(Object.keys(layout.layout.panes)).toEqual([pane]);
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"][data-index]')][2]!;
+    tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    layout.closeTab(pane, 2);
+    await pick(t("tabmenu.copy_path"));
+    expect(copied).not.toHaveBeenCalled();
+  });
 });

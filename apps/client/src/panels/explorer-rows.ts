@@ -452,13 +452,20 @@ async function pickMoveFolder(id: string): Promise<void> {
 /// le cartelle escluse sono quelle che non portano da nessuna parte per **tutte**
 /// le note (la casa comune, le note stesse), e lo spostamento va in fila — un
 /// rifiuto di una non ferma le altre, e `moveNotesInto` le dice tutte.
-/// `false` se non si è spostato niente perché chi sceglie ha annullato.
+/// `false` se non si è spostato niente: chi sceglie ha annullato, o le cartelle
+/// non si leggono, e allora lo si dice.
 export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return false;
   const visit = vaultVisit();
   // Un selettore con filtro e non un menu contestuale: le cartelle di un vault
   // vero sono centinaia, e un menu senza posizione né scorrimento non le regge.
-  const folders = await vaultFolders(FOLDER_PICK);
+  let folders: Awaited<ReturnType<typeof vaultFolders>>;
+  try {
+    folders = await vaultFolders(FOLDER_PICK);
+  } catch (e) {
+    notify(t("explorer.filter.failed", { reason: errorText(e) }), "guasto");
+    return false;
+  }
   const homes = new Set(ids.map(parentOf));
   const here = homes.size === 1 ? [...homes][0]! : null;
   const other = Math.max(0, folders.total - folders.items.length);
