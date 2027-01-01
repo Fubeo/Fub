@@ -20,7 +20,8 @@ Quando chiudi o cambi una nota o un documento, Fub salva il punto di lettura
 - con **Dall'inizio** (`top`), una superficie montata da capo parte sempre in
   cima (le schede già aperte e parcheggiate restano dove le avevi lasciate);
 - un'apertura con pagina esplicita (`#page=N`) o un salto a un titolo/blocco
-  (`reveal`) vince sempre sulla ripresa.
+  (`reveal`) vince sempre sulla ripresa: anche se arriva quando il file è già
+  aperto, la ferma e toglie l'avviso.
 
 Il punto è del file e non del suo nome (`apps/client/src/state/file-names.ts`, la
 stessa regola della pagina letta di un PDF). Rinominato o spostato, da solo o con
