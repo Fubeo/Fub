@@ -163,6 +163,9 @@ export interface BookOptions {
   readonly mount?: ChapterMount;
   /// Il titolo di un capitolo: di serie il nome della nota.
   readonly title?: (doc: string) => string;
+  /// Le note che questa resa non ha potuto leggere e la precedente sì: il PDF
+  /// non le avrà, e chi esporta lo deve sapere a ogni resa, non solo alla prima.
+  readonly onSkipped?: (docs: readonly string[]) => void;
 }
 
 export interface Book {
@@ -204,8 +207,10 @@ export function createBook(options: BookOptions): Book {
       }
     }
     if (read.length === 0) throw first ?? new Error("nessuna nota");
+    const fresh = missed.filter((doc) => !skipped.includes(doc));
     rendered = read;
     skipped = missed;
+    if (fresh.length > 0) options.onSkipped?.(fresh);
     return EMPTY;
   };
 

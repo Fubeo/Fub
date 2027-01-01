@@ -139,7 +139,18 @@ describe("editors/pdf/notes", () => {
     other.dispatchEvent(space);
     expect(space.defaultPrevented).toBe(false);
 
+    // Il foglietto che se ne va da solo (scorrendo, o col suo segno) rende la
+    // tastiera al PDF; col fuoco altrove non lo sposta.
+    area.focus();
     closeNote(view.state, true);
+    expect(document.activeElement).toBe(view.state.els.scroll);
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    closeNote(view.state, true);
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
     PDF_HAND.style.note.c = "giallo";
     view.destroy();
     session.dispose();

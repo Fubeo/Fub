@@ -55,7 +55,7 @@ import {
   type Components,
 } from "../state/components";
 import { recordBeforeSwitchOff } from "../state/before-switch-off";
-import { on } from "../state/store";
+import { on, vaultArg } from "../state/store";
 import { proofDictionaryGap, type ProofDictionaryGap } from "../editors/core/proof-host";
 import { newKindLabel, newKinds, type NewKind } from "../ui/commands";
 import { icon } from "../ui/icons";
@@ -175,6 +175,8 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
   let message: Message | null = null;
   /// Le righe e i profili di un gesto in corso: un gesto alla volta.
   let busy: Set<string> | null = null;
+  /// Il vault della mappa su cui il gesto è cominciato.
+  let gestureRoot: string | null = null;
   /// Il controllo che aveva il fuoco, per ritrovarlo dopo un ridisegno.
   let focusKey: string | null = null;
   /// La riga aperta da `focusRow`, segnata finché l'utente non fa altro.
@@ -700,6 +702,7 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
   async function gesture(origin: string, run: () => Promise<void>, id: string = origin): Promise<void> {
     if (busy || lifetime.closed) return;
     busy = new Set([id]);
+    gestureRoot = mapRoot;
     message = null;
     focusKey = origin;
     draw();
@@ -724,8 +727,10 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
     if (hadFocus) restoreFocus(hadFocus);
   }
 
+  /// La scelta vale nel vault del gesto: fra la domanda e la risposta se ne può
+  /// aprire un altro, che non si deve ritrovare componenti spenti.
   async function apply(action: ComponentAction, really: boolean): Promise<ComponentsApplied> {
-    return api.componentsApply(action, really);
+    return api.componentsApply(action, really, ...vaultArg(gestureRoot));
   }
 
   /// Prima di spegnere `off`, chi li usa registra ciò che ha ancora aperto (il

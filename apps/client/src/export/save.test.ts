@@ -10,7 +10,7 @@ import { WRITE_COMMAND } from "./headless";
 import type { PageListOut } from "./page-list";
 import { activeShell, declareShell } from "../platform/capabilities";
 import { MOBILE_SHELL } from "../shells/mobile";
-import { folderOf, pdfFileName, pdfPath, savePdf, type PdfTarget, type PdfToWrite, type SaveRequest, type SavePdfDeps } from "./save";
+import { folderOf, pdfFileName, pdfPath, savedText, savePdf, type PdfTarget, type PdfToWrite, type SaveRequest, type SavePdfDeps } from "./save";
 
 const PAGES: PageListOut = {
   versione: 1, larghezza: 595, altezza: 842, titolo: "Dune", autore: "", lingua: "",
@@ -122,6 +122,23 @@ describe("Esporta scrive il PDF nel vault", () => {
     expect(told.actions?.map((a) => a.label)).toEqual(["Mostra nella cartella", "Apri"]);
     told.actions![0]!.run();
     expect(h.reveal).toHaveBeenCalledWith("Libri/Dune.pdf", false);
+  });
+
+  it("la fine dice che cosa il PDF non ha, coi nomi, e tace il resto", async () => {
+    const h = harness({ answers: [{ folder: "Libri", name: "Dune.pdf" }], outcomes: [queued("7", "Libri/Dune.pdf")] });
+    await savePdf(async () => WRITTEN, h.deps);
+    const warnings = [
+      { avviso: "immagine_mancante", file: "Foto/mare.jpg" },
+      { avviso: "immagine_troppo_grande", file: "Foto/cielo.png", byte: 99 },
+      { avviso: "lettere_mancanti", famiglia: "Inter", lettere: "𓀀𓀁" },
+      { avviso: "lettere_mancanti", famiglia: "Literata", lettere: "𓀀" },
+      { avviso: "collegamento_scartato", url: "obsidian://x" },
+    ];
+    const told = h.tellers.get("7")!({ ...ok(), warnings }) as JobNotice;
+    expect(told.text).toBe(
+      "PDF salvato in «Libri/Dune.pdf», ma diverso dalle pagine: mancano 2 immagini (Foto/mare.jpg, Foto/cielo.png); nessun carattere ha le lettere 𓀀 𓀁",
+    );
+    expect(savedText("a.pdf", [warnings[4]])).toBe("PDF salvato in «a.pdf»");
   });
 
   it("sul telefono, senza un file manager, la fine offre solo di aprire il PDF", async () => {

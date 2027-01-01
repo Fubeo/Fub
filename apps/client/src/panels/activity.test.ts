@@ -286,6 +286,14 @@ describe("il nome di un lavoro di import o export", () => {
       });
       expect(seen).toEqual({ ok: true, cancelled: false, reason: "" });
       expect(recentNotices()[0]?.text).toBe("salvato Dune.pdf");
+      // Gli avvisi del lavoro, invece, arrivano a chi ne dice la fine.
+      const warnings = [{ avviso: "immagine_mancante", file: "mare.jpg" }];
+      forwardNotice(notice({ type: "job_done", id: "16", job: "pdf.write_pages", result: { Ok: { bytes: 9, warnings } } }));
+      nameJob("16", () => "PDF «Mare.pdf»", (end) => {
+        seen = end;
+        return null;
+      });
+      expect(seen).toEqual({ ok: true, cancelled: false, reason: "", warnings });
     } finally {
       lifetime.close();
     }

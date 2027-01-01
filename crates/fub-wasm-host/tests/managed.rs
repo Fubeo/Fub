@@ -630,3 +630,55 @@ fn prepare_limited_skips_every_installation_without_mounting() {
     assert!(host.close().is_empty());
     manager.shutdown().expect("manager drains");
 }
+
+/// I rifiuti di un'installazione si leggono nella lingua della shell e dicono
+/// che cosa è successo, non soltanto il nome dell'interfaccia o il testo di
+/// wasmtime.
+#[test]
+fn a_refused_installation_is_said_in_words() {
+    let config = tempfile::tempdir().expect("config tempdir");
+    let sources = tempfile::tempdir().expect("source tempdir");
+    let manager = Arc::new(InstalledPluginManager::open(root(&config)).expect("manager opens"));
+    let host = managed_host(Arc::clone(&manager));
+    let said = |error: PluginError| {
+        let error = host.localized_error(None, error);
+        error.message().to_string()
+    };
+
+    let text = root(&sources).join("appunti.wasm");
+    std::fs::write(&text, "# Una nota\n").expect("text fixture");
+    let refused = said(
+        manager
+            .install(&text)
+            .expect_err("a note is not a component"),
+    );
+    assert!(
+        refused.contains("non è un componente di Fub") || refused.contains("not a Fub component"),
+        "{refused}"
+    );
+
+    let first = manager.install(&common::ping("")).expect("installs");
+    let refused = said(
+        manager
+            .install(&common::ping(""))
+            .expect_err("already there"),
+    );
+    assert!(
+        refused.contains(ID) && refused.contains(&first.version),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("c'è già") || refused.contains("already installed"),
+        "{refused}"
+    );
+
+    let gone = said(
+        manager
+            .remove(&host, 9_999)
+            .expect_err("unknown installation"),
+    );
+    assert!(
+        gone.contains("non è più installato") || gone.contains("no longer installed"),
+        "{gone}"
+    );
+}

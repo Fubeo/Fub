@@ -321,7 +321,10 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
   if (!open) return;
   OPEN_NOTES.delete(state);
   open.stop();
+  // Togliere il foglietto col fuoco dentro lascerebbe la tastiera a nessuno.
+  const focused = open.el.contains(document.activeElement);
   open.el.remove();
+  if (focused) state.els.scroll.focus({ preventScroll: true });
 
   if (skipSave || !state.annotations) return;
   // Senza campo vale la bozza o ciò che il file ha ora: il testo dell'apertura può essere vecchio.

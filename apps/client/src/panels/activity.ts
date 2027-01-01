@@ -181,11 +181,14 @@ export function nameJob(id: string, name: () => string, tell?: JobTeller): void 
 /// dà il nome dopo (`nameJob`), e il reso di un export sono i byte del file,
 /// fino a centinaia di MiB per sedici lavori. Chi ha bisogno del reso lo legge
 /// dal suo `job_done` (`exportArtifacts`, il controllo degli aggiornamenti).
+/// Gli avvisi invece si tengono: chi dice «salvato» dice anche che cosa manca.
 export interface JobEnd {
   readonly ok: boolean;
   /// Fermato perché lo si è chiesto: né riuscito né fallito.
   readonly cancelled: boolean;
   readonly reason: string;
+  /// Gli avvisi di un lavoro riuscito (`warnings` nel suo reso), se ne ha.
+  readonly warnings?: readonly unknown[];
 }
 
 /// L'avviso con cui chi ha chiesto un lavoro ne dice la fine: una frase sua
@@ -211,7 +214,10 @@ export function jobEndOf(notice: KernelNotice): JobEnd | null {
   if (notice.event.type !== "job_done") return null;
   const result = notice.event.result as { Ok?: unknown; Err?: unknown } | null;
   const error = result?.Err;
-  if (error === undefined) return { ok: true, cancelled: false, reason: "" };
+  if (error === undefined) {
+    const warnings = (result?.Ok as { warnings?: unknown } | null | undefined)?.warnings;
+    return { ok: true, cancelled: false, reason: "", ...(Array.isArray(warnings) && warnings.length > 0 ? { warnings } : {}) };
+  }
   const cancelled = asPluginError(error)?.kind === "cancelled";
   return { ok: false, cancelled, reason: cancelled ? "" : describeOutcome(error) };
 }
