@@ -461,6 +461,27 @@ describe("il ciclo di vita", () => {
     expect(port.open).toHaveBeenCalledWith("a.png");
   });
 
+  it("il doppio clic su «Apri» è già due clic suoi: il visore non si apre una terza volta", async () => {
+    const { port } = fakePort({ "x.png": () => Promise.reject(new Error("rete")) });
+    const card = mount(port, "x.png");
+    await settle();
+    card.root()!.querySelector("button")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(port.open).not.toHaveBeenCalled();
+  });
+
+  it("l'«Apri» di un errore passato non ascolta più quando la scheda si rifà", async () => {
+    const { port, change } = fakePort({ "x.png": () => Promise.reject(new Error("rete")) });
+    const card = mount(port, "x.png");
+    await settle();
+    const old = card.root()!.querySelector("button")!;
+    change("x.png");
+    await settle();
+    old.click();
+    expect(port.open).not.toHaveBeenCalled();
+    card.root()!.querySelector("button")!.click();
+    expect(port.open).toHaveBeenCalledTimes(1);
+  });
+
   it("una lettura che risponde dopo destroy non tocca il DOM e non decodifica", async () => {
     const raster = stubCreateImageBitmap([10, 10]);
     const late = deferred<ImageCardRead | null>();

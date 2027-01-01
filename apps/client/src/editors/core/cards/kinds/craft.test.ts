@@ -529,6 +529,24 @@ describe("senza anteprima", () => {
     expect(card.root().querySelector(".canvas-card-craft-state")!.textContent).toBe(t("craft.failed", { reason: "immagine rotta" }));
   });
 
+  it("byte dell'anteprima che non si leggono: lo dice con le parole del catalogo", async () => {
+    const answer = preview();
+    const card = mount(fakePort(answered({ ...answer, image: { ...answer.image!, data: "%%%" } })).port);
+    await settle();
+    expect(card.state()).toBe("unreadable");
+    const reason = t("canvas.card.unreadable", { name: PATH.split("/").pop()! });
+    expect(card.root().querySelector(".canvas-card-craft-state")!.textContent).toBe(t("craft.failed", { reason }));
+  });
+
+  it("se il motore ignora resizeWidth l'anteprima si riduce lo stesso, e il bitmap intero si chiude", async () => {
+    const whole = { width: 1200, height: 800, close: vi.fn() };
+    createImageBitmapMock.mockResolvedValueOnce(whole as unknown as ImageBitmap);
+    const card = mount(fakePort(answered(preview())).port);
+    await settle();
+    expect(card.root().querySelector("canvas")!.width).toBe(608);
+    expect(whole.close).toHaveBeenCalledTimes(1);
+  });
+
   it("un comando che non risponde è una scheda illeggibile", async () => {
     const card = mount(fakePort(() => Promise.reject(new Error("guasto"))).port);
     await settle();

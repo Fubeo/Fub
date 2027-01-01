@@ -129,7 +129,7 @@ function entryBytes(bytes: number): number {
 
 /// Chiude un'immagine ferma. Un errore nel chiudere si ignora: la voce è già
 /// uscita e la cache resta coerente.
-function closeSnapshot(snapshot: CardCacheSnapshot): void {
+export function closeSnapshot(snapshot: CardCacheSnapshot): void {
   const bitmap = snapshot.bitmap as { close?: unknown; width?: unknown; height?: unknown };
   try {
     if (typeof bitmap.close === "function") {
