@@ -25,6 +25,7 @@ import { settings } from "../../../../host/query";
 import { resolvedLanguage } from "../../../../i18n/strings";
 import { inlineDelimiters, spans, wikilink, type SyntaxForm } from "../../../../rules/syntax";
 import { onEvent } from "../../../../state/kernel";
+import { hiddenInString, mayHide } from "./comments/hidden";
 import { isStrictlyInsideCode } from "./parser";
 import { declaredLanguage, frontmatterRange } from "./render";
 
@@ -84,6 +85,20 @@ const PROSE_BLOCKS = new Set([
 ]);
 /// Quanto testo prima del cursore si guarda, al più, per le virgolette.
 const LOOKBEHIND = 4000;
+
+/// Un `%%…%%` che contiene `pos`, anche a capo nel paragrafo.
+function insideComment(state: EditorState, pos: number): boolean {
+  const from = blockStart(state, pos);
+  let to = state.doc.lineAt(pos).to;
+  for (let node = syntaxTree(state).resolveInner(pos, -1); node.parent; node = node.parent) {
+    if (PROSE_BLOCKS.has(node.name)) {
+      to = Math.min(node.to, pos + LOOKBEHIND);
+      break;
+    }
+  }
+  const text = state.doc.sliceString(from, to);
+  return mayHide(text) && hiddenInString(text, from).some((found) => found.from < pos && pos < found.to);
+}
 
 /// Dove comincia il blocco di prosa che contiene `pos` (al più `LOOKBEHIND`
 /// prima): le virgolette e le formule aperte si contano da lì.
@@ -165,6 +180,7 @@ export function isProseAt(state: EditorState, pos: number, forms?: readonly Synt
   if (wikilink(row).some((found) => found.from < at && at < found.to)) return false;
   if (spans(row, declared).some((span) => !PROSE_INLINE.has(span.name) && span.from < at && at < span.to)) return false;
   if (openOnLine(row.slice(0, at), declared)) return false;
+  if (insideComment(state, pos)) return false;
   // Una formula a blocco `$$ … $$` dentro il paragrafo, che Lezer non conosce.
   const block = state.doc.sliceString(blockStart(state, pos), pos).replace(/\\\$/g, "");
   return (block.match(/\$\$/g)?.length ?? 0) % 2 === 0;
@@ -188,7 +204,10 @@ function openQuotes(state: EditorState, pos: number): string[] {
 }
 
 /// Dopo questi caratteri (o a inizio riga) una virgoletta apre.
-const OPENS_AFTER = /[\s([{«“‘—–\-/>]/;
+const OPENS_AFTER = /[\s([{«“‘—–\-/>|]/;
+/// Una parola elisa, che vuole quella dopo: `l'"opera"`, `dell'"Espresso"`. Un
+/// troncamento (`po'`, `mo'`) no: lì una citazione aperta si chiude.
+const ELISION = /(?:^|[^\p{L}])(?:[cdlmnstv]|(?:de|a|da|ne|su|co)ll|(?:|de|a|da|ne|su)gl|(?:|qualc)un|nessun|ciascun|quell|quest|bell|sant|grand|tutt|sott|anch|com|dov|quand|mezz)['’]$/iu;
 /// I segni di Markdown fra cui una virgoletta può stare: `**"` apre ancora.
 const MARKUP = /[*_~=]/;
 
@@ -209,8 +228,11 @@ export function substitutionFor(
   } else if (typed === "\"") {
     let i = before.length;
     while (i > 0 && MARKUP.test(before[i - 1]!)) i -= 1;
-    const opening = i === 0 || OPENS_AFTER.test(before[i - 1]!);
     const open = openQuotes(state, pos);
+    const head = before.slice(0, i);
+    // Dopo un apostrofo apre se non c'è niente da chiudere.
+    const opening = i === 0 || OPENS_AFTER.test(before[i - 1]!)
+      || (/['’]$/.test(head) && (open.length === 0 || ELISION.test(head)));
     const top = open[open.length - 1];
     const insert = opening ? (top === "«" ? "“" : "«") : top === "“" ? "”" : "»";
     result = { from: pos, insert, original: "\"" };

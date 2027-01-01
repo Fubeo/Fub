@@ -75,7 +75,7 @@ Sorgente e Scrittura caricano la colorazione del linguaggio quando serve, senza
 caricare tutti i parser all'avvio.
 
 In Scrittura i recinti non si vedono: c'è una testata con la lingua (un menu con
-filtro, che riscrive soltanto l'info string), «A capo» (della vista, non del
+filtro; ciò che segue la lingua nel recinto resta), «A capo» (della vista, non del
 file) e «Copia». ↑ e ↓ escono dal blocco, Backspace lo toglie se è vuoto; con
 `elemento` i recinti tornano col cursore nel blocco, con `riga` restano.
 

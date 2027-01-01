@@ -94,10 +94,12 @@ export function codeBodyText(state: EditorState, fence: CodeFence): string {
   return fence.body ? fileText(state, fence.body.from, fence.body.to) : "";
 }
 
-/// La lingua nuova: si riscrivono soltanto i byte dell'info string.
-export function setLanguage(fence: CodeFence, language: string): TransactionSpec {
-  const range = fence.info ?? { from: fence.mark.to, to: fence.mark.to };
-  return { changes: { from: range.from, to: range.to, insert: language }, userEvent: "input" };
+/// La lingua nuova: si riscrive la prima parola dell'info string, e ciò che la
+/// segue (`title="…"`, `{1,3}`) resta com'è.
+export function setLanguage(state: EditorState, fence: CodeFence, language: string): TransactionSpec {
+  const from = fence.info?.from ?? fence.mark.to;
+  const word = fence.info ? /^\S*/.exec(state.doc.sliceString(from, fence.info.to))![0] : "";
+  return { changes: { from, to: from + word.length, insert: language }, userEvent: "input" };
 }
 
 // ── «A capo», della superficie ───────────────────────────────────────────────
@@ -340,7 +342,7 @@ const plugin = ViewPlugin.fromClass(
         const at = this.menuAt;
         popover.close();
         const fence = at === null || view.state.readOnly ? null : codeFenceAt(view.state, at);
-        if (fence) view.dispatch(setLanguage(fence, language));
+        if (fence) view.dispatch(setLanguage(view.state, fence, language));
         view.focus();
       };
       const opened = codeFenceAt(view.state, start);
