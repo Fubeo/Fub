@@ -340,7 +340,8 @@ def piatto(nome, r):
                     m = [s["medianMs"] for s in g.get("steps", []) if numero(s.get("medianMs"))]
                     if m:
                         out[f"{p}/{corsa}.passo_peggiore"] = max(m)
-                    w = [x for x in g.get("worstLongTaskMs") or [] if numero(x)]
+                    # Le corse di conferma di un rosso contano nella stessa mediana.
+                    w = [x for x in (g.get("worstLongTaskMs") or []) + (g.get("confirmLongTaskMs") or []) if numero(x)]
                     if w:
                         out[f"{p}/{corsa}.fuori_dai_passi"] = statistics.median(w)
                     w = [x for x in g.get("worstPauseMs") or [] if numero(x)]
