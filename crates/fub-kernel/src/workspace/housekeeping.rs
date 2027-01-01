@@ -435,11 +435,20 @@ impl Workspace {
             // qualcosa** e chi approva deve vederne il conto.
             let mut plan = fub_abi::command::CommandPlan::default();
             if command == VAULT_CLEAR_JOURNAL {
+                let journal = self.journal()?;
+                // Già vuoto: lo si dice, invece di far approvare uno
+                // svuotamento che non toglie niente. Le righe che non si
+                // leggono ci sono ancora, e quelle si possono togliere.
+                if journal.records.is_empty() && journal.pruned == 0 {
+                    return Ok(CommandOutcome::notify(Text::key(
+                        crate::maintenance::T_JOURNAL_EMPTY,
+                    )));
+                }
                 plan.summary = Text::message(
                     crate::maintenance::T_JOURNAL_PLAN,
                     vec![fub_abi::text::Arg::int(
                         crate::maintenance::A_LINES,
-                        self.journal()?.records.len() as i64,
+                        journal.records.len() as i64,
                     )],
                 );
             }
