@@ -60,7 +60,8 @@
   max-width: 46%;
 }
 .draw-ricerca .svz-why {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 62%;
 }
 .draw-ricerca .sec {
   display: flex;

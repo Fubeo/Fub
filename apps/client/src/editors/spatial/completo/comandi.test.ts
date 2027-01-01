@@ -162,6 +162,20 @@ describe("statoVoce e testoPerche", () => {
   });
 });
 
+describe("le voci del client che nessuno fa", () => {
+  it("non stanno né nella ricerca né nel menu; quelle fatte e quelle spente col perché sì", () => {
+    const client = (id: string, posto: string) => voce(id, posto, { fonte: "interfaccia", chiamata: { client: id } });
+    const indice = indiceDi({ voci: [client("effect.dialog", "menu/effetto"), client("effect.last", "menu/effetto"), client("effect.applyLast", "menu/effetto")] });
+    const stato: StatoComandi = {
+      per: null,
+      assente: null,
+      clientVoce: (id) => (id === "effect.last" ? null : id === "effect.applyLast" ? "Nessun effetto." : undefined),
+    };
+    expect(vociRicerca(indice, stato, vi.fn()).map((v) => [v.key, v.disabled])).toEqual([["effect.last", false], ["effect.applyLast", true]]);
+    expect((menuComando(indice, stato, vi.fn())[0]!.items as readonly MenuItem[]).map((r) => r.disabled)).toEqual([false, true]);
+  });
+});
+
 describe("le voci del client con la spunta (K6 T11, giro E)", () => {
   it("in ≡ › Visualizza una voce del client con la spunta mostra lo stato della superficie", () => {
     const grid = voce("view.grid", "menu/visualizza", { fonte: "interfaccia", chiamata: { client: "view.grid" } });

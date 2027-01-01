@@ -9,6 +9,7 @@
 // fotogramma: il puntatore si muove a ogni tocco, la selezione può avere 50 000
 // elementi, e una lettura vecchia non si mostra.
 
+import { vocePannello } from "./pannelli";
 import { CAMBIA_UNITA } from "./unita";
 import { plural, t } from "../../../strings";
 import type { Point } from "../../../scene/matrix";
@@ -102,6 +103,8 @@ export function voceClienteCompleto(ctx: EditorContext, id: string): string | nu
   if (immagini !== undefined) return immagini;
   const esporta = voceEsporta(ctx, id);
   if (esporta !== undefined) return esporta;
+  const pannello = vocePannello(ctx, id);
+  if (pannello !== undefined) return pannello;
   const visualizza = voceVisualizza(ctx, id);
   return visualizza !== undefined ? visualizza : voceClienteBanda(id);
 }

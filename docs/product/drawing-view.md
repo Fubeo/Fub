@@ -227,6 +227,12 @@ voce spenta dice il perché a destra del nome, e le frecce la saltano. Se l'indi
 non arriva, lo dicono tutti e due, con «Riprova». Finché nessuna funzione del
 Completo è pronta, l'indice è vuoto e lo dicono anche loro.
 
+La ricerca trova anche i pannelli, come «Campioni», «Sfumatura» o «Elaborazione
+tracciati»: Invio apre la scheda Design o Risorse e porta il fuoco sulla sezione.
+Una sezione che adesso non si vede è spenta e dice che cosa fare: scegliere un
+oggetto, scegliere un testo o, per «Tavole», togliere la selezione. «Bacchetta
+magica» sceglie lo strumento, che ha le opzioni nella sua fila.
+
 ## Girare il foglio
 
 La vista si gira:
