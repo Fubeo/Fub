@@ -3,11 +3,12 @@
 
 import type { DrawingOutcome } from "../../../host/contract";
 import { t, type DrawKey } from "../strings";
-import { gesture as asGesture } from "../tools/edit";
 import type { EditorContext } from "../tools/editor/context";
 import { ATTESA_APERTURA_MS, type MotoreDelDisegno } from "./apertura";
 import { opsDellEsito } from "./gesti-conversioni";
 import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
+import { livelloPerMotore } from "./livello-gesto";
+import { scriviOps } from "./livello-provvisorio";
 import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
 import { motivoDelRifiuto } from "./rifiuto";
 
@@ -32,7 +33,7 @@ export function installGommaEPennello(ctx: EditorContext, porta: MotoreDelDisegn
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
     }
-    if (read.ops.length > 0 && ctx.commit("draw.engine.tool", asGesture(read.ops)) === null) return;
+    if (read.ops.length > 0 && !scriviOps(ctx, "draw.engine.tool", read.ops)) return;
     ctx.select(esito.selection, true);
     if (read.ops.length > 0) ctx.announce(`${t("draw.engine.done")} ${ctx.objects()}`);
   };
@@ -74,5 +75,5 @@ export function installGommaEPennello(ctx: EditorContext, porta: MotoreDelDisegn
       if (!ctx.disposed) ctx.announce(rifiutati.message);
     },
   });
-  ctx.pennelloEnd = (punti, colore) => pennello.lancia(punti, colore, ctx.currentLayer()?.id ?? null);
+  ctx.pennelloEnd = (punti, colore) => pennello.lancia(punti, colore, livelloPerMotore(ctx));
 }

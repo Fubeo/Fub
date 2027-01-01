@@ -5,6 +5,7 @@ import { t } from "../strings";
 import { layerRefusal, layerTitle } from "../tools/editor/helpers";
 import type { EditorContext } from "../tools/editor/context";
 import type { MotoreGesture } from "../tools/editor/types";
+import { livelloDelGesto } from "./livello-provvisorio";
 import { motivoDelRifiutoDelloStrumento } from "./rifiuto";
 
 /// Un gesto che il motore non ha fatto: una parte che resta com'è e il
@@ -28,7 +29,7 @@ export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: Draw
       // rifiuta per i livelli solo se non ce n'è nessuno.
       const { layers } = ctx.currentIndex();
       const chiusi = layers.length > 0 && layers.every((each) => layerRefusal(each) !== null);
-      const layer = g.layer === null ? (chiusi && layers.length === 1 ? layers[0]! : null) : (layers.find((each) => each.id === g.layer) ?? null);
+      const layer = g.layer === null ? (chiusi && layers.length === 1 ? layers[0]! : null) : livelloDelGesto(ctx, g.layer);
       const key = layer === null ? null : layerRefusal(layer);
       if (layer !== null && key !== null) ctx.announce(t(key, { name: layerTitle(layer) }));
       else if (chiusi) ctx.announce(t("draw.no_layer"));
