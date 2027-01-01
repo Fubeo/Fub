@@ -210,29 +210,26 @@ fn expected_property(
     let Some(raw) = args.get("expected") else {
         return Ok(None);
     };
-    let source = raw.as_str().ok_or_else(|| {
-        PluginError::BadArgs(Text::from("expected deve essere JSON tagged testuale"))
-    })?;
-    let expected: serde_json::Value = serde_json::from_str(source)
-        .map_err(|error| PluginError::BadArgs(Text::from(format!("expected JSON: {error}"))))?;
-    let object = expected
-        .as_object()
-        .ok_or_else(|| PluginError::BadArgs(Text::from("expected deve essere oggetto tagged")))?;
-    match object.get("kind").and_then(serde_json::Value::as_str) {
-        Some("absent") if object.len() == 1 => Ok(Some(None)),
-        Some("value") if object.len() == 2 => {
-            let value = object
-                .get("value")
-                .ok_or_else(|| PluginError::BadArgs(Text::from("expected.value mancante")))?;
-            let value =
-                serde_json::from_value::<PropertyValue>(value.clone()).map_err(|error| {
-                    PluginError::BadArgs(Text::from(format!("expected.value: {error}")))
-                })?;
-            Ok(Some(Some(value)))
-        }
-        _ => Err(PluginError::BadArgs(Text::from(
-            "expected deve essere absent o value",
-        ))),
+    observed(raw).map(Some).ok_or_else(|| {
+        let key = args.get(KEY).and_then(serde_json::Value::as_str);
+        PluginError::BadArgs(Text::message(
+            E_EXPECTED_UNREADABLE,
+            vec![Arg::text(KEY, key.unwrap_or_default())],
+        ))
+    })
+}
+
+/// Il valore osservato che `expected` scrive: `{"kind":"absent"}`, o
+/// `{"kind":"value","value":…}`. `None` se non è nessuna delle due forme.
+fn observed(raw: &serde_json::Value) -> Option<Option<PropertyValue>> {
+    let expected: serde_json::Value = serde_json::from_str(raw.as_str()?).ok()?;
+    let object = expected.as_object()?;
+    match object.get("kind")?.as_str()? {
+        "absent" if object.len() == 1 => Some(None),
+        "value" if object.len() == 2 => serde_json::from_value(object.get("value")?.clone())
+            .ok()
+            .map(Some),
+        _ => None,
     }
 }
 
@@ -406,9 +403,10 @@ fn set(
             Some(PropertyValue::Unknown(_))
         )
     {
-        return Err(PluginError::BadArgs(
-            format!("valore incompatibile con il tipo dichiarato per {key}").into(),
-        ));
+        return Err(PluginError::BadArgs(Text::message(
+            E_VALUE_OTHER_TYPE,
+            vec![Arg::text(KEY, &key)],
+        )));
     }
     rewrite(
         &key,
@@ -533,13 +531,18 @@ fn set_property_type(
 ) -> Result<CommandOutcome, PluginError> {
     let key = key_from(args)?;
     let raw_type = args.text("type").unwrap_or("");
-    let kind: PropertyType = serde_json::from_value(serde_json::json!(raw_type)).map_err(|_| {
-        PluginError::BadArgs(format!("tipo proprietà non riconosciuto: {raw_type}").into())
-    })?;
+    let kind = PROPERTY_KINDS
+        .into_iter()
+        .find(|kind| kind_id(*kind) == raw_type)
+        .ok_or_else(|| {
+            PluginError::BadArgs(Text::message(
+                E_TYPE_UNKNOWN,
+                vec![Arg::text(VALUE, raw_type)],
+            ))
+        })?;
     let mut types = writable_property_types(host)?;
     types.types.insert(key.clone(), kind);
-    let value = serde_json::to_string(&types)
-        .map_err(|e| PluginError::Internal(format!("{TYPES_KEY}: {e}").into()))?;
+    let value = written_types(&types)?;
     let summary = Text::message(
         format!("{P_TYPE}.{}", kind_id(kind)),
         vec![Arg::text(KEY, key)],
@@ -558,14 +561,24 @@ fn set_property_type(
 fn writable_property_types(host: &dyn HostApi) -> Result<PropertyTypes, PluginError> {
     // Render may use the default interpretation on corrupt/future metadata;
     // mutation must not erase that authoritative raw setting.
-    match host.setting(TYPES_KEY)? {
-        SettingValue::Text(raw) if raw.trim().is_empty() => Ok(PropertyTypes::default()),
-        SettingValue::Text(raw) => serde_json::from_str::<PropertyTypes>(&raw)
-            .map_err(|e| PluginError::BadArgs(format!("{TYPES_KEY}: {e}").into())),
-        _ => Err(PluginError::BadArgs(
-            format!("{TYPES_KEY}: expected text").into(),
-        )),
+    let raw = property_types_raw(host)?;
+    if raw.trim().is_empty() {
+        return Ok(PropertyTypes::default());
     }
+    serde_json::from_str(&raw).map_err(|_| types_unreadable())
+}
+
+/// Il registro non si legge, o è di un Fub più nuovo.
+fn types_unreadable() -> PluginError {
+    PluginError::BadArgs(Text::message(
+        E_TYPES_UNREADABLE,
+        vec![Arg::text(KEY, TYPES_KEY)],
+    ))
+}
+
+/// Il testo del registro da scrivere.
+fn written_types(types: &PropertyTypes) -> Result<String, PluginError> {
+    serde_json::to_string(types).map_err(|_| PluginError::Internal(Text::key(E_TYPES_SERIALIZE)))
 }
 
 /// Il testo del registro com'è adesso: è la «revisione» del registro, che
@@ -573,10 +586,7 @@ fn writable_property_types(host: &dyn HostApi) -> Result<PropertyTypes, PluginEr
 fn property_types_raw(host: &dyn HostApi) -> Result<String, PluginError> {
     match host.setting(TYPES_KEY)? {
         SettingValue::Text(raw) => Ok(raw),
-        _ => Err(PluginError::BadArgs(Text::message(
-            E_TYPES_UNREADABLE,
-            vec![Arg::text(KEY, TYPES_KEY)],
-        ))),
+        _ => Err(types_unreadable()),
     }
 }
 
@@ -625,12 +635,7 @@ fn set_property_option(
     };
     let before = property_types_raw(host)?;
     check_types_unchanged(&before, args.text(EXPECTED))?;
-    let mut types = writable_property_types(host).map_err(|_| {
-        PluginError::BadArgs(Text::message(
-            E_TYPES_UNREADABLE,
-            vec![Arg::text(KEY, TYPES_KEY)],
-        ))
-    })?;
+    let mut types = writable_property_types(host)?;
     let kind = types.resolve(&key);
     if !kind.is_some_and(PropertyType::has_options) {
         return Err(PluginError::BadArgs(Text::message(
@@ -682,12 +687,7 @@ fn set_property_option(
             (P_OPTION_SET, entry.name.clone())
         }
     };
-    let after = serde_json::to_string(&types).map_err(|e| {
-        PluginError::Internal(Text::message(
-            E_TYPES_SERIALIZE,
-            vec![Arg::text("reason", e.to_string())],
-        ))
-    })?;
+    let after = written_types(&types)?;
     let named = || vec![Arg::text(KEY, &key), Arg::text(OPTION, &name)];
     if after == before {
         return Ok(CommandOutcome::notify(Text::message(
@@ -738,12 +738,7 @@ fn set_relation_target(
     };
     let before = property_types_raw(host)?;
     check_types_unchanged(&before, args.text(EXPECTED))?;
-    let mut types = writable_property_types(host).map_err(|_| {
-        PluginError::BadArgs(Text::message(
-            E_TYPES_UNREADABLE,
-            vec![Arg::text(KEY, TYPES_KEY)],
-        ))
-    })?;
+    let mut types = writable_property_types(host)?;
     if types.resolve(&key) != Some(PropertyType::Relation) {
         return Err(PluginError::BadArgs(Text::message(
             E_NOT_RELATION,
@@ -764,12 +759,7 @@ fn set_relation_target(
             Text::message(P_TARGET_CLEAR, vec![Arg::text(KEY, &key)])
         }
     };
-    let after = serde_json::to_string(&types).map_err(|e| {
-        PluginError::Internal(Text::message(
-            E_TYPES_SERIALIZE,
-            vec![Arg::text("reason", e.to_string())],
-        ))
-    })?;
+    let after = written_types(&types)?;
     if after == before {
         return Ok(CommandOutcome::notify(Text::message(
             P_TARGET_SAME,
@@ -817,10 +807,7 @@ fn restore_property_types(
         check_types_unchanged(&current, Some(expected))?;
     }
     if !value.trim().is_empty() && serde_json::from_str::<PropertyTypes>(value).is_err() {
-        return Err(PluginError::BadArgs(Text::message(
-            E_TYPES_UNREADABLE,
-            vec![Arg::text(KEY, TYPES_KEY)],
-        )));
+        return Err(types_unreadable());
     }
     let summary = Text::key(P_TYPES_RESTORE);
     let entry = key
@@ -901,6 +888,125 @@ fn restored_entry(key: &str, current: &str, value: &str, expected: &str) -> Opti
     serde_json::to_string(&types).ok()
 }
 
+/// Le note che hanno la proprietà `key`.
+fn docs_with(host: &dyn HostApi, key: &str) -> Result<Vec<DocId>, PluginError> {
+    let found = host
+        .query_index(IndexQuery::Documents {
+            matching: QueryExpr::of(QueryPredicate::Property {
+                filter: PropertyFilter {
+                    key: key.to_string(),
+                    test: PropertyTest::Exists,
+                },
+            }),
+            sort: None,
+            select: PropertySelect::None,
+            page: None,
+            excerpts: Excerpts::Omit,
+        })?
+        .documents()?
+        .items;
+    Ok(found.into_iter().map(|entry| entry.doc).collect())
+}
+
+/// Le modifiche di più note per un comando solo, preparate e non ancora
+/// scritte: la rinomina, l'eliminazione e la migrazione delle chiavi.
+struct Batch {
+    attempted: usize,
+    plans: Vec<PlannedEdit>,
+    failures: Vec<Failure>,
+}
+
+impl Batch {
+    /// Prepara ogni nota con `edits`, che ne riceve il testo e il modello. Un
+    /// elenco vuoto è una nota già a posto: il comando si può rilanciare. Un
+    /// errore resta di quella nota, e le altre vanno avanti.
+    ///
+    /// Ogni revisione si fissa qui, prima di applicare la prima modifica: una
+    /// nota che cambia durante il comando fallisce il suo confronto invece di
+    /// perdere il testo più nuovo.
+    fn prepare(
+        host: &dyn HostApi,
+        docs: Vec<DocId>,
+        edits: impl Fn(&DocId, &str, &DocumentModel) -> Result<Vec<TextEdit>, PluginError>,
+    ) -> Self {
+        let mut batch = Batch {
+            attempted: docs.len(),
+            plans: Vec::with_capacity(docs.len()),
+            failures: Vec::new(),
+        };
+        for doc in docs {
+            let prepared = (|| -> Result<EditRequest, PluginError> {
+                crate::formats::require(host, &doc, fub_abi::options::syntax::FRONTMATTER)?;
+                let revision = host.document_revision(&doc)?;
+                let source = host.read_document(&doc)?;
+                let model = host.read_model(&doc)?;
+                Ok(EditRequest::new(revision, edits(&doc, &source, &model)?))
+            })();
+            match prepared {
+                Ok(request) if request.edits.is_empty() => {}
+                Ok(request) => batch.plans.push(PlannedEdit::new(doc, request)),
+                Err(error) => batch.failures.push(Failure::of(doc, error)),
+            }
+        }
+        batch
+    }
+
+    /// L'esito della simulazione; `summary` riceve quante note cambierebbero.
+    fn planned(self, summary: impl Fn(usize) -> Text) -> CommandOutcome {
+        let planned = self.plans.len();
+        CommandOutcome::done()
+            .with_effect(CommandEffect::Plan(CommandPlan::of_edits(
+                summary(planned),
+                self.plans,
+            )))
+            .partially(Partial::of(self.attempted, planned, self.failures))
+    }
+
+    /// Scrive le note. L'annullo le rimette dall'ultima alla prima.
+    fn apply(self, host: &mut dyn HostApi, undo_label: Text) -> Applied {
+        let mut failures = self.failures;
+        let mut inverses = Vec::new();
+        for planned in self.plans {
+            match host.apply_edit(&planned.doc, planned.edit) {
+                Ok(report) => inverses.push(PlannedEdit::new(planned.doc, report.inverse())),
+                Err(error) => failures.push(Failure::of(planned.doc, error)),
+            }
+        }
+        inverses.reverse();
+        Applied {
+            attempted: self.attempted,
+            changed: inverses.len(),
+            failures,
+            undo: Undo::of_edits(undo_label, inverses),
+        }
+    }
+}
+
+/// Un [`Batch`] scritto.
+struct Applied {
+    attempted: usize,
+    changed: usize,
+    failures: Vec<Failure>,
+    undo: Undo,
+}
+
+impl Applied {
+    /// L'esito, che si annulla solo se qualcosa è cambiato; `summary` riceve
+    /// quante note sono cambiate.
+    fn outcome(self, summary: impl Fn(usize) -> Text) -> CommandOutcome {
+        let outcome = CommandOutcome::notify(summary(self.changed)).partially(Partial::of(
+            self.attempted,
+            self.changed,
+            self.failures,
+        ));
+        if self.undo.is_empty() {
+            outcome
+        } else {
+            outcome.undoable(self.undo)
+        }
+    }
+}
+
 fn rename_property_key(
     args: Args<'_>,
     mode: InvokeMode,
@@ -919,54 +1025,19 @@ fn rename_property_key(
     }
     // Un tipo incompatibile si dice prima di toccare le note.
     let carried = carried_type(host, old, new)?;
-    let docs = host
-        .query_index(IndexQuery::Documents {
-            matching: QueryExpr::of(QueryPredicate::Property {
-                filter: PropertyFilter {
-                    key: old.to_string(),
-                    test: PropertyTest::Exists,
-                },
-            }),
-            sort: None,
-            select: PropertySelect::None,
-            page: None,
-            excerpts: Excerpts::Omit,
-        })?
-        .documents()?
-        .items;
-    let attempted = docs.len();
-    let mut plans = Vec::with_capacity(attempted);
-    let mut failures = Vec::new();
-    // Capture all revisions before applying any edit. A change during the
-    // operation fails the per-document CAS instead of overwriting newer text.
-    for entry in docs {
-        let doc = entry.doc;
-        let prepared = (|| -> Result<Option<PlannedEdit>, PluginError> {
-            crate::formats::require(host, &doc, fub_abi::options::syntax::FRONTMATTER)?;
-            let revision = host.document_revision(&doc)?;
-            let source = host.read_document(&doc)?;
-            let model = host.read_model(&doc)?;
-            if model.frontmatter.get(old).is_none() {
-                return Ok(None); // already renamed: safe to rerun
-            }
-            if model.frontmatter.get(new).is_some() {
-                return Err(PluginError::Conflict(Text::message(
-                    E_KEY_TAKEN,
-                    vec![Arg::text(KEY, new)],
-                )));
-            }
-            let edit = edit_property_key(&source, old, new)?;
-            Ok(Some(PlannedEdit::new(
-                doc.clone(),
-                EditRequest::new(revision, vec![edit]),
-            )))
-        })();
-        match prepared {
-            Ok(Some(edit)) => plans.push(edit),
-            Ok(None) => {}
-            Err(error) => failures.push(Failure::of(doc, error)),
+    let docs = docs_with(host, old)?;
+    let batch = Batch::prepare(host, docs, |_, source, model| {
+        if model.frontmatter.get(old).is_none() {
+            return Ok(Vec::new()); // già rinominata
         }
-    }
+        if model.frontmatter.get(new).is_some() {
+            return Err(PluginError::Conflict(Text::message(
+                E_KEY_TAKEN,
+                vec![Arg::text(KEY, new)],
+            )));
+        }
+        Ok(vec![edit_property_key(source, old, new)?])
+    });
     let summary = |count: usize| {
         Text::message(
             P_RENAME,
@@ -978,55 +1049,33 @@ fn rename_property_key(
         )
     };
     if mode.is_dry_run() {
-        let planned = plans.len();
-        return Ok(CommandOutcome::done()
-            .with_effect(CommandEffect::Plan(CommandPlan::of_edits(
-                summary(planned),
-                plans,
-            )))
-            .partially(Partial::of(attempted, planned, failures)));
+        return Ok(batch.planned(summary));
     }
     // Il registro si scrive prima delle note, perché un suo rifiuto fermi tutto
     // quando non è ancora cambiato niente; se poi nessuna nota cambia, torna
     // com'era: la chiave nuova non è entrata da nessuna parte.
-    let carried = carried.filter(|_| !plans.is_empty());
+    let carried = carried.filter(|_| !batch.plans.is_empty());
     if let Some((_, after)) = &carried {
         host.set_setting(TYPES_KEY, SettingValue::Text(after.clone()))?;
     }
-    let mut inverses = Vec::new();
-    for planned in plans {
-        match host.apply_edit(&planned.doc, planned.edit) {
-            Ok(report) => inverses.push(PlannedEdit::new(planned.doc, report.inverse())),
-            Err(error) => failures.push(Failure::of(planned.doc, error)),
-        }
-    }
-    let changed = inverses.len();
-    inverses.reverse();
-    let mut undo = Undo::of_edits(
-        Text::message(
-            U_RENAME,
-            vec![Arg::text(OLD_KEY, old), Arg::text(NEW_KEY, new)],
-        ),
-        inverses,
+    let undo_label = Text::message(
+        U_RENAME,
+        vec![Arg::text(OLD_KEY, old), Arg::text(NEW_KEY, new)],
     );
+    let mut applied = batch.apply(host, undo_label);
     if let Some((before, after)) = carried {
-        if changed == 0 {
+        if applied.changed == 0 {
             host.set_setting(TYPES_KEY, SettingValue::Text(before))?;
         } else {
             // L'annullo rimette in fondo la voce di `new`: prima le note, che
             // l'host controlla tutte insieme.
-            undo.steps.push(UndoStep::Command {
+            applied.undo.steps.push(UndoStep::Command {
                 command: PROPERTY_TYPES_RESTORE.into(),
                 args: serde_json::json!({ VALUE: before, EXPECTED: after, KEY: new }),
             });
         }
     }
-    let mut outcome = CommandOutcome::notify(summary(changed))
-        .partially(Partial::of(attempted, changed, failures));
-    if !undo.is_empty() {
-        outcome = outcome.undoable(undo);
-    }
-    Ok(outcome)
+    Ok(applied.outcome(summary))
 }
 
 /// Il registro in cui `new` ha il tipo di `old`: il testo di adesso e quello da
@@ -1062,8 +1111,7 @@ fn carried_type(
     if types == known {
         return Ok(None);
     }
-    let after = serde_json::to_string(&types)
-        .map_err(|e| PluginError::Internal(format!("{TYPES_KEY}: {e}").into()))?;
+    let after = written_types(&types)?;
     Ok(Some((before, after)))
 }
 
@@ -1162,9 +1210,8 @@ fn clear_properties(
         .with_effect(CommandEffect::Done))
 }
 
-/// Il gemello di [`rename_property_key`]: stesse revisioni fissate prima di
-/// scrivere, stesso esito parziale, e un annullo che rimette ogni valore. Il
-/// tipo dichiarato resta: la chiave può tornare, e il registro non è un dato
+/// Toglie la proprietà da ogni nota; l'annullo rimette ogni valore. Il tipo
+/// dichiarato resta: la chiave può tornare, e il registro non è un dato
 /// delle note.
 fn delete_property_key(
     args: Args<'_>,
@@ -1172,46 +1219,13 @@ fn delete_property_key(
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
     let key = key_from(args)?;
-    let docs = host
-        .query_index(IndexQuery::Documents {
-            matching: QueryExpr::of(QueryPredicate::Property {
-                filter: PropertyFilter {
-                    key: key.clone(),
-                    test: PropertyTest::Exists,
-                },
-            }),
-            sort: None,
-            select: PropertySelect::None,
-            page: None,
-            excerpts: Excerpts::Omit,
-        })?
-        .documents()?
-        .items;
-    let attempted = docs.len();
-    let mut plans = Vec::with_capacity(attempted);
-    let mut failures = Vec::new();
-    for entry in docs {
-        let doc = entry.doc;
-        let prepared = (|| -> Result<Option<PlannedEdit>, PluginError> {
-            crate::formats::require(host, &doc, fub_abi::options::syntax::FRONTMATTER)?;
-            let revision = host.document_revision(&doc)?;
-            let source = host.read_document(&doc)?;
-            let model = host.read_model(&doc)?;
-            if model.frontmatter.get(&key).is_none() {
-                return Ok(None); // già tolta: si può rilanciare
-            }
-            let edit = edit_property_frontmatter(&source, &model, &key, None)?;
-            Ok(Some(PlannedEdit::new(
-                doc.clone(),
-                EditRequest::new(revision, vec![edit]),
-            )))
-        })();
-        match prepared {
-            Ok(Some(edit)) => plans.push(edit),
-            Ok(None) => {}
-            Err(error) => failures.push(Failure::of(doc, error)),
+    let docs = docs_with(host, &key)?;
+    let batch = Batch::prepare(host, docs, |_, source, model| {
+        if model.frontmatter.get(&key).is_none() {
+            return Ok(Vec::new()); // già tolta
         }
-    }
+        Ok(vec![edit_property_frontmatter(source, model, &key, None)?])
+    });
     let summary = |count: usize| {
         Text::message(
             P_DELETE,
@@ -1222,32 +1236,10 @@ fn delete_property_key(
         )
     };
     if mode.is_dry_run() {
-        let planned = plans.len();
-        return Ok(CommandOutcome::done()
-            .with_effect(CommandEffect::Plan(CommandPlan::of_edits(
-                summary(planned),
-                plans,
-            )))
-            .partially(Partial::of(attempted, planned, failures)));
+        return Ok(batch.planned(summary));
     }
-    let mut inverses = Vec::new();
-    for planned in plans {
-        match host.apply_edit(&planned.doc, planned.edit) {
-            Ok(report) => inverses.push(PlannedEdit::new(planned.doc, report.inverse())),
-            Err(error) => failures.push(Failure::of(planned.doc, error)),
-        }
-    }
-    let changed = inverses.len();
-    let mut outcome = CommandOutcome::notify(summary(changed))
-        .partially(Partial::of(attempted, changed, failures));
-    if !inverses.is_empty() {
-        inverses.reverse();
-        outcome = outcome.undoable(Undo::of_edits(
-            Text::message(U_DELETE, vec![Arg::text(KEY, key.as_str())]),
-            inverses,
-        ));
-    }
-    Ok(outcome)
+    let undo_label = Text::message(U_DELETE, vec![Arg::text(KEY, key.as_str())]);
+    Ok(batch.apply(host, undo_label).outcome(summary))
 }
 
 /// [`rename_property_key`] per le tre chiavi vecchie insieme: una nota sola
@@ -1260,91 +1252,36 @@ fn migrate_property_keys(
 ) -> Result<CommandOutcome, PluginError> {
     let mut docs: Vec<DocId> = Vec::new();
     for (old, _) in LEGACY_KEYS {
-        let found = host
-            .query_index(IndexQuery::Documents {
-                matching: QueryExpr::of(QueryPredicate::Property {
-                    filter: PropertyFilter {
-                        key: old.to_string(),
-                        test: PropertyTest::Exists,
-                    },
-                }),
-                sort: None,
-                select: PropertySelect::None,
-                page: None,
-                excerpts: Excerpts::Omit,
-            })?
-            .documents()?
-            .items;
-        for entry in found {
-            if !docs.contains(&entry.doc) {
-                docs.push(entry.doc);
+        for doc in docs_with(host, old)? {
+            if !docs.contains(&doc) {
+                docs.push(doc);
             }
         }
     }
-    let attempted = docs.len();
-    let mut plans = Vec::with_capacity(attempted);
-    let mut failures = Vec::new();
-    for doc in docs {
-        let prepared = (|| -> Result<Option<PlannedEdit>, PluginError> {
-            crate::formats::require(host, &doc, fub_abi::options::syntax::FRONTMATTER)?;
-            let revision = host.document_revision(&doc)?;
-            let source = host.read_document(&doc)?;
-            let model = host.read_model(&doc)?;
-            let mut edits = Vec::new();
-            for (old, new) in LEGACY_KEYS {
-                if model.frontmatter.get(old).is_none() {
-                    continue;
-                }
-                if model.frontmatter.get(new).is_some() {
-                    return Err(PluginError::Conflict(Text::message(
-                        E_BOTH_FORMS,
-                        vec![
-                            Arg::text(DOC, doc.as_str()),
-                            Arg::text("old", old),
-                            Arg::text("new", new),
-                        ],
-                    )));
-                }
-                edits.push(edit_property_key(&source, old, new)?);
+    let batch = Batch::prepare(host, docs, |doc, source, model| {
+        let mut edits = Vec::new();
+        for (old, new) in LEGACY_KEYS {
+            if model.frontmatter.get(old).is_none() {
+                continue;
             }
-            if edits.is_empty() {
-                return Ok(None); // già convertita: si può rilanciare
+            if model.frontmatter.get(new).is_some() {
+                return Err(PluginError::Conflict(Text::message(
+                    E_BOTH_FORMS,
+                    vec![
+                        Arg::text(DOC, doc.as_str()),
+                        Arg::text("old", old),
+                        Arg::text("new", new),
+                    ],
+                )));
             }
-            Ok(Some(PlannedEdit::new(
-                doc.clone(),
-                EditRequest::new(revision, edits),
-            )))
-        })();
-        match prepared {
-            Ok(Some(edit)) => plans.push(edit),
-            Ok(None) => {}
-            Err(error) => failures.push(Failure::of(doc, error)),
+            edits.push(edit_property_key(source, old, new)?);
         }
-    }
+        Ok(edits)
+    });
     let summary =
         |count: usize| Text::message(P_MIGRATE, vec![Arg::text("count", count.to_string())]);
     if mode.is_dry_run() {
-        let planned = plans.len();
-        return Ok(CommandOutcome::done()
-            .with_effect(CommandEffect::Plan(CommandPlan::of_edits(
-                summary(planned),
-                plans,
-            )))
-            .partially(Partial::of(attempted, planned, failures)));
+        return Ok(batch.planned(summary));
     }
-    let mut inverses = Vec::new();
-    for planned in plans {
-        match host.apply_edit(&planned.doc, planned.edit) {
-            Ok(report) => inverses.push(PlannedEdit::new(planned.doc, report.inverse())),
-            Err(error) => failures.push(Failure::of(planned.doc, error)),
-        }
-    }
-    let changed = inverses.len();
-    let mut outcome = CommandOutcome::notify(summary(changed))
-        .partially(Partial::of(attempted, changed, failures));
-    if !inverses.is_empty() {
-        inverses.reverse();
-        outcome = outcome.undoable(Undo::of_edits(Text::key(U_MIGRATE), inverses));
-    }
-    Ok(outcome)
+    Ok(batch.apply(host, Text::key(U_MIGRATE)).outcome(summary))
 }

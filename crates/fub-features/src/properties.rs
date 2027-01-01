@@ -186,6 +186,11 @@ const E_GROUP_NOT_STATUS: &str = "e_group_not_status";
 const E_TYPES_CHANGED: &str = "e_types_changed";
 const E_TYPES_UNREADABLE: &str = "e_types_unreadable";
 const E_TYPES_SERIALIZE: &str = "e_types_serialize";
+const E_TYPE_UNKNOWN: &str = "e_type_unknown";
+/// Il valore scritto non è del tipo che la proprietà ha nel registro.
+const E_VALUE_OTHER_TYPE: &str = "e_value_other_type";
+/// Il «Valore precedente» di un comando non è nessuna delle forme che ha.
+const E_EXPECTED_UNREADABLE: &str = "e_expected_unreadable";
 
 /// Le chiavi singolari che Obsidian ha sostituito con le plurali (1.4).
 const LEGACY_KEYS: [(&str, &str); 3] = [

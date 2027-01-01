@@ -418,3 +418,78 @@ fn a_plain_value_stays_plain() {
         );
     }
 }
+
+/// Un rifiuto delle proprietà si legge come una frase del catalogo: niente
+/// inglese, niente messaggi del lettore JSON, e niente cambia.
+#[test]
+fn a_refusal_is_said_in_plain_words() {
+    let vault = Vault::new();
+    let body = "---\nvoto: 3\ntint: Rosso\n---\n";
+    vault.put("n.md", body);
+    let mut ws = vault.open();
+    let mut refused = |command: &str, args: serde_json::Value, said: &str| {
+        let error = ws
+            .invoke_command(command, args, InvokeMode::Apply, Actor::User)
+            .expect_err(said);
+        assert!(format!("{error:?}").contains(said), "{error:?}");
+    };
+    for expected in [
+        "testo",
+        "[]",
+        "{}",
+        r#"{"kind":"value"}"#,
+        r#"{"kind":"value","value":{"kind":"boh"}}"#,
+        r#"{"kind":"value","altro":1}"#,
+    ] {
+        refused(
+            NOTES_PROPERTY_SET,
+            serde_json::json!({ "doc": "n.md", "key": "voto", "value": "4", "expected": expected }),
+            "Il valore precedente di «voto» non si legge",
+        );
+    }
+    ws.set_setting(
+        "properties.types",
+        SettingValue::Text(r#"{"version":1,"types":{"voto":"number"}}"#.into()),
+    )
+    .unwrap();
+    let error = ws
+        .invoke_command(
+            NOTES_PROPERTY_SET,
+            serde_json::json!({ "doc": "n.md", "key": "voto", "value": "tanto" }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect_err("un testo in un numero");
+    assert!(
+        format!("{error:?}").contains("Il valore non va bene per il tipo dichiarato di «voto»"),
+        "{error:?}"
+    );
+    // Il registro scritto da un Fub più nuovo, o rotto a mano.
+    for types in ["{", r#"{"version":99,"types":{"voto":"boh"}}"#] {
+        ws.set_setting("properties.types", SettingValue::Text(types.into()))
+            .unwrap();
+        for (command, args) in [
+            (
+                PROPERTY_TYPE_SET,
+                serde_json::json!({ "key": "voto", "type": "text" }),
+            ),
+            (
+                PROPERTY_KEY_RENAME,
+                serde_json::json!({ "old_key": "tint", "new_key": "hue" }),
+            ),
+        ] {
+            let error = ws
+                .invoke_command(command, args, InvokeMode::Apply, Actor::User)
+                .expect_err(types);
+            assert!(
+                format!("{error:?}").contains("è illeggibile o di una versione più nuova"),
+                "{command}: {error:?}"
+            );
+        }
+        assert_eq!(
+            ws.setting("properties.types").unwrap(),
+            SettingValue::Text(types.into())
+        );
+    }
+    assert_eq!(vault.read("n.md"), body);
+}

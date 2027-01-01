@@ -33,7 +33,8 @@
 //! - un nome semplice va nella cartella `folder`, se c'è; un path resta dov'è;
 //! - il nome si scrive nella forma dei nomi che nascono (NFC, segmenti senza
 //!   spazi ai bordi) e deve passare la regola dei nomi nuovi del contratto
-//!   ([`path_policy::check`] con [`Naming::New`]).
+//!   ([`path_policy::check`] con
+//!   [`Naming::New`](path_policy::Naming::New)).
 //!
 //! In simulazione si fanno gli stessi controlli, documento compreso, e non si
 //! scrive niente: il piano nomina il disegno che nascerebbe. Applicato, il
@@ -42,34 +43,25 @@
 //! che lo apre. L'annullamento lo manda nel cestino.
 
 use fub_abi::command::{
-    Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,
-    CommandSpec, InvokeMode, ParamKind, ParamSpec, Undo,
+    Args, Choice, CommandOutcome, CommandReach, CommandScope, CommandSpec, InvokeMode, ParamKind,
+    ParamSpec,
 };
 use fub_abi::error::PluginError;
 use fub_abi::model::{DocId, DocumentModel};
-use fub_abi::rules::folders;
-use fub_abi::rules::path_policy::{self, NameFault, Naming, MAX_SEGMENT_BYTES};
-use fub_abi::text::{Arg, StringCatalog, Strings, Text};
+use fub_abi::rules::path_policy;
+use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
 use fub_abi::FormatProvider;
 use fub_format_svg::{retitle, SvgProvider, FORMAT_ID};
 
 use super::templates::{self, Language, BLANK};
+use crate::new_names::{self, one, Refusals, Said};
 
 /// Crea un disegno nuovo e lo apre.
 pub const DRAWING_CREATE: &str = "drawing.create";
 
 /// L'estensione dei disegni, quella che il provider dei disegni rivendica.
 const EXTENSION: &str = "svg";
-
-/// L'inverso di «crea» è «cestina», come per una nota: un inverso reversibile
-/// per un gesto reversibile. Id letterale e non import: i moduli di feature
-/// non si nominano fra loro.
-const TRASH: &str = "note.trash";
-
-/// La lingua del nome libero quando chi crea non ne ha detta una: quella con
-/// cui l'host monta i cataloghi dei bundle ufficiali.
-const FALLBACK_LANGUAGE: &str = "it";
 
 const NAME: &str = "name";
 const FOLDER: &str = "folder";
@@ -110,6 +102,26 @@ const E_NAME_DEVICE: &str = "e_name_device";
 const E_NAME_TRAILING_DOT: &str = "e_name_trailing_dot";
 const E_NAME_HIDDEN: &str = "e_name_hidden";
 const E_NAME_TOO_LONG: &str = "e_name_too_long";
+
+/// Come si rifiuta il nome di un disegno.
+const REFUSALS: Refusals = Refusals {
+    taken: E_TAKEN,
+    empty: E_NAME_EMPTY,
+    traversal: E_NAME_TRAVERSAL,
+    machine: E_NAME_MACHINE,
+    control: E_NAME_CONTROL,
+    reserved: E_NAME_RESERVED,
+    device: E_NAME_DEVICE,
+    trailing_dot: E_NAME_TRAILING_DOT,
+    hidden: E_NAME_HIDDEN,
+    too_long: E_NAME_TOO_LONG,
+};
+
+const SAID: Said = Said {
+    plan: P_CREATE,
+    done: D_CREATE,
+    undo: U_CREATE,
+};
 
 /// I nomi dei modelli, nell'ordine della scelta `template`. Il nome nella sua
 /// lingua è anche il titolo del file del modello, quindi il test sui file li
@@ -455,21 +467,7 @@ impl CommandProvider for DrawCommands {
         let start = Start::of(&args)?;
         let doc = target(args.text(NAME), args.text(FOLDER), host)?;
         let source = start.source(&doc, host)?;
-        if mode.is_dry_run() {
-            let plan = CommandPlan::of_edits(one(P_CREATE, &doc), Vec::new()).with_doc(doc);
-            return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
-        }
-        // `create_document` e non `write_document`: se nel frattempo qualcuno
-        // ha preso il nome, il disegno non nasce al posto suo.
-        host.create_document(&doc, &source)?;
-        let undo = Undo::by_command(
-            one(U_CREATE, &doc),
-            TRASH,
-            serde_json::json!({ "doc": doc.as_str() }),
-        );
-        Ok(CommandOutcome::notify(one(D_CREATE, &doc))
-            .undoable(undo)
-            .with_effect(CommandEffect::Navigate { doc }))
+        new_names::create(host, mode, doc, &source, &SAID)
     }
 }
 
@@ -488,64 +486,16 @@ fn target(
     if !drawing(&DocId::new(format!("x.{EXTENSION}"))) {
         return Err(PluginError::BadArgs(Text::key(E_NO_FORMAT)));
     }
-    let folder = folder.map(path_policy::from_outside);
-    let folder = folder
-        .as_deref()
-        .map(folders::normalized)
-        .filter(|folder| !folder.is_empty());
-    let placed = |name: &str| match folder {
-        Some(folder) if !name.contains('/') => format!("{folder}/{name}"),
-        _ => name.to_string(),
-    };
-    let name = name
-        .map(path_policy::from_outside)
-        .filter(|name| !name.is_empty());
-    let doc = match name {
-        Some(name) => {
-            let written = placed(&name);
-            // «Scienze/» non nomina un disegno: senza questo controllo
-            // diventerebbe «Scienze/.svg», e il guasto sarebbe il punto in testa
-            // di un nome che nessuno ha scritto.
-            if written
-                .rsplit('/')
-                .next()
-                .is_some_and(|last| last.trim().is_empty())
-            {
-                return Err(bad_name(&written, &NameFault::Empty));
-            }
-            new_name(&crate::formats::with_extension(host, &written, EXTENSION))?
+    let stem = new_names::phrase(host, &super::catalog(), N_UNTITLED);
+    let folder = new_names::chosen_folder(folder);
+    let named = (stem.as_str(), EXTENSION);
+    new_names::new_file(host, name, &folder, named, &REFUSALS, |doc| {
+        if drawing(doc) {
+            Ok(())
+        } else {
+            Err(PluginError::BadArgs(one(E_NOT_A_DRAWING, doc)))
         }
-        None => {
-            let stem = untitled(host);
-            host.free_name(&new_name(&placed(&format!("{stem}.{EXTENSION}")))?)
-        }
-    };
-    if !drawing(&doc) {
-        return Err(PluginError::BadArgs(one(E_NOT_A_DRAWING, &doc)));
-    }
-    // Il controllo che `create_document` rifarà, detto prima: il piano non
-    // promette un disegno che non può nascere. Un nome scelto da `free_name`
-    // lo passa per costruzione; un nome dato può essere di qualcun altro.
-    if host.free_name(&doc) != doc {
-        return Err(PluginError::AlreadyExists(one(E_TAKEN, &doc)));
-    }
-    Ok(doc)
-}
-
-/// Il nome nella forma con cui nasce sul disco, se la regola dei nomi nuovi
-/// lo ammette. È la forma che `create_document` scriverà, quindi il piano e
-/// `Navigate` nominano il file che c'è davvero.
-fn new_name(written: &str) -> Result<DocId, PluginError> {
-    path_policy::check(written, Naming::New).map_err(|fault| bad_name(written, &fault))?;
-    Ok(DocId::new(path_policy::normalized(written)))
-}
-
-/// Il nome di un disegno senza nome nella lingua di chi lo crea, dal catalogo
-/// del bundle: la stessa voce che la sua descrizione promette.
-fn untitled(host: &dyn HostApi) -> String {
-    let locale = host.user_locale();
-    let catalogs = super::catalog();
-    Strings::new(&catalogs, FALLBACK_LANGUAGE, &locale).render(&Text::key(N_UNTITLED))
+    })
 }
 
 /// Da che cosa nasce il disegno.
@@ -659,46 +609,15 @@ fn unwritable(doc: &DocId, reason: &str) -> PluginError {
     ))
 }
 
-/// Il guasto di un nome, nella frase del catalogo. Il `match` è esaustivo di
-/// proposito: un guasto nuovo nel contratto non compila finché non ha la sua
-/// frase.
-fn bad_name(written: &str, fault: &NameFault) -> PluginError {
-    let key = match fault {
-        NameFault::Empty => E_NAME_EMPTY,
-        NameFault::Traversal { .. } => E_NAME_TRAVERSAL,
-        NameFault::Machine { .. } => E_NAME_MACHINE,
-        NameFault::Control { .. } => E_NAME_CONTROL,
-        NameFault::Reserved { .. } => E_NAME_RESERVED,
-        NameFault::Device { .. } => E_NAME_DEVICE,
-        NameFault::TrailingDot { .. } => E_NAME_TRAILING_DOT,
-        NameFault::Hidden { .. } => E_NAME_HIDDEN,
-        NameFault::TooLong { .. } => E_NAME_TOO_LONG,
-    };
-    let mut args = vec![Arg::text("doc", written)];
-    if let Some(segment) = fault.segment() {
-        args.push(Arg::text("segment", segment));
-    }
-    match fault {
-        NameFault::Reserved { ch, .. } | NameFault::Control { ch, .. } => {
-            args.push(Arg::text("ch", ch.to_string()));
-        }
-        NameFault::TooLong { .. } => args.push(Arg::int("max", MAX_SEGMENT_BYTES as i64)),
-        _ => {}
-    }
-    PluginError::BadArgs(Text::message(key, args))
-}
-
-/// Un messaggio sul disegno.
-fn one(key: &str, doc: &DocId) -> Text {
-    Text::message(key, vec![Arg::text("doc", doc.as_str())])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fub_abi::command::UndoStep;
+    use crate::new_names::{FALLBACK_LANGUAGE, TRASH};
+    use fub_abi::command::{CommandEffect, UndoStep};
     use fub_abi::format::{DocumentFormat, FormatCapabilities};
     use fub_abi::locale::Locale;
+    use fub_abi::rules::path_policy::{Naming, MAX_SEGMENT_BYTES};
+    use fub_abi::text::Strings;
     use fub_abi::traits::VaultRead;
     use fub_sdk::testing::MemoryHost;
     use serde_json::json;
