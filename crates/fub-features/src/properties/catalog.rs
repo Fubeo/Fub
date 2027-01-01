@@ -543,7 +543,7 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             E_NOT_CHOICE,
             "«{key}» non è una Selezione né uno Stato: le opzioni sono solo per questi due tipi.",
         )
-        .with(E_TYPES_SERIALIZE, "Non ho potuto scrivere il registro dei tipi.")
+        .with(E_TYPES_SERIALIZE, "Non ho potuto salvare i tipi delle proprietà.")
         .with(E_TYPE_UNKNOWN, "«{value}» non è un tipo di proprietà.")
         .with(
             E_VALUE_OTHER_TYPE,
@@ -565,7 +565,7 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             E_TYPES_UNREADABLE,
-            "Il registro dei tipi ({key}) è illeggibile o di una versione più nuova: non lo riscrivo.",
+            "I tipi delle proprietà ({key}) non si leggono o vengono da un Fub più nuovo: restano come sono.",
         )
         .with(
             "property.option.set.title",
@@ -597,10 +597,10 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             "property.option.set.group.desc",
             "Solo per lo Stato: Da fare, In corso o Fatto.",
         )
-        .with("property.option.set.expected.title", "Registro letto")
+        .with("property.option.set.expected.title", "Tipi letti")
         .with(
             "property.option.set.expected.desc",
-            "Il testo del registro che si è letto: se nel frattempo è cambiato, non si scrive.",
+            "I tipi delle proprietà com'erano alla lettura: se nel frattempo sono cambiati, non si scrive.",
         )
         .with(
             "property.types.restore.title",
@@ -610,20 +610,20 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             "property.types.restore.desc",
             "Rimette i tipi delle proprietà com'erano, se nessuno li ha cambiati dopo: serve ad annullare una modifica alle opzioni o la rinomina di una proprietà.",
         )
-        .with("property.types.restore.value.title", "Registro di prima")
+        .with("property.types.restore.value.title", "Tipi di prima")
         .with(
             "property.types.restore.value.desc",
             "Il testo da rimettere.",
         )
-        .with("property.types.restore.expected.title", "Registro di adesso")
+        .with("property.types.restore.expected.title", "Tipi di adesso")
         .with(
             "property.types.restore.expected.desc",
-            "Il testo che il registro deve avere perché si rimetta quello di prima.",
+            "Come devono essere i tipi adesso perché si rimettano quelli di prima.",
         )
         .with("property.types.restore.key.title", "Solo questa proprietà")
         .with(
             "property.types.restore.key.desc",
-            "Se il registro è cambiato, rimette la sola voce di questa proprietà, e solo se è ancora com'era stata lasciata.",
+            "Se i tipi sono cambiati, rimette solo quello di questa proprietà, e solo se è ancora com'era stato lasciato.",
         )
         .with(P_TARGET_SET, "Le note di «{key}» si scelgono fra «{target}»")
         .with(P_TARGET_CLEAR, "Le note di «{key}» si scelgono fra tutte")
@@ -656,10 +656,10 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
             "property.target.set.target.desc",
             "Un tipo, come [[Tipi/Libro]], o una cartella, come Libri. Vuoto o assente toglie il bersaglio.",
         )
-        .with("property.target.set.expected.title", "Registro letto")
+        .with("property.target.set.expected.title", "Tipi letti")
         .with(
             "property.target.set.expected.desc",
-            "Il testo del registro che si è letto: se nel frattempo è cambiato, non si scrive.",
+            "I tipi delle proprietà com'erano alla lettura: se nel frattempo sono cambiati, non si scrive.",
         )
 }
 
@@ -675,7 +675,7 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             E_NOT_CHOICE,
             "«{key}» is neither a Select nor a Status: options are only for these two types.",
         )
-        .with(E_TYPES_SERIALIZE, "Could not write the type registry.")
+        .with(E_TYPES_SERIALIZE, "Could not save the property types.")
         .with(E_TYPE_UNKNOWN, "«{value}» is not a property type.")
         .with(
             E_VALUE_OTHER_TYPE,
@@ -697,7 +697,7 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             E_TYPES_UNREADABLE,
-            "The type registry ({key}) is unreadable or from a newer version: it is not rewritten.",
+            "The property types ({key}) cannot be read or come from a newer Fub: they stay as they are.",
         )
         .with("property.option.set.title", "Add or change an option")
         .with(
@@ -726,27 +726,27 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             "property.option.set.group.desc",
             "Status only: To do, In progress or Done.",
         )
-        .with("property.option.set.expected.title", "Registry read")
+        .with("property.option.set.expected.title", "Types read")
         .with(
             "property.option.set.expected.desc",
-            "The registry text that was read: if it changed in the meantime, nothing is written.",
+            "The property types as they were read: if they changed in the meantime, nothing is written.",
         )
         .with("property.types.restore.title", "Put back property types")
         .with(
             "property.types.restore.desc",
             "Put the property types back as they were, if nobody changed them since: it undoes a change to the options or the renaming of a property.",
         )
-        .with("property.types.restore.value.title", "Earlier registry")
+        .with("property.types.restore.value.title", "Earlier types")
         .with("property.types.restore.value.desc", "The text to put back.")
-        .with("property.types.restore.expected.title", "Current registry")
+        .with("property.types.restore.expected.title", "Current types")
         .with(
             "property.types.restore.expected.desc",
-            "The text the registry must have for the earlier one to be put back.",
+            "What the types must be now for the earlier ones to be put back.",
         )
         .with("property.types.restore.key.title", "This property only")
         .with(
             "property.types.restore.key.desc",
-            "If the registry changed, put back only this property's entry, and only if it is still as it was left.",
+            "If the types changed, put back only this property's, and only if it is still as it was left.",
         )
         .with(P_TARGET_SET, "Notes for «{key}» are picked from «{target}»")
         .with(P_TARGET_CLEAR, "Notes for «{key}» are picked from all notes")
@@ -779,9 +779,9 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
             "property.target.set.target.desc",
             "A type, like [[Types/Book]], or a folder, like Books. Empty or missing removes the target.",
         )
-        .with("property.target.set.expected.title", "Registry read")
+        .with("property.target.set.expected.title", "Types read")
         .with(
             "property.target.set.expected.desc",
-            "The registry text that was read: if it changed in the meantime, nothing is written.",
+            "The property types as they were read: if they changed in the meantime, nothing is written.",
         )
 }

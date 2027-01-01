@@ -74,9 +74,9 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.folder.done", "Cartella «{folder}» creata")
         .with("host.capture.title", "Cattura in una nota")
         .with("host.capture.desc", "Scrive una cattura (clipper, condivisione, CLI) in una nota del vault: nuova, del giorno, o in coda o in testa a una esistente.")
-        .with("host.param.capture_payload", "Cattura (JSON v1)")
+        .with("host.param.capture_payload", "Cattura")
         .with("host.param.template", "Modello")
-        .with("host.capture.payload", "La cattura non è un payload v1 leggibile: {why}")
+        .with("host.capture.payload", "La cattura non si legge: {why}")
         .with("host.capture.plan", "Cattura «{title}» in «{doc}»")
         .with("host.capture.done", "Cattura salvata in «{doc}»")
         .with("host.capture.not_prose", "«{doc}» non è una nota di testo: la cattura non ci scrive.")
@@ -115,7 +115,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.xlsx.codec", "«{doc}» non si legge come cartella .xlsx: {why}")
         .with("xlsx.rewrite.loses", "La cartella non si salva: riscriverla perderebbe parti del file che Fub non sa scrivere, e il file resta com'era ({why}).")
         .with("host.grid.protocol", "La superficie della griglia parla un'altra versione del protocollo: questa porta non la serve.")
-        .with("host.grid.no_surface", "Un provider della griglia deve dichiarare almeno una superficie.")
+        .with("host.grid.no_surface", "Questo componente non dice dove mostrare la sua griglia, e non si può usare.")
         .with("host.drawing.unserved", "Il Motore del disegno non c'è in questa versione di Fub: il disegno usa gli strumenti semplici.")
         .with("host.drawing.engine_off", "Il Motore del disegno è spento in questo vault: il disegno usa gli strumenti semplici.")
         .with("host.drawing.complete_off", "Il Disegno completo è spento in questo vault: il disegno usa gli strumenti di Fub. Si riaccende in Componenti.")
@@ -525,7 +525,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_TYPOGRAPHY, "Tipografia italiana")
         .with(C_EDITOR_TYPOGRAPHY_DESC, "Mentre scrivi, le virgolette diventano « », due trattini —, tre punti … e l'apostrofo ’. Vale nelle note in italiano, fuori da codice, formule e link; Backspace subito dopo rimette ciò che avevi scritto.")
         .with(C_EDITOR_SLASH_HIDDEN, "Voci nascoste dal menu «/»")
-        .with(C_EDITOR_SLASH_HIDDEN_DESC, "Gli id dei comandi che il menu «/» non mostra. Restano nella palette e da tastiera.")
+        .with(C_EDITOR_SLASH_HIDDEN_DESC, "I comandi che il menu «/» non mostra. Restano nella palette e da tastiera.")
         .with(C_EDITOR_SLASH_SECTIONS, "Ordine delle sezioni del menu «/»")
         .with(C_EDITOR_SLASH_SECTIONS_DESC, "Le sezioni dopo Suggeriti, Preferiti e Recenti. Quelle non elencate seguono nel loro ordine.")
         .with(C_EDITOR_DEFAULT_MODE, "Modalità iniziale")
@@ -553,7 +553,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_PLUGINS_DISABLED, "Componenti spenti")
         .with(
             C_PLUGINS_DISABLED_DESC,
-            "Gli id dei componenti che non vengono montati all'apertura di questo \
+            "I componenti che restano spenti all'apertura di questo \
              vault. Si cambiano accendendo e spegnendo un componente, non scrivendo \
              qui dentro.",
         )
@@ -647,7 +647,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_ZOOM, "Zoom interfaccia")
         .with(C_ZOOM_DESC, "Quanto è grande tutta l'interfaccia, dal 50% al 200%.")
         .with(C_THEME_ID, "Tema installato")
-        .with(C_THEME_ID_DESC, "L'id del tema montato; si sceglie dal catalogo dei temi.")
+        .with(C_THEME_ID_DESC, "Il tema in uso; si sceglie dal catalogo dei temi.")
         .with(C_MOTION, "Animazioni")
         .with(C_MOTION_DESC, "Segue la preferenza del sistema, oppure toglie rimbalzi e scene, oppure riduce sempre le animazioni dell'interfaccia.")
         .with(C_MOTION_CALM, "Calme")
@@ -796,9 +796,9 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.folder.done", "Folder “{folder}” created")
         .with("host.capture.title", "Capture into a note")
         .with("host.capture.desc", "Writes a capture (clipper, share sheet, CLI) into a vault note: a new one, today's, or at the end or the start of an existing one.")
-        .with("host.param.capture_payload", "Capture (JSON v1)")
+        .with("host.param.capture_payload", "Capture")
         .with("host.param.template", "Template")
-        .with("host.capture.payload", "The capture is not a readable v1 payload: {why}")
+        .with("host.capture.payload", "The capture cannot be read: {why}")
         .with("host.capture.plan", "Capture “{title}” into “{doc}”")
         .with("host.capture.done", "Capture saved to “{doc}”")
         .with("host.capture.not_prose", "“{doc}” is not a text note: the capture does not write into it.")
@@ -837,7 +837,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.xlsx.codec", "“{doc}” cannot be read as an .xlsx workbook: {why}")
         .with("xlsx.rewrite.loses", "The workbook was not saved: rewriting it would lose parts of the file that Fub cannot write, so the file stays as it was ({why}).")
         .with("host.grid.protocol", "The grid surface speaks another protocol version: this port does not serve it.")
-        .with("host.grid.no_surface", "A grid provider must declare at least one surface.")
+        .with("host.grid.no_surface", "This component does not say where to show its grid, so it cannot be used.")
         .with("host.drawing.unserved", "The drawing engine is not in this build of Fub: the drawing uses the simple tools.")
         .with("host.drawing.engine_off", "The drawing engine is off in this vault: the drawing uses the simple tools.")
         .with("host.drawing.complete_off", "Complete drawing is off in this vault: the drawing uses Fub's own tools. Turn it back on in Components.")
@@ -1244,7 +1244,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_TYPOGRAPHY, "Italian typography")
         .with(C_EDITOR_TYPOGRAPHY_DESC, "As you type, quotes become « », two hyphens —, three dots … and the apostrophe ’. It applies to notes in Italian, outside code, formulas and links; Backspace right after puts back what you typed.")
         .with(C_EDITOR_SLASH_HIDDEN, "Items hidden from the «/» menu")
-        .with(C_EDITOR_SLASH_HIDDEN_DESC, "The ids of the commands the «/» menu leaves out. They stay in the palette and on the keyboard.")
+        .with(C_EDITOR_SLASH_HIDDEN_DESC, "The commands the «/» menu leaves out. They stay in the palette and on the keyboard.")
         .with(C_EDITOR_SLASH_SECTIONS, "Order of the «/» menu sections")
         .with(C_EDITOR_SLASH_SECTIONS_DESC, "The sections after Suggested, Favorites and Recent. Those not listed follow in their own order.")
         .with(C_EDITOR_DEFAULT_MODE, "Initial mode")
@@ -1264,7 +1264,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_PLUGINS_DISABLED, "Disabled components")
         .with(
             C_PLUGINS_DISABLED_DESC,
-            "The ids of the components that are not mounted when this vault is \
+            "The components that stay off when this vault is \
              opened. You change them by turning a component on and off, not by \
              writing in here.",
         )
@@ -1360,7 +1360,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_ZOOM, "Interface zoom")
         .with(C_ZOOM_DESC, "How large the whole interface is, from 50% to 200%.")
         .with(C_THEME_ID, "Installed theme")
-        .with(C_THEME_ID_DESC, "The id of the mounted theme; chosen from the theme catalog.")
+        .with(C_THEME_ID_DESC, "The theme in use; chosen from the theme catalog.")
         .with(C_MOTION, "Animations")
         .with(C_MOTION_DESC, "Follow the system preference, or drop bounces and scenes, or always reduce interface animations.")
         .with(C_MOTION_CALM, "Calm")
