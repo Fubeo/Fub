@@ -72,6 +72,7 @@ export const IT_TELEFONO = {
 "viewer.close": "Chiudi",
 "viewer.failed": "Il visore non ha risposto: {reason}",
 "viewer.save_failed": "Pagina non salvata: {reason}",
+"viewer.not_opened": "Nessun programma di questo computer ha aperto {url}.",
 "viewer.blocked": "Il visore non apre {url}: soltanto le pagine https.",
 "viewer.remember_failed": "{site} si apre, ma non è stato ricordato fra i siti approvati: {reason}",
 "viewer.consent.title": "Aprire un sito nel visore?",

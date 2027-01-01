@@ -232,18 +232,26 @@ fn trusted_program(path: &Path) -> bool {
     })
 }
 
-/// Il programma che apre `path` col programma che il sistema sceglie, o
-/// niente se il sistema non ce l'ha nelle sue cartelle.
-pub(crate) fn opener(path: &Path) -> Option<Command> {
+/// Il programma che apre `target`, un percorso assoluto o un indirizzo, col
+/// programma che il sistema sceglie, o niente se il sistema non ce l'ha nelle
+/// sue cartelle. Dove `xdg-open` non è installato (Debian non lo pretende) lo
+/// fa `gio`, che viene con GLib.
+pub(crate) fn opener(target: impl AsRef<std::ffi::OsStr>) -> Option<Command> {
     #[cfg(target_os = "macos")]
     let program = system_program("open")?;
     #[cfg(target_os = "windows")]
     let program = system_program("explorer.exe")?;
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let program = system_program("xdg-open")?;
+    let (program, verb) = match system_program("xdg-open") {
+        Some(program) => (program, None),
+        None => (system_program("gio")?, Some("open")),
+    };
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let verb: Option<&str> = None;
     let mut command = Command::new(program);
     command
-        .arg(path)
+        .args(verb)
+        .arg(target)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

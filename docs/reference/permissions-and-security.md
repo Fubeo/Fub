@@ -423,14 +423,17 @@ regolare, eseguibile e non riscrivibile dal gruppo o dagli altri; su Windows
 dalla cartella che dà il sistema (`GetSystemWindowsDirectoryW`), mai da
 `SystemRoot`, che sceglie chi avvia Fub. Se non c'è, l'esito è «nessun
 programma» e la shell lo dice. Un file del vault che si eseguirebbe aprendolo
-si mostra e non si apre.
+si mostra e non si apre. Dove manca `xdg-open` si usa `gio open`.
+
+Un **indirizzo** esce solo da `link_esterni.rs`: la finestra principale rifiuta
+ogni finestra nuova e passa al sistema (`ShellExecuteW` su Windows) gli `http`,
+`https` e `mailto` fino a 8 KiB; se nessun programma lo prende, un avviso lo dice.
 
 La regola vale per il **primo** programma, non per quelli che lancia lui.
 `xdg-open` è uno script che cerca `gio`, `kde-open` e i loro pari nel `PATH`
-ereditato, come fa l'`Exec=` dei file `.desktop`; il `PATH` del figlio resta
-quello dell'utente, perché restringerlo romperebbe le app in `~/.local/bin`.
-Chi scrive in una cartella di quel `PATH` sceglie quindi l'app che apre il
-file.
+ereditato, come l'`Exec=` dei `.desktop`; il `PATH` resta quello dell'utente, o
+le app in `~/.local/bin` non partirebbero. Chi scrive in una cartella di quel
+`PATH` sceglie quindi l'app che apre il file.
 
 ## Supply chain
 
@@ -530,13 +533,9 @@ Chiavi del vault, ruoli, login e quote dei servizi di sync e pubblicazione:
 
 ## Segnalazioni
 
-La procedura per vulnerabilità è in [`../../SECURITY.md`](../../SECURITY.md).
-Questo documento descrive l'architettura; non sostituisce la policy di
-segnalazione.
+La procedura per le vulnerabilità è in [`SECURITY.md`](../../SECURITY.md).
 
 ## Checklist per un nuovo servizio
-
-Prima di aggiungere una host function:
 
 1. definire il dato minimo;
 2. decidere capability e parametri;

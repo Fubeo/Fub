@@ -306,6 +306,10 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
       }
       return;
     }
+    if (event.kind === "not_opened") {
+      ports.notify(t("viewer.not_opened", { url: event.url }), "guasto");
+      return;
+    }
     // Fermata dalla finestra: un sito nuovo si chiede, uno rifiutato tace, e
     // un indirizzo che il visore non apre mai va al browser solo se lo si vuole.
     const site = viewerSite(event.url);

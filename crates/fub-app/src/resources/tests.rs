@@ -72,6 +72,10 @@ fn viewer_events_cross_as_the_shell_reads_them() {
         shape(ViewerEvent::Closed),
         serde_json::json!({ "kind": "closed" })
     );
+    assert_eq!(
+        shape(ViewerEvent::NotOpened { url: REMOTE.into() }),
+        serde_json::json!({ "kind": "not_opened", "url": REMOTE })
+    );
 }
 
 #[test]

@@ -59,6 +59,7 @@ mod document_windows;
 mod domande;
 mod frame_rate;
 mod ipc;
+mod link_esterni;
 mod live;
 mod mobile;
 /// L'orologio dei fotogrammi di GTK3 alla frequenza dello schermo nel modo
@@ -453,8 +454,20 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // Le finestre della configurazione sono già nate; i thread che
-            // partono qui dentro nascono senza il blocco.
+            // La principale del desktop nasce qui (`create: false`) e non
+            // prima: solo chi la costruisce può dire dove va un indirizzo che
+            // chiede una finestra nuova (`link_esterni.rs`). Quelle dei
+            // telefoni, con la configurazione loro, sono già nate.
+            for config in app.config().app.windows.iter().filter(|config| !config.create) {
+                let window = tauri::WebviewWindowBuilder::from_config(app.handle(), config)?;
+                #[cfg(desktop)]
+                let window = {
+                    let handle = app.handle().clone();
+                    window.on_new_window(move |url, _| link_esterni::outside(&handle, url))
+                };
+                window.build()?;
+            }
+            // I thread che partono da qui in poi nascono senza il blocco.
             #[cfg(target_os = "linux")]
             let _sbloccati = segnali::sbloccati();
             let _ = bridge.0.set(app.handle().clone());
