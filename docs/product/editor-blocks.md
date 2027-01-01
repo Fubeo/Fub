@@ -91,6 +91,9 @@ link e il blocco sincronizzato sul blocco della maniglia. Ha:
   sul blocco intero, come la scorciatoia;
 - **Mostra come ▸** su una scheda viva: scheda, link, riga (e valore per una
   cella sola), come nella barra della scheda;
+- **Porta su una lavagna** ([schede vive](live-cards.md)), **Aperto di norma** su un
+  ripiegabile ([altri blocchi](editor-note-extras.md)) e **Blocco sincronizzato…**
+  ([incorporare](editor-transclusion.md));
 - **Duplica**, **Sposta in…** ([in un'altra nota](editor-move-to.md)) e, per
   ultimo, **Elimina**; **Sposta su**, **Sposta giù** e **Affianca in colonne** si trovano scrivendo;
 - **Copia il link al blocco**: scrive negli appunti `[[Nota#Titolo]]` per un

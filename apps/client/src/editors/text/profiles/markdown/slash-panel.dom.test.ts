@@ -53,7 +53,7 @@ function editor(real = false) {
   const menu: SlashMenuSource = {
     enabled: () => true,
     panel(events) {
-      const full: SlashPanelEvents = { ...events, outline: () => [], palette: () => {} };
+      const full: SlashPanelEvents = { ...events, palette: () => {} };
       const made = createSlashPanel(full, deps);
       open = made.dom;
       return made;
