@@ -118,14 +118,14 @@ turno come loro, non tiene il workspace fra un passo e l'altro, e non aggiunge
 niente alla WIT né all'IPC. Le scritture e i ritorni escono come fatti in coda,
 una volta, alla chiusura del lotto del comando.
 
-L'annullamento di un piano è una voce sola (`AppliedPlan::undo`): per ogni
-file l'inverso della modifica, o una richiesta senza edit che fa da guardia
-per un file creato o rinominato, poi i passi strutturali. Prima del primo
-passo il kernel controlla le revisioni di tutte le `UndoStep::Edit` in testa
-alla voce (una per documento, fino al primo passo di comando): se un file è
-cambiato dopo l'operazione, l'annullamento non tocca niente, risponde
-`conflict` con i file cambiati e la voce resta in pila. Vale per ogni voce, non
-solo per i piani.
+L'annullamento di un piano è una voce sola (`AppliedPlan::undo`): per ogni file
+l'inverso della modifica, o una richiesta senza edit che fa da guardia per un
+file creato o rinominato, poi i passi strutturali. Per ogni voce, non solo per
+i piani, il kernel controlla prima le revisioni di tutte le `UndoStep::Edit` in
+testa (una per documento, fino al primo comando): se un file è cambiato dopo,
+non tocca niente, risponde `conflict` con i file cambiati e la voce resta in
+pila. Se poi un passo fallisce e nessuno, guardie escluse, aveva disfatto
+qualcosa, è un errore e la voce resta; altrimenti è a metà e la voce si consuma.
 
 ## Job
 

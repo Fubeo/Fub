@@ -213,6 +213,8 @@ pub const UNDO_STALE_MANY: &str = "vault.undo.stale_many";
 pub struct UndoReplay {
     pub(super) entry: crate::undo::Entry,
     pub(super) next: usize,
+    /// I passi riusciti che hanno disfatto qualcosa: le guardie non contano
+    /// ([`undoes_something`]).
     pub(super) done: usize,
     pub(super) failure: Option<Failure>,
     /// Com'era la bandiera prima: un annullamento annidato non spegne quello di
@@ -227,6 +229,14 @@ pub struct DeferredUndo {
     pub(super) done: usize,
     pub(super) failure: Option<Failure>,
     pub(super) before_replay: bool,
+}
+
+/// Il passo disfa qualcosa, o è solo una guardia? Una modifica senza edit
+/// ([`AppliedPlan::undo`](fub_abi::command::AppliedPlan::undo)) controlla la
+/// revisione e non scrive: contarla fra i passi fatti direbbe «a metà» un
+/// annullamento che non ha cambiato niente, e toglierebbe la voce dalla pila.
+fn undoes_something(step: &UndoStep) -> bool {
+    !matches!(step, UndoStep::Edit(planned) if planned.edit.edits.is_empty())
 }
 
 impl UndoReplay {
@@ -247,7 +257,8 @@ impl UndoReplay {
         );
         match outcome {
             Ok(()) => {
-                self.done += 1;
+                let step = self.entry.undo.steps.get(self.next);
+                self.done += usize::from(step.is_some_and(undoes_something));
                 self.next += 1;
             }
             Err(failure) => self.failure = Some(failure),
@@ -1247,7 +1258,8 @@ impl Workspace {
             failure,
             before_replay,
         } = deferred;
-        let count = entry.undo.steps.len();
+        let steps = entry.undo.steps.iter();
+        let count = steps.filter(|step| undoes_something(step)).count();
         self.undo.end_replay(before_replay);
 
         match failure {
