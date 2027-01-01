@@ -14,10 +14,13 @@
 
 use std::collections::HashMap;
 
+use super::placed::Placed;
+use super::{Arc, Block, Page, work};
 use wordcraft_doc::numbering::Counters;
 use wordcraft_doc::para::InlineObject;
+use wordcraft_doc::props::NumRef;
 use wordcraft_doc::section::NumFormat;
-use wordcraft_doc::{Document, Path, StoryRef, StyleKind};
+use wordcraft_doc::{Document, PARA_WALK_DEPTH, ParaProps, Paragraph, Path, StoryRef, StyleKind};
 
 /// The result when no paragraph has the style (or the style doesn't exist).
 pub const NO_TEXT: &str = "Error: no paragraph in this style.";
@@ -144,114 +147,225 @@ pub enum At {
     Body(usize),
 }
 
-/// The body's paragraphs with their styles, text and numbers, in document order.
+/// The body's paragraphs with their styles, text and numbers, in document order: all of them, or
+/// those the headers and footers can show ([`StyleIndex::for_margins`]).
 #[derive(Clone, Debug, Default)]
 pub struct StyleIndex {
     entries: Vec<Entry>,
-    by_path: HashMap<Path, usize>,
     /// Lower-cased style id or name → (id, character style).
     styles: HashMap<String, (String, bool)>,
     /// Paragraph style id → the entries of that style, in order.
     para_entries: HashMap<String, Vec<usize>>,
     /// Character style id → the entries with a run of that style, in order.
     char_entries: HashMap<String, Vec<usize>>,
+    /// The instructions of the fields it answers, when not all the body is in it.
+    asked: Vec<String>,
 }
 
 fn clean(s: &str) -> String {
     s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().to_string()
 }
 
+/// Calls `f` on each paragraph of `blocks`, in the order and as deep as [`Document::para_paths`].
+fn each_para(blocks: &[Arc<Block>], prefix: &mut Vec<u32>, depth: usize, f: &mut dyn FnMut(&[u32], &Paragraph)) {
+    if depth > PARA_WALK_DEPTH {
+        return;
+    }
+    for (i, b) in blocks.iter().enumerate() {
+        work::steps(1);
+        prefix.push(i as u32);
+        match &**b {
+            Block::Para(p) => f(prefix, p),
+            Block::Table(t) => {
+                for (r, row) in t.rows.iter().enumerate() {
+                    for (c, cell) in row.cells.iter().enumerate() {
+                        prefix.extend([r as u32, c as u32]);
+                        each_para(&cell.blocks, prefix, depth + 1, f);
+                        prefix.truncate(prefix.len().saturating_sub(2));
+                    }
+                }
+            }
+        }
+        prefix.pop();
+    }
+}
+
+/// The instructions of the STYLEREF fields in the document's parts (headers and footers, and
+/// what they hold).
+pub(crate) fn margin_instructions(doc: &Document) -> Vec<String> {
+    let mut all = Vec::new();
+    for part in doc.parts.values() {
+        each_para(&part.blocks, &mut Vec::new(), 0, &mut |_, p| {
+            for o in p.objects.iter().filter(|o| is_styleref(o)) {
+                if let InlineObject::Field { instr, .. } = o
+                    && !all.contains(instr)
+                {
+                    all.push(instr.clone());
+                }
+            }
+        });
+    }
+    all
+}
+
 impl StyleIndex {
+    /// Every paragraph of the body, whatever a field asks.
     pub fn build(doc: &Document) -> StyleIndex {
-        let mut styles = HashMap::new();
+        StyleIndex::of(doc, None)
+    }
+
+    /// Solo i paragrafi che `asked`, le istruzioni di testa e piede, possono trovare: in un
+    /// documento lungo sono pochi, e numerarli serve solo se qualcuna mostra un numero.
+    pub(crate) fn for_margins(doc: &Document, asked: Vec<String>) -> StyleIndex {
+        StyleIndex::of(doc, Some(asked))
+    }
+
+    fn of(doc: &Document, asked: Option<Vec<String>>) -> StyleIndex {
+        let mut ix = StyleIndex::default();
         for st in &doc.styles.styles {
             let v = (st.id.clone(), st.kind == StyleKind::Character);
-            styles.entry(st.name.to_lowercase()).or_insert_with(|| v.clone());
-            styles.insert(st.id.to_lowercase(), v);
+            ix.styles.entry(st.name.to_lowercase()).or_insert_with(|| v.clone());
+            ix.styles.insert(st.id.to_lowercase(), v);
         }
+        let codes: Option<Vec<StyleRefCode>> = asked.as_ref().map(|a| a.iter().map(|i| parse(i)).collect());
+        let numbers = codes.as_ref().is_none_or(|c| c.iter().any(|c| c.number != Number::Text));
+        let targets: Option<Vec<Target>> = codes.map(|c| c.iter().filter_map(|c| ix.target(&c.style)).collect());
+        ix.asked = asked.unwrap_or_default();
+        if targets.as_ref().is_some_and(Vec::is_empty) {
+            return ix;
+        }
+        let of_style = |style: &str| targets.as_ref().is_none_or(|t| t.iter().any(|t| matches!(t, Target::Para(id) if id == style)));
+        let of_runs = |p: &Paragraph| {
+            let shown = |id: &String| targets.iter().flatten().any(|t| matches!(t, Target::Char(t) if t == id));
+            p.runs.iter().any(|r| r.props.style.as_ref().is_some_and(shown))
+        };
         let numbering = wordcraft_doc::numbering::NumberingIndex::new(&doc.numbering);
         let mut counters = Counters::default();
         let mut ordinals: HashMap<String, u32> = HashMap::new();
-        let mut entries = Vec::new();
-        let mut by_path = HashMap::new();
-        let mut para_entries: HashMap<String, Vec<usize>> = HashMap::new();
-        let mut char_entries: HashMap<String, Vec<usize>> = HashMap::new();
-        for path in doc.para_paths(StoryRef::Body) {
-            let Some(p) = doc.para(StoryRef::Body, &path) else { continue };
-            let style = p.props.style.clone().unwrap_or_else(|| "Normal".to_string());
-            let ord = ordinals.entry(style.clone()).or_insert(0);
-            *ord = ord.saturating_add(1);
-            let ordinal = *ord;
-            let num = p.props.numbering.or_else(|| doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0);
-            let (mut label, mut levels, mut level) = (None, Vec::new(), 0u8);
-            if let Some(n) = num
-                && let Some((l, def)) = counters.next_label_indexed(&numbering, n.num, n.level)
-                && def.format != NumFormat::Bullet
-            {
-                let vals = counters.counted_values_indexed(&numbering, n.num);
-                for (k, v) in vals.iter().enumerate().take(usize::from(n.level.min(8)) + 1) {
-                    let Some(lv) = numbering.level(n.num, k as u8) else { continue };
-                    if matches!(lv.format, NumFormat::None | NumFormat::Bullet) {
-                        continue;
-                    }
-                    let v = v.unwrap_or(lv.start);
-                    let fmt = if def.legal && lv.format != NumFormat::DecimalZero { NumFormat::Decimal } else { lv.format };
-                    levels.push((k as u8, fmt.format(v), def.text.contains(&format!("%{}", k + 1))));
+        // The list a paragraph takes from its style, found once per style.
+        let mut lists: HashMap<Option<String>, Option<NumRef>> = HashMap::new();
+        each_para(&doc.body, &mut Vec::new(), 0, &mut |path, p| {
+            let style = p.props.style.as_deref().unwrap_or("Normal");
+            let wanted = of_style(style) || of_runs(p);
+            let (mut ordinal, mut label, mut levels, mut level) = (0, None, Vec::new(), 0u8);
+            if numbers {
+                if wanted {
+                    let ord = ordinals.entry(style.to_string()).or_insert(0);
+                    *ord = ord.saturating_add(1);
+                    ordinal = *ord;
                 }
-                label = Some(l);
-                level = n.level.min(8);
-            }
-            if p.section.is_some() {
-                counters.section_break(&doc.numbering);
-            }
-            let mut runs: Vec<(String, String)> = Vec::new();
-            let mut off = 0usize;
-            for r in &p.runs {
-                let end = off.saturating_add(r.len);
-                if let Some(cs) = &r.props.style
-                    && let Some(t) = p.text.get(off..end)
+                let num = p.props.numbering.or_else(|| {
+                    if let Some(list) = lists.get(&p.props.style) {
+                        return *list;
+                    }
+                    let list = doc.styles.resolve_para(&ParaProps { style: p.props.style.clone(), ..Default::default() }).numbering;
+                    lists.insert(p.props.style.clone(), list);
+                    list
+                });
+                if let Some(n) = num.filter(|n| n.num != 0)
+                    && let Some((l, def)) = counters.next_label_indexed(&numbering, n.num, n.level)
+                    && wanted
+                    && def.format != NumFormat::Bullet
                 {
-                    let t: String = t.chars().filter(|c| *c != wordcraft_doc::para::OBJ).collect();
-                    match runs.last_mut() {
-                        Some((s, prev)) if s == cs => prev.push_str(&t),
-                        _ => runs.push((cs.clone(), t)),
+                    let vals = counters.counted_values_indexed(&numbering, n.num);
+                    for (k, v) in vals.iter().enumerate().take(usize::from(n.level.min(8)) + 1) {
+                        let Some(lv) = numbering.level(n.num, k as u8) else { continue };
+                        if matches!(lv.format, NumFormat::None | NumFormat::Bullet) {
+                            continue;
+                        }
+                        let v = v.unwrap_or(lv.start);
+                        let fmt = if def.legal && lv.format != NumFormat::DecimalZero { NumFormat::Decimal } else { lv.format };
+                        levels.push((k as u8, fmt.format(v), def.text.contains(&format!("%{}", k + 1))));
                     }
+                    label = Some(l);
+                    level = n.level.min(8);
                 }
-                off = end;
-            }
-            let i = entries.len();
-            by_path.insert(path.clone(), i);
-            para_entries.entry(style.clone()).or_default().push(i);
-            for (cs, _) in &runs {
-                let list = char_entries.entry(cs.clone()).or_default();
-                if list.last() != Some(&i) {
-                    list.push(i);
+                if p.section.is_some() {
+                    counters.section_break(&doc.numbering);
                 }
             }
-            entries.push(Entry { path, style, text: clean(&p.plain_text()), runs, label, levels, level, ordinal });
+            if wanted {
+                ix.add(path, style, p, (label, levels, level, ordinal));
+            }
+        });
+        ix
+    }
+
+    fn add(&mut self, path: &[u32], style: &str, p: &Paragraph, (label, levels, level, ordinal): (Option<String>, Vec<(u8, String, bool)>, u8, u32)) {
+        let mut runs: Vec<(String, String)> = Vec::new();
+        let mut off = 0usize;
+        for r in &p.runs {
+            let end = off.saturating_add(r.len);
+            if let Some(cs) = &r.props.style
+                && let Some(t) = p.text.get(off..end)
+            {
+                let t: String = t.chars().filter(|c| *c != wordcraft_doc::para::OBJ).collect();
+                match runs.last_mut() {
+                    Some((s, prev)) if s == cs => prev.push_str(&t),
+                    _ => runs.push((cs.clone(), t)),
+                }
+            }
+            off = end;
         }
-        StyleIndex { entries, by_path, styles, para_entries, char_entries }
+        let i = self.entries.len();
+        self.para_entries.entry(style.to_string()).or_default().push(i);
+        for (cs, _) in &runs {
+            let list = self.char_entries.entry(cs.clone()).or_default();
+            if list.last() != Some(&i) {
+                list.push(i);
+            }
+        }
+        let (path, style) = (Path(path.to_vec()), style.to_string());
+        self.entries.push(Entry { path, style, text: clean(&p.plain_text()), runs, label, levels, level, ordinal });
+    }
+
+    /// The instructions it was built for ([`Self::for_margins`]).
+    pub(crate) fn asked(&self) -> &[String] {
+        &self.asked
+    }
+
+    /// Che cosa mostrano in `at` i campi per cui è fatto, in un numero: se non cambia, testa e
+    /// piede di una pagina restano com'erano.
+    pub(crate) fn shown(&self, at: At) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for instr in &self.asked {
+            self.eval(instr, at).hash(&mut h);
+        }
+        h.finish()
     }
 
     /// The entry of the body paragraph at `path`.
     pub fn index_of(&self, path: &Path) -> Option<usize> {
-        self.by_path.get(path).copied()
+        self.entries.binary_search_by(|e| e.path.cmp(path)).ok()
     }
 
     /// Where the header or footer of a page is, from the body paragraphs on the page (by path)
     /// and the page's first top-level block.
     pub fn page_at<'a>(&self, paths: impl Iterator<Item = &'a Path>, first_block: usize) -> At {
-        let mut range: Option<(usize, usize)> = None;
-        for i in paths.filter_map(|p| self.index_of(p)) {
-            range = Some(range.map_or((i, i), |(a, b)| (a.min(i), b.max(i))));
+        let mut range: Option<(&Path, &Path)> = None;
+        // Tables nested deeper than the walk have no entries.
+        for p in paths.filter(|p| p.0.len() <= 3 * PARA_WALK_DEPTH + 1) {
+            range = Some(range.map_or((p, p), |(a, b)| (a.min(p), b.max(p))));
         }
         match range {
-            Some((first, last)) => At::Page { first, last: Some(last) },
-            None => {
-                let first = self.entries.iter().position(|e| e.path.0.first().is_some_and(|b| *b as usize >= first_block));
-                At::Page { first: first.unwrap_or(self.entries.len()), last: None }
+            Some((a, b)) => {
+                let first = self.entries.partition_point(|e| e.path < *a);
+                // With none of its paragraphs here, the page is between two entries.
+                let last = self.entries.partition_point(|e| e.path <= *b).checked_sub(1).filter(|&l| l >= first);
+                At::Page { first, last }
             }
+            None => At::Page { first: self.entries.partition_point(|e| e.path.0.first().is_none_or(|b| (*b as usize) < first_block)), last: None },
         }
+    }
+
+    /// Dove sta testa o piede di `page`.
+    pub(crate) fn at_page(&self, page: &Page) -> At {
+        let paths = page.items.iter().filter_map(|it| match it {
+            Placed::Lines { story: StoryRef::Body, path, .. } => Some(path),
+            _ => None,
+        });
+        self.page_at(paths, page.first_block)
     }
 
     fn target(&self, style: &str) -> Option<Target> {

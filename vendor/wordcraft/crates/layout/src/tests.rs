@@ -28,6 +28,7 @@ mod numeral;
 mod pages;
 mod resolved;
 mod resume;
+mod resume_titles;
 mod styleref;
 mod table_contact;
 mod table_first_line;

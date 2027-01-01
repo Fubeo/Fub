@@ -1,0 +1,1050 @@
+Fub: con uno stile citato in testa o al piede (`STYLEREF`) l'impaginazione riprende come negli altri
+documenti: ogni pagina tenuta ricorda che titoli mostra, e si rifanno solo testa e piede di quelle
+che ne mostrerebbero altri. I titoli si cercano fra i soli paragrafi di quegli stili.
+diff --git a/crates/layout/src/cache.rs b/crates/layout/src/cache.rs
+--- a/crates/layout/src/cache.rs
++++ b/crates/layout/src/cache.rs
+@@ -92,16 +92,19 @@ impl LayoutCache {
+         self.kept = None;
+     }
+ 
+-    /// The STYLEREF style index for `doc`, rebuilt only when the body or the styles changed.
++    /// The STYLEREF style index for the headers and footers of `doc`, rebuilt only when the body,
++    /// the styles or their fields changed.
+     pub(crate) fn style_index(&mut self, doc: &Document) -> Arc<styleref::StyleIndex> {
++        let asked = styleref::margin_instructions(doc);
+         if let Some((body, env, ix)) = &self.styleref
+             && *env == self.env
+             && body.len() == doc.body.len()
+             && body.iter().zip(doc.body.iter()).all(|(a, b)| Arc::ptr_eq(a, b))
++            && ix.asked() == asked
+         {
+             return ix.clone();
+         }
+-        let ix = Arc::new(styleref::StyleIndex::build(doc));
++        let ix = Arc::new(styleref::StyleIndex::for_margins(doc, asked));
+         self.styleref = Some((doc.body.to_vec(), self.env, ix.clone()));
+         ix
+     }
+diff --git a/crates/layout/src/headers.rs b/crates/layout/src/headers.rs
+--- a/crates/layout/src/headers.rs
++++ b/crates/layout/src/headers.rs
+@@ -481,18 +481,32 @@ pub(crate) fn marks_key(marks: Option<&fields::BookmarkPages>) -> u64 {
+     hash_of(&v).max(1)
+ }
+ 
+-/// Mette intestazioni e piè di pagina sulle pagine `fresh`: le altre li hanno già.
+-pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fresh): (&Totals, Range<usize>)) {
++/// Le pagine a cui mettere intestazioni e piè di pagina; le altre li hanno già.
++pub(crate) struct Fill {
++    /// Le pagine nuove.
++    pub(crate) fresh: Range<usize>,
++    /// Quelle tenute, già finite, che mostrerebbero un numero o un titolo vecchio, in ordine.
++    pub(crate) stale: Vec<usize>,
++}
++
++impl Fill {
++    fn pages(&self) -> impl Iterator<Item = usize> {
++        self.fresh.clone().chain(self.stale.iter().copied())
++    }
++}
++
++/// Mette intestazioni e piè di pagina sulle pagine di `fill`.
++pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], (totals, fill): (&Totals, &Fill)) {
+     let total = pages.len() as u32;
+     let hf = Arc::clone(&ctx.hf);
+     let even_odd = ctx.doc.settings.even_odd_headers;
+     let styles = styleref::headers_use_styleref(ctx.doc).then(|| ctx.cache.style_index(ctx.doc));
+-    let first_of_section: HashSet<usize> = fresh
+-        .clone()
++    let first_of_section: HashSet<usize> = fill
++        .pages()
+         .filter(|&i| pages.get(i).is_some_and(|p| begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)).map(|p| &**p), p)))
+         .collect();
+-    for (i, page) in pages.iter_mut().enumerate().take(fresh.end).skip(fresh.start) {
+-        let page = Arc::make_mut(page);
++    for i in fill.pages() {
++        let Some(page) = pages.get_mut(i).map(Arc::make_mut) else { continue };
+         let Some((_, sect)) = sections.get(page.section) else { continue };
+         // Inherit header/footer references from earlier sections (Word's "link to previous").
+         page.hf_slot = header_footer_slot(sect, first_of_section.contains(&i), even_odd, page.number);
+@@ -506,11 +520,8 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections:
+         ctx.fields.section = page.section as u32 + 1;
+         // STYLEREF: the body paragraphs on this page.
+         ctx.fields.styleref = styles.as_ref().map(|ix| {
+-            let paths = page.items.iter().filter_map(|it| match it {
+-                Placed::Lines { story: StoryRef::Body, path, .. } => Some(path),
+-                _ => None,
+-            });
+-            (ix.clone(), ix.page_at(paths, page.first_block))
++            let at = ix.at_page(page);
++            (ix.clone(), at)
+         });
+         let w = sect.text_width();
+         let x = sect.margin_left + sect.gutter;
+@@ -568,9 +579,10 @@ pub(crate) fn headers_footers(ctx: &mut Ctx, pages: &mut [Arc<Page>], sections:
+ 
+ /// Mirrored margins: even pages have the inside margin (and gutter) on the right, so their
+ /// header, text, notes and footer move to start at the outside margin. Page borders, measured
+-/// from the page edge, stay.
+-pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)]) {
+-    for page in pages.iter_mut().filter(|p| p.number % 2 == 0) {
++/// from the page edge, stay. Delle pagine tenute, già girate, solo intestazione e piè rifatti.
++pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &SectionProps)], fill: &Fill) {
++    for i in fill.pages() {
++        let Some(page) = pages.get_mut(i).filter(|p| p.number % 2 == 0) else { continue };
+         let Some((_, s)) = sections.get(page.section) else { continue };
+         let dx = s.margin_right - s.margin_left - s.gutter;
+         if dx.abs() < 0.001 || !dx.is_finite() {
+@@ -578,9 +590,12 @@ pub(crate) fn mirror_even_pages(pages: &mut [Arc<Page>], sections: &[(usize, &Se
+         }
+         let borders = page_border_rules(s).len();
+         let page = Arc::make_mut(page);
+-        for it in page.items.iter_mut().skip(borders).chain(page.header.iter_mut()).chain(page.footer.iter_mut()) {
++        for it in page.header.iter_mut().chain(page.footer.iter_mut()) {
+             it.translate(dx, 0.0);
+         }
+-        page.body.x += dx;
++        if fill.fresh.contains(&i) {
++            page.items.iter_mut().skip(borders).for_each(|it| it.translate(dx, 0.0));
++            page.body.x += dx;
++        }
+     }
+ }
+diff --git a/crates/layout/src/pass.rs b/crates/layout/src/pass.rs
+--- a/crates/layout/src/pass.rs
++++ b/crates/layout/src/pass.rs
+@@ -1,5 +1,4 @@
+ use std::collections::VecDeque;
+-use std::ops::Range;
+ 
+ use super::cache::{LayoutCache, Totals, env_hash, hash_of};
+ use super::ctx::{Ctx, Pass, with_pct_base};
+@@ -7,7 +6,7 @@ use super::fields::{BOOKMARK_NOT_DEFINED, BookmarkPages};
+ use super::floats::{EarlyFloats, WrapArea, early_covered, left_out_objects};
+ use super::flow::{OutlinePass, place_outline_para, place_para};
+ use super::headers::{
+-    HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
++    Fill, HfLinks, bookmark_names, bookmark_pages, headers_footers, headers_footers_refer_to_pages, marks_key, mirror_even_pages, section_side,
+ };
+ use super::index::{LineIndex, PageIndex};
+ use super::notes::{MAX_NOTE_PAGES, NoteSeps, note_info, place_endnotes};
+@@ -590,7 +589,7 @@ fn uncovered_floats(ctx: &mut Ctx, early: &EarlyFloats) -> Option<EarlyFloats> {
+ /// body must be laid out again for them.
+ fn fill_headers_footers(
+     ctx: &mut Ctx,
+-    (pages, fresh): (&mut [Arc<Page>], Range<usize>),
++    (pages, fill): (&mut [Arc<Page>], &Fill),
+     sections: &[(usize, &SectionProps)],
+     (found, totals, may_repeat): (&Totals, &Totals, bool),
+ ) -> Option<Totals> {
+@@ -605,11 +604,9 @@ fn fill_headers_footers(
+         // The pages are known now: output shows a reference to a missing bookmark as Word does.
+         ctx.fields.output = ctx.opts.output_page_refs;
+     }
+-    headers_footers(ctx, pages, sections, (found, fresh.clone()));
+-    if ctx.doc.settings.mirror_margins
+-        && let Some(pages) = pages.get_mut(fresh)
+-    {
+-        mirror_even_pages(pages, sections);
++    headers_footers(ctx, pages, sections, (found, fill));
++    if ctx.doc.settings.mirror_margins {
++        mirror_even_pages(pages, sections, fill);
+     }
+     None
+ }
+@@ -752,7 +749,7 @@ pub(crate) fn layout_pass(
+     {
+         return Pass::Rewrap(found);
+     }
+-    let mut fresh = done..pages.len();
++    let mut fill = Fill { fresh: done..pages.len(), stale: Vec::new() };
+     let index: Vec<_> = pages.iter().skip(done).map(|p| Arc::new(PageIndex::of(p, sections))).collect();
+     let index = match &mut trail {
+         Some(trail) => trail.join(&mut pages, index),
+@@ -760,13 +757,13 @@ pub(crate) fn layout_pass(
+     };
+     let found = Totals::of(&index, sections.len());
+     if let Some(trail) = &mut trail {
+-        match trail.to_fill(&mut ctx, &found, fresh, pages.len()) {
+-            Some(pages) => fresh = pages,
++        match trail.to_fill(&mut ctx, &found, &pages, fill) {
++            Some(all) => fill = all,
+             None => return Pass::Again(totals.clone()),
+         }
+     }
+     if !mode.reflow
+-        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, fresh), sections, (&found, totals, may_repeat))
++        && let Some(found) = fill_headers_footers(&mut ctx, (&mut pages, &fill), sections, (&found, totals, may_repeat))
+     {
+         return Pass::Again(found);
+     }
+diff --git a/crates/layout/src/resume.rs b/crates/layout/src/resume.rs
+--- a/crates/layout/src/resume.rs
++++ b/crates/layout/src/resume.rs
+@@ -16,7 +16,7 @@ use super::cache::{LayoutCache, Totals, env_hash};
+ use super::ctx::{Ctx, Pass};
+ use super::fields::NoteNum;
+ use super::floats::EarlyFloats;
+-use super::headers::{begins_section, headers_footers_refer_to_pages};
++use super::headers::{Fill, begins_section, headers_footers_refer_to_pages};
+ use super::index::{LineIndex, PageIndex};
+ use super::notes::{NoteBox, NoteSeps, SepBox};
+ use super::page::PageBuilder;
+@@ -82,6 +82,16 @@ impl Globals {
+     }
+ }
+ 
++/// Per ogni pagina, che cosa mostrano i campi che in testa e al piede cercano uno stile; niente se
++/// non ce ne sono.
++fn shown_styles(ctx: &mut Ctx, pages: &[Arc<Page>]) -> Vec<u64> {
++    if !headers_use_styleref(ctx.doc) {
++        return Vec::new();
++    }
++    let styles = ctx.cache.style_index(ctx.doc);
++    pages.iter().map(|p| styles.shown(styles.at_page(p))).collect()
++}
++
+ /// L'ultima impaginazione e i punti da cui riprenderla ([`LayoutCache::kept`]).
+ pub(crate) struct Kept {
+     globals: Globals,
+@@ -91,6 +101,8 @@ pub(crate) struct Kept {
+     pages: Vec<Arc<Page>>,
+     index: LineIndex,
+     totals: Totals,
++    /// Che cosa mostra ogni pagina dei titoli cercati da testa e piede ([`shown_styles`]).
++    titles: Vec<u64>,
+     points: Points,
+     /// L'ultimo blocco di ogni sezione.
+     ends: Vec<usize>,
+@@ -470,6 +482,7 @@ pub(crate) struct Trail {
+     points: Points,
+     notes: Option<Arc<HashMap<u32, NoteNum>>>,
+     totals: Option<Totals>,
++    titles: Vec<u64>,
+     /// Numeri d'elenco, equazioni e righe ripetute prima di intestazioni e piè di pagina.
+     before_headers: Option<(Counters, u32, usize)>,
+     /// Qualcosa conta su tutto il documento: da questa passata non si riprende.
+@@ -512,7 +525,19 @@ impl Default for Trail {
+ impl Trail {
+     fn new(points: Points, old: Option<Old>) -> Trail {
+         let starts = old.as_ref().map_or_else(Vec::new, |o| o.kept.starts.clone());
+-        Trail { points, notes: None, totals: None, before_headers: None, spoiled: false, old, starts, met: None, bound: false, refilled: None }
++        Trail {
++            points,
++            notes: None,
++            totals: None,
++            titles: Vec::new(),
++            before_headers: None,
++            spoiled: false,
++            old,
++            starts,
++            met: None,
++            bound: false,
++            refilled: None,
++        }
+     }
+ 
+     pub(crate) fn start(&self) -> Option<Arc<Point>> {
+@@ -627,24 +652,32 @@ impl Trail {
+         index
+     }
+ 
+-    /// Le pagine a cui mettere intestazioni e piè di pagina: le nuove, e quelle tenute che
+-    /// mostrerebbero un numero vecchio. `None` se va rifatto tutto.
+-    pub(crate) fn to_fill(&mut self, ctx: &Ctx, found: &Totals, fresh: Range<usize>, pages: usize) -> Option<Range<usize>> {
++    /// Le pagine a cui mettere intestazioni e piè di pagina: le nuove (`fill`), e quelle tenute che
++    /// mostrerebbero un numero o un titolo vecchio. `None` se va rifatto tutto.
++    pub(crate) fn to_fill(&mut self, ctx: &mut Ctx, found: &Totals, pages: &[Arc<Page>], mut fill: Fill) -> Option<Fill> {
+         self.totals = Some(found.clone());
+         self.before_headers = Some((ctx.counters.clone(), ctx.eq_count, ctx.header_repeats));
+-        let Some(old) = &self.old else { return Some(fresh) };
++        self.titles = shown_styles(ctx, pages);
++        let Some(old) = &self.old else { return Some(fill) };
++        let mut all = false;
+         if old.kept.totals != *found {
+             if shift::body_shows_totals(ctx.doc) {
+                 return None;
+             }
+             if shift::margins_show_totals(ctx.doc) {
+                 self.refilled = Some(found.pages);
+-                // Le pagine tenute hanno già i margini a specchio: non si girano due volte.
+-                return (!ctx.doc.settings.mirror_margins).then_some(0..pages);
++                all = true;
+             }
+         }
+-        let renumbered = self.met.is_some_and(|m| m.shift.pages != 0) && shift::margins_show_numbers(ctx.doc);
+-        Some(if renumbered { fresh.start..pages } else { fresh })
++        let moved = self.met.map_or(0, |m| m.shift.pages);
++        let renumbered = moved != 0 && shift::margins_show_numbers(ctx.doc);
++        let stale = |i: usize| {
++            let after = i >= fill.fresh.end;
++            let was = if after { i.checked_add_signed(-moved) } else { Some(i) };
++            all || after && renumbered || self.titles.get(i) != was.and_then(|i| old.kept.titles.get(i))
++        };
++        fill.stale = (0..fill.fresh.start).chain(fill.fresh.end..pages.len()).filter(|&i| stale(i)).collect();
++        Some(fill)
+     }
+ 
+     /// Finite intestazioni e piè di pagina. Vero se la passata ne ha ripresa un'altra.
+@@ -673,6 +706,7 @@ impl Trail {
+             pages: l.pages.clone(),
+             index: l.index.clone(),
+             totals: self.totals?,
++            titles: self.titles,
+             points: self.points,
+             ends: section_ends(doc),
+             starts: self.starts,
+@@ -688,6 +722,7 @@ impl Trail {
+         kept.pages.clone_from(&l.pages);
+         kept.index.clone_from(&l.index);
+         kept.totals = self.totals?;
++        kept.titles = self.titles;
+         kept.ends = section_ends(doc);
+         let (mut points, mut starts) = (self.points, self.starts);
+         if let Some(Met { old, si, shift }) = self.met {
+@@ -766,8 +801,6 @@ pub(crate) fn may_resume(doc: &Document, opts: &LayoutOptions) -> bool {
+         // I rimandi del corpo mostrano pagine trovate solo alla fine, e così quelli in testata.
+         && !opts.output_page_refs
+         && !headers_footers_refer_to_pages(doc)
+-        // Lo stile in testata si cerca anche nelle pagine prima e dopo.
+-        && !headers_use_styleref(doc)
+         // Numeri di nota per pagina, e testo che scorre fra caselle: si assestano in più passate.
+         && !doc.sections().iter().any(|(_, s)| doc.note_options(s, false).num_restart == NoteRestart::EachPage)
+         && !doc.parts.values().any(|p| p.body.next.is_some())
+diff --git a/crates/layout/src/styleref.rs b/crates/layout/src/styleref.rs
+--- a/crates/layout/src/styleref.rs
++++ b/crates/layout/src/styleref.rs
+@@ -14,10 +14,13 @@
+ 
+ use std::collections::HashMap;
+ 
++use super::placed::Placed;
++use super::{Arc, Block, Page, work};
+ use wordcraft_doc::numbering::Counters;
+ use wordcraft_doc::para::InlineObject;
++use wordcraft_doc::props::NumRef;
+ use wordcraft_doc::section::NumFormat;
+-use wordcraft_doc::{Document, Path, StoryRef, StyleKind};
++use wordcraft_doc::{Document, PARA_WALK_DEPTH, ParaProps, Paragraph, Path, StoryRef, StyleKind};
+ 
+ /// The result when no paragraph has the style (or the style doesn't exist).
+ pub const NO_TEXT: &str = "Error: no paragraph in this style.";
+@@ -144,116 +147,227 @@ pub enum At {
+     Body(usize),
+ }
+ 
+-/// The body's paragraphs with their styles, text and numbers, in document order.
++/// The body's paragraphs with their styles, text and numbers, in document order: all of them, or
++/// those the headers and footers can show ([`StyleIndex::for_margins`]).
+ #[derive(Clone, Debug, Default)]
+ pub struct StyleIndex {
+     entries: Vec<Entry>,
+-    by_path: HashMap<Path, usize>,
+     /// Lower-cased style id or name → (id, character style).
+     styles: HashMap<String, (String, bool)>,
+     /// Paragraph style id → the entries of that style, in order.
+     para_entries: HashMap<String, Vec<usize>>,
+     /// Character style id → the entries with a run of that style, in order.
+     char_entries: HashMap<String, Vec<usize>>,
++    /// The instructions of the fields it answers, when not all the body is in it.
++    asked: Vec<String>,
+ }
+ 
+ fn clean(s: &str) -> String {
+     s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().to_string()
+ }
+ 
++/// Calls `f` on each paragraph of `blocks`, in the order and as deep as [`Document::para_paths`].
++fn each_para(blocks: &[Arc<Block>], prefix: &mut Vec<u32>, depth: usize, f: &mut dyn FnMut(&[u32], &Paragraph)) {
++    if depth > PARA_WALK_DEPTH {
++        return;
++    }
++    for (i, b) in blocks.iter().enumerate() {
++        work::steps(1);
++        prefix.push(i as u32);
++        match &**b {
++            Block::Para(p) => f(prefix, p),
++            Block::Table(t) => {
++                for (r, row) in t.rows.iter().enumerate() {
++                    for (c, cell) in row.cells.iter().enumerate() {
++                        prefix.extend([r as u32, c as u32]);
++                        each_para(&cell.blocks, prefix, depth + 1, f);
++                        prefix.truncate(prefix.len().saturating_sub(2));
++                    }
++                }
++            }
++        }
++        prefix.pop();
++    }
++}
++
++/// The instructions of the STYLEREF fields in the document's parts (headers and footers, and
++/// what they hold).
++pub(crate) fn margin_instructions(doc: &Document) -> Vec<String> {
++    let mut all = Vec::new();
++    for part in doc.parts.values() {
++        each_para(&part.blocks, &mut Vec::new(), 0, &mut |_, p| {
++            for o in p.objects.iter().filter(|o| is_styleref(o)) {
++                if let InlineObject::Field { instr, .. } = o
++                    && !all.contains(instr)
++                {
++                    all.push(instr.clone());
++                }
++            }
++        });
++    }
++    all
++}
++
+ impl StyleIndex {
++    /// Every paragraph of the body, whatever a field asks.
+     pub fn build(doc: &Document) -> StyleIndex {
+-        let mut styles = HashMap::new();
++        StyleIndex::of(doc, None)
++    }
++
++    /// Solo i paragrafi che `asked`, le istruzioni di testa e piede, possono trovare: in un
++    /// documento lungo sono pochi, e numerarli serve solo se qualcuna mostra un numero.
++    pub(crate) fn for_margins(doc: &Document, asked: Vec<String>) -> StyleIndex {
++        StyleIndex::of(doc, Some(asked))
++    }
++
++    fn of(doc: &Document, asked: Option<Vec<String>>) -> StyleIndex {
++        let mut ix = StyleIndex::default();
+         for st in &doc.styles.styles {
+             let v = (st.id.clone(), st.kind == StyleKind::Character);
+-            styles.entry(st.name.to_lowercase()).or_insert_with(|| v.clone());
+-            styles.insert(st.id.to_lowercase(), v);
++            ix.styles.entry(st.name.to_lowercase()).or_insert_with(|| v.clone());
++            ix.styles.insert(st.id.to_lowercase(), v);
+         }
++        let codes: Option<Vec<StyleRefCode>> = asked.as_ref().map(|a| a.iter().map(|i| parse(i)).collect());
++        let numbers = codes.as_ref().is_none_or(|c| c.iter().any(|c| c.number != Number::Text));
++        let targets: Option<Vec<Target>> = codes.map(|c| c.iter().filter_map(|c| ix.target(&c.style)).collect());
++        ix.asked = asked.unwrap_or_default();
++        if targets.as_ref().is_some_and(Vec::is_empty) {
++            return ix;
++        }
++        let of_style = |style: &str| targets.as_ref().is_none_or(|t| t.iter().any(|t| matches!(t, Target::Para(id) if id == style)));
++        let of_runs = |p: &Paragraph| {
++            let shown = |id: &String| targets.iter().flatten().any(|t| matches!(t, Target::Char(t) if t == id));
++            p.runs.iter().any(|r| r.props.style.as_ref().is_some_and(shown))
++        };
+         let numbering = wordcraft_doc::numbering::NumberingIndex::new(&doc.numbering);
+         let mut counters = Counters::default();
+         let mut ordinals: HashMap<String, u32> = HashMap::new();
+-        let mut entries = Vec::new();
+-        let mut by_path = HashMap::new();
+-        let mut para_entries: HashMap<String, Vec<usize>> = HashMap::new();
+-        let mut char_entries: HashMap<String, Vec<usize>> = HashMap::new();
+-        for path in doc.para_paths(StoryRef::Body) {
+-            let Some(p) = doc.para(StoryRef::Body, &path) else { continue };
+-            let style = p.props.style.clone().unwrap_or_else(|| "Normal".to_string());
+-            let ord = ordinals.entry(style.clone()).or_insert(0);
+-            *ord = ord.saturating_add(1);
+-            let ordinal = *ord;
+-            let num = p.props.numbering.or_else(|| doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0);
+-            let (mut label, mut levels, mut level) = (None, Vec::new(), 0u8);
+-            if let Some(n) = num
+-                && let Some((l, def)) = counters.next_label_indexed(&numbering, n.num, n.level)
+-                && def.format != NumFormat::Bullet
+-            {
+-                let vals = counters.counted_values_indexed(&numbering, n.num);
+-                for (k, v) in vals.iter().enumerate().take(usize::from(n.level.min(8)) + 1) {
+-                    let Some(lv) = numbering.level(n.num, k as u8) else { continue };
+-                    if matches!(lv.format, NumFormat::None | NumFormat::Bullet) {
+-                        continue;
+-                    }
+-                    let v = v.unwrap_or(lv.start);
+-                    let fmt = if def.legal && lv.format != NumFormat::DecimalZero { NumFormat::Decimal } else { lv.format };
+-                    levels.push((k as u8, fmt.format(v), def.text.contains(&format!("%{}", k + 1))));
++        // The list a paragraph takes from its style, found once per style.
++        let mut lists: HashMap<Option<String>, Option<NumRef>> = HashMap::new();
++        each_para(&doc.body, &mut Vec::new(), 0, &mut |path, p| {
++            let style = p.props.style.as_deref().unwrap_or("Normal");
++            let wanted = of_style(style) || of_runs(p);
++            let (mut ordinal, mut label, mut levels, mut level) = (0, None, Vec::new(), 0u8);
++            if numbers {
++                if wanted {
++                    let ord = ordinals.entry(style.to_string()).or_insert(0);
++                    *ord = ord.saturating_add(1);
++                    ordinal = *ord;
+                 }
+-                label = Some(l);
+-                level = n.level.min(8);
+-            }
+-            if p.section.is_some() {
+-                counters.section_break(&doc.numbering);
+-            }
+-            let mut runs: Vec<(String, String)> = Vec::new();
+-            let mut off = 0usize;
+-            for r in &p.runs {
+-                let end = off.saturating_add(r.len);
+-                if let Some(cs) = &r.props.style
+-                    && let Some(t) = p.text.get(off..end)
++                let num = p.props.numbering.or_else(|| {
++                    if let Some(list) = lists.get(&p.props.style) {
++                        return *list;
++                    }
++                    let list = doc.styles.resolve_para(&ParaProps { style: p.props.style.clone(), ..Default::default() }).numbering;
++                    lists.insert(p.props.style.clone(), list);
++                    list
++                });
++                if let Some(n) = num.filter(|n| n.num != 0)
++                    && let Some((l, def)) = counters.next_label_indexed(&numbering, n.num, n.level)
++                    && wanted
++                    && def.format != NumFormat::Bullet
+                 {
+-                    let t: String = t.chars().filter(|c| *c != wordcraft_doc::para::OBJ).collect();
+-                    match runs.last_mut() {
+-                        Some((s, prev)) if s == cs => prev.push_str(&t),
+-                        _ => runs.push((cs.clone(), t)),
++                    let vals = counters.counted_values_indexed(&numbering, n.num);
++                    for (k, v) in vals.iter().enumerate().take(usize::from(n.level.min(8)) + 1) {
++                        let Some(lv) = numbering.level(n.num, k as u8) else { continue };
++                        if matches!(lv.format, NumFormat::None | NumFormat::Bullet) {
++                            continue;
++                        }
++                        let v = v.unwrap_or(lv.start);
++                        let fmt = if def.legal && lv.format != NumFormat::DecimalZero { NumFormat::Decimal } else { lv.format };
++                        levels.push((k as u8, fmt.format(v), def.text.contains(&format!("%{}", k + 1))));
+                     }
++                    label = Some(l);
++                    level = n.level.min(8);
+                 }
+-                off = end;
++                if p.section.is_some() {
++                    counters.section_break(&doc.numbering);
++                }
++            }
++            if wanted {
++                ix.add(path, style, p, (label, levels, level, ordinal));
+             }
+-            let i = entries.len();
+-            by_path.insert(path.clone(), i);
+-            para_entries.entry(style.clone()).or_default().push(i);
+-            for (cs, _) in &runs {
+-                let list = char_entries.entry(cs.clone()).or_default();
+-                if list.last() != Some(&i) {
+-                    list.push(i);
++        });
++        ix
++    }
++
++    fn add(&mut self, path: &[u32], style: &str, p: &Paragraph, (label, levels, level, ordinal): (Option<String>, Vec<(u8, String, bool)>, u8, u32)) {
++        let mut runs: Vec<(String, String)> = Vec::new();
++        let mut off = 0usize;
++        for r in &p.runs {
++            let end = off.saturating_add(r.len);
++            if let Some(cs) = &r.props.style
++                && let Some(t) = p.text.get(off..end)
++            {
++                let t: String = t.chars().filter(|c| *c != wordcraft_doc::para::OBJ).collect();
++                match runs.last_mut() {
++                    Some((s, prev)) if s == cs => prev.push_str(&t),
++                    _ => runs.push((cs.clone(), t)),
+                 }
+             }
+-            entries.push(Entry { path, style, text: clean(&p.plain_text()), runs, label, levels, level, ordinal });
++            off = end;
+         }
+-        StyleIndex { entries, by_path, styles, para_entries, char_entries }
++        let i = self.entries.len();
++        self.para_entries.entry(style.to_string()).or_default().push(i);
++        for (cs, _) in &runs {
++            let list = self.char_entries.entry(cs.clone()).or_default();
++            if list.last() != Some(&i) {
++                list.push(i);
++            }
++        }
++        let (path, style) = (Path(path.to_vec()), style.to_string());
++        self.entries.push(Entry { path, style, text: clean(&p.plain_text()), runs, label, levels, level, ordinal });
++    }
++
++    /// The instructions it was built for ([`Self::for_margins`]).
++    pub(crate) fn asked(&self) -> &[String] {
++        &self.asked
++    }
++
++    /// Che cosa mostrano in `at` i campi per cui è fatto, in un numero: se non cambia, testa e
++    /// piede di una pagina restano com'erano.
++    pub(crate) fn shown(&self, at: At) -> u64 {
++        use std::hash::{Hash, Hasher};
++        let mut h = std::collections::hash_map::DefaultHasher::new();
++        for instr in &self.asked {
++            self.eval(instr, at).hash(&mut h);
++        }
++        h.finish()
+     }
+ 
+     /// The entry of the body paragraph at `path`.
+     pub fn index_of(&self, path: &Path) -> Option<usize> {
+-        self.by_path.get(path).copied()
++        self.entries.binary_search_by(|e| e.path.cmp(path)).ok()
+     }
+ 
+     /// Where the header or footer of a page is, from the body paragraphs on the page (by path)
+     /// and the page's first top-level block.
+     pub fn page_at<'a>(&self, paths: impl Iterator<Item = &'a Path>, first_block: usize) -> At {
+-        let mut range: Option<(usize, usize)> = None;
+-        for i in paths.filter_map(|p| self.index_of(p)) {
+-            range = Some(range.map_or((i, i), |(a, b)| (a.min(i), b.max(i))));
++        let mut range: Option<(&Path, &Path)> = None;
++        // Tables nested deeper than the walk have no entries.
++        for p in paths.filter(|p| p.0.len() <= 3 * PARA_WALK_DEPTH + 1) {
++            range = Some(range.map_or((p, p), |(a, b)| (a.min(p), b.max(p))));
+         }
+         match range {
+-            Some((first, last)) => At::Page { first, last: Some(last) },
+-            None => {
+-                let first = self.entries.iter().position(|e| e.path.0.first().is_some_and(|b| *b as usize >= first_block));
+-                At::Page { first: first.unwrap_or(self.entries.len()), last: None }
++            Some((a, b)) => {
++                let first = self.entries.partition_point(|e| e.path < *a);
++                // With none of its paragraphs here, the page is between two entries.
++                let last = self.entries.partition_point(|e| e.path <= *b).checked_sub(1).filter(|&l| l >= first);
++                At::Page { first, last }
+             }
++            None => At::Page { first: self.entries.partition_point(|e| e.path.0.first().is_none_or(|b| (*b as usize) < first_block)), last: None },
+         }
+     }
+ 
++    /// Dove sta testa o piede di `page`.
++    pub(crate) fn at_page(&self, page: &Page) -> At {
++        let paths = page.items.iter().filter_map(|it| match it {
++            Placed::Lines { story: StoryRef::Body, path, .. } => Some(path),
++            _ => None,
++        });
++        self.page_at(paths, page.first_block)
++    }
++
+     fn target(&self, style: &str) -> Option<Target> {
+         let style = style.trim();
+         if let Ok(n) = style.parse::<u8>() {
+diff --git a/crates/layout/src/tests.rs b/crates/layout/src/tests.rs
+--- a/crates/layout/src/tests.rs
++++ b/crates/layout/src/tests.rs
+@@ -28,6 +28,7 @@ mod numeral;
+ mod pages;
+ mod resolved;
+ mod resume;
++mod resume_titles;
+ mod styleref;
+ mod table_contact;
+ mod table_first_line;
+diff --git a/crates/layout/src/tests/resume.rs b/crates/layout/src/tests/resume.rs
+--- a/crates/layout/src/tests/resume.rs
++++ b/crates/layout/src/tests/resume.rs
+@@ -10,10 +10,10 @@ use wordcraft_doc::section::{LineNumberRestart, LineNumbering, NotePos, NoteProp
+ use wordcraft_doc::{ListKind, Paragraph, PartKind, para_block};
+ 
+ /// Numeri a caso, gli stessi a ogni prova.
+-struct Dice(u64);
++pub(super) struct Dice(pub(super) u64);
+ 
+ impl Dice {
+-    fn roll(&mut self, n: usize) -> usize {
++    pub(super) fn roll(&mut self, n: usize) -> usize {
+         self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+         (self.0 >> 33) as usize % n.max(1)
+     }
+@@ -25,7 +25,7 @@ fn shown(l: &DocLayout) -> String {
+ 
+ /// Impagina `d` con quello che resta delle impaginazioni di prima e da capo; dice se ha posato
+ /// meno blocchi di quanti ce ne sono.
+-fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str) -> bool {
++pub(super) fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str) -> bool {
+     let placed = cache.placed;
+     let kept = layout(d, cache, opts);
+     let short = cache.placed - placed < d.body.len() as u64;
+@@ -39,7 +39,7 @@ fn check(d: &Document, cache: &mut LayoutCache, opts: &LayoutOptions, what: &str
+ }
+ 
+ /// `n` paragrafi lunghi da una a cinque righe, in un carattere grande: poche righe per pagina.
+-fn text(n: usize) -> Document {
++pub(super) fn text(n: usize) -> Document {
+     let words = "Una riga di testo che va a capo quando la pagina finisce. ";
+     let mut d = Document::from_text(&(0..n).map(|i| format!("{i} {}", words.repeat(i * 7 % 5))).collect::<Vec<_>>().join("\n"));
+     in_wrap_test_font(&mut d);
+@@ -47,19 +47,19 @@ fn text(n: usize) -> Document {
+     d
+ }
+ 
+-fn props(d: &mut Document, i: usize, f: impl Fn(&mut ParaProps)) {
++pub(super) fn props(d: &mut Document, i: usize, f: impl Fn(&mut ParaProps)) {
+     d.format_paragraphs(&Pos::body(i, 0), &Pos::body(i, 0), &f).unwrap();
+ }
+ 
+-fn para(d: &mut Document, i: usize) -> &mut Paragraph {
++pub(super) fn para(d: &mut Document, i: usize) -> &mut Paragraph {
+     d.para_mut(StoryRef::Body, &Path::top(i)).unwrap()
+ }
+ 
+-fn typed(d: &mut Document, i: usize, s: &str) {
++pub(super) fn typed(d: &mut Document, i: usize, s: &str) {
+     d.insert_text(&Pos::body(i, 0), s, &CharProps::default()).unwrap();
+ }
+ 
+-fn put(d: &mut Document, i: usize, o: InlineObject) {
++pub(super) fn put(d: &mut Document, i: usize, o: InlineObject) {
+     d.insert_object(&Pos::body(i, 0), o, &CharProps::default()).unwrap();
+ }
+ 
+@@ -76,7 +76,7 @@ fn tight(media: &str) -> InlineObject {
+     }
+ }
+ 
+-fn list(d: &mut Document) -> u32 {
++pub(super) fn list(d: &mut Document) -> u32 {
+     Arc::make_mut(&mut d.numbering).add_list(ListKind::Numbered)
+ }
+ 
+@@ -90,14 +90,14 @@ fn note(d: &mut Document, kind: NoteKind, i: usize, text: &str) {
+     put(d, i, InlineObject::NoteRef { kind, id, custom: String::new() });
+ }
+ 
+-fn section(start: SectionStart, columns: u32) -> SectionProps {
++pub(super) fn section(start: SectionStart, columns: u32) -> SectionProps {
+     let mut s = SectionProps { start, ..Default::default() };
+     s.columns.count = columns;
+     s
+ }
+ 
+ /// La riga di testa o di piè di pagina con questi pezzi di testo e di campo.
+-fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
++pub(super) fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
+     let mut p = Paragraph::with_text("Pagina ", CharProps::default());
+     for o in objects {
+         p.insert_object(p.len(), o, &CharProps::default()).unwrap();
+@@ -105,7 +105,7 @@ fn band(d: &mut Document, kind: PartKind, objects: Vec<InlineObject>) -> u32 {
+     d.add_part(kind, vec![para_block(p)])
+ }
+ 
+-fn footer(d: &mut Document, codes: &[&str]) {
++pub(super) fn footer(d: &mut Document, codes: &[&str]) {
+     let id = band(d, PartKind::Footer, codes.iter().map(|c| field(c)).collect());
+     d.last_section.footers.default = Some(id);
+ }
+@@ -262,7 +262,7 @@ fn documents() -> Vec<(&'static str, Document, LayoutOptions)> {
+ 
+ /// Una modifica scelta dai dadi in un blocco all'inizio, in mezzo o alla fine; torna che cosa ha
+ /// fatto. Le modifiche che non si possono fare lì non fanno niente.
+-fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String {
++pub(super) fn change(d: &mut Document, dice: &mut Dice, undo: &mut Vec<Document>) -> String {
+     let n = d.body.len();
+     let part = [0, n / 2, n.saturating_sub(8)][dice.roll(3)];
+     let at = (part + dice.roll(8)).min(n - 1);
+diff --git a/crates/layout/src/tests/resume_titles.rs b/crates/layout/src/tests/resume_titles.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/layout/src/tests/resume_titles.rs
+@@ -0,0 +1,308 @@
++//! Lo stile citato in testa o al piede (`STYLEREF`) in un'impaginazione che riprende
++//! ([`crate::resume`]): si posano solo i blocchi cambiati, e ogni pagina mostra il titolo che
++//! mostrerebbe fatta da capo.
++
++use super::resume::{Dice, band, change, check, footer, list, para, props, put, section, text, typed};
++use super::styleref::field;
++use super::*;
++use crate::styleref::{At, StyleIndex, margin_instructions};
++use wordcraft_doc::PartKind;
++use wordcraft_doc::props::NumRef;
++use wordcraft_doc::section::{SectionProps, SectionStart};
++
++const TITLE: &str = "STYLEREF \"Heading 1\"";
++
++fn header(d: &mut Document, codes: &[&str]) -> u32 {
++    let id = band(d, PartKind::Header, codes.iter().map(|c| field(c)).collect());
++    d.last_section.headers.default = Some(id);
++    id
++}
++
++/// Un titolo ogni `every` paragrafi; uno su due comincia una pagina.
++fn chapters(n: usize, every: usize) -> Document {
++    let mut d = text(n);
++    for i in (3..n).step_by(every) {
++        props(&mut d, i, |p| (p.style, p.page_break_before) = (Some("Heading1".into()), Some(i / every % 2 == 1)));
++    }
++    d
++}
++
++/// Dà o toglie uno stile di carattere alle prime due lettere, se ci sono.
++fn strong(d: &mut Document, i: usize) {
++    drop(d.format_range(&Pos::body(i, 0), &Pos::body(i, 2), &|c| c.style = if c.style.is_some() { None } else { Some("Strong".into()) }));
++}
++
++fn documents() -> Vec<(&'static str, Document)> {
++    let mut all: Vec<(&'static str, Document)> = Vec::new();
++    let mut with = |name, every, f: &dyn Fn(&mut Document)| {
++        let mut d = chapters(60, every);
++        f(&mut d);
++        all.push((name, d));
++    };
++    with("in testa", 9, &|d| drop(header(d, &[TITLE])));
++    with("pochi titoli", 28, &|d| drop(header(d, &[TITLE])));
++    with("il primo e l'ultimo della pagina", 4, &|d| {
++        header(d, &[TITLE]);
++        footer(d, &["STYLEREF 1 \\l"]);
++    });
++    with("sopra o sotto", 13, &|d| footer(d, &["STYLEREF 1 \\p", "STYLEREF \"Heading 2\" \\l \\p"]));
++    with("margini a specchio e totale", 9, &|d| {
++        (d.settings.mirror_margins, d.last_section.margin_left) = (true, 110.0);
++        header(d, &[TITLE, "PAGE"]);
++        footer(d, &["NUMPAGES", "STYLEREF 1 \\l"]);
++    });
++    with("margini a specchio", 9, &|d| {
++        (d.settings.mirror_margins, d.last_section.margin_left) = (true, 110.0);
++        header(d, &[TITLE]);
++    });
++    with("pari, dispari e prima pagina", 9, &|d| {
++        d.settings.even_odd_headers = true;
++        header(d, &[TITLE]);
++        d.last_section.headers.even = Some(band(d, PartKind::Header, vec![field("STYLEREF 1 \\l")]));
++        d.last_section.headers.first = Some(band(d, PartKind::Header, vec![field("STYLEREF 2")]));
++        d.last_section.title_page = true;
++    });
++    with("numeri dei titoli", 7, &|d| {
++        let num = list(d);
++        let heading = Arc::make_mut(&mut d.styles).styles.iter_mut().find(|s| s.id == "Heading1").unwrap();
++        heading.para.numbering = Some(NumRef { num, level: 0 });
++        for i in [12, 19, 40] {
++            props(d, i, |p| p.numbering = Some(NumRef { num, level: 1 }));
++        }
++        header(d, &["STYLEREF 1 \\n", "STYLEREF 1 \\w"]);
++        footer(d, &["STYLEREF 1 \\s", "STYLEREF Normal \\n"]);
++    });
++    with("stile di carattere", 20, &|d| {
++        header(d, &["STYLEREF Strong", "STYLEREF Strong \\l"]);
++        (4..60).step_by(7).for_each(|i| strong(d, i));
++    });
++    with("titoli nelle tabelle", 24, &|d| {
++        header(d, &[TITLE, "STYLEREF 1 \\l"]);
++        for at in [10, 33, 50] {
++            let mut t = Table::new(6, 2, 420.0);
++            for (r, row) in t.rows.iter_mut().enumerate() {
++                let mut p = Paragraph::with_text(&format!("Cella {at} {r}"), CharProps::default());
++                p.props.style = (r % 3 == 1).then(|| "Heading1".into());
++                row.cells[1].blocks = vec![wordcraft_doc::para_block(p)];
++            }
++            d.body.insert(at, Arc::new(Block::Table(t)));
++        }
++    });
++    with("sezioni", 9, &|d| {
++        header(d, &[TITLE]);
++        let other = band(d, PartKind::Header, vec![field("STYLEREF 2"), field("PAGE")]);
++        let mut s: SectionProps = section(SectionStart::NextPage, 1);
++        s.headers.default = Some(other);
++        para(d, 25).section = Some(Box::new(s));
++        para(d, 41).section = Some(Box::new(section(SectionStart::Continuous, 2)));
++    });
++    with("indice in cima", 9, &|d| {
++        header(d, &[TITLE]);
++        for i in 0..6 {
++            put(d, 3 + 9 * i, InlineObject::BookmarkStart { name: format!("_Toc{i}") });
++            put(d, i, field(&format!("PAGEREF _Toc{i} \\h")));
++        }
++    });
++    with("stile che non c'è", 9, &|d| drop(header(d, &["STYLEREF \"Mai visto\"", "STYLEREF 7"])));
++    all
++}
++
++/// Una modifica che tocca i titoli; torna che cosa ha fatto.
++fn retitle(d: &mut Document, dice: &mut Dice) -> String {
++    let n = d.body.len();
++    let titles: Vec<usize> = (0..n).filter(|&i| matches!(&*d.body[i], Block::Para(p) if p.props.style.as_deref() == Some("Heading1"))).collect();
++    let (op, any) = (dice.roll(8), dice.roll(n));
++    let at = titles.get(dice.roll(titles.len())).copied().unwrap_or(any);
++    let is_para = |i: usize| matches!(&*d.body[i], Block::Para(_));
++    let (at_para, any_para) = (is_para(at), is_para(any));
++    let style = |d: &mut Document, i: usize, s: &str| props(d, i, |p| p.style = if p.style.as_deref() == Some(s) { None } else { Some(s.into()) });
++    match op {
++        0 if at_para => typed(d, at, "x"),
++        1 if at_para => drop(d.split_paragraph(&Pos::body(at, 1))),
++        2 if at_para => style(d, at, "Heading1"),
++        3 | 4 if any_para => style(d, any, "Heading1"),
++        5 if any_para => style(d, any, "Heading2"),
++        6 if any_para => strong(d, any),
++        7 if n > 30 && at + 1 < n => drop(d.remove_block(StoryRef::Body, &Path::top(at))),
++        _ => {}
++    }
++    format!("titoli, {op} ai blocchi {at} e {any} di {n}")
++}
++
++/// Ogni pagina cerca fra tutti i paragrafi del corpo e trova quello che mostra l'indice corto.
++fn same_as_the_whole_index(d: &Document, l: &DocLayout, what: &str) {
++    let (all, short) = (StyleIndex::build(d), StyleIndex::for_margins(d, margin_instructions(d)));
++    for (i, page) in l.pages.iter().enumerate() {
++        let on = page.items.iter().filter_map(|it| match it {
++            Placed::Lines { story: StoryRef::Body, path, .. } => all.index_of(path),
++            _ => None,
++        });
++        let on: Vec<usize> = on.collect();
++        let before = || d.para_paths(StoryRef::Body).iter().filter(|p| (p.0[0] as usize) < page.first_block).count();
++        let at = At::Page { first: on.iter().min().copied().unwrap_or_else(before), last: on.iter().max().copied() };
++        for instr in margin_instructions(d) {
++            assert_eq!(short.eval(&instr, short.at_page(page)), all.eval(&instr, at), "{what}: {instr} a pagina {i}");
++        }
++    }
++}
++
++fn changes_match(seed: u64) {
++    crate::test_fonts();
++    let opts = LayoutOptions::default();
++    for (name, doc) in documents() {
++        let (mut d, mut dice, mut undo, mut cache) = (doc, Dice(seed), Vec::new(), LayoutCache::new());
++        check(&d, &mut cache, &opts, name);
++        let mut short = 0;
++        for step in 0..60 {
++            let what = if dice.roll(2) == 0 {
++                undo.push(d.clone());
++                retitle(&mut d, &mut dice)
++            } else {
++                change(&mut d, &mut dice, &mut undo)
++            };
++            let what = format!("{name}, {seed}, passo {step}: {what}");
++            short += usize::from(check(&d, &mut cache, &opts, &what));
++            same_as_the_whole_index(&d, &layout(&d, &mut cache, &opts), &what);
++        }
++        assert!(short >= 12, "{name}: riprese {short} volte su 60");
++    }
++}
++
++#[test]
++fn ogni_modifica_mostra_i_titoli_di_una_fatta_da_capo() {
++    changes_match(1);
++}
++
++#[test]
++fn ogni_modifica_mostra_i_titoli_di_una_fatta_da_capo_altri_dadi() {
++    changes_match(2);
++}
++
++#[test]
++fn ogni_modifica_mostra_i_titoli_di_una_fatta_da_capo_terzi_dadi() {
++    changes_match(3);
++}
++
++/// Un documento lungo, un titolo e una pagina nuova ogni sessanta paragrafi.
++fn long() -> (Document, LayoutCache) {
++    let mut d = Document::from_text(&(0..1500).map(|i| format!("Paragrafo {i}")).collect::<Vec<_>>().join("\n"));
++    for i in (0..1500).step_by(60) {
++        props(&mut d, i, |p| (p.style, p.page_break_before) = (Some("Heading1".into()), Some(i > 0)));
++    }
++    header(&mut d, &[TITLE, "PAGE"]);
++    let mut cache = LayoutCache::new();
++    layout(&d, &mut cache, &LayoutOptions::default());
++    (d, cache)
++}
++
++/// Una lettera o un Invio posano i blocchi vicini, anche dentro un titolo, e le pagine che
++/// mostrano altri titoli restano le stesse.
++#[test]
++fn con_un_titolo_in_testa_si_posano_solo_i_blocchi_vicini() {
++    let (mut d, mut cache) = long();
++    let opts = LayoutOptions::default();
++    let edits: [(&str, usize, bool, usize); 4] =
++        [("lettera", 750, false, 2), ("Invio", 755, true, 2), ("lettera nel titolo", 721, false, 3), ("Invio nel titolo", 781, true, 3)];
++    for (what, at, enter, most) in edits {
++        // Un Invio sposta i titoli dopo di uno.
++        let before = layout(&d, &mut cache, &opts);
++        if enter {
++            d.split_paragraph(&Pos::body(at, 1)).unwrap();
++        } else {
++            typed(&mut d, at, "x");
++        }
++        let placed = cache.placed;
++        let l = layout(&d, &mut cache, &opts);
++        assert!(cache.placed - placed < 130, "{what}: posati {} blocchi", cache.placed - placed);
++        let redone = l.pages.iter().zip(&before.pages).filter(|(a, b)| !Arc::ptr_eq(a, b)).count();
++        // Con un blocco in più le pagine dopo si spostano, e sono copie.
++        assert!(enter || (1..=most).contains(&redone), "{what}: rifatte {redone} pagine");
++        check(&d, &mut cache, &opts, what);
++    }
++}
++
++/// Un titolo nuovo, cambiato o tolto si vede in testa a tutte le pagine fino al titolo dopo, che
++/// non hanno altro di cambiato, e in quelle prima del primo titolo.
++#[test]
++fn un_titolo_cambiato_rifa_la_testata_delle_pagine_che_lo_mostrano() {
++    crate::test_fonts();
++    let opts = LayoutOptions::default();
++    for code in [TITLE, "STYLEREF 1 \\p", "STYLEREF 1 \\n", "STYLEREF Strong"] {
++        let mut d = text(90);
++        for i in (10..90).step_by(10) {
++            props(&mut d, i, |p| p.page_break_before = Some(true));
++        }
++        header(&mut d, &[code]);
++        let mut cache = LayoutCache::new();
++        check(&d, &mut cache, &opts, "senza titoli");
++        for at in [41, 11, 71] {
++            for (what, style) in [("messo", true), ("scritto", false), ("tolto", true)] {
++                if style {
++                    props(&mut d, at, |p| p.style = p.style.take().xor(Some("Heading1".into())));
++                    strong(&mut d, at);
++                } else {
++                    typed(&mut d, at, "x");
++                }
++                assert!(
++                    check(&d, &mut cache, &opts, &format!("{code}: titolo {what} al blocco {at}")),
++                    "{code}, {what} al blocco {at}: rifatto tutto"
++                );
++            }
++            // Ne resta uno, in mezzo, per quelli dopo.
++            props(&mut d, at, |p| p.style = Some("Heading1".into()));
++            strong(&mut d, at);
++            check(&d, &mut cache, &opts, "titolo rimesso");
++        }
++    }
++}
++
++/// Cambia solo il campo in testata: il corpo è quello di prima, i titoli da cercare no.
++#[test]
++fn un_altro_stile_in_testata_cerca_altri_titoli() {
++    let mut d = chapters(40, 9);
++    props(&mut d, 6, |p| p.style = Some("Heading2".into()));
++    header(&mut d, &[TITLE]);
++    let (mut cache, opts) = (LayoutCache::new(), LayoutOptions::default());
++    check(&d, &mut cache, &opts, "titolo 1");
++    header(&mut d, &["STYLEREF \"Heading 2\""]);
++    check(&d, &mut cache, &opts, "titolo 2");
++}
++
++/// Le pagine tenute si spostano di una: ognuna si confronta con quella che era, non con quella
++/// che aveva il suo posto, che qui mostrava già il titolo nuovo.
++#[test]
++fn una_pagina_spostata_si_confronta_con_quella_che_era() {
++    crate::test_fonts();
++    let mut d = text(90);
++    for i in (10..90).step_by(10) {
++        props(&mut d, i, |p| p.page_break_before = Some(true));
++    }
++    for (i, t) in [(10, "Uno"), (30, "Due")] {
++        *para(&mut d, i) = Paragraph::with_text(t, CharProps::default());
++        props(&mut d, i, |p| (p.style, p.page_break_before) = (Some("Heading1".into()), Some(true)));
++    }
++    header(&mut d, &[TITLE]);
++    let (mut cache, opts) = (LayoutCache::new(), LayoutOptions::default());
++    check(&d, &mut cache, &opts, "prima");
++    d.delete_range(&Pos::body(10, 0), &Pos::body(10, 3)).unwrap();
++    typed(&mut d, 10, "Due");
++    props(&mut d, 15, |p| p.page_break_before = Some(true));
++    assert!(check(&d, &mut cache, &opts, "stesso titolo, una pagina in più"), "rifatto tutto");
++}
++
++/// Una pagina senza paragrafi del corpo cerca da dove comincia.
++#[test]
++fn una_pagina_vuota_mostra_il_titolo_prima() {
++    let mut d = text(40);
++    for i in [3, 12, 30] {
++        props(&mut d, i, |p| p.style = Some("Heading1".into()));
++    }
++    header(&mut d, &[TITLE]);
++    let (all, short) = (StyleIndex::build(&d), StyleIndex::for_margins(&d, margin_instructions(&d)));
++    for (first_block, shown) in [(0, 3), (12, 3), (20, 12), (40, 30)] {
++        let Block::Para(p) = &*d.body[shown] else { panic!() };
++        for ix in [&all, &short] {
++            assert_eq!(ix.eval(TITLE, ix.page_at(std::iter::empty(), first_block)), p.plain_text().trim(), "dal blocco {first_block}");
++        }
++    }
++}
