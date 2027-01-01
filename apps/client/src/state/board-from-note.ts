@@ -28,8 +28,10 @@ export async function carryToBoard(request: BoardRequest, openBeside: (doc: stri
   const visit = vaultVisit();
   const pending = await flushPendingSave();
   if (pending.length > 0) return t("document.unsaved_blocks", { doc: pending.join(", ") });
-  // La lavagna nuova non ha sessioni da avvisare: nasce dopo.
-  const docs = request.to === null ? [request.doc] : [request.doc, request.to];
+  // Solo i file che il comando scrive: la nota che tiene i suoi blocchi resta
+  // com'è, e un annuncio a vuoto zittirebbe la prossima ricarica vera. La
+  // lavagna nuova non ha sessioni da avvisare: nasce dopo.
+  const docs = [...(request.keep ? [] : [request.doc]), ...(request.to === null ? [] : [request.to])];
   const withdraw = docs.map((doc) => expectDocumentWrite(doc));
   let outcome;
   try {

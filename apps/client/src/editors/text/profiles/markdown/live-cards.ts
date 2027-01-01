@@ -25,7 +25,7 @@
 // (`![[Conti.xlsx#Budget!A1:E7]]`: un intervallo, un nome, una tabella, un
 // foglio), alta quanto le sue righe; la cella attiva e la sua formula vanno
 // alla barra di formato (`activeSheet`, il gruppo «Foglio»), e «Scegli di
-// nuovo» riscrive la parte nell'embed (`repartEmbedAt`).
+// nuovo» riscrive la parte nell'embed (`repartEmbedIn`).
 //
 // La misura e il posto (T42) stanno nell'embed, come li scrive Obsidian:
 // `![[Conti.xlsx|640x300]]` (larghezza e altezza in px), `|640` (solo la
@@ -55,7 +55,6 @@ import type {
 import type { CanvasNode } from "../../../canvas/model";
 import { openHintSource, type HintContext, type HintSource } from "../../../core/hints";
 import { errorText } from "../../../../host/errors";
-import { t } from "../../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { EMBED_ARRIVAL } from "./reading-anchor";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, spanOf } from "./blocks/selection";
@@ -68,11 +67,11 @@ import { icon as iconMarkup, registerIcon } from "../../../../ui/icons";
 import { liveStrings } from "./strings";
 import { cellShownAsValue } from "./cell-value";
 import { missingCard } from "./live-card-missing";
+import { passageQuote, unsupportedBox, watchDeparture } from "./live-card-still";
 import { composingKey } from "../../../../kit/ime";
 import { armTabExit } from "../../tab-exit";
 import {
   type LiveCardEmbed,
-  extensionOf,
   liveCardEmbed,
   liveCardPart,
   CARD_MIN_HEIGHT,
@@ -89,7 +88,7 @@ import {
   annotationBoardStem,
   annotateEmbedIn,
   removeEmbedAt,
-  repartEmbedAt,
+  repartEmbedIn,
   relinkEmbedIn,
   fileName,
 } from "./live-card-embed";
@@ -118,7 +117,7 @@ export {
   annotationBoardStem,
   annotateEmbedIn,
   removeEmbedAt,
-  repartEmbedAt,
+  repartEmbedIn,
   relinkEmbedAt,
   relinkEmbedIn,
 } from "./live-card-embed";
@@ -185,6 +184,8 @@ export interface LiveCardsPort {
   /// Avvisa quando nel vault può essere comparso un file: una scheda «File
   /// mancante» riprova il suo nome.
   arrivals(arrived: () => void): () => void;
+  /// Avvisa quando dal vault può essersene andato un file.
+  departures(left: () => void): () => void;
   /// «Apri»: il file nella sua linguetta, alla parte che l'embed nomina.
   open(path: string, subpath: string | null): void;
   /// «Ritrova…»: un file del vault scelto dalla persona, i suoi omonimi per
@@ -701,6 +702,7 @@ export class LiveCard {
       this.#freshBody();
       this.#setState("row");
       delete this.root.dataset.cardMode;
+      this.#watchDeparture(path);
       return;
     }
     // Un passo di un PDF (T49) è un estratto: una citazione con la fonte.
@@ -897,12 +899,7 @@ export class LiveCard {
       life,
       resolve: () => host.port.resolve(this.embed.page, host.hostDoc()),
       arrivals: (arrived) => host.port.arrivals(arrived),
-      back: () => {
-        // Il fuoco era su un pulsante che se ne va: resta sulla scheda.
-        if (body.contains(body.ownerDocument.activeElement)) this.root.focus({ preventScroll: true });
-        life.close();
-        void this.#start();
-      },
+      back: () => this.#again(),
       actions: host.editable() ? {
         ...(pick ? { pick: () => pick(fileName(this.embed.page)) } : {}),
         relink: (path) => void this.#owner.relink(this, path),
@@ -913,47 +910,40 @@ export class LiveCard {
     this.#owner.refreshLive();
   }
 
-  /// Un passo di un PDF (T49), come lo scrive Obsidian: una citazione con la
-  /// fonte sotto («Contratto.pdf · p. 2») e «Vai alla pagina». Il testo del
-  /// passo lo trova il motore dei PDF, che il client non ha: la citazione lo
-  /// dice invece di inventarlo, e la pagina si apre col visore.
+  /// La scheda ricomincia dal nome scritto nella nota.
+  #again(): void {
+    // Il fuoco era su un pulsante che se ne va: resta sulla scheda.
+    if (this.#body.contains(this.#body.ownerDocument.activeElement)) this.root.focus({ preventScroll: true });
+    this.#bodyLife?.close();
+    void this.#start();
+  }
+
+  /// Senza la vista di una specie, che ascolta il file da sé, lo si ascolta qui.
+  #watchDeparture(path: string): void {
+    const { host } = this.#owner;
+    watchDeparture(path, this.#bodyLife ??= openLifetime(), {
+      resolve: () => host.port.resolve(this.embed.page, host.hostDoc()),
+      departures: (left) => host.port.departures(left),
+    }, () => this.#again());
+  }
+
+  /// Un passo di un PDF (T49): la citazione con la fonte (`passageQuote`).
   #showPassage(path: string, passage: PdfPassage): void {
     const body = this.#freshBody();
     const life = openLifetime();
     this.#bodyLife = life;
     this.#setState("passage");
     delete this.root.dataset.cardMode;
-    const quote = element("blockquote", "live-card-excerpt");
-    const text = element("p", "live-card-excerpt-wait", liveStrings.t("live_card.passage.wait"));
-    const source = element("footer", "live-card-excerpt-source");
-    const figure = iconNode(KIND_ICON.pdf);
-    if (figure) source.append(figure);
-    const name = element("span", "live-card-excerpt-name", liveStrings.t("live_card.passage.source", {
-      name: fileName(path),
-      page: String(passage.page),
-    }));
-    name.title = path;
-    const go = element("button", "live-card-excerpt-go", liveStrings.t("live_card.passage.page"));
-    go.type = "button";
-    life.listen(go, "click", (event: MouseEvent) => {
-      event.stopPropagation();
-      this.#owner.host.port.open(path, `#page=${passage.page}`);
-    });
-    source.append(name, go);
-    quote.append(text, source);
-    body.append(quote);
+    body.append(passageQuote(path, passage, iconNode(KIND_ICON.pdf), life, () => this.#owner.host.port.open(path, `#page=${passage.page}`)));
+    this.#watchDeparture(path);
   }
 
   #showUnsupported(path: string): void {
     const body = this.#freshBody();
     this.#setState("unsupported");
     delete this.root.dataset.cardMode;
-    const kind = (extensionOf(path) ?? t("canvas.kind.file")).toUpperCase();
-    const box = element("div", "live-card-unsupported");
-    const message = element("div", "live-card-message", liveStrings.t("live_card.unsupported", { kind, path }));
-    message.title = path;
-    box.append(message, element("div", "live-card-hint", liveStrings.t("live_card.unsupported_hint")));
-    body.append(box);
+    body.append(unsupportedBox(path));
+    this.#watchDeparture(path);
   }
 
   #showFailure(error: unknown): void {
@@ -1493,9 +1483,8 @@ export class LiveCards {
   repart(card: LiveCard, part: string): boolean {
     const view = editorOf(card.root);
     if (!view || !this.host.editable()) return false;
-    const pos = positionOf(view, card.root);
-    if (pos === null) return false;
-    const spec = repartEmbedAt(view.state, view.state.doc.lineAt(pos).from, part);
+    const range = card.range();
+    const spec = range === null ? null : repartEmbedIn(view.state, range, part);
     if (!spec) return false;
     view.dispatch(spec);
     return true;

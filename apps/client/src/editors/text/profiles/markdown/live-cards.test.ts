@@ -25,7 +25,7 @@ import {
   liveCardWidthPx,
   relinkEmbedAt,
   removeEmbedAt,
-  repartEmbedAt,
+  repartEmbedIn,
   showEmbedAt,
   sizeEmbedAt,
   annotateEmbedIn,
@@ -194,6 +194,7 @@ function rig(text: string, options: {
     load: async () => options.kit === false ? null : kit,
     resolve: options.resolve ?? (async (page) => files === "all" || files.has(page) ? `Archivio/${page}` : null),
     arrivals: options.arrivals ?? (() => () => {}),
+    departures: () => () => {},
     open: (path, subpath) => opened.push({ path, subpath }),
     ...(options.pick ? { pick: options.pick } : {}),
   };
@@ -497,7 +498,7 @@ describe("la scheda scelta è un oggetto", () => {
       onOpenPath: () => {},
       onSearchTag: () => {},
       completions: { searchNotes: async () => [], listTags: async () => [] },
-      liveCards: { load: async () => kit, resolve: async (page) => `Archivio/${page}`, arrivals: () => () => {}, open: () => {} },
+      liveCards: { load: async () => kit, resolve: async (page) => `Archivio/${page}`, arrivals: () => () => {}, departures: () => () => {}, open: () => {} },
     });
     ed.buffer.setDoc(text);
     const view = EditorView.findFromDOM(parent.querySelector<HTMLElement>(".cm-editor")!)!;
@@ -824,10 +825,11 @@ describe("la scheda di foglio nella nota (T43)", () => {
 describe("riscrivere la parte (T43)", () => {
   it("tiene il nome scritto e l'alias, e rifiuta ciò che romperebbe il collegamento", () => {
     const state = EditorState.create({ doc: "![[Conti.xlsx#Budget!A1:E7|x]]" });
-    expect(state.update(repartEmbedAt(state, 0, " 'Conti 2024' ")!).state.doc.toString()).toBe("![[Conti.xlsx#'Conti 2024'|x]]");
-    for (const bad of ["", "a|b", "a]]b", "a#b", "a\nb", "^id"]) expect(repartEmbedAt(state, 0, bad)).toBeNull();
+    const range = embedRangeAtLine(state, 0)!;
+    expect(state.update(repartEmbedIn(state, range, " 'Conti 2024' ")!).state.doc.toString()).toBe("![[Conti.xlsx#'Conti 2024'|x]]");
+    for (const bad of ["", "a|b", "a]]b", "a#b", "a\nb", "^id"]) expect(repartEmbedIn(state, range, bad)).toBeNull();
     const plain = EditorState.create({ doc: "Testo" });
-    expect(repartEmbedAt(plain, 0, "Totali")).toBeNull();
+    expect(repartEmbedIn(plain, { from: 0, to: 5 }, "Totali")).toBeNull();
   });
 });
 

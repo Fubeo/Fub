@@ -388,21 +388,16 @@ export function removeEmbedAt(state: EditorState, lineFrom: number): Transaction
   };
 }
 
-/// La transazione che fa nominare all'embed della riga `lineFrom` la parte
-/// `part` (`Budget!A1:E7`) dello stesso file, scritto com'era, con l'alias
-/// di prima; `null` se la riga non è un embed o la parte non si scrive in un
+/// La transazione che fa nominare all'embed in `range` la parte `part`
+/// (`Budget!A1:E7`) dello stesso file, scritto com'era, con l'alias di prima;
+/// `null` se lì non c'è più l'embed o la parte non si scrive in un
 /// collegamento (`#`, `|`, `]]`, `^`, un a capo).
-export function repartEmbedAt(state: EditorState, lineFrom: number, part: string): TransactionSpec | null {
-  const line = state.doc.lineAt(lineFrom);
-  const embed = liveCardEmbed(line.text);
+export function repartEmbedIn(state: EditorState, range: EmbedRange, part: string): TransactionSpec | null {
+  const embed = embedOf(state, range);
   const text = part.trim();
   if (!embed || text === "" || /[#|\]\^\n\r[]/.test(text)) return null;
-  const open = line.text.indexOf("![[");
-  const close = line.text.lastIndexOf("]]");
-  if (open < 0 || close < open) return null;
-  const inner = `${embed.page}#${text}${embed.alias === null ? "" : `|${embed.alias}`}`;
   return {
-    changes: { from: line.from + open + 3, to: line.from + close, insert: inner },
+    changes: { from: range.from, to: range.to, insert: embedText(embed.page, `#${text}`, embed.alias, true) },
     userEvent: "input",
   };
 }

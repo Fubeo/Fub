@@ -427,7 +427,7 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
   [quante, quanto pesano, in Obsidian](live-cards-measures.md).
 - Un file che non c'è dice «File mancante: …», con **Ritrova…** (un file del
   vault al suo posto: l'embed lo nomina, con la parte e il testo dopo la
-  barra) e **Togli dalla nota**; se il file arriva, la scheda lo mostra da sé.
+  barra) e **Togli dalla nota**; se arriva o se ne va, la scheda lo dice da sé.
 - Un formato senza vista (un componente spento, un plugin che manca) dice la
   specie e il percorso, con **Apri**.
 - Il file è lo stesso che si apre nella sua linguetta: le modifiche fatte da
