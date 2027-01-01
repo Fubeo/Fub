@@ -6,7 +6,7 @@
 // pesano sull'avvio. Sta sopra le impostazioni, che restano aperte sotto: così
 // vale il tema in uso **o in anteprima**, e chiudendola si torna dove si era.
 //
-// Quattro schede: i componenti dell'anatomia (`COMPONENTS`) e le viste dei
+// Quattro schede: i componenti dell'anatomia (`LIVE_COMPONENTS`) e le viste dei
 // componenti (`UiNode`), ciascuno in ogni suo stato; la tavolozza; i
 // caratteri; i primitivi del kit. Il cuore è quello dei cataloghi del banco
 // (`anatomia.ts`, `samples.ts`, `tavolozza.ts`, `caratteri.ts`, `kit.ts`). In
@@ -23,7 +23,7 @@ import { onLanguage, resolvedLanguage, t as shellText } from "../../i18n/strings
 import { renderDiagnosis, themeDiagnoses } from "../../panels/theme-folder";
 import { writeClipboardText } from "../../platform/clipboard";
 import { on } from "../../state/store";
-import { COMPONENTS, HOOKS, PARTS, type ComponentState, type StateName } from "../../theme/scrittoio/anatomia";
+import { HOOKS, LIVE_COMPONENTS, PARTS, type ComponentState, type StateName } from "../../theme/scrittoio/anatomia";
 import {
   SERIES_THEME_ID,
   cancelThemePreview,
@@ -350,7 +350,7 @@ function buildPage(lifetime: Lifetime): CatalogPage {
     let first: [Picked, HTMLElement] | null = null;
     let again: [Picked, HTMLElement] | null = null;
     const chosen = picked?.name;
-    COMPONENTS.forEach((component, index) => {
+    LIVE_COMPONENTS.forEach((component, index) => {
       const layer = layerOf(component);
       const where = `${component.part} · ${layer}`;
       const figures = component.states.map((state) => {
@@ -709,6 +709,6 @@ function buildPage(lifetime: Lifetime): CatalogPage {
 const PART_LAYERS = new Map(PARTS.map((part) => [part.part, part.layer]));
 
 /// Lo strato che il componente dichiara, o quello del suo pezzo.
-function layerOf(component: (typeof COMPONENTS)[number]): string {
+function layerOf(component: (typeof LIVE_COMPONENTS)[number]): string {
   return component.layer ?? PART_LAYERS.get(component.part) ?? "cornice";
 }

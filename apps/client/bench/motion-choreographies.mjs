@@ -1168,10 +1168,6 @@ export const CHOREOGRAPHIES = [
 /// ragione. Un file nuovo entra qui o in una coreografia: non c'è una terza via.
 export const UNCOVERED = [
   {
-    source: "src/kit/ribbon/ribbon-motion.ts",
-    reason: "nessuna superficie monta più il nastro del kit: i fogli e i documenti hanno il vassoio; lo prova ribbon.test.ts",
-  },
-  {
     source: "src/shells/scrittoio/frame/status-band.ts",
     reason: "il moto dello stato nella testata è coperto da status-band.test.ts: i documenti, che lo accendevano, hanno ora le bande sotto la barra",
   },

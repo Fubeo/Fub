@@ -948,18 +948,5 @@ export const IT_MENU = {
   "base_menu.cell.clear": "Svuota la cella",
   "base_menu.column.copy": "Copia la colonna",
   "media_menu.copy_embed": "Copia il link ![[ ]]",
-  "media_menu.pdf.quote": "Copia con la citazione",
-  "rich.ribbon.tab.table": "Tabella",
-  "rich.ribbon.group.rows": "Righe e colonne",
-  "rich.ribbon.group.cells": "Celle",
-  "rich.ribbon.row.before": "Inserisci sopra",
-  "rich.ribbon.row.after": "Inserisci sotto",
-  "rich.ribbon.row.up": "Sposta la riga su",
-  "rich.ribbon.row.down": "Sposta la riga giù",
-  "rich.ribbon.row.delete": "Elimina la riga",
-  "rich.ribbon.column.before": "Inserisci a sinistra",
-  "rich.ribbon.column.after": "Inserisci a destra",
-  "rich.ribbon.column.left": "Sposta la colonna a sinistra",
-  "rich.ribbon.column.right": "Sposta la colonna a destra",
-  "rich.ribbon.column.delete": "Elimina la colonna"
+  "media_menu.pdf.quote": "Copia con la citazione"
 } as const;

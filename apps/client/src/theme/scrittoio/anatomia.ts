@@ -207,6 +207,10 @@ export const COMPONENTS: readonly (ShellComponent & { readonly part: string })[]
   part.components.map((component) => ({ ...component, part: part.part })),
 );
 
+/** I componenti che Fub costruisce, cioè senza quelli ritirati: ciò che un
+ * catalogo mostra. */
+export const LIVE_COMPONENTS = COMPONENTS.filter((component) => !component.retired);
+
 /**
  * Le classi dell'aspetto del contenuto (`theme/content-look.ts`), che la shell
  * mette sulla radice della regione del contenuto. Sono hook anche quando la
@@ -229,6 +233,10 @@ export function hooksOf(part: string): readonly string[] {
 
 /** Gli hook che la pelle della casa non veste (`ShellComponent.unstyled`). */
 export const UNSTYLED: ReadonlySet<string> = new Set(PARTS.flatMap((part) => part.components.flatMap((component) => component.unstyled ?? [])));
+
+/** Gli hook che restano nel contratto senza più un componente
+ * (`ShellComponent.retired`). */
+export const RETIRED: ReadonlySet<string> = new Set(COMPONENTS.flatMap((component) => (component.retired ? component.hooks : [])));
 
 /** Lo strato di un hook in un componente: il suo, quello del componente o
  * quello del pezzo. */

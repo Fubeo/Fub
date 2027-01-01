@@ -1,5 +1,6 @@
-// La forma delle schede di una barra multifunzione: schede, gruppi, colonne e
-// controlli, come li disegna `ribbon.ts` qui accanto.
+// La forma delle schede di comandi: schede, gruppi, colonne e controlli. Le
+// dichiarano i fogli di calcolo (`editors/grid/comandi/`), e le leggono il menu
+// «Comandi», la tavolozza e il vassoio: nessuno le disegna come una barra.
 //
 // È una dichiarazione e non sa di chi è: `V` è la vista che i controlli
 // leggono (la cella attiva di un foglio, il paragrafo di un documento), `K`
@@ -49,8 +50,6 @@ export interface ControlBase<V, K extends string> {
   /// se `labelled`.
   readonly size?: "large" | "small";
   readonly labelled?: boolean;
-  /// Una classe in più sul controllo, per il segno («grassetto»).
-  readonly className?: string;
   /// Si vede soltanto se vale, oltre al catalogo: un controllo che serve a un
   /// tipo di oggetto e non agli altri.
   readonly when?: (view: V) => boolean;
@@ -137,16 +136,9 @@ export interface FieldControl<V, K extends string> extends ControlBase<V, K> {
   readonly params: (value: string, view: V) => Params;
 }
 
-/// I controlli che la barra sa disegnare da sé.
+/// I controlli che una scheda può avere.
 export type KitControl<V, K extends string> =
   ButtonControl<V, K> | SplitControl<V, K> | MenuControl<V, K> | SelectControl<V, K> | CheckControl<V, K> | FieldControl<V, K>;
-
-/// Un controllo di una specie in più, che disegna chi dichiara la barra
-/// (`RibbonOptions.extra`): una tavolozza, una galleria.
-export interface ExtraControl<V, K extends string> extends ControlBase<V, K> {
-  readonly kind: string;
-  readonly id: string;
-}
 
 /// Una colonna di un gruppo: un controllo grande, o righe di controlli piccoli.
 export type RibbonColumn<C> = C | { readonly rows: readonly (readonly C[])[] };
@@ -167,12 +159,8 @@ export interface RibbonTab<C, K extends string> {
   readonly keytip: string;
   readonly groups: readonly RibbonGroup<C, K>[];
   /// Una scheda che c'è soltanto in un contesto: quale, lo dice chi la
-  /// dichiara (`RibbonOptions.contextShown`).
+  /// dichiara.
   readonly contextual?: string;
-  /// Gli id dei gruppi che si raccolgono quando la barra è stretta,
-  /// nell'ordine in cui si raccolgono; gli altri restano. Senza, si
-  /// raccolgono tutti, da destra.
-  readonly fold?: readonly string[];
 }
 
 /// I controlli di una colonna, nell'ordine in cui si leggono.

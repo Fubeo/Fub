@@ -6,7 +6,7 @@
 // rimasto indietro, e in quale pezzo.
 import { describe, expect, it } from "vitest";
 
-import { COMPONENTS, CONTENT_GATE, HOOK_LAYERS, HOOKS, hooksOf, LAYER_CONFLICTS, LAYERS, LOOK_HOOKS, PARTS, STATE_NAMES, UNSTYLED } from "./anatomia";
+import { COMPONENTS, CONTENT_GATE, HOOK_LAYERS, HOOKS, hooksOf, LAYER_CONFLICTS, LAYERS, LOOK_HOOKS, PARTS, RETIRED, STATE_NAMES, UNSTYLED } from "./anatomia";
 import { ORDER } from "./skin/order";
 
 const skinParts = import.meta.glob("./skin/*.css", {
@@ -53,7 +53,7 @@ describe("i pezzi della pelle e la loro anatomia", () => {
 
   for (const part of ORDER) {
     it(`${part}: classi del CSS e hook dichiarati coincidono`, () => {
-      expect(classesOf(partText(part))).toEqual([...hooksOf(part)].filter((hook) => !UNSTYLED.has(hook)).sort());
+      expect(classesOf(partText(part))).toEqual([...hooksOf(part)].filter((hook) => !UNSTYLED.has(hook) && !RETIRED.has(hook)).sort());
     });
   }
 
@@ -63,6 +63,16 @@ describe("i pezzi della pelle e la loro anatomia", () => {
       expect(CONTENT_GATE.hooks, hook).toContain(hook);
     }
   });
+
+  it("un hook ritirato resta nel contratto, e nessun sorgente lo scrive più", () => {
+    // Un tema salvato può nominarlo: senza l'hook verrebbe rifiutato intero.
+    expect([...RETIRED]).toContain("kit-ribbon");
+    for (const hook of RETIRED) expect(HOOKS, hook).toContain(hook);
+    const writers = Object.entries(shellSources)
+      .filter(([path]) => !path.includes("/anatomia/"))
+      .flatMap(([path, text]) => [...new Set(text.match(/[A-Za-z_][\w-]*/g) ?? [])].filter((name) => RETIRED.has(name)).map((name) => `${path}: ${name}`));
+    expect(writers).toEqual([]);
+  }, 30_000);
 
   it("l'unione degli hook non ha doppioni", () => {
     expect(new Set(HOOKS).size).toBe(HOOKS.length);
