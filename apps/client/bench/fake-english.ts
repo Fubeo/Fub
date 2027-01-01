@@ -126,7 +126,7 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Zoom interfaccia": "Interface zoom",
   "Quanto è grande tutta l'interfaccia, dal 50% al 200%.": "How large the whole interface is, from 50% to 200%.",
   "Tema installato": "Installed theme",
-  "L'id del tema montato; si sceglie dal catalogo dei temi.": "The id of the mounted theme; chosen from the theme catalog.",
+  "Il tema in uso; si sceglie dal catalogo dei temi.": "The theme in use; chosen from the theme catalog.",
   Animazioni: "Animations",
   "Segue la preferenza del sistema, oppure toglie rimbalzi e scene, oppure riduce sempre le animazioni dell'interfaccia.":
     "Follow the system preference, or drop bounces and scenes, or always reduce interface animations.",

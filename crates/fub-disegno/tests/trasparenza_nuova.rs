@@ -6,8 +6,12 @@ use crate::common::applica::applica;
 use crate::common::{apri, ops_di};
 use crate::pezzi_riscritti::{esito, fa, GRUPPO};
 use crate::trasparenza_tolta::{disegno, IMMAGINE, RETTANGOLO, TESTO};
-use fub_abi::{DrawingCommandRequest, DrawingDisabledReason, DrawingOutcome, DrawingRefusal};
+use fub_abi::{
+    DrawingChange, DrawingCommandRequest, DrawingDisabledReason, DrawingOutcome, DrawingRefusal,
+    DrawingSync,
+};
 use serde_json::{json, Value};
+use std::time::Duration;
 
 const COMANDO: &str = "transparency.set";
 const LINK: &str = "oa9a9a9a9";
@@ -137,20 +141,140 @@ fn un_immagine_prende_opacita_e_fusione() {
 }
 
 #[test]
-fn un_livello_prende_opacita_e_fusione() {
+fn un_livello_prende_opacita_fusione_e_isolamento() {
     let altro =
         r#"<g id="l2b2b2b2b" fub:layer="Due"><rect id="ob2b2b2b2" width="5" height="5"/></g>"#;
-    let contenitore = casi_di_un_contenitore().into_iter();
-    let senza_isolare = contenitore.filter(|(_, v, _)| v["isolate"] != json!(true));
-    for (stato, valore, attesi) in casi().into_iter().chain(senza_isolare) {
+    for (stato, valore, attesi) in casi().into_iter().chain(casi_di_un_contenitore()) {
         for figli in [
             RETTANGOLO.to_string(),
             format!("{RETTANGOLO}{TESTO}{IMMAGINE}"),
             format!(r#"{RETTANGOLO}<foreignObject width="5" height="5"/>"#),
             format!(r#"<a id="{LINK}" href="nota.md">{RETTANGOLO}</a>"#),
         ] {
-            let livello = format!(r#"<g id="{GRUPPO}"{stato} fub:layer="Uno">{figli}</g>{altro}"#);
-            scrive_solo_gli_attributi(&disegno(&livello), GRUPPO, &valore, &attesi);
+            let livello = format!(r#"<g id="{GRUPPO}"{stato} fub:layer="Uno">{figli}</g>"#);
+            for dentro in [
+                format!("{livello}{altro}"),
+                format!(r#"<g id="l3c3c3c3c" fub:layer="Tre">{livello}</g>"#),
+            ] {
+                scrive_solo_gli_attributi(&disegno(&dentro), GRUPPO, &valore, &attesi);
+            }
+        }
+    }
+}
+
+/// Isolare un livello tiene il resto del suo aspetto, il motore lo rilegge isolato, e il contrario
+/// e Annulla riportano il file di prima al byte.
+#[test]
+fn isolare_un_livello_tiene_il_resto_e_torna_indietro() {
+    let isolato = |svg: &str| {
+        let e = esito(svg, "transparency.info", GRUPPO, json!({}));
+        serde_json::to_value(e.reading.expect("la lettura")).unwrap()["isolate"].clone()
+    };
+    for (stato, stile) in [
+        ("", "isolation: isolate"),
+        (r#" opacity="0.5""#, "isolation: isolate"),
+        (
+            r#" opacity="0.5" style="mix-blend-mode: multiply""#,
+            "mix-blend-mode: multiply; isolation: isolate",
+        ),
+        (
+            r#" transform="translate(5,5)" style="opacity: 0.5; mix-blend-mode: screen""#,
+            "opacity: 0.5; mix-blend-mode: screen; isolation: isolate",
+        ),
+    ] {
+        let svg = disegno(&format!(
+            r#"<g id="{GRUPPO}"{stato} fub:layer="Uno">{RETTANGOLO}{TESTO}</g>"#
+        ));
+        let mut attesi = vec![("style", stile)];
+        if stato.contains("opacity=") {
+            attesi.push(("opacity", "0.5"));
+        }
+        scrive_solo_gli_attributi(&svg, GRUPPO, &json!({ "isolate": true }), &attesi);
+        let dopo = fa(&svg, COMANDO, GRUPPO, json!({ "isolate": true }));
+        assert_eq!(isolato(&svg), false, "{svg}");
+        assert_eq!(isolato(&dopo), true, "{dopo}");
+        let indietro = fa(&dopo, COMANDO, GRUPPO, json!({ "isolate": false }));
+        assert_eq!(indietro, svg);
+
+        // Annulla e Ripeti, come li manda l'editor.
+        let mut d = apri(&svg).0;
+        for testo in [&dopo, &svg, &dopo] {
+            d.sincronizza(DrawingSync {
+                revision: d.revisione() + 1,
+                change: DrawingChange::Text {
+                    text: testo.to_string(),
+                },
+            })
+            .expect("il testo passa");
+            assert!(d.aspetta_il_reimport(Duration::from_secs(30)));
+            assert_eq!(d.testo(), testo);
+        }
+    }
+}
+
+/// Un livello bloccato non si isola, e l'isolamento che viene da un foglio di stile non si toglie.
+#[test]
+fn un_livello_bloccato_o_isolato_da_un_foglio_di_stile_non_cambia() {
+    let livello = |piu: &str| format!(r#"<g id="{GRUPPO}"{piu} fub:layer="Uno">{RETTANGOLO}</g>"#);
+    let fermo = disegno(&livello(r#" fub:locked="true""#));
+    let isola = || json!({ "isolate": true });
+    assert_eq!(
+        rifiuto(&fermo, &[GRUPPO], isola()),
+        Some(DrawingRefusal::Locked)
+    );
+    let dal_foglio = disegno(&format!(
+        "<style>g{{isolation: isolate}}</style>{}",
+        livello("")
+    ));
+    assert_eq!(
+        rifiuto(&dal_foglio, &[GRUPPO], json!({ "isolate": false })),
+        Some(DrawingRefusal::Unsupported)
+    );
+    // Uno stile che il motore non legge ferma ogni cambio del livello, non solo questo.
+    for stile in ["color: #ff0000", "--nota: a"] {
+        let svg = disegno(&livello(&format!(r#" style="{stile}""#)));
+        for valore in [isola(), json!({ "opacity": 50 })] {
+            assert_eq!(
+                rifiuto(&svg, &[GRUPPO], valore),
+                Some(DrawingRefusal::Unmapped)
+            );
+        }
+    }
+}
+
+/// Una regola del file che vince su ciò che si scriverebbe ferma quel cambio, e non gli altri due:
+/// l'opacità è un attributo e perde da ogni regola, la fusione e l'isolamento stanno nello `style`
+/// e perdono solo da un `!important`.
+#[test]
+fn cio_che_un_foglio_di_stile_vince_non_si_scrive() {
+    let quadro = r##"x="20" y="20" width="40" height="30" fill="#ff0000""##;
+    let nel_livello = |d: &str| format!(r#"<g id="oa8a8a8a8" fub:layer="Uno">{d}</g>"#);
+    let oggetti = [
+        format!(r#"<g id="{GRUPPO}" fub:layer="Uno">{RETTANGOLO}</g>"#),
+        nel_livello(&format!(r#"<g id="{GRUPPO}">{RETTANGOLO}</g>"#)),
+        nel_livello(&format!(r#"<rect id="{GRUPPO}" {quadro}/>"#)),
+    ];
+    let valori = [
+        json!({ "opacity": 50 }),
+        json!({ "blend": "multiply" }),
+        json!({ "isolate": true }),
+    ];
+    for (regola, fermo) in [
+        ("opacity: 1", Some(0)),
+        ("mix-blend-mode: normal !important", Some(1)),
+        ("mix-blend-mode: normal", None),
+        ("isolation: auto !important", Some(2)),
+        ("isolation: auto", None),
+    ] {
+        for chi in ["*".to_string(), format!("#{GRUPPO}")] {
+            for oggetto in &oggetti {
+                let svg = disegno(&format!("<style>{chi} {{ {regola} }}</style>{oggetto}"));
+                for (i, valore) in valori.iter().enumerate() {
+                    let atteso = (fermo == Some(i)).then_some(DrawingRefusal::Unsupported);
+                    let avuto = rifiuto(&svg, &[GRUPPO], valore.clone());
+                    assert_eq!(avuto, atteso, "{chi} {regola}, {valore}: {oggetto}");
+                }
+            }
         }
     }
 }
@@ -295,16 +419,13 @@ fn il_pannello_sa_che_un_link_si_cambia() {
 }
 
 /// Un'opacità data da un foglio di stile vince sull'attributo: scriverlo non la cambierebbe. E
-/// un'immagine non prende l'isolamento, che la scena dice solo di un contenitore, né un livello,
-/// che il motore rileggerebbe senza.
+/// un'immagine non prende l'isolamento, che la scena dice solo di un contenitore.
 #[test]
 fn cio_che_un_attributo_non_dice_resta_rifiutato() {
     let regola = disegno(&format!("<style>image{{opacity:.5}}</style>{IMMAGINE}"));
-    let livello = format!(r#"<g id="{GRUPPO}" fub:layer="Uno">{RETTANGOLO}</g>"#);
     for (svg, id, valore) in [
         (regola, "oe5e5e5e5", json!({ "opacity": 80 })),
         (disegno(IMMAGINE), "oe5e5e5e5", json!({ "isolate": true })),
-        (disegno(&livello), GRUPPO, json!({ "isolate": true })),
     ] {
         let e = esito(&svg, COMANDO, id, valore);
         assert_eq!(e.refused, Some(DrawingRefusal::Unsupported));

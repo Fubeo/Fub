@@ -181,6 +181,9 @@ exec 8> /tmp/fub-strumenti-misura.lock
 flock -x 8
 touch "$D/inizio"
 : > "$D/esiti"
+# Una porta sua: su quella di default un banco aperto a mano alla stessa ora
+# fermava tutti quelli della notte («Port 1431 is already in use»).
+export FUB_BENCH_PORT=1448
 banco() { # <nome> <secondi> <comando...>: un banco, il suo registro e l'esito
   # (codice d'uscita, secondi, referti scritti: con un referto il banco è
   # arrivato in fondo, e un codice diverso da zero è il suo giudizio rosso)
@@ -480,6 +483,12 @@ for nome, e in esiti.items():
         continue
     if e["rc"] == 124 or e.get("referti") == 0:
         perche = "fermato dal tempo limite" if e["rc"] == 124 else f"uscito con {e['rc']} senza referto"
+        try:
+            with open(f"{D}/banchi/{nome}.log", encoding="utf-8", errors="replace") as fh:
+                if "is already in use" in fh.read():
+                    perche = "porta occupata da un altro banco: non è un difetto di main"
+        except OSError:
+            pass
         print(f"{testa_riga}: il banco {nome} non è arrivato in fondo ({perche}; registro in {D}/banchi/{nome}.log)")
     elif (ultima.get("esiti") or {}).get(nome, {}).get("rc") == 0:
         # Il giudizio del banco, rosso: avvisa solo quando cambia. Un banco

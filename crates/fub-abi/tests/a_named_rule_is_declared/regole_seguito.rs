@@ -1362,6 +1362,16 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-disegno/src/trasformazioni_css.rs::dichiarata",
+            (
+                Family::AsciiCase,
+                "cerca una proprietà CSS (`transform`, `opacity`) in uno `style` o in un foglio \
+                 di un disegno: il CSS scrive i nomi delle proprietà maiuscoli o minuscoli, e \
+                 sono ASCII. Gli id e le classi dei selettori non passano di qui: si \
+                 confrontano come sono scritti.",
+            ),
+        ),
+        (
             "crates/fub-disegno/src/mappa.rs::dentro_un_testo",
             (
                 Family::FolderBoundary,

@@ -134,6 +134,22 @@ impl Lavoro<'_> {
         }
     }
 
+    /// Rifiuta un'opacità, una fusione o un isolamento nuovi che un foglio di
+    /// stile del file vincerebbe: scritti, non cambierebbero niente.
+    pub(super) fn nessun_foglio_vince(&self, b: &Node, a: &Node) -> Result<(), Rifiuto> {
+        let cambia = [
+            a.opacity != b.opacity,
+            a.blend != b.blend,
+            a.isolate != b.isolate,
+        ];
+        let copre =
+            (self.elemento(a.id)).map_or([false; 3], |e| self.copia.mappa.dai_fogli(e).copre);
+        if cambia.iter().zip(copre).any(|(c, vince)| *c && vince) {
+            return Err(no("un foglio di stile del file vince su ciò che si scrive"));
+        }
+        Ok(())
+    }
+
     /// L'opacità, la fusione e l'isolamento cambiati che si scrivono
     /// sull'elemento: l'oggetto di prima con i valori di dopo, per il resto
     /// del confronto, e gli attributi. Chi lascia uno di loro lo toglie dal
@@ -166,10 +182,8 @@ impl Lavoro<'_> {
         if !con_gli_attributi {
             return Ok(None);
         }
-        if (immagine || livello) && cambio.isolamento == Some(true) {
-            return Err(no(
-                "un'immagine non si isola, e il motore non rilegge un livello isolato",
-            ));
+        if immagine && cambio.isolamento == Some(true) {
+            return Err(no("un'immagine non si isola"));
         }
         let di_prima = (f64::from(b.opacity), b.blend, b.isolate);
         let scritta = e.pittura.trasparenza.as_deref();

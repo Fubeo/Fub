@@ -233,10 +233,10 @@ pub(crate) fn in_italian(catalog: StringCatalog) -> StringCatalog {
              profilo che c'è, o come profilo nuovo.",
         )
         .with(T_ID, "Profilo")
-        .with(T_ID_DESC, "L'id del profilo: il nome del suo file.")
+        .with(T_ID_DESC, "Il nome del file del profilo, senza l'estensione.")
         .with(
             T_SAVE_ID_DESC,
-            "L'id del profilo da sostituire. Senza, il profilo è nuovo.",
+            "Il nome del file del profilo da sostituire, senza l'estensione. Vuoto: il profilo è nuovo.",
         )
         .with(T_JSON, "Regolazioni")
         .with(
@@ -262,7 +262,7 @@ pub(crate) fn in_italian(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             T_DEFAULT_ID_DESC,
-            "L'id del profilo. Vuoto: torna «Di serie».",
+            "Il nome del file del profilo, senza l'estensione. Vuoto: torna «Di serie».",
         )
         .with(T_SCOPE, "Per")
         .with(T_SCOPE_DESC, "Il vault intero, o il tipo della nota.")
@@ -396,10 +396,10 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
              as a new one.",
         )
         .with(T_ID, "Profile")
-        .with(T_ID_DESC, "The profile id: the name of its file.")
+        .with(T_ID_DESC, "The name of the profile's file, without the extension.")
         .with(
             T_SAVE_ID_DESC,
-            "The id of the profile to replace. Without it, the profile is new.",
+            "The name of the file of the profile to replace, without the extension. Empty: the profile is new.",
         )
         .with(T_JSON, "Settings")
         .with(
@@ -425,7 +425,7 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             T_DEFAULT_ID_DESC,
-            "The profile id. Empty: back to «Built-in».",
+            "The name of the profile's file, without the extension. Empty: back to «Built-in».",
         )
         .with(T_SCOPE, "For")
         .with(T_SCOPE_DESC, "The whole vault, or the note's type.")

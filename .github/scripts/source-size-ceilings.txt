@@ -47,7 +47,7 @@
 2031 crates/fub-canvas-core/src/spec.rs
 1639 crates/fub-cli/src/mcp/tools.rs
 2192 crates/fub-cli/tests/mcp.rs
-1593 crates/fub-disegno/src/apertura.rs
+1538 crates/fub-disegno/src/apertura.rs
 1594 crates/fub-disegno/src/gesti/selezione.rs
 1513 crates/fub-disegno/src/profilo/unione.rs
 1720 crates/fub-features/src/backlinks.rs

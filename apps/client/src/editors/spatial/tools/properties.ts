@@ -355,7 +355,7 @@ export interface Properties {
   /// Il fuoco al primo campo che si scrive, o al pannello.
   focus(): void;
   /// Apre la sezione `id` e le dà il fuoco. Falso se la sezione non c'è.
-  focusSection(id: SectionId): boolean;
+  focusSection(id: string): boolean;
   /// Apre la sezione del campo `id` e dà il fuoco al campo, col suo testo
   /// scelto se si scrive: chi scrive lo sostituisce. Falso se il campo non
   /// c'è.
@@ -1928,8 +1928,8 @@ export function createProperties(life: Lifetime, options: PropertiesOptions): Pr
       element.focus({ preventScroll: true });
     },
     focusSection(id) {
-      const section = sections.get(id)!;
-      if (section.root.hidden) return false;
+      const section = sections.get(id as SectionId);
+      if (section === undefined || section.root.hidden) return registrate?.porta(id) ?? false;
       setOpen(section, true);
       section.root.scrollIntoView?.({ block: "nearest" });
       (firstIn(section) ?? section.toggle).focus({ preventScroll: true });
