@@ -225,3 +225,19 @@ describe("la forma di ricerca dei valori", () => {
     expect(filterProperties({ opaque: [1] })).toEqual([]);
   });
 });
+
+describe("le condizioni che il file ha già", () => {
+  const typing: ValueTyping = { kind: (key) => key === "consegna" ? "date" : key === "valore" ? "number" : "other", decimal: "," };
+  it("quelle non toccate si riscrivono come sono, anche se la forma a vista le direbbe in altro modo", () => {
+    const origin: FilterDef = { and: [
+      { condition: { property: "consegna", op: "is", value: "2026-08-10T10:30" } },
+      { condition: { property: "prop.valore", op: "is", value: "1.000" } },
+      { condition: { property: "nota", op: "is", value: "" } },
+    ] };
+    const draft = visualOf(origin, typing)!;
+    expect(draft.map((each) => valueProblem(each, typing, origin))).toEqual([null, null, null]);
+    expect(filterOfVisual([...draft, { subject: "stato", op: "is", value: "Arrivata" }], typing, origin))
+      .toEqual({ and: [...conjuncts(origin), { condition: { property: "stato", op: "is", value: "Arrivata" } }] });
+    expect(valueProblem({ ...draft[0]!, value: "domani" }, typing, origin)).toBe("date");
+  });
+});

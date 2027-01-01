@@ -772,7 +772,22 @@ fn una_colonna_prop_scrive_la_proprieta_senza_il_prefisso() {
         edit("valore").unwrap()["mutations"][0]["args"]["key"],
         "valore"
     );
-    assert!(edit("prop.altro").is_err());
+    // La colonna può sparire mentre si scrive la cella: il rifiuto arriva a chi
+    // scrive, quindi è una frase dei cataloghi.
+    for (key, said) in [
+        ("prop.altro", refusals::COLUMN),
+        ("file.name", refusals::COLUMN),
+    ] {
+        assert_eq!(
+            edit(key).unwrap_err().to_string(),
+            refused(said).to_string()
+        );
+    }
+    let gone = respond(json!({"version":1,"op":"plan","source":source,"view":"Tolta"}));
+    assert_eq!(
+        gone.unwrap_err().to_string(),
+        refused(refusals::NO_VIEW).to_string()
+    );
 }
 
 /// Le viste che non sono di tempo non portano il campo `time`.

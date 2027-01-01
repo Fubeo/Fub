@@ -528,7 +528,7 @@ export function mountBaseSurface(
         const nextNames = listed.names;
         if (!valid(ticket)) return;
         if (options.persistSelection === false && options.view && !nextNames.includes(options.view)) {
-          throw new Error(`base: vista inesistente ${options.view}`);
+          throw new Error(t("base.view_missing", { view: options.view }));
         }
         let chosen = activeView;
         if (!chosen || !nextNames.includes(chosen)) {
@@ -536,7 +536,7 @@ export function mountBaseSurface(
           if (!valid(ticket)) return;
           chosen = restored && nextNames.includes(restored) ? restored : (nextNames[0] ?? null);
         }
-        if (!chosen) throw new Error("base: nessuna vista definita");
+        if (!chosen) throw new Error(t("base.no_views"));
         const nextPlan = await planBaseView(deps, definition, chosen);
         if (!valid(ticket)) return;
         names = nextNames;

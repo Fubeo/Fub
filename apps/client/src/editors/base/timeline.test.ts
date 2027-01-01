@@ -279,6 +279,27 @@ describe("la linea del tempo nella superficie", () => {
     } finally { done(); }
   });
 
+  it("perso il puntatore a metà, la barra torna al suo posto e il gesto finisce senza scrivere", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, files, done } = mount(NOTES);
+    try {
+      await ready(host);
+      sized(host);
+      const before = files.get("Mostra.md")!.text;
+      const mostra = bar(host, "Mostra.md");
+      pointer(mostra, "pointerdown", 55);
+      pointer(mostra, "pointermove", 85);
+      expect(mostra.textContent).toBe("15 ago → 23 ago");
+      pointer(mostra, "lostpointercapture", 85);
+      expect(mostra.dataset.dragging).toBeUndefined();
+      expect(bar(host, "Mostra.md").textContent).toBe("12 ago → 20 ago");
+      // Il gesto è finito: un rilascio che arriva dopo non scrive niente.
+      pointer(bar(host, "Mostra.md"), "pointerup", 85);
+      await Promise.resolve();
+      expect(files.get("Mostra.md")!.text).toBe(before);
+    } finally { done(); }
+  });
+
   it("«Annulla» non disfa ciò che si è scritto dopo: se una delle date è cambiata lo dice e non tocca niente", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const { host, files, invokeCommand, done } = mount(NOTES);

@@ -723,6 +723,8 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.lane.taken": "A lane needs a new, non-empty name shorter than 256 characters",
 "base.lane.too_many": "This board already has {count} added lanes and holds no more.",
 "base.not_ready": "The Base is not ready yet: try again shortly.",
+"base.view_missing": "This Base has no view “{view}”.",
+"base.no_views": "This Base has no views yet.",
 "base.cell.unsaved": "“{name}”: the change was not written. {reason}",
 "base.cell.read_only": "The Base is now read only.",
 "base.cell.conflict": "“{name}” changed while you were typing in “{column}”: your text is not written yet. Choose which one to keep.",

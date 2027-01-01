@@ -197,23 +197,24 @@ del file resta byte per byte:
 - i commenti, anche quelli fra due viste o sulla riga di una chiave; in un valore
   riscritto (`order`, `sort`, `filters`, `fub`) i commenti di ogni voce, in coda
   alla riga o sopra, vanno con la loro voce, e una voce tolta porta via i suoi.
-  Dove un testo del valore va su più righe i commenti di quel valore non restano;
+  Dove un testo, o una lista o mappa fra parentesi, del valore va su più righe i
+  commenti di quel valore non restano;
 - l'ordine delle chiavi che non si toccano;
 - le virgolette, i rientri e le righe vuote;
 - le fini di riga (`\n` o `\r\n`), il BOM in testa e l'a capo che manca in fondo;
-- le chiavi che Fub non conosce.
+- le chiavi che Fub non conosce, fuori dal valore riscritto: in una voce di `sort`,
+  `group`, `summaries` o `filters` riscritta restano solo quelle del formato.
 
 Una chiave nuova va al suo posto, prima della prima chiave che la segue nella
 lista delle chiavi (`name`, `type`, `order`, `filters`, `sort`, `group`,
 `summaries`, `limit`, `search`, `map`). Un commento scritto subito sopra quella
 chiave resta sopra di lei. Il blocco `fub:` di un calendario nuovo nasce in
-fondo alla vista, o subito dopo `type` quando è il tipo a cambiare.
+fondo alla vista, o accanto a `type` quando è il tipo a cambiare; un cambio di tipo
+toglie il blocco `fub:` che c'era.
 
-Togliere una vista lascia i commenti che stanno fra le viste. Togliere l'ultima
-vista scrive `views: []`, e il commento della riga `views` resta.
-
-Se un file non ha ancora la chiave `views`, aggiungere una vista la crea in
-fondo al file.
+Togliere una vista lascia i commenti fra le viste; togliere l'ultima scrive
+`views: []`, e il commento della riga `views` resta. Se il file non ha la chiave
+`views`, aggiungere una vista la crea in fondo.
 
 ## Quando il file non si tocca
 
@@ -225,17 +226,16 @@ La scrittura si ferma, e il comando dice il motivo, quando:
   il comando la vuole cambiare: si cambia dal sorgente;
 - il file usa ancore (`&nome`), alias (`*nome`) o etichette (`!tag`), che
   spostare potrebbe rompere;
-- ci sono tabulazioni nell'indentazione, o più documenti nello stesso file;
+- ci sono tabulazioni nell'indentazione, più documenti nello stesso file, direttive
+  (`%`) o `...`, una chiave ripetuta, o una riga della vista che non è una chiave;
 - il nome della vista non c'è, o c'è già;
 - la chiave obbligatoria (`name` o `type`) si vuole togliere;
-- la chiave `date`, `start` o `end` si vuole scrivere in una vista di un altro
-  tipo;
+- `date`, `start` o `end` si vuole scrivere in una vista di un altro tipo;
 - il valore non ha la forma giusta per la chiave, o supera un limite;
 - la revisione detta non è più quella del file.
 
-In tutti questi casi il file resta com'era: la toppa controlla prima di
-scrivere che il testo nuovo si rilegga come Base valida e che il suo albero sia
-quello atteso, con la sola modifica chiesta.
+In tutti questi casi il file resta com'era: prima di scrivere si controlla che il testo nuovo
+si rilegga come Base valida, e che il suo albero sia quello atteso, con la sola modifica chiesta.
 
 ## La barra della Base
 
@@ -285,8 +285,8 @@ valore (`[stato:Arrivata]`, `[valore:>3000]`), unito con uno spazio (tutte vere)
 o con `OR`, anche negato (`-[stato:Prenotata]`). Il testo libero no: la Base
 dice perché non lo scrive e lascia il filtro com'era. Una proprietà che nessuna
 nota ha si applica lo stesso, ma la Base avverte di controllare il nome: un
-nome sbagliato non diventa in silenzio un filtro che non trova niente. Le scelte e i valori suggeriti vengono dalle righe lette
-prima del filtro, così un filtro che non trova niente si corregge.
+nome sbagliato non diventa in silenzio un filtro che non trova niente. Le scelte e i valori
+suggeriti vengono dalle righe lette prima del filtro, così un filtro che non trova niente si corregge.
 
 Nella forma a vista una proprietà che nelle righe è sempre una data o sempre
 un numero si scrive nella sua specie: la data come `2026-03-18`, il numero coi
@@ -295,7 +295,8 @@ Il file riceve la data ISO e il numero, e un valore che non si legge così la
 Base lo dice e non lo applica. Per una data e un numero non c'è «contiene».
 Una proprietà con numeri e testi si filtra come testo: un numero scritto coi
 decimali della lingua (`3000,5`) resta testo, e la Base dice come scriverlo per
-cercare il numero (`3000.5`).
+cercare il numero (`3000.5`). Una condizione che non tocchi resta com'è nel file, anche
+una data con l'orario, che qui non si scrive, e non blocca le altre.
 La riga di ricerca usa sempre la forma canonica (`[valore:>3000.5]`).
 
 Se il filtro cambia nel file mentre il pannello è aperto, il pannello si
@@ -305,7 +306,7 @@ vuol dire «contiene»: un «è» della forma a vista, riscritto come ricerca,
 diventa «contiene», e la Base lo avverte. Un filtro scritto nel file che la
 forma a vista non sa dire (un `or`, un `not` su una proprietà) resta come riga
 di ricerca, e la Base lo dice; uno che neppure la ricerca sa dire (una formula,
-un valore lista) la Base non lo riscrive, lo dice, e si cambia dal file `.base`.
+un valore lista) la Base lo dice, e si cambia dal file `.base`.
 
 Filtro e Proprietà propongono le proprietà delle note del vault (prima quelle
 delle righe, al più 200 nomi) coi loro valori, anche in una Base appena creata;
@@ -383,13 +384,12 @@ In sola lettura e in una Base dentro una nota le voci che scrivono il `.base`
 sono spente col perché; in una Base dentro una nota anche Rinomina e Tipo (il
 blocco resterebbe sulla chiave vecchia): la voce dice di farlo dal `.base`.
 
-Rinominare tocca solo questo file `.base`, le chiavi della mappa e delle date
-comprese: **le formule e le altre Basi del vault che nominano la proprietà non
-cambiano**, e la nota del campo lo dice. Le viste del file si riscrivono una
+Rinominare tocca solo questo file `.base`, comprese le chiavi della mappa e delle date
+e le colonne «Collegata da» della proprietà: **le formule (anche dei riepiloghi), i nomi
+di `column_labels` e le altre Basi del vault non cambiano**. Le viste si riscrivono una
 chiave per volta, senza un «Annulla» unico: annullare la rinomina delle note
-non rimette i nomi vecchi nelle viste. Se una vista non si riesce a
-riscrivere, le note hanno il nome nuovo e quella vista no: sotto la barra
-resta quali viste hanno ancora il nome vecchio e perché, e l'avviso lo dice.
+non rimette i nomi vecchi nelle viste. Se una vista non si riesce a riscrivere, le note
+hanno il nome nuovo e quella vista no: sotto la barra resta quali e perché, e l'avviso lo dice.
 
 ### La tabella
 

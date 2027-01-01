@@ -694,7 +694,7 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
     if (doc !== undefined) input.open(doc);
   });
   grid.addEventListener("pointercancel", cancel);
-  grid.addEventListener("lostpointercapture", (lost) => { if (dragging && lost.pointerId === dragging.pointer && !dragging.moved) stopDrag(); });
+  grid.addEventListener("lostpointercapture", (lost) => { if (dragging && lost.pointerId === dragging.pointer) cancel(); });
   grid.addEventListener("keydown", (key) => {
     if (key.key === "Escape" && dragging) { key.preventDefault(); key.stopPropagation(); cancel(); }
   }, true);

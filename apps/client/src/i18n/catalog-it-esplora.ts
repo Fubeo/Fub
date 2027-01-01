@@ -803,6 +803,8 @@ export const IT_ESPLORA = {
 "base.lane.taken": "Serve un nome di colonna nuovo, non vuoto e più corto di 256 caratteri",
 "base.lane.too_many": "Questa bacheca ha già {count} colonne aggiunte a mano: non ne tiene altre.",
 "base.not_ready": "La Base non è ancora pronta: riprova fra poco.",
+"base.view_missing": "In questa Base non c'è la vista «{view}».",
+"base.no_views": "Questa Base non ha ancora viste.",
 "base.cell.unsaved": "«{name}»: la modifica non è stata scritta. {reason}",
 "base.cell.read_only": "La Base ora è in sola lettura.",
 "base.cell.conflict": "«{name}» è cambiata mentre scrivevi in «{column}»: il tuo testo non è ancora scritto. Scegli quale tenere.",

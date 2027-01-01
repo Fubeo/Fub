@@ -770,3 +770,31 @@ fn il_commento_di_una_riga_comincia_fuori_dalle_virgolette() {
         assert_eq!(code_of(line), code);
     }
 }
+
+/// YAML ammette i trattini di una lista sulla colonna della sua chiave, e molti
+/// strumenti li scrivono così: la vista resta modificabile.
+#[test]
+fn una_lista_con_i_trattini_sulla_colonna_della_chiave_si_riscrive() {
+    let source = "views:\n- type: table\n  name: Tutte\n  order:\n  - file.name\n  # il resto\n  - prop.a  # primo\n  # prima del limite\n  limit: 5\n  sort:\n  - key: prop.a\n    descending: false\n- type: list\n  name: Elenco\n";
+    assert_eq!(
+        edited(source, &set("Tutte", ViewKey::Limit, json!(7))),
+        source.replace("limit: 5", "limit: 7")
+    );
+    let out = edited(
+        source,
+        &set("Tutte", ViewKey::Order, json!(["file.name", "prop.b"])),
+    );
+    assert!(out.contains("prop.b"), "{out}");
+    assert!(!out.contains("- prop.a"), "{out}");
+    assert!(out.contains("  # prima del limite\n  limit: 5\n"), "{out}");
+    let out = edited(source, &unset("Tutte", ViewKey::Sort));
+    assert!(
+        out.ends_with("  limit: 5\n- type: list\n  name: Elenco\n"),
+        "{out}"
+    );
+    let out = edited(source, &unset("Tutte", ViewKey::Order));
+    assert!(out.contains("  name: Tutte\n"), "{out}");
+    assert!(out.contains("  # prima del limite\n  limit: 5\n"), "{out}");
+    let out = edited(source, &set("Tutte", ViewKey::Filters, json!("all")));
+    assert!(out.contains("  sort:\n  - key: prop.a\n"), "{out}");
+}
