@@ -11,7 +11,7 @@ import {
   type SurfaceReference,
 } from "../editors/core/registry";
 import { modeById, modeForContext, modeToggleTarget, opensInReading } from "../editors/core/surface-modes";
-import { encodeSegment } from "../editors/media/attachment-target";
+import { rootLink, writableInWikilink } from "../editors/media/vault-link";
 import { pageName } from "../rules/organizer";
 import { declaredFences } from "../rules/syntax";
 import { lazyPart } from "../ui/lazy-part";
@@ -21,7 +21,7 @@ import { contentLookPreference, markLook, resolveLook, type Look } from "../them
 import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { type PaneMode, type ViewContext } from "../host/contract";
-import { linkPreference, markdownDestination, wikiPathCandidates, writableInWikilink, type LinkFormat, type LinkPreference } from "./note-links";
+import { linkPreference, markdownDestination, wikiPathCandidates, type LinkFormat, type LinkPreference } from "./note-links";
 import { emit, openVaultRoot, trackStateWrite } from "./store";
 import { recorderOpened } from "./open-recorders";
 import { syntaxForms } from "../host/query";
@@ -141,9 +141,9 @@ export async function copyAnchorLink(): Promise<void> {
   const target = await wikilinkTarget(focused.doc, preference);
   let link: string;
   if (target === null) {
-    const point = anchor.kind === "block" ? `^${anchor.id}` : encodeSegment(anchor.text);
-    const title = anchor.kind === "heading" ? anchor.text : pageName(focused.doc);
-    link = `[${title.replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", focused.doc, "absolute")}#${point})`;
+    link = anchor.kind === "block"
+      ? rootLink(focused.doc, pageName(focused.doc), `^${anchor.id}`)
+      : rootLink(focused.doc, anchor.text, anchor.text);
   } else {
     // I caratteri che un wikilink usa per sé non possono stare in un titolo
     // citato: chiuderebbero il link o ne aprirebbero un altro campo. Si
@@ -166,9 +166,7 @@ export async function copyNoteLinks(docs: readonly string[]): Promise<void> {
   const preference = await linkPreference();
   const links = await Promise.all(docs.map(async (doc) => {
     const target = await wikilinkTarget(doc, preference);
-    return target === null
-      ? `[${pageName(doc).replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", doc, "absolute")})`
-      : `[[${target}]]`;
+    return target === null ? rootLink(doc, pageName(doc)) : `[[${target}]]`;
   }));
   const text = links.join("\n");
   await writeClipboardText(text).then(

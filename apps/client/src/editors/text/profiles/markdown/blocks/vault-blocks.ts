@@ -16,7 +16,9 @@ import { closeCompletion } from "@codemirror/autocomplete";
 import { EditorSelection, EditorState, type ChangeSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
-import { linkClose } from "../completions";
+import { writableInWikilink } from "../../../../media/vault-link";
+import { pageName } from "../../../../../rules/mirrored";
+import { linkClose, markdownLinkChange } from "../completions";
 import { trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
 import { headingLinkText } from "../kinds";
@@ -172,12 +174,12 @@ export async function linkVaultBlock(
       const bytes = blockBytes(state, blocks, { first: index, last: index });
       const refused = await port.giveId({ doc: hit.doc, at: bytes.at, text: bytes.text, id: anchor.fragment.slice(1) });
       if (refused !== null) {
-        if (refused.readOnly) offerSection(view, port, target, sectionOf(state, blocks, index), tracked.range());
+        if (refused.readOnly) offerSection(view, port, hit.doc, target, sectionOf(state, blocks, index), tracked.range());
         else port.notify(liveStrings.t("blocks.vault.failed", { reason: refused.reason }));
         return false;
       }
     }
-    return insertLink(view, port, tracked.range(), `${target.name}#${anchor.fragment}`, target);
+    return insertLink(view, port, tracked.range(), { doc: hit.doc, fragment: anchor.fragment }, target);
   } catch (error) {
     port.notify(liveStrings.t("blocks.vault.failed", { reason: errorText(error) }));
     return false;
@@ -206,16 +208,18 @@ function linkHere(
     return false;
   }
   const anchor = blockAnchor(state, blocks, index);
-  return insertLink(view, port, range, `#${anchor.fragment}`, target, anchor.changes);
+  return insertLink(view, port, range, { doc: null, fragment: anchor.fragment }, target, anchor.changes);
 }
 
-/// Scrive `link` al posto di `range`, chiuso da `]]` se non lo è già (anche
+/// Scrive il link a `to` al posto di `range`, chiuso da `]]` se non lo è già (anche
 /// più avanti, dopo l'alias).
+///
+/// `to.doc` è la nota del blocco, `null` se è questa.
 function insertLink(
   view: EditorView,
   port: VaultBlockPort,
   range: { from: number; to: number } | null,
-  link: string,
+  to: { doc: string | null; fragment: string },
   target: VaultBlockTarget,
   also: ChangeSpec | null = null,
 ): boolean {
@@ -225,6 +229,18 @@ function insertLink(
     port.notify(liveStrings.t("blocks.vault.orphan", { name: target.name }));
     return false;
   }
+  if (to.doc !== null && !writableInWikilink(target.name)) {
+    const change = markdownLinkChange(view.state, range.from, range.to, to.doc, to.fragment, pageName(to.doc));
+    view.dispatch({
+      changes: change,
+      selection: EditorSelection.cursor(change.from + change.insert.length),
+      scrollIntoView: true,
+      userEvent: "input.complete",
+    });
+    view.focus();
+    return true;
+  }
+  const link = `${to.doc === null ? "" : target.name}${to.fragment === "" ? "" : `#${to.fragment}`}`;
   const after = view.state.doc.sliceString(range.to, view.state.doc.lineAt(range.to).to);
   const insert = linkClose(after) === null ? `${link}]]` : link;
   const changes = view.state.changes([{ from: range.from, to: range.to, insert }, ...(also ? [also] : [])]);
@@ -244,6 +260,7 @@ function insertLink(
 function offerSection(
   view: EditorView,
   port: VaultBlockPort,
+  doc: string,
   target: VaultBlockTarget,
   section: string | null,
   at: { from: number; to: number } | null,
@@ -259,7 +276,7 @@ function offerSection(
     run: () => {
       const range = tracked.range();
       tracked.drop();
-      insertLink(view, port, range, section === null ? target.name : `${target.name}#${section}`, target);
+      insertLink(view, port, range, { doc, fragment: section ?? "" }, target);
     },
   });
 }

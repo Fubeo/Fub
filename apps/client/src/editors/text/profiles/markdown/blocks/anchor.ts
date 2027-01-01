@@ -13,6 +13,7 @@ import { subtreeEnd } from "./model";
 import { closerOf } from "./pieces";
 import { headingAddress, withoutClosing } from "../heading-address";
 import { ID_AT_END, LONE_ID_LINE } from "../../../../core/section-anchor";
+import { vaultLink } from "../../../../media/vault-link";
 
 const ATX = /^\s{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 
@@ -121,7 +122,8 @@ export function blockAnchor(state: EditorState, blocks: readonly Block[], index:
   return { fragment: `^${id}`, changes: { from: block.to, insert: withLineBreaks(state, `${closer && `\n${closer}`}\n\n^${id}${next === "" ? "" : "\n"}`) } };
 }
 
-/// Il link wiki al blocco, nella nota `page` (vuota: questa nota).
-export function blockLink(page: string | null, fragment: string): string {
-  return `[[${page ?? ""}#${fragment}]]`;
+/// Il link al blocco, nella nota `page` (vuota: questa nota). `doc` è il file
+/// della nota: un nome che un wikilink non regge si scrive in Markdown.
+export function blockLink(page: string | null, fragment: string, doc: string | null = null): string {
+  return doc !== null && page !== null ? vaultLink(doc, { target: page, fragment }) : `[[${page ?? ""}#${fragment}]]`;
 }

@@ -2,6 +2,7 @@
 // Esportato anche per i test e per `ui/menu-cases.ts` senza richiedere DOM della vista.
 import { t } from "../../i18n/strings";
 import { shellOpenWith } from "../../state/external-editors";
+import { vaultLink } from "../media/vault-link";
 import { notify } from "../../ui/notify";
 import type { SurfaceMenu, SurfaceMenuItem } from "../core/editor-menu";
 import type { SurfacePoint } from "../core/registry";
@@ -36,7 +37,7 @@ export function pdfMenu(
     );
   };
 
-  const page = source.pageAt(at);
+  const pageLink = vaultLink(id, { fragment: `page=${source.pageAt(at)}` });
   const context: SurfaceMenuItem[] = [];
 
   // 1. Con una selezione: «Copia» e «Cita»
@@ -44,7 +45,7 @@ export function pdfMenu(
   if (selected && deps.copyText) {
     context.push(
       { id: "media.pdf.copy", label: t("editor_menu.copy"), run: () => copy(selected) },
-      { id: "media.pdf.quote", label: t("media_menu.pdf.quote"), run: () => copy(`${selected}\n\n[[${id}#page=${page}]]`) },
+      { id: "media.pdf.quote", label: t("media_menu.pdf.quote"), run: () => copy(`${selected}\n\n${pageLink}`) },
     );
   }
 
@@ -53,7 +54,7 @@ export function pdfMenu(
     context.push({
       id: "media.pdf.copy_link",
       label: t("media.pdf.copy_link"),
-      run: () => copy(`${id}#page=${page}`),
+      run: () => copy(pageLink),
     });
   }
 
@@ -95,7 +96,7 @@ export function pdfMenu(
     context.push({
       id: "media.copy_embed",
       label: t("media_menu.copy_embed"),
-      run: () => copy(`![[${id}]]`),
+      run: () => copy(vaultLink(id, { embed: true })),
     });
   }
 

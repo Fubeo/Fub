@@ -43,6 +43,7 @@ import { notify } from "../../ui/notify";
 import { keyboardPlatform } from "../../ui/commands";
 import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/field-history";
 import { writeClipboardText } from "../../platform/clipboard";
+import { vaultLink } from "../media/vault-link";
 import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
@@ -2243,7 +2244,7 @@ export function mountBaseSurface(
     const items: SurfaceMenuItem[] = [
       { id: "base.row.open", label: t("base_menu.open"), run: () => open(row.doc) },
       ...(deps.onPeekDocument ? [{ id: "base.row.peek", label: t("base_menu.peek"), run: () => void Promise.resolve(deps.onPeekDocument!(row.doc)).catch(presentError) }] : []),
-      { id: "base.row.copy_link", label: t("base_menu.copy_link"), run: () => copy(`[[${row.doc.replace(/\.md$/i, "")}]]`) },
+      { id: "base.row.copy_link", label: t("base_menu.copy_link"), run: () => copy(vaultLink(row.doc, { target: row.doc.replace(/\.md$/i, "") })) },
       {
         id: "base.row.copy",
         label: t("base_menu.row.copy"),

@@ -1004,7 +1004,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       return out;
     },
     reading: () => reading,
-    page: () => pageName(docId()),
+    page: () => pageName(docId()), docId,
     focus: () => {
       if (mode === "reading") reading.focus();
       else engine.focus();

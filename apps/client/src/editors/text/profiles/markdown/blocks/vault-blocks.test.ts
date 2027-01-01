@@ -111,6 +111,26 @@ describe("la scelta di un blocco", () => {
     expect(view.state.doc.toString()).toBe("vedi [[Riunione#Chiavi]]");
   });
 
+  it("una nota col # nel nome prende un link Markdown, anche alla sezione", async () => {
+    const note = { name: "Corsi/C #", writable: () => true };
+    const [hit] = blocksOfNotes([{ doc: "Corsi/C #.md", text: RIUNIONE }], "riserva", 50);
+    for (const [spec, wanted] of [
+      ["vedi [[^^riserva", "vedi [C #](/Corsi/C%20%23.md#^riserva)"],
+      ["[[^^riserva|al]] e", "[al](/Corsi/C%20%23.md#^riserva) e"],
+    ] as const) {
+      const view = editor(spec);
+      const from = spec.indexOf("^^");
+      expect(await linkVaultBlock(view, port(), hit!, { from, to: from + "^^riserva".length }, note)).toBe(true);
+      expect(view.state.doc.toString()).toBe(wanted);
+    }
+    const [sara] = blocksOfNotes([{ doc: "Corsi/C #.md", text: RIUNIONE }], "sara", 50);
+    const view = editor("[[^^sara");
+    const ports = port({ giveId: vi.fn(async () => ({ reason: "sola lettura", readOnly: true })) });
+    await linkVaultBlock(view, ports, sara!, { from: 2, to: 8 }, note);
+    vi.mocked(ports.notify).mock.calls[0]![1]!.run();
+    expect(view.state.doc.toString()).toBe("[C #](/Corsi/C%20%23.md#Chiavi)");
+  });
+
   it("un blocco prima di ogni titolo, in sola lettura: il link alla nota", async () => {
     const source = "Le chiavi le tiene Sara.\n";
     const view = editor("[[^^sara");

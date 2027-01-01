@@ -993,7 +993,7 @@ class HandlesView {
     this.withRun(key, (state, blocks, _run, index) => {
       const anchor = blockAnchor(state, blocks, index);
       if (anchor.changes) view.dispatch({ changes: anchor.changes, userEvent: "input" });
-      const link = blockLink(options.page?.() ?? null, anchor.fragment);
+      const link = blockLink(options.page?.() ?? null, anchor.fragment, options.document?.()?.documentId ?? null);
       writeClipboardText(link).then(
         () => options.notify?.(withCode((m) => liveStrings.t(anchor.changes ? "blocks.link.copied_new" : "blocks.link.copied", m), { link, id: anchor.fragment }), "info"),
         (error: unknown) => options.notify?.(liveStrings.t("blocks.link.failed", { reason: errorText(error, "specie") }), "guasto"),
