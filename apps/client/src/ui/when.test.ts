@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exactTime, relativeTime } from "./when";
+import { exactTime, relativeTime, relativeTimeLasts } from "./when";
 
 // L'orologio del banco: il 19 agosto 2026 alle 9:30, ora di Roma.
 const NOW = new Date("2026-08-19T09:30:00+02:00").getTime();
@@ -40,5 +40,24 @@ describe("l'ora relativa", () => {
     expect(relativeTime(NOW - 1_000, NOW)).toBe("just now");
     expect(relativeTime(NOW - 5 * 60_000, NOW)).toBe("5 min. ago");
     expect(exactTime(NOW - 5_000)).toMatch(/:\d{2}:\d{2}/);
+  });
+});
+
+describe("quanto dura ciò che l'ora relativa dice", () => {
+  it("fino all'istante detto la frase è la stessa, e lì cambia", () => {
+    setLanguage("it");
+    const noon = new Date(2026, 7, 19, 12, 0).getTime();
+    for (const ago of [0, 10_000, 45_000, 89_000, 90_000, 10 * 60_000, 59.7 * 60_000, 3_600_000, 3 * 3_600_000]) {
+      const when = noon - ago;
+      const lasts = relativeTimeLasts(when, noon)!;
+      expect(lasts).toBeGreaterThan(0);
+      expect(relativeTime(when, noon + lasts - 1)).toBe(relativeTime(when, noon));
+      expect(relativeTime(when, noon + lasts)).not.toBe(relativeTime(when, noon));
+    }
+  });
+
+  it("una data di un altro giorno non scade", () => {
+    const noon = new Date(2026, 7, 19, 12, 0).getTime();
+    expect(relativeTimeLasts(noon - 3 * 86_400_000, noon)).toBeNull();
   });
 });

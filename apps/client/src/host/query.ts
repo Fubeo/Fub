@@ -435,7 +435,7 @@ export async function noteTags(doc: string): Promise<string[]> {
   return runQuery(query).then((page) => page.items.map((tag) => tag.name));
 }
 
-/// Quante note citano `doc`: il `total` dei backlink, chiedendone uno solo.
+/// Quanti collegamenti citano `doc`: il `total` dei backlink, chiedendone uno solo.
 /// Dice quante, non quali: l'elenco è della scheda Collegamenti.
 export async function backlinkCount(doc: string): Promise<number> {
   return runQuery({ kind: "backlinks", target: doc, page: { offset: 0, limit: 1 } }).then((page) => page.total);
@@ -448,7 +448,7 @@ export async function backlinkRefs(doc: string, limit: number): Promise<readonly
   return page.items;
 }
 
-/// Quante note citano `doc` e, se sono al più `limit` citazioni, quali
+/// Quanti collegamenti citano `doc` e, se sono al più `limit` citazioni, quali
 /// (`null` se la finestra non le ha prese tutte). Una domanda sola, come
 /// [`backlinkCount`]: la usa la testata della lavagna per sapere quali conti
 /// un cambio di link può toccare.

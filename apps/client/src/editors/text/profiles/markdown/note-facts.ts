@@ -136,6 +136,20 @@ export function renderNoteFacts(labels: NoteFactsLabels, actions: NoteFactsActio
   return row;
 }
 
+/// La riga si rifà intera, anche solo perché «adesso» è diventato «1 min fa»:
+/// dice quale sua parte ha il fuoco in `root`, e rende chi lo rimette sulla
+/// stessa parte della riga nuova.
+export function factsFocus(root: HTMLElement): () => void {
+  const key = (part: HTMLElement): string => part.dataset.tag ?? part.title;
+  const active = root.ownerDocument.activeElement;
+  const held = active instanceof HTMLElement && root.contains(active) && active.closest(".note-facts") ? key(active) : null;
+  return () => {
+    if (held === null) return;
+    const parts = root.querySelectorAll<HTMLElement>(".note-facts .note-fact, .note-facts .note-tag");
+    [...parts].find((part) => key(part) === held)?.focus({ preventScroll: true });
+  };
+}
+
 // --- dentro CodeMirror -------------------------------------------------------
 
 /// Chi tiene i dati per la superficie: quelli di adesso, letti quando lo

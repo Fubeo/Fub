@@ -343,6 +343,24 @@ describe("nella superficie", () => {
     ed.destroy();
   });
 
+  it("rifatta la riga, il fuoco resta sulla sua parte, in Scrittura e in Lettura", () => {
+    setLanguage("it");
+    const { ed, parent, draw } = surface();
+    draw(FACTS);
+    for (const [turn, mode] of (["live_preview", "reading"] as const).entries()) {
+      ed.setMode(mode);
+      const row = () => parent.querySelector<HTMLElement>(mode === "reading" ? ".markdown-rendered .note-facts" : ".cm-content .note-facts")!;
+      const before = row();
+      before.querySelector<HTMLElement>(".note-fact")!.focus();
+      expect(document.activeElement).toBe(before.querySelector(".note-fact"));
+      draw({ ...FACTS, links: 10 + turn });
+      expect(row()).not.toBe(before);
+      expect(row().textContent).toContain(`${10 + turn} collegamenti`);
+      expect(document.activeElement).toBe(row().querySelector(".note-fact"));
+    }
+    ed.destroy();
+  });
+
   it("in Scrittura sotto il titolo della testata, e non anche nel testo", () => {
     const { ed, parent, draw } = surface();
     draw(FACTS);

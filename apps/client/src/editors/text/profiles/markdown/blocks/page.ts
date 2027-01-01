@@ -27,7 +27,7 @@ import { blocksOptions, type BlocksOptions } from "./handles";
 import { headerHiddenUntil } from "./header-guard";
 import { atTextStart } from "../block-prefix";
 import { fileText, withLineBreaks } from "../../../line-breaks";
-import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
+import { factsFocus, noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
 import { fitPageTitle, pageData as pageDataOf, pageStops, pageTitleTyped, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
 import { TITLE_KEY } from "../page/title-source";
@@ -512,9 +512,11 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
 /// Mette in fondo alla testata la riga dei dati dello stato, al posto di
 /// quella che c'era; la sua vita è `facts`, chiusa a ogni rifacimento.
 function placeFacts(root: HTMLElement, view: EditorView, facts: Lifetime): void {
+  const refocus = factsFocus(root);
   root.querySelector(":scope > .note-facts")?.remove();
   const row = noteFactsElement(view.state, facts);
   if (row) root.append(row);
+  refocus();
 }
 
 class PageHeaderWidget extends WidgetType {
