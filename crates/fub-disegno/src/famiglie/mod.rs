@@ -41,6 +41,7 @@ use vectorcraft_doc::{Document, NodeId, Selection};
 use vectorcraft_engine::EngineError;
 
 use crate::apertura::Copia;
+use crate::collegamenti;
 use crate::differenza;
 use crate::gesti::{esito_vuoto, selezione_di_fub, Banco};
 pub use livello_corrente::METTONO_NEL_LIVELLO;
@@ -1229,6 +1230,10 @@ pub(crate) fn esegui(
     if let Some(motivo) = famiglia.rifiuto_dopo(&riga.id, copia, &dopo, &selezione) {
         banco.ripristina(copia);
         return Ok(rifiuta(motivo));
+    }
+    if collegamenti::perso(&riga.id, &copia.documento, &dopo) {
+        banco.ripristina(copia);
+        return Ok(rifiuta(DrawingRefusal::Unsupported));
     }
     // Ispeziona documento porta anche il riquadro della selezione del pannello Trasforma, che
     // il motore sa con le sue preferenze (`nucleo::riquadro_della_selezione`), e le proprietà

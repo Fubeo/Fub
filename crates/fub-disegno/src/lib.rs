@@ -18,6 +18,8 @@ mod campioni_predefiniti;
 /// L'indice dei comandi del Disegno completo, letto dalla mappa.
 #[cfg(feature = "completo")]
 pub mod catalogo;
+/// I collegamenti che una fusione toglierebbe senza dirlo.
+mod collegamenti;
 /// I comandi del motore tradotti in comandi di Fub.
 pub mod comandi;
 /// La differenza fra due stati della scena, scritta come operazioni.

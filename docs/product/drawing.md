@@ -331,8 +331,11 @@ Nello spazio Completo, nella barra «Disponi» (i tasti valgono senza motore):
   selezione passa a loro. Come per Separa, le parti che Fub non sa
   scrivere si spostano come sono, con ciò che il collegamento dava loro.
 
-Ognuno è un passo di annulla. L'`href` è relativo alla cartella del disegno e si
-scrive come lo scrive Fub quando un documento cambia nome: le lettere accentate
+Un comando che fonde o consuma gli oggetti scelti non parte se farebbe sparire
+un indirizzo: [quali sono e come fare](drawing-shapes.md#fusioni-e-collegamenti).
+
+Collegare, cambiare e togliere sono un passo di annulla ciascuno. L'`href` è
+relativo alla cartella del disegno e si scrive come lo scrive Fub quando un documento cambia nome: le lettere accentate
 restano, gli spazi e gli altri caratteri che un URL non ammette diventano codici
 `%`, per esempio `../Note/Perché%20piove.md`, e un nome il cui primo segmento
 sembra uno schema (`nota:1.md`) prende `./` davanti. Quando il documento cambia
