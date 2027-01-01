@@ -633,6 +633,28 @@ describe("un diagramma in Live", () => {
     }
   });
 
+  it("in un riquadro le righe nuove hanno il loro prefisso", () => {
+    const { parent, engine, cleanup } = mountNote(false);
+    try {
+      // Anche un riquadro dentro un altro, e un elenco dentro il riquadro.
+      for (const [head, rest] of [["> ", "> "], ["> > ", "> > "], ["> - ", ">   "]] as const) {
+        const written = (...body: string[]) =>
+          `Testo\n\n> [!note] Flusso\n>\n${head}\`\`\`mermaid\n${body.map((line) => `${rest}${line}\n`).join("")}${rest}\`\`\`\n\nFine`;
+        engine.setDoc(written("flowchart LR", "A-->B"));
+        let menu = openMenu(parent);
+        scope(menu, "this").click();
+        style(menu, "armonia").click();
+        expect(engine.getDoc()).toBe(written("%% stile: armonia", "flowchart LR", "A-->B"));
+        menu = openMenu(parent);
+        scope(menu, "all").click();
+        style(menu, "armonia").click();
+        expect(engine.getDoc()).toBe(written("flowchart LR", "A-->B"));
+      }
+    } finally {
+      cleanup();
+    }
+  });
+
   it("in una nota CRLF la direttiva entra come riga vera, come in LF (#394)", () => {
     const { parent, engine, cleanup } = mountNote(false);
     try {
