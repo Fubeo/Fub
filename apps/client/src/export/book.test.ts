@@ -99,6 +99,29 @@ describe("il libro nello spazio", () => {
     expect(page.children).toHaveLength(0);
   });
 
+  it("una nota che smette di leggersi a spazio aperto si dice, e una sola volta", async () => {
+    const gone = new Set<string>();
+    const told: string[][] = [];
+    const book = createBook({
+      docs: ["Alfa.md", "Gamma.md"],
+      render: async (doc) => render(gone.has(doc) ? "Manca.md" : doc),
+      onSkipped: (docs) => told.push([...docs]),
+    });
+    const again = () => book.render("Alfa.md", "print");
+    await again();
+    expect(told).toEqual([]);
+    gone.add("Gamma.md");
+    await again();
+    await again();
+    expect(told).toEqual([["Gamma.md"]]);
+    // Tornata leggibile e sparita di nuovo, si ridice.
+    gone.clear();
+    await again();
+    gone.add("Gamma.md");
+    await again();
+    expect(told).toHaveLength(2);
+  });
+
   it("se nessuna nota si legge, l'errore è quello della prima", async () => {
     const book = createBook({ docs: ["Beta.md", "Manca.md"], render });
     await expect(book.render("Beta.md", "print")).rejects.toThrow("«Beta.md» non si legge");

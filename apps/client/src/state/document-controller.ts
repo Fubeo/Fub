@@ -48,7 +48,7 @@ import { createPerson, isPersonTarget, peopleFolder, searchPeople } from "./peop
 import { dailyDate, dailyPath, firstWeekday } from "./dates";
 import { linkCardView, requestLinkCard } from "./link-cards";
 import { holdNoteCard, mountNoteCards, noteCardView, watchNoteCards } from "./note-cards";
-import { linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
+import { linkPathDoc, linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
 import { themeSeries } from "../theme/theme";
 import { api } from "../host/ipc";
 import { WITHOUT_PAGE, existingDocuments, notesByName, renderPrint, resolvedReference, settings, vaultEntries, vaultTags } from "../host/query";
@@ -151,7 +151,7 @@ import {
   noteBlocks,
   vaultHeadings,
 } from "./document-controller-ports";
-import { closeExportSpaces, headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
+import { closeExportSpaces, headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport, saveForPrint } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
 import { allowDrawing, synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
@@ -374,9 +374,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     stopHeadless = startHeadlessExport({
       render: renderPrint,
       mount: exportMountOf,
-      save: async (doc) => {
-        await documentSessions.flush(doc);
-      },
+      save: (doc) => saveForPrint([doc]),
       properties: (doc) => noteProperties(doc),
       namesNoteType,
       keepLineBreaks: printKeepsLineBreaks,
@@ -390,7 +388,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       notify: (message, kind) => {
         notify(message, kind);
       },
-      queued: (id, request) => nameJob(id, () => t("pdf_export.headless.job", { doc: pageName(request.note) })),
+      queued: (id, request, tell) => nameJob(id, () => t("pdf_export.headless.job", { doc: pageName(request.note) }), tell),
       fontFaces: () => [themeSeries().fonts],
       // Gli stessi caratteri del vault e gli stessi PDF incorporati dello
       // spazio: il PDF chiesto da fuori è quello che lo spazio esporterebbe.
@@ -524,6 +522,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       isPerson: (page) => isPersonTarget(page),
       missing: linkTargetMissing,
       target: linkTargetDoc,
+      targetPath: linkPathDoc,
       watch: (changed) => {
         const icons = on("page-icons", changed);
         const people = on("people", changed);

@@ -6,6 +6,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CommandOutcome, RenderedDocument } from "../host/contract";
+import type { JobTeller } from "../panels/activity";
 import { printBlocks } from "./paginate/measure";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import { LISTEN_COMMAND, loadRun, parseRequest, QUEUE_LIMIT, REQUEST_TOPIC, startHeadlessExport, WRITE_COMMAND, type HeadlessDeps } from "./headless";
@@ -195,7 +196,14 @@ describe("l'esportazione fuori dallo schermo", () => {
     expect(list.pagine).toHaveLength(3);
     expect(list.larghezza).toBeGreaterThan(700);
     expect(list.titolo).toBe("Relazione");
-    expect(queued).toHaveBeenCalledWith("42", expect.objectContaining({ note: "Relazione.md" }));
+    expect(queued).toHaveBeenCalledWith("42", expect.objectContaining({ note: "Relazione.md" }), expect.any(Function));
+    // La fine dice ciò che il PDF non ha; senza avvisi resta quella generica.
+    const tell = queued.mock.calls[0]![2] as JobTeller;
+    const end = { ok: true, cancelled: false, reason: "" };
+    expect(tell(end)).toBeNull();
+    expect(tell({ ...end, warnings: [{ avviso: "immagine_mancante", file: "mare.jpg" }] })?.text).toBe(
+      "PDF salvato in «Relazione.pdf», ma diverso dalle pagine: manca un'immagine (mare.jpg)",
+    );
     // Niente resta nella pagina: né il palco né la resa misurata.
     expect(document.querySelector(".export-headless")).toBeNull();
     expect(document.querySelector(".export-measure")).toBeNull();

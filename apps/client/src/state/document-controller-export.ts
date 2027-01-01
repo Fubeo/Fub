@@ -46,11 +46,34 @@ const lastPdfFolder = new Map<string, string>();
 /// Quante cartelle del vault il dialogo «Salva il PDF» elenca.
 const PDF_FOLDER_LIMIT = 2000;
 
+/// Salva le note di cui si chiede la resa per la stampa: il core la legge dal
+/// disco, e di una nota che non si è salvata sarebbe quella del testo di
+/// prima. Torna il motivo, che nomina la nota, o `null` se sono sul disco.
+export async function unsavedForPrint(docs: readonly string[]): Promise<string | null> {
+  const dirty = await Promise.all(docs.map((doc) => documentSessions.flush(doc)));
+  const first = docs.find((_, i) => dirty[i]);
+  return first === undefined ? null : t("document.export.unsaved", { doc: pageName(first) });
+}
+
+/// Lo stesso salvataggio, come errore per chi segue la nota: tiene la resa
+/// che ha.
+export async function saveForPrint(docs: readonly string[]): Promise<void> {
+  const unsaved = await unsavedForPrint(docs);
+  if (unsaved !== null) throw new Error(unsaved);
+}
+
 /// «Esporta» dello spazio su una nota: chiede dove e scrive il PDF nel vault
 /// col comando del core. `false` se il core non ha lo scrittore del PDF (un
 /// core senza la funzione disegno): lo spazio passa allora dalla stampa.
 async function savePdfOf(doc: string, build: (fontFaces: readonly string[]) => Promise<PdfToWrite | null>): Promise<boolean> {
   if (!state.commandSpecs.some((spec) => spec.id === WRITE_COMMAND)) return false;
+  // Le pagine sono quelle dell'ultima resa: con un salvataggio fallito da
+  // allora il PDF avrebbe il testo di prima.
+  const unsaved = await unsavedForPrint([doc]);
+  if (unsaved !== null) {
+    notify(unsaved, "guasto");
+    return true;
+  }
   const vault = openVaultRoot();
   const [{ savePdf }, { askPdfTarget }, { promptForm }] = await savePart.load();
   await savePdf(() => build([themeSeries().fonts]), {
@@ -160,7 +183,11 @@ export function closeExportSpaces(): void {
 export async function presentExport(r: Pane, doc: string): Promise<void> {
   const [vault, visit] = [openVaultRoot(), vaultVisit()];
   try {
-    await documentSessions.flush(doc);
+    const unsaved = await unsavedForPrint([doc]);
+    if (unsaved !== null) {
+      notify(unsaved, "guasto");
+      return;
+    }
     const mount = await exportMountOf(doc);
     const [{ openExportSpace }, { commandProfileStore }] = await Promise.all([exportSpacePart.load(), exportProfilePart.load()]);
     // Il profilo da cui si parte è quello che vale per la nota: il suo tipo,
@@ -218,9 +245,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
         });
         return unsubscribe;
       },
-      save: async () => {
-        await documentSessions.flush(doc);
-      },
+      save: () => saveForPrint([doc]),
       vaultFonts: printVaultFonts,
       savePdf: (build) => savePdfOf(doc, build),
       // Il frontmatter dall'indice: icona, autore e proprietà del frontespizio.
@@ -261,10 +286,11 @@ export async function presentBookExport(paths: readonly string[], name: string):
       notify(t("pdf_export.book.too_many", { n: notes.length, max: BOOK_LIMIT }), "guasto");
       return;
     }
-    const saveAll = async () => {
-      await Promise.all(notes.map((doc) => documentSessions.flush(doc)));
-    };
-    await saveAll();
+    const unsaved = await unsavedForPrint(notes);
+    if (unsaved !== null) {
+      notify(unsaved, "guasto");
+      return;
+    }
     const keepLineBreaks = await printKeepsLineBreaks();
     // Le note del libro sono tutte Markdown: le forme dichiarate sono quelle.
     const declared = await syntaxForms(notes[0]!).then(
@@ -275,12 +301,13 @@ export async function presentBookExport(paths: readonly string[], name: string):
       docs: notes,
       render: renderPrint,
       title: pageName,
+      onSkipped: (skipped) =>
+        notify(plural(skipped.length, "pdf_export.book.skipped.one", "pdf_export.book.skipped.other", { names: skipped.map(pageName).join(", ") }), "info"),
       mount: (container, rendered, doc, diagramLook) => mountRenderedDocument(container, rendered, { documentId: doc, declaredFences: declared, diagramAppearance: "light", diagramLook: () => diagramLook() }),
     });
     if (vaultVisit() !== visit) return;
     closeExportSpaces();
     const members = new Set(notes);
-    let told = false;
     const space = openExportSpace({
       doc: notes[0]!,
       title: plural(notes.length, "pdf_export.book.title.one", "pdf_export.book.title.other", { name }),
@@ -299,13 +326,7 @@ export async function presentBookExport(paths: readonly string[], name: string):
         });
         return unsubscribe;
       },
-      save: saveAll,
-      onReady: () => {
-        const skipped = book.skipped();
-        if (told || skipped.length === 0) return;
-        told = true;
-        notify(plural(skipped.length, "pdf_export.book.skipped.one", "pdf_export.book.skipped.other", { names: skipped.map(pageName).join(", ") }), "info");
-      },
+      save: () => saveForPrint(notes),
       onClose: () => {
         if (openBook === close) openBook = null;
       },

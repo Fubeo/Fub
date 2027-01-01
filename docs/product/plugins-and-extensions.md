@@ -78,10 +78,10 @@ questo gruppo, tranne «Tutto», che lo accende.
 
 Accanto all'elenco (sopra, con la finestra stretta) il riquadro «Fub con questi
 componenti» dice che cosa cambia prima di uscire dalla pagina: le voci del menu
-«Nuovo» (le stesse dell'esploratore: «Nota», e «Disegno» se i disegni sono
-accesi), che cosa si apre dentro Fub (le estensioni di ogni editor che si può
-spegnere, con il componente che le apre o «solo come file») e che cosa pesa
-(i componenti attivi, quanti di supporto, quanti spenti: Fub non li avvia e
+«Nuovo» (le stesse dell'esploratore: nota, cartella e, se il loro componente è
+acceso, documento, foglio, disegno, lavagna, Base e nota da un modello), che
+cosa si apre dentro Fub (le estensioni di ogni editor che si può spegnere, con
+il componente che le apre o «solo come file») e che cosa pesa (i componenti attivi, quanti di supporto, quanti spenti: Fub non li avvia e
 non ne carica il codice; un editor acceso carica il suo codice solo quando si
 apre un suo file).
 

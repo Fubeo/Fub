@@ -20,6 +20,8 @@ use crate::installed::{
 };
 use crate::{LoadError, WasmBundle};
 use camino::{Utf8Path, Utf8PathBuf};
+use fub_abi::text::{Arg, Text};
+use fub_abi::traits::ABI_VERSION;
 use fub_abi::PluginError;
 use fub_host::registry::BundleKind;
 use fub_host::{
@@ -1217,7 +1219,7 @@ fn installed_from(
         .plugins()
         .iter()
         .find(|plugin| plugin.installation == installation)
-        .ok_or_else(|| PluginError::NotFound(format!("installazione {installation}").into()))
+        .ok_or_else(|| plugin_error(InstallError::Missing(installation)))
 }
 
 fn metadata_info(
@@ -1261,41 +1263,50 @@ fn plugin_error(error: InstallError) -> PluginError {
             format!("schema inventario componenti {version} non supportato").into(),
         ),
         InstallError::Invalid(message) => PluginError::BadArgs(message.into()),
-        InstallError::Abi(version) => {
-            PluginError::BadArgs(format!("ABI `{version}` non supportata").into())
-        }
+        InstallError::Abi(version) => PluginError::BadArgs(Text::message(
+            "host.wasm.install.abi",
+            vec![
+                Arg::text("version", version),
+                Arg::text("here", ABI_VERSION),
+            ],
+        )),
         InstallError::AlreadyInstalled {
             id,
             installed,
             candidate,
-        } => PluginError::AlreadyExists(
-            format!(
-                "plugin `{id}` già installato alla versione `{installed}`; candidato `{candidate}`"
-            )
-            .into(),
-        ),
-        InstallError::Conflict => {
-            PluginError::Conflict("inventario dei componenti cambiato".into())
-        }
-        InstallError::Missing(installation) => {
-            PluginError::NotFound(format!("installazione {installation}").into())
-        }
-        InstallError::Integrity(installation) => PluginError::Conflict(
-            format!("byte dell'installazione {installation} non più integri").into(),
-        ),
+        } => PluginError::AlreadyExists(Text::message(
+            "host.wasm.install.already_there",
+            vec![
+                Arg::text("id", id),
+                Arg::text("installed", installed),
+                Arg::text("candidate", candidate),
+            ],
+        )),
+        InstallError::Conflict => PluginError::Conflict(Text::key("host.wasm.install.changed")),
+        InstallError::Missing(_) => PluginError::NotFound(Text::key("host.wasm.install.missing")),
+        InstallError::Integrity(_) => PluginError::Conflict(Text::key("host.wasm.install.damaged")),
     }
 }
 
 pub(crate) fn load_error(error: LoadError) -> PluginError {
     match error {
         LoadError::Read(error) => io_error(error),
-        LoadError::Compilation(message) | LoadError::UnsupportedExport(message) => {
-            PluginError::BadArgs(message.into())
+        // Di wasmtime basta la prima riga: le altre sono i byte che ha letto.
+        LoadError::Compilation(message) | LoadError::NotAPlugin(message) => {
+            PluginError::BadArgs(Text::message(
+                "host.wasm.install.not_a_component",
+                vec![Arg::text(
+                    "detail",
+                    message.lines().next().unwrap_or_default(),
+                )],
+            ))
         }
-        LoadError::UnservedFamilies(message) | LoadError::UnservedExports(message) => {
-            PluginError::BadArgs(message.into())
-        }
-        LoadError::NotAPlugin(message) => PluginError::BadArgs(message.into()),
+        LoadError::UnsupportedExport(names)
+        | LoadError::UnservedFamilies(names)
+        | LoadError::UnservedExports(names) => PluginError::BadArgs(Text::message(
+            "host.wasm.install.unserved",
+            vec![Arg::text("names", names)],
+        )),
         LoadError::Instantiation(message) => PluginError::BadArgs(message.into()),
         LoadError::MemoryBudget(budget) => crate::component::memory_budget(&budget),
         LoadError::TooManyInstances(refused) => crate::component::too_many_instances(&refused),

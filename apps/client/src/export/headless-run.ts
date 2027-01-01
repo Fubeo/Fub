@@ -17,6 +17,7 @@ import type { ExportMount } from "./space";
 import type { DiagramMemory } from "./vectors";
 import { WRITE_COMMAND, type ExportRequest, type HeadlessDeps, type VaultStay } from "./headless";
 import { bookmarksOf, pageListOf, type Bookmark } from "./page-list";
+import { savedText } from "./save";
 
 /// L'id del lavoro che `pdf.write_pages` ha accodato.
 function queuedJobOf(outcome: CommandOutcome): string | null {
@@ -79,7 +80,8 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       pdfa: uscita.pdfa,
     }, "apply", stay?.vault);
     const job = queuedJobOf(outcome);
-    if (job !== null) deps.queued?.(job, request);
+    if (job !== null) deps.queued?.(job, request, (end) =>
+      end.ok && end.warnings ? { text: savedText(request.target, end.warnings), tone: "info" } : null);
   } catch (error) {
     deps.notify(t("pdf_export.headless.failed", { doc: title, reason: errorText(error) }), "guasto");
   } finally {

@@ -91,6 +91,10 @@ export class ExportContent {
   private readonly cardPages = new Map<string, CardPages | null>();
   private readonly cardAsked = new Set<string>();
   private baseTimer = 0;
+  /// Ciò che è stato chiesto e non c'è ancora: proprietà, pagine di un PDF.
+  private readonly asked = new Set<Promise<void>>();
+  /// La Base che si aspetta, e chi dice che non si aspetta più.
+  private baseWait: { readonly done: Promise<void>; readonly end: () => void } | null = null;
   private disposed = false;
   private generation = 0;
   /// Le identità dei blocchi prima dei cambi che la resa ha adesso.
@@ -105,6 +109,27 @@ export class ExportContent {
     this.propertiesAsked = false;
     this.cardPages.clear();
     this.cardAsked.clear();
+    this.asked.clear();
+    this.endBaseWait();
+  }
+
+  /// Ciò che deve ancora arrivare dopo la resa, `null` se non manca niente.
+  /// Chi esporta lo aspetta: un PDF fatto prima uscirebbe senza le proprietà,
+  /// le pagine in coda o le righe di una Base, e nessuno lo direbbe. Quando si
+  /// conclude, `onChange` è già stato chiamato.
+  arriving(): Promise<void> | null {
+    const waits = [...this.asked, ...(this.baseWait ? [this.baseWait.done] : [])];
+    return waits.length === 0 ? null : Promise.all(waits).then(() => {});
+  }
+
+  private ask(work: Promise<void>): void {
+    const tracked = work.finally(() => this.asked.delete(tracked));
+    this.asked.add(tracked);
+  }
+
+  private endBaseWait(): void {
+    this.baseWait?.end();
+    this.baseWait = null;
   }
 
   /// Chi è il blocco `element`, al posto `index` nella resa di adesso: la
@@ -143,6 +168,7 @@ export class ExportContent {
     applyTransclusions(page, this.options.title, changes);
     const bases = applyBases(page, changes);
     if (bases.pending) this.watchBases(page);
+    else this.endBaseWait();
     const { width, frame } = frameOf(layout);
     const cards = applyCards(page, content.cards, this.cardPages, { width, height: frame.height }, changes);
     for (const target of cards.wanted) this.loadCard(target, width);
@@ -205,6 +231,7 @@ export class ExportContent {
     this.disposed = true;
     this.generation++;
     window.clearTimeout(this.baseTimer);
+    this.endBaseWait();
     this.undo();
   }
 
@@ -241,7 +268,7 @@ export class ExportContent {
     if (!port || this.propertiesAsked) return null;
     this.propertiesAsked = true;
     const generation = this.generation;
-    void port().then(
+    this.ask(port().then(
       (entries) => {
         if (this.disposed || generation !== this.generation) return;
         this.properties = entries;
@@ -251,7 +278,7 @@ export class ExportContent {
         // Senza l'indice la pagina esce senza proprietà, come «Nessuna».
         if (generation === this.generation) this.properties = [];
       },
-    );
+    ));
     return null;
   }
 
@@ -264,7 +291,7 @@ export class ExportContent {
     if (this.cardAsked.has(target)) return;
     this.cardAsked.add(target);
     const generation = this.generation;
-    void port(target, width).then(
+    this.ask(port(target, width).then(
       (pages) => {
         if (this.disposed || generation !== this.generation) return;
         this.cardPages.set(target, pages);
@@ -273,7 +300,7 @@ export class ExportContent {
       () => {
         if (generation === this.generation) this.cardPages.set(target, null);
       },
-    );
+    ));
   }
 
   /// Una Base che non ha ancora disegnato: si guarda ogni tanto, e quando ha
@@ -283,13 +310,21 @@ export class ExportContent {
     const every = this.options.basePollMs ?? 250;
     let left = this.options.basePollLimit ?? 60;
     const generation = this.generation;
+    if (!this.baseWait) {
+      let end: () => void = () => {};
+      const done = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      this.baseWait = { done, end };
+    }
     const check = () => {
-      if (this.disposed || generation !== this.generation || !page.isConnected) return;
-      if (!basesPending(page)) {
-        this.options.onChange();
+      if (this.disposed || generation !== this.generation) return;
+      if (page.isConnected && !basesPending(page)) this.options.onChange();
+      else if (page.isConnected && --left > 0) {
+        this.baseTimer = window.setTimeout(check, every);
         return;
       }
-      if (--left > 0) this.baseTimer = window.setTimeout(check, every);
+      this.endBaseWait();
     };
     this.baseTimer = window.setTimeout(check, every);
   }

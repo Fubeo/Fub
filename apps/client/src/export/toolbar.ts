@@ -200,8 +200,7 @@ export interface ProfileMenuActions {
   revert(): void;
 }
 
-/// La riga sotto il nome di un profilo: il tema, la pagina e, se ci sono,
-/// frontespizio e indice.
+/// La riga sotto il nome di un profilo: il tema e la pagina.
 export function profileSummary(profile: ExportProfile): string {
   // Il tema e il formato, l'orientamento solo se è orizzontale: il menu è
   // largo al più 380 px, e una nota più lunga taglierebbe il nome del

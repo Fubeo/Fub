@@ -44,6 +44,8 @@ export interface AnnotationSessionOptions {
 export interface PdfAnnotationSession {
   readonly fubannId: string;
   readonly store: AnnotationStore;
+  /// Se il `.fubann` c'è: lo store da solo non lo dice, senza file ha un foglio vuoto.
+  exists(): boolean;
   open(): Promise<void>;
   add(page: number, draft: PdfMarkDraft): Promise<PdfMark | null>;
   del(page: number, ids: ReadonlySet<string>): Promise<boolean>;
@@ -336,6 +338,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
   return {
     fubannId,
     store,
+    exists: () => hasFile,
     open,
 
     async add(page, draft) {

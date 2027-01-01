@@ -89,7 +89,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.export.pdf": "PDF",
 "document.export.pdf.desc": "The pages as they will come out, in the “Export to PDF” space: theme, colours and paper adjust live.",
 "document.export.started": "“{doc}” as {what}: when the file is ready, save it from the activity panel.",
-"document.export.unsaved": "“{doc}” could not be saved, and the export would use the text from before. Try again once it is saved.",
+"document.export.unsaved": "“{doc}” could not be saved, and would come out with the text from before. Try again once it is saved.",
 "document.export.failed": "Export failed: {reason}",
 "document.reveal_unavailable": "This view of {doc} cannot go to that point.",
 "media.open_external": "Open with another app",

@@ -340,9 +340,13 @@ describe("editors/pdf/surface", () => {
     const reopened = mount("p2");
     await vi.waitFor(() => expect(reopened.pages.total()).toBe(1));
     expect(sessions[1]!.store.count()).toBe(0);
+    // «Apri nella lavagna» c'è solo col file: senza, lo creerebbe.
+    const canvasItem = () => (reopened.contextMenu!(null)?.context ?? []).some((i) => typeof i !== "string" && i.id === "pdf.menu.open_in_canvas");
+    expect(canvasItem()).toBe(false);
 
     create();
     await vi.waitFor(() => expect(sessions[1]!.store.count()).toBe(1));
+    expect(canvasItem()).toBe(true);
     expect(host.text(FUBANN)).toMatch(/300[ "]/);
     expect(host.text(FUBANN)).not.toContain("595");
     reopened.destroy();

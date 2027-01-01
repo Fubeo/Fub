@@ -14,8 +14,7 @@ stampa).
 - Dal menu «…» del riquadro di una nota, «Esporta in PDF…». Su una nota
   Markdown la voce prende il posto di «Stampa», che sta nella barra dello
   spazio («Stampa…»); la lavagna tiene «Stampa».
-- Dallo stesso menu, «Esporta ▸ PDF…», accanto all'HTML: è il posto dove
-  stava il vecchio PDF di solo testo, che non c'è più.
+- Dallo stesso menu, «Esporta ▸ PDF…», accanto all'HTML.
 - Dallo spazio comandi (Ctrl O), «Esporta in PDF…»
   (`shell.doc.export_pdf`), sulla nota del riquadro attivo.
 - All'apertura la nota si salva; lo spazio copre il riquadro e la banda di
@@ -49,9 +48,11 @@ stampa).
   dice. Oltre 500 note lo spazio non si apre e chiede di esportarne meno.
 - Le note si salvano all'apertura e si seguono come una nota sola: una
   nota che cambia in un riquadro rifà le pagine.
-- «Esporta» passa per ora dalla stampa del sistema: prima di aprirla un
-  dialogo lo dice («scegli «Salva come PDF»») e si può rinunciare. Il
-  comando che scrive il PDF di più note (`pdf.write_book`) ne fa un lavoro
+- Si parte sempre da «Di serie», e il menu del profilo offre solo quello; il
+  frontespizio non porta le proprietà di una nota, e le pagine dei PDF
+  incorporati non si mettono in fondo.
+- «Esporta» passa per ora dalla stampa del sistema (vedi
+  [Comportamenti](#comportamenti)). Il comando che scrive il PDF di più note (`pdf.write_book`) ne fa un lavoro
   solo, che si annulla dal centro attività (vedi
   [il formato](../reference/pdf-export-format.md#più-note-in-un-pdf)), ma
   lo spazio non lo usa ancora.
@@ -67,8 +68,9 @@ stampa).
 - **Le dieci sezioni** a destra: Tema, Colori, Caratteri, Pagina, Testata e
   piè di pagina, Frontespizio e indice, Contenuto, Diagrammi, Interruzioni di
   pagina, Uscita. La testa chiusa dice ciò che vale ora («A4 verticale»,
-  «Titolo, Pagina»). Le regolazioni di ogni sezione arrivano coi
-  loro lavori; finché manca, la sezione aperta lo dice.
+  «Titolo, Pagina»).
+- **L'Uscita** sceglie le pagine («1-3, 5», o tutte), le immagini (Piene, o
+  Alleggerite per un file più piccolo), il PDF accessibile e il PDF/A.
 - **La banda** in basso: le pagine, il formato, i margini, i segnalibri e il
   tempo dell'impaginazione. Il numero di pagine si annuncia a voce solo
   quando cambia.
@@ -164,6 +166,7 @@ le guide dei margini in [`export/guides.ts`](../../apps/client/src/export/guides
   esterno si scambiano (e la guida di sinistra cambia il margine destro).
   **La filigrana**, al più 18 caratteri, attraversa ogni pagina in diagonale,
   appena accennata.
+
 ## Testata e piè, frontespizio e indice
 
 - **Sei posti**: a sinistra, al centro e a destra, sopra e sotto la pagina.
@@ -332,8 +335,7 @@ tutti: lo stile di un diagramma solo conta le posizioni dentro una nota.
 Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
 
 - «Di serie» e poi i profili del vault in ordine di nome, ognuno con una
-  riga che lo riassume («il tema Relazione, A4 verticale, frontespizio e
-  indice»). Il segno sta sul profilo da cui si parte finché le regolazioni
+  riga che lo riassume («il tema Relazione, A4»). Il segno sta sul profilo da cui si parte finché le regolazioni
   non ne escono; il pulsante dice allora «· modificato». Un profilo il cui file
   non si legge è spento e lo dice; uno di una versione più nuova di Fub si
   usa ma non si salva né si rinomina.
@@ -392,8 +394,11 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
   seguono ancora le regolazioni.
 - Aprire un altro vault chiude lo spazio; l'avviso di un PDF già salvato apre
   sempre quello del suo vault.
-- «Stampa…» (o Ctrl P nello spazio) aspetta l'impaginazione finale e manda
-  al sistema le stesse pagine che si vedono, con il formato della carta.
+- «Stampa…» (o Ctrl P nello spazio) aspetta l'impaginazione finale, coi pezzi
+  che arrivano dopo la resa (proprietà, Basi, pagine dei PDF incorporati), e
+  manda al sistema le stesse pagine che si vedono. «Esporta» aspetta così.
+- Una nota che non si riesce a salvare non si stampa e non si esporta: un
+  avviso lo dice, invece di far uscire il testo di prima.
 - «Esporta» su una nota scrive il PDF nel vault (`export/save.ts`):
   - un dialogo della shell, «Salva il PDF», chiede il nome del file (di
     serie quello della nota, con `.pdf`) e la cartella del vault: di serie
@@ -406,14 +411,14 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
     core: un avviso dice che è partito e il centro attività lo mostra col
     nome del file;
   - alla fine un avviso dice «PDF salvato in «percorso»», con «Mostra nella
-    cartella» e «Apri». Un errore di scrittura (cartella in sola lettura,
+    cartella» e «Apri»; se al PDF manca qualcosa (immagini, disegni, lettere,
+    un carattere, la struttura) lo dice. Un errore di scrittura (cartella in sola lettura,
     disco pieno) dice che cosa è successo; il core scrive il file con la
     scrittura atomica dello storage, quindi un PDF che si sostituiva resta
     com'era, e l'avviso lo dice.
-- Dove il core non ha lo scrittore del PDF (senza la funzione disegno) e
-  per più note, «Esporta» passa dalla stampa del sistema: prima di aprirla
-  un dialogo dice di scegliere «Salva come PDF», con «Apri la stampa» e
-  «Annulla». Niente avviso dopo il fatto.
+- Dove il core non ha lo scrittore del PDF (senza la funzione disegno) e per
+  più note, «Esporta» passa dalla stampa del sistema: prima un dialogo dice di
+  scegliere «Salva come PDF», con «Apri la stampa» e «Annulla».
 - Lo spazio si apre col profilo che vale per la nota: quello predefinito
   per il suo tipo, se c'è, poi quello predefinito del vault, poi «Di serie»
   (A4, margini 25/22/25/22 mm, titolo in alto a destra, «pagina n di m» in
@@ -428,11 +433,10 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
 
 L'impaginazione della vista, misurata con
 `node bench/interaction.mjs --only=impagina --rounds=5` in Chromium senza
-schermo, su note sintetiche di titoli, paragrafi, elenchi, tabelle e codice.
-Ogni numero è la mediana di cinque giri, fra parentesi il più basso e il più
-alto; il carico è quello di `uptime` su 20 thread (PC fisso, Intel 13600KF,
-2026-11-19). La resa del Markdown è compresa nella prima pagina: nell'app la
-fa il core.
+schermo, su note sintetiche. Ogni numero è la mediana di cinque giri, fra
+parentesi il più basso e il più alto; il carico è quello di `uptime` su 20
+thread (PC fisso, Intel 13600KF, 2026-11-19). La resa del Markdown è compresa
+nella prima pagina: nell'app la fa il core.
 
 | Pagine | Prima pagina | Tutte | Pagina sotto gli occhi dopo i margini | Compito più lungo | Carico |
 |---|---|---|---|---|---|
@@ -440,9 +444,6 @@ fa il core.
 | 50 | 31,1 ms (30,2–35,8) | 32,6 ms (31,3–37,9) | 4,7 ms (4,5–5,1) | 0 ms | 15,6 |
 | 200 | 112,9 ms (110,1–125,2) | 121,6 ms (116,9–151,1) | 16,8 ms (9,3–19,4) | 109 ms (107–130) | 15,6 |
 
-Una seconda serie, col carico a 11, ha dato gli stessi numeri a meno di
-qualche millisecondo (200 pagine: tutte 127,7 ms, sotto gli occhi 16,2 ms).
 Il cambio di un colore non impagina di nuovo (0–0,1 ms in ogni giro). Il
 budget del banco è 100 ms per la pagina sotto gli occhi (`PAGINATION` in
-`apps/client/bench/interaction.mjs`). Su 200 pagine la prima impaginazione
-tiene la pagina occupata per un compito solo di circa 110 ms.
+`apps/client/bench/interaction.mjs`).

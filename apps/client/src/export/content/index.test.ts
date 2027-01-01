@@ -109,6 +109,32 @@ describe("il contenuto sulla resa", () => {
     expect(page.querySelector(".export-properties")).toBeNull();
   });
 
+  it("dice che cosa aspetta ancora: le proprietà, una Base, e niente quando ci sono", async () => {
+    vi.useFakeTimers();
+    try {
+      const { page, host } = mount(`<p>uno</p><div data-custom-kind="base"></div>`);
+      const onChange = vi.fn();
+      const content = new ExportContent({ title: "Nota", onChange, properties: async () => [{ key: "stato", value: "bozza" }], basePollMs: 10, basePollLimit: 3 });
+      expect(content.arriving()).toBeNull();
+      const source = content.measure(page, host, layoutWith({ proprieta: "tutte" }), fakeBuild);
+      const waiting = content.arriving();
+      expect(waiting).not.toBeNull();
+      let arrived = false;
+      void waiting!.then(() => (arrived = true));
+      await vi.advanceTimersByTimeAsync(15);
+      expect(onChange).toHaveBeenCalledOnce();
+      expect(arrived).toBe(false);
+      // Una Base che non disegna mai non ferma l'esportazione per sempre.
+      await vi.advanceTimersByTimeAsync(60);
+      expect(arrived).toBe(true);
+      expect(content.arriving()).toBeNull();
+      source.dispose();
+      content.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("i commenti nel margine: la nota sta accanto alla resa e la scatola la porta", () => {
     const { page, host } = mount(`<p>uno<template class="comment-note" data-author="Anna">Vero?</template></p><p>due</p>`);
     const layout = layoutWith({ commenti: "margine" });

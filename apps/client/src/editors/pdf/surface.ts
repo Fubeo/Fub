@@ -465,7 +465,7 @@ export function mountPdfSurface(
             if (!deps.annotate?.available()) return null;
             const store = annotations?.store ?? null;
             const canEdit = !locked && Boolean(store?.writable()) && currentMode !== "edit";
-            const hasSidecar = Boolean(store && (store.count() > 0 || store.text().trim().length > 0));
+            const hasSidecar = annotations?.exists() === true;
             return {
               canEdit,
               hasSidecar,

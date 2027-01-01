@@ -8,6 +8,13 @@ use super::*;
 pub(super) fn diagnostica_it(it: StringCatalog) -> StringCatalog {
     let mut it = it
         .with("host.wasm.too_many_instances", "Ci sono già {max} componenti attivi insieme, il massimo. Spegni un componente o chiudi un vault e riprova.")
+        .with("host.wasm.install.not_a_component", "Il file non è un componente di Fub, o è rovinato ({detail}).")
+        .with("host.wasm.install.unserved", "Il componente usa parti che questa versione di Fub non ha: {names}.")
+        .with("host.wasm.install.abi", "Il componente è fatto per un'altra versione di Fub: chiede il contratto {version}, e qui c'è il {here}.")
+        .with("host.wasm.install.already_there", "«{id}» c'è già, alla versione {installed}. Per mettere la {candidate}, prima togli quella installata.")
+        .with("host.wasm.install.changed", "I componenti installati sono cambiati nel frattempo. Riprova.")
+        .with("host.wasm.install.missing", "Il componente non è più installato.")
+        .with("host.wasm.install.damaged", "Il file installato del componente è cambiato o rovinato. Toglilo e installalo di nuovo.")
         .with(C_GROUP_DIAGNOSTICS, "Diagnostica")
         .with(C_LOG_LEVEL, "Livello del log")
         .with(
@@ -51,6 +58,13 @@ pub(super) fn diagnostica_it(it: StringCatalog) -> StringCatalog {
 pub(super) fn diagnostica_en(en: StringCatalog) -> StringCatalog {
     let mut en = en
         .with("host.wasm.too_many_instances", "{max} components are already active at once, the maximum. Turn off a component or close a vault and try again.")
+        .with("host.wasm.install.not_a_component", "The file is not a Fub component, or it is damaged ({detail}).")
+        .with("host.wasm.install.unserved", "The component uses parts that this version of Fub does not have: {names}.")
+        .with("host.wasm.install.abi", "The component is made for another version of Fub: it asks for contract {version}, and this is {here}.")
+        .with("host.wasm.install.already_there", "“{id}” is already installed, at version {installed}. To install {candidate}, remove the installed one first.")
+        .with("host.wasm.install.changed", "The installed components changed in the meantime. Try again.")
+        .with("host.wasm.install.missing", "The component is no longer installed.")
+        .with("host.wasm.install.damaged", "The component's installed file was changed or damaged. Remove it and install it again.")
         .with(C_GROUP_DIAGNOSTICS, "Diagnostics")
         .with(C_LOG_LEVEL, "Log level")
         .with(

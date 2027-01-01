@@ -809,6 +809,7 @@ export function createDocumentSurfaceRegistry(
             onOpenPath: options.onOpenPath,
             ...(options.onOpenFigure ? { onOpenFigure: options.onOpenFigure } : {}),
             onOpenWikilinkBeside: options.onOpenWikilinkBeside,
+            ...(options.onOpenPathBeside ? { onOpenPathBeside: options.onOpenPathBeside } : {}),
             ...(options.onPeekLink ? { onPeekLink: options.onPeekLink } : {}),
             ...(options.linkClick ? { linkClick: options.linkClick } : {}),
             onOpenDocument: options.onOpenDocument,

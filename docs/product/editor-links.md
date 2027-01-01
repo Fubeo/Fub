@@ -124,6 +124,12 @@ file noto nomina quel file, ogni altro nome è una nota. Il menu di un link
 che manca non offre di aprirlo: per una nota offre di crearla, per un file di
 cercarne il nome nel vault o di correggere il link.
 
+Vale anche per un link scritto come percorso:
+l'indice lo cerca quando il puntatore ci arriva sopra, e il menu ha le stesse
+voci, «Apri a lato» compresa. Un percorso che manca non crea niente, nemmeno
+quando nomina una nota: si cerca o si corregge. Se «Apri» non riesce, lo dice
+l'avviso del clic. Un `mailto:` si apre, senza dire «nel browser».
+
 ## La scheda della nota
 
 Un paragrafo fatto soltanto di un wikilink (`[[Biblioteca civica]]`, anche con
