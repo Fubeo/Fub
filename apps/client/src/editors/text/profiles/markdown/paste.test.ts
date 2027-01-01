@@ -664,3 +664,20 @@ describe("celle incollate da un foglio (T52)", () => {
     code.host.remove();
   });
 });
+
+describe("il testo degli appunti resta testo", () => {
+  const converted = (html: string) =>
+    markdownFromClipboard({ getData: (type: string) => (type === "text/html" ? html : "") } as unknown as DataTransfer);
+
+  it("un tag o un'entità che si leggono non diventano HTML", async () => {
+    expect(await converted('<p>uno &lt;img src="https://esempio.invalid/x.png"&gt; due</p>')).toBe('uno \\<img src="https://esempio.invalid/x.png"> due');
+    expect(await converted("<p>si scrive &amp;lt; e a &lt; b &amp; c</p>")).toBe("si scrive \\&lt; e a < b & c");
+    expect(await converted("<p><code>&lt;b&gt;</code></p>")).toBe("`<b>`");
+  });
+
+  it("il testo e il percorso di un'immagine non escono dal loro posto", async () => {
+    expect(await converted('<p><img src="foto.png" alt="a\\](https://esempio.invalid) b"></p>')).toBe("![a\\\\\\](https://esempio.invalid) b](foto.png)");
+    expect(await converted('<p><img src="foto.png" alt="riga&#10;&#10;# titolo"></p>')).toBe("![riga # titolo](foto.png)");
+    expect(await converted('<p><img src="a&#10;b.png" alt="n"></p>')).toBe("![n](<a%0Ab.png>)");
+  });
+});

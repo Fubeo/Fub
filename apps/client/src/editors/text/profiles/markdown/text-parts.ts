@@ -24,9 +24,16 @@ export interface FixedLine {
 /// quali tratti lo sono. `null` se è una riga di testo. `tree` è l'albero del
 /// testo che in `doc` comincia a `offset`.
 export function fixedLine(doc: Text, line: Line, tree: Tree, offset = 0): FixedLine | null {
-  const first = /[^\s>]/.exec(line.text);
-  if (!first) return null;
   const until = (to: number) => doc.lineAt(Math.min(doc.length, Math.max(line.to, offset + to)));
+  const first = /[^\s>]/.exec(line.text);
+  if (!first) {
+    // Una riga vuota in mezzo a un blocco di codice, a un commento o a un
+    // `<pre>` è del blocco: ciò che ci si scrive si legge com'è scritto.
+    for (let node = tree.resolveInner(line.from - offset, 1); node.parent; node = node.parent) {
+      if (OPAQUE.has(node.name) && offset + node.from < line.from && line.to < offset + node.to) return { last: until(node.to), kind: node.name === "HTMLBlock" ? "html" : "opaque", cells: [] };
+    }
+    return null;
+  }
   for (let node = tree.resolveInner(line.from + first.index - offset, 1); node.parent; node = node.parent) {
     // I trattini sotto l'intestazione: le barre di una riga stanno nella riga.
     if (node.name === "TableDelimiter" && node.parent.name === "Table") return { last: line, kind: "opaque", cells: [] };

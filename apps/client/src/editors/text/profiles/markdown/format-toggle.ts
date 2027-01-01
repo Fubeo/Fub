@@ -1012,15 +1012,21 @@ function toggleRange(state: EditorState, range: SelectionRange, element: FormatE
   const lead = text.length - text.trimStart().length;
   if (lead === text.length || onlyMarks(state, range.from, range.to)) return atCursor(state, range.to, element);
   const flows = element === "strong" || element === "em" || element === "strike";
-  const parts = [...textParts(state, range.from, range.to, flows, (from, to) => wraps(state, element, from, to))];
-  const [first] = parts;
-  if (!first) return { changes: [], range };
-  if (parts.length === 1) return onSelection(state, range, first.from, first.to, element);
-  // Come in Word: se tutto l'ha già lo perde tutto, se no lo prende chi manca.
   const has = (part: { from: number; to: number }) => {
     const marks = elementMarksAt(state, { ...part, empty: false }, element);
     return marks !== null && marks.from <= part.from && part.to <= marks.to;
   };
+  // Un tratto che altri elementi tagliano porta il formato a pezzi
+  // (`*==a== **==b==`): se l'hanno tutti, si toglie pezzo per pezzo.
+  const parts = [...textParts(state, range.from, range.to, flows, (from, to) => wraps(state, element, from, to))].flatMap((part) => {
+    if (has(part)) return [part];
+    const { spans } = pieces(state, part.from, part.to, element);
+    return spans.length > 1 && spans.every(has) ? spans : [part];
+  });
+  const [first] = parts;
+  if (!first) return { changes: [], range };
+  if (parts.length === 1) return onSelection(state, range, first.from, first.to, element);
+  // Come in Word: se tutto l'ha già lo perde tutto, se no lo prende chi manca.
   const missing = parts.filter((part) => !has(part));
   const changes = (missing.length ? missing : parts).flatMap((part) => onSelection(state, range, part.from, part.to, element).changes);
   const set = state.changes(specs(changes));

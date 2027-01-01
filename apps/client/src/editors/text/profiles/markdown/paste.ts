@@ -50,6 +50,10 @@ function createConverter(Turndown: typeof TurndownService): TurndownService {
     emDelimiter: "*",
   });
   for (const [key, rule] of rules) created.addRule(key, rule);
+  // Turndown non protegge `<` e `&`: un testo che mostra `<b>` o `&lt;`
+  // rientrerebbe nella nota come un tag o un altro carattere.
+  const escape = created.escape.bind(created);
+  created.escape = (text) => escape(text).replace(/<(?=[a-z/!?])|&(?=#?\w+;)/giu, "\\$&");
   return created;
 }
 
@@ -67,10 +71,13 @@ addRule("vault-image", {
   filter: (node) => node.nodeName === "IMG" && node.hasAttribute(VAULT_SRC_ATTRIBUTE),
   replacement: (_content, node) => {
     const element = node as HTMLElement;
-    const alt = (element.getAttribute("alt") ?? "").replace(/[[\]]/g, "\\$&");
+    // Testo semplice su una riga: un segno di Markdown, `\` compreso, resta sé stesso.
+    const alt = (element.getAttribute("alt") ?? "").replace(/\s+/gu, " ").replace(/[\\[\]`*_<&]/gu, "\\$&");
     const path = element.getAttribute(VAULT_SRC_ATTRIBUTE) ?? "";
     // Spazi e parentesi chiudono la destinazione: fra `< >` resta un path solo.
-    const target = /[\s()<>]/.test(path) ? `<${path.replace(/[<>]/g, encodeURIComponent)}>` : path;
+    // Un a capo o un `\` la spezzerebbero anche lì.
+    const safe = path.replace(/[<>\\\r\n]/g, encodeURIComponent);
+    const target = /[\s()]/.test(safe) || safe !== path ? `<${safe}>` : path;
     return `![${alt}](${target})`;
   },
 });

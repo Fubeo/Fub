@@ -92,6 +92,13 @@ describe("dare un colore", () => {
     }
   });
 
+  it("una riga vuota dentro un commento, un <pre> o un recinto non prende colore", () => {
+    for (const [before, after] of [["a\n\n<!--\n", "\n-->\n\nb"], ["<pre>\na\n", "\nb\n</pre>"], ["```\na\n", "\nb\n```"]] as const) {
+      const state = EditorState.create({ doc: before + after, selection: EditorSelection.cursor(before.length), extensions: [markdown({ base: markdownGrammar })] });
+      expect(color(state, "text", "red").doc, before).toBeNull();
+    }
+  });
+
   it("in una riga vuota scrive la coppia vuota col cursore dentro", () => {
     const result = color(at("", 0), "text", "purple");
     expect(result.doc).toBe('<span class="fub-color-purple"></span>');
