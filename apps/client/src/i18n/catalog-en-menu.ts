@@ -16,6 +16,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "pdf_export.profile.label": "Export profile: {name}",
  "pdf_export.profile.menu": "Export profiles",
  "pdf_export.profile.modified": "{name} · modified",
+ "pdf_export.profiles.default_name": "Built-in",
  "pdf_export.profiles.default_summary": "the Fub theme, A4, the whole note",
  "pdf_export.profiles.summary": "the {theme} theme",
  "pdf_export.profiles.future": "from a newer Fub: not changed",

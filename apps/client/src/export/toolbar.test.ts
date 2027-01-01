@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MenuItem } from "../ui/menu";
 import { defaultProfile, type ProfileShelf } from "./profile";
-import { createToolbar, profileMenuItems } from "./toolbar";
+import { createToolbar, profileMenuItems, shownProfileName } from "./toolbar";
 
 function actions() {
   return { back: vi.fn(), zoom: vi.fn(), view: vi.fn(), profile: vi.fn(), print: vi.fn(), exportPdf: vi.fn() };
@@ -82,6 +82,17 @@ describe("il menu del profilo", () => {
     // «Di serie» è già il predefinito: niente da accendere.
     expect(items[5]).toMatchObject({ checked: true, disabled: true });
     expect(items[items.length - 1]).toMatchObject({ icon: "history", disabled: true });
+  });
+
+  it("il profilo senza file si dice nella lingua della persona, uno salvato col suo nome", () => {
+    const system = vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    try {
+      const items = profileMenuItems({ shelf: shelf(), currentId: "", base: defaultProfile(), modified: false }, menuActions());
+      expect(items[0]?.label).toBe("Built-in");
+      expect(shownProfileName("mio", "Di serie")).toBe("Di serie");
+    } finally {
+      system.mockRestore();
+    }
   });
 
   it("le regolazioni uscite dal profilo tolgono la spunta e accendono salva e torna", () => {

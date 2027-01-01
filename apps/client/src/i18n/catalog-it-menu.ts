@@ -14,6 +14,7 @@ export const IT_MENU = {
   "pdf_export.profile.label": "Profilo di esportazione: {name}",
   "pdf_export.profile.menu": "Profili di esportazione",
   "pdf_export.profile.modified": "{name} · modificato",
+  "pdf_export.profiles.default_name": "Di serie",
   "pdf_export.profiles.default_summary": "il tema Fub, A4, tutta la nota",
   "pdf_export.profiles.summary": "il tema {theme}",
   "pdf_export.profiles.future": "di un Fub più nuovo: non si cambia",

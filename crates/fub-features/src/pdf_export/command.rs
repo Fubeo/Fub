@@ -57,7 +57,8 @@ use serde_json::{json, Map, Value};
 
 use super::lavoro::destinazione;
 use super::profile::{
-    self, ErroreProfilo, IdProfilo, Profilo, MAX_NOME, NOME_DI_SERIE, VERSIONE_PROFILO,
+    self, ErroreProfilo, IdProfilo, Profilo, MAX_NOME, NOME_DI_SERIE, NOME_DI_SERIE_INGLESE,
+    VERSIONE_PROFILO,
 };
 use crate::note_types::{self, TypeState};
 
@@ -367,7 +368,7 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
         .with(
             T_PROFILE_DESC,
             "The export profile, by id or by name. Without it, the default for the note's \
-             type, then the vault's, then the built-in «Di serie».",
+             type, then the vault's, then «Built-in».",
         )
         .with(T_TARGET, "PDF")
         .with(
@@ -424,7 +425,7 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             T_DEFAULT_ID_DESC,
-            "The profile id. Empty: back to the built-in «Di serie».",
+            "The profile id. Empty: back to «Built-in».",
         )
         .with(T_SCOPE, "For")
         .with(T_SCOPE_DESC, "The whole vault, or the note's type.")
@@ -451,17 +452,14 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
         )
         .with(D_SAVED, "Profile «{name}» saved.")
         .with(D_DEFAULT, "«{name}» is the default profile.")
-        .with(
-            D_DEFAULT_OFF,
-            "The default profile is back to the built-in «Di serie».",
-        )
+        .with(D_DEFAULT_OFF, "The default profile is back to «Built-in».")
         .with(
             D_DEFAULT_REPLACED,
             "«{name}» is the default profile. The previous one could no longer be read.",
         )
         .with(
             D_DEFAULT_OFF_REPLACED,
-            "The default profile is back to the built-in «Di serie». The previous one could \
+            "The default profile is back to «Built-in». The previous one could \
              no longer be read.",
         )
         .with(
@@ -820,8 +818,9 @@ impl ProfiloScelto {
 
 /// Il profilo per esportare `nota`: quello nominato, o i predefiniti.
 ///
-/// `richiesto` è l'id o il nome di un profilo; vuoto (o «Di serie») lascia
-/// decidere ai predefiniti.
+/// `richiesto` è l'id o il nome di un profilo; vuoto lascia
+/// decidere ai predefiniti. «Di serie», o «Built-in» se nessun profilo si
+/// chiama così, è quello che c'è senza file.
 pub fn profilo_per(
     host: &dyn ReadApi,
     nota: &DocId,
@@ -834,7 +833,18 @@ pub fn profilo_per(
             scelto.origine = Origine::Scelto;
             return Ok(scelto);
         }
-        let id = trova_profilo(host, richiesto)?;
+        // Un profilo salvato con questo nome vince: il nome inglese è solo
+        // quello che la persona legge nel menu.
+        let id = match trova_profilo(host, richiesto) {
+            Err(PluginError::NotFound(_))
+                if resolution_key(richiesto) == resolution_key(NOME_DI_SERIE_INGLESE) =>
+            {
+                let mut scelto = ProfiloScelto::di_serie();
+                scelto.origine = Origine::Scelto;
+                return Ok(scelto);
+            }
+            trovato => trovato?,
+        };
         let profilo = profile::leggi(host, &id).map_err(errore_profilo)?;
         return Ok(ProfiloScelto {
             id: Some(id),
