@@ -39,7 +39,7 @@ import { relationPortFor } from "./page/relation-port";
 import { propertiesDisplay } from "../../properties-display";
 import { liveStrings } from "./strings";
 import { readingTaskPatcher, taskToggleAt } from "./reading-task";
-import { decodeHref } from "./link-syntax";
+import { decodeHref, routeHref } from "./link-syntax";
 import { pageIconsChanged } from "./livepreview";
 import { linkCardsChanged, type LinkCardSource } from "./link-card";
 import { mountMarkdown, sourceElementAt, type MarkdownMountOptions } from "./mount";
@@ -185,6 +185,8 @@ export interface PageIcons {
   /// l'indice l'ha risolta: `null` se manca, `undefined` finché non si sa. Il
   /// menu del link e la pastiglia di un embed ne dicono la specie.
   target?(page: string, from: string | undefined): string | null | undefined;
+  /// Lo stesso per un link scritto come percorso, col suo `#…`.
+  targetPath?(path: string, from: string | undefined): string | null | undefined;
   /// Avvisa quando le icone, le persone o i link che mancano cambiano; torna lo smontaggio.
   watch(changed: () => void): () => void;
 }
@@ -205,6 +207,8 @@ export interface MarkdownSurfaceOptions {
   onOpenDocument?(id: string): void | Promise<void>;
   /// «Apri a lato» dal menu di un wikilink. Senza, la voce non c'è.
   onOpenWikilinkBeside?(page: string, heading: string | null, block: string | null, from?: string): void | Promise<void>;
+  /// Lo stesso per un link scritto come percorso.
+  onOpenPathBeside?(path: string, from?: string): void | Promise<void>;
   /// La sbirciata (E11, T20): Alt col clic o Alt-Invio su un link a un
   /// documento del vault, e la voce «Sbircia» del suo menu. `from` è il
   /// documento di questa superficie. Senza, quei gesti aprono il documento.
@@ -399,6 +403,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   /// qui. I link si risolvono da qui, non dal riquadro col fuoco (una
   /// sbirciata, una scheda della lavagna).
   const docId = (): string => resources?.documentId ?? documentId;
+  /// Segue un percorso scritto nella nota, da qui: se non si apre, lo dice.
+  const openPathOrSay = (path: string, open: (path: string, from?: string) => void | Promise<void> = opts.onOpenPath): void => {
+    void (async () => open(path, docId()))().catch((error: unknown) => {
+      if (!life.closed) notify(t("preview.open_failed", { page: path, reason: errorText(error) }), "guasto");
+    });
+  };
   const openWikilink = (page: string, heading?: string | null, block?: string | null) =>
     opts.onOpenWikilink(page, heading ?? null, block ?? null, docId());
   /// Come si segue un link da questa superficie: aprire, sbirciare, e la
@@ -641,15 +651,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       ...(follow.peekLink ? { peekLink: follow.peekLink } : {}),
       ...(follow.linkClick ? { linkClick: follow.linkClick } : {}),
       searchTag: opts.onSearchTag,
-      // Come in Lettura: il percorso si risolve rispetto a questo documento,
-      // e un documento che non c'è lo dice invece di tacere.
-      openPath: (path) => {
-        void Promise.resolve()
-          .then(() => opts.onOpenPath(path, docId()))
-          .catch((error: unknown) => {
-            if (!life.closed) notify(t("preview.open_failed", { page: path, reason: errorText(error) }), "guasto");
-          });
-      },
+      openPath: (path) => openPathOrSay(path),
       slashEnabled: () => Boolean(slashMenu && slashHost?.enabled()),
       pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, docId()) === true, linkTarget: (page) => opts.pageIcons?.target?.(page, docId()),
       linkCard: linkCards,
@@ -1216,6 +1218,13 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (!life.closed && blocksPending) applyBlocks(force);
     });
   };
+  // Il menu del tasto destro si compone subito: il file lo si cerca da qui.
+  life.listen(parent, "pointerover", (event) => {
+    const link = (event.target as Element | null)?.closest?.<HTMLElement>(".cm-fub-link[data-fub-href], a.internal-path[data-path]");
+    const route = link ? routeHref(link.dataset.fubHref ?? link.dataset.path ?? "") : null;
+    if (route?.kind === "path" && route.path !== "") opts.pageIcons?.targetPath?.(route.path, docId());
+  });
+
   life.listen(parent, "compositionend", () => settlePending(false));
   // Una composizione abbandonata col fuoco che se ne va può non dare mai il
   // suo `compositionend`: uscendo dalla nota il cambio non aspetta più.
@@ -1848,7 +1857,9 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       ...(opts.onOpenWikilinkBeside ? { openBeside: (page: string, heading: string | null, block: string | null) => void opts.onOpenWikilinkBeside!(page, heading, block, docId()) } : {}),
       ...(opts.onPeekLink ? { peek: (peek: PeekLink) => void opts.onPeekLink!(peek, docId()) } : {}),
       ...(shown && canPreviewLink() ? { preview: () => void previewLink(shown) } : {}),
-      openPath: (path) => void Promise.resolve(opts.onOpenPath(path, docId())).catch(() => {}),
+      targetPath: (path) => opts.pageIcons?.targetPath?.(path, docId()),
+      openPath: (path) => openPathOrSay(path),
+      ...(opts.onOpenPathBeside ? { openPathBeside: (path: string) => openPathOrSay(path, opts.onOpenPathBeside) } : {}),
       command: (run) => void engine.runViewCommand(run),
       openWeb: (url) => openWebLink(url, false),
       copy: (text) => copyText(text, t("editor_menu.copied")),
@@ -1876,7 +1887,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const file = image.file;
     const open = (): void => {
       if (image.syntax === "wiki") void openWikilink(file, null, null);
-      else void Promise.resolve(opts.onOpenPath(decodeHref(file), docId())).catch(() => {});
+      else openPathOrSay(decodeHref(file));
     };
     const show = (where: "app" | "explorer"): void => {
       const target: SystemTarget = image.syntax === "wiki" ? { kind: "wiki", value: file } : { kind: "path", value: decodeHref(file) };

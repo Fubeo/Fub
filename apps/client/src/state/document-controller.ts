@@ -48,7 +48,7 @@ import { createPerson, isPersonTarget, peopleFolder, searchPeople } from "./peop
 import { dailyDate, dailyPath, firstWeekday } from "./dates";
 import { linkCardView, requestLinkCard } from "./link-cards";
 import { holdNoteCard, mountNoteCards, noteCardView, watchNoteCards } from "./note-cards";
-import { linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
+import { linkPathDoc, linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
 import { themeSeries } from "../theme/theme";
 import { api } from "../host/ipc";
 import { WITHOUT_PAGE, existingDocuments, notesByName, renderPrint, resolvedReference, settings, vaultEntries, vaultTags } from "../host/query";
@@ -524,6 +524,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       isPerson: (page) => isPersonTarget(page),
       missing: linkTargetMissing,
       target: linkTargetDoc,
+      targetPath: linkPathDoc,
       watch: (changed) => {
         const icons = on("page-icons", changed);
         const people = on("people", changed);
