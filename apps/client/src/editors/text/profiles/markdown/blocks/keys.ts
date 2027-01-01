@@ -15,7 +15,9 @@ import { indentLess, indentMore } from "@codemirror/commands";
 import { selectNextOccurrence } from "@codemirror/search";
 import { EditorSelection, type EditorState, type Extension, type Line, Prec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
+import { ID_AT_END } from "../../../../core/section-anchor";
 import { moveLinesDown, moveLinesUp } from "../../../commands";
+import { liveReveal } from "../../../live-reveal";
 import { atTextStart } from "../block-prefix";
 import { calloutHead } from "../callout-head";
 import { keepingHeader, movesHeader } from "../commands";
@@ -60,7 +62,9 @@ const TEXTUAL: ReadonlySet<BlockKind> = new Set(["paragraph", "heading", "bullet
 /// sopra vanno via e il testo si attacca in fondo al blocco di testo sopra,
 /// come in Notion. Sotto un blocco che non è testo, o che non finisce con del
 /// testo (il recinto dentro una voce, la riga `===` di un titolo), resta il
-/// Backspace di sempre. I `##` che chiudono un titolo restano in fondo.
+/// Backspace di sempre. I `##` che chiudono un titolo restano in fondo, e così
+/// l'indirizzo del blocco sopra: in mezzo al testo i suoi link si romperebbero.
+/// Con due indirizzi uno andrebbe perso, e le righe non si uniscono.
 export function mergeUpChange(state: EditorState, blocks: readonly Block[]): readonly [{ from: number; to: number }, ...{ from: number; insert: string }[]] | null {
   const { main } = state.selection;
   if (!main.empty || state.selection.ranges.length > 1) return null;
@@ -75,8 +79,20 @@ export function mergeUpChange(state: EditorState, blocks: readonly Block[]): rea
   if (state.doc.sliceString(above.to, blocks[index]!.from).trim() !== "") return null;
   // Il blocco sopra finisce nel suo ultimo discendente: il testo va lì.
   const start = blocks[index]!.from;
-  const last = state.doc.lineAt(above.to);
+  const end = bodyEnd(state, above);
+  const last = state.doc.lineAt(end);
   if (fixedLine(state.doc, last, syntaxTree(state))) return null;
+  // L'indirizzo che non si vede lo tiene al suo posto `block-id-keep.ts`.
+  const address = state.facet(liveReveal) === "mai" ? null : ID_AT_END.exec(last.text);
+  if (state.facet(liveReveal) !== "mai" && (address || end < above.to)) {
+    const below = blocks[index]!;
+    const stop = bodyEnd(state, below);
+    if (stop < below.to || ID_AT_END.test(state.doc.lineAt(stop).text)) return null;
+    const cut = address ? last.from + address.index : end;
+    // In un titolo l'indirizzo sta sulla sua riga, altrove in fondo al testo.
+    const to = above.kind === "heading" ? state.doc.lineAt(start).to : stop;
+    return [{ from: cut, to: start }, { from: to, insert: state.doc.sliceString(cut, above.to) }];
+  }
   const closing = above.kind === "heading" ? closingSigns(state, last) : last.to;
   if (closing === last.to) return [{ from: above.to, to: start }];
   return [{ from: closing, to: start }, { from: state.doc.lineAt(start).to, insert: state.doc.sliceString(closing, above.to) }];
