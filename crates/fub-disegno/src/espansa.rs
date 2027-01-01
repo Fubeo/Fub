@@ -152,12 +152,9 @@ impl Stampo {
         }
     }
 
-    /// Lo stesso stampo, che scrive i corpi come li scriveva Fub prima.
-    pub(crate) fn di_prima(self) -> Stampo {
-        Stampo {
-            di_prima: true,
-            ..self
-        }
+    /// Con `si`, da qui i corpi si scrivono come li scriveva Fub prima.
+    pub(crate) fn come_prima(&mut self, si: bool) {
+        self.di_prima = si;
     }
 
     /// Il corpo espanso di `n` nello spazio del genitore (`locale` porta dal
@@ -211,7 +208,7 @@ impl Stampo {
             con_le_misure(&mut copia, pezzo, locale);
         }
         nomi.metti(&mut copia, &dentro, locale);
-        nomi.proprio = riscritti.get(&n.id);
+        nomi.proprio = crate::parole::con_le_parole(n, riscritti.get(&n.id));
         // Un pezzo nascosto si scrive a parte: qui prende l'id che avrà.
         for (k, _) in &nomi.nascosti {
             if nomi.pezzi[*k].id.is_none() {
@@ -363,7 +360,7 @@ struct Nomi<'a> {
     /// Il pezzo del segnaposto numero `k`.
     pezzi: Vec<Cow<'a, Pezzo>>,
     /// L'oggetto intero.
-    proprio: Option<&'a Pezzo>,
+    proprio: Option<Cow<'a, Pezzo>>,
     /// I pezzi nascosti di cui un `<g>` vuoto tiene il posto, col numero del
     /// segnaposto.
     nascosti: Vec<(usize, Node)>,
@@ -413,8 +410,13 @@ impl<'a> Nomi<'a> {
             if let Some(p) = pezzo {
                 con_le_misure(c, p, locale);
             }
-            c.name = pezzo.map(|p| {
-                self.pezzi.push(Cow::Borrowed(p));
+            // Un testo esce in contorni: le sue parole vanno in un titolo.
+            let suo = match ritaglia && i == 0 {
+                true => None,
+                false => crate::parole::con_le_parole(c, pezzo),
+            };
+            c.name = suo.map(|p| {
+                self.pezzi.push(p);
                 format!("{SEGNAPOSTO}{}", self.pezzi.len() - 1)
             });
             self.metti(c, riscritti, locale);
@@ -499,11 +501,11 @@ impl Pezzi {
         let cambiato = |id: &str| rinomina.get(id).cloned();
         self.risorse = rinominato(&self.risorse, &mut |id, _| Ok(cambiato(id)))?;
         let mut suoi: HashMap<String, Cow<'_, Pezzo>> = HashMap::new();
-        if let Some(p) = nomi.proprio {
+        if let Some(p) = &nomi.proprio {
             // I suoi commenti di prima stanno fuori da lui: restano nel file.
             let mut intero = Pezzo {
                 forma: None,
-                ..p.clone()
+                ..p.as_ref().clone()
             };
             intero.resto.prima.clear();
             // Uscito dal gruppo, un pezzo con una classe o un `data-*` non
@@ -799,6 +801,8 @@ pub(crate) struct Tratto {
     pub resto: Resto,
     /// Le misure di una forma coi parametri (`fub:geom`).
     pub geom: Option<String>,
+    /// `display="none"`.
+    pub nascosto: bool,
 }
 
 /// Gli elementi di `corpo`, dal primo all'ultimo, coi suoi estranei; `None`
@@ -882,6 +886,9 @@ pub(crate) fn tratti_e_commenti(corpo: &str) -> Option<(Vec<Tratto>, String)> {
         fuori.push(Tratto {
             percorso,
             tag: tag.to_string(),
+            nascosto: attr
+                .iter()
+                .any(|a| a.nome == "display" && a.valore == "none"),
             geom: attr
                 .iter()
                 .find(|a| a.nome == "fub:geom")
@@ -992,7 +999,7 @@ fn inizio(elemento: &str) -> &str {
 
 /// Dove finisce il tag che comincia in `da` (dopo il suo `>`), con i valori
 /// fra virgolette saltati.
-fn fine_del_tag(xml: &str, da: usize) -> Option<usize> {
+pub(crate) fn fine_del_tag(xml: &str, da: usize) -> Option<usize> {
     let b = xml.as_bytes();
     let mut i = da + 1;
     let mut virgolette: Option<u8> = None;

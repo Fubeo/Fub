@@ -484,9 +484,9 @@ fn titoli_in_testa(elemento: &str) -> Vec<Titolo> {
 /// Oggetti del motore ↔ elementi di Fub.
 #[derive(Clone, Debug, Default)]
 pub struct Mappa {
-    elementi: Vec<Elemento>,
-    per_nodo: HashMap<NodeId, usize>,
-    per_id: HashMap<String, usize>,
+    pub(crate) elementi: Vec<Elemento>,
+    pub(crate) per_nodo: HashMap<NodeId, usize>,
+    pub(crate) per_id: HashMap<String, usize>,
     radici: HashSet<NodeId>,
     /// Ogni id del file, anche di elementi fuori dalla mappa: gli id nuovi
     /// non devono esserne uguali.
@@ -721,6 +721,14 @@ impl Mappa {
     /// Ciò che il motore non tiene dell'elemento `percorso`, che la scena legge.
     pub(crate) fn resto(&self, percorso: &[usize]) -> Resto {
         self.resti.get(percorso).cloned().unwrap_or_default()
+    }
+
+    /// I titoli e il resto del pezzo `percorso` di un corpo, che la scena non legge.
+    pub(crate) fn tieni_del_pezzo(&mut self, percorso: &[usize], titoli: &str, resto: &Resto) {
+        let titoli = titoli_in_testa(&format!("<g>{titoli}</g>"));
+        self.titoli.insert(percorso.to_vec(), titoli);
+        let resto = self.del_file.sicuro(resto);
+        self.resti.insert(percorso.to_vec(), resto);
     }
 
     /// `resto`, letto da un corpo del file, senza ciò che non si può rimettere.

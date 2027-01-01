@@ -29,6 +29,7 @@
 use super::*;
 use crate::espansa::{attributo_fub, tratti, Forma, Pezzo, Riscritti, Stampo};
 use crate::mappa::Titolo;
+use crate::pezzi::di_chi_sono;
 use fub_scene::{Item, Role};
 
 impl Lavoro<'_> {
@@ -42,6 +43,12 @@ impl Lavoro<'_> {
             self.pezzo(prima, e, &mut fuori);
         }
         self.pezzi_entrati(nodo, &mut fuori);
+        // Le parole di prima nei titoli le ha messe Fub: il corpo mette quelle di ora.
+        for (id, pezzo) in &mut fuori {
+            if let Some(prima) = self.copia.documento.node(*id) {
+                pezzo.titoli = crate::parole::senza_parole(prima, &pezzo.titoli);
+            }
+        }
         fuori
     }
 
@@ -203,67 +210,35 @@ impl Lavoro<'_> {
     /// elementi agli stessi posti, e dice di quale pezzo è ciascuno; se non
     /// li ha, i pezzi prendono id nuovi.
     fn pezzi_del_corpo(&self, n: &Node, e: &Elemento, corpo: &str, fuori: &mut Riscritti) {
-        let mut numerati = Vec::new();
-        numera(n, &mut numerati);
-        let segni: Riscritti = numerati
-            .iter()
-            .enumerate()
-            .map(|(k, n)| {
-                let pezzo = Pezzo {
-                    id: Some(format!("k{k}")),
-                    ..Pezzo::default()
-                };
-                (*n, pezzo)
-            })
-            .collect();
         let Some(locale) = e.ctm_genitore.map(|m| m.inverse()) else {
             return;
         };
-        let Some(del_file) = tratti(corpo) else {
+        let mut stampo = Stampo::di(&self.copia.documento, self.copia.radice);
+        let suoi = di_chi_sono(n, locale, corpo, &mut stampo);
+        if suoi.is_empty() {
             return;
-        };
-        let come_ora = |mut stampo: Stampo| {
-            let mut conta = 0;
-            let raw = stampo.corpo(n, locale, "corpo", &segni, &mut |specie| {
-                conta += 1;
-                Ok(format!("{}{conta:08}", specie.prefisso()))
-            });
-            let di_nuovo = tratti(&raw.ok()??)?;
-            let uguali = di_nuovo.len() == del_file.len()
-                && di_nuovo
-                    .iter()
-                    .zip(&del_file)
-                    .all(|(a, b)| a.percorso == b.percorso && stesso_disegno(&a.tag, &b.tag));
-            uguali.then_some(di_nuovo)
-        };
-        let stampo = || Stampo::di(&self.copia.documento, self.copia.radice);
-        let Some(di_nuovo) = come_ora(stampo()).or_else(|| come_ora(stampo().di_prima())) else {
-            return;
-        };
-        if let (Some(pezzo), Some(intero)) = (fuori.get_mut(&n.id), del_file.first()) {
-            pezzo.resto.coda.clone_from(&intero.resto.coda);
         }
-        for (segnato, nel_file) in di_nuovo.iter().zip(del_file) {
-            let numero = segnato.id.as_deref().and_then(|id| id.strip_prefix('k'));
-            let nodo = numero
-                .and_then(|k| k.parse::<usize>().ok())
-                .and_then(|k| numerati.get(k));
-            if let Some(nodo) = nodo {
-                // Il motore tiene le misure di prima della ricetta: quelle di
-                // ora le dice il corpo, nello spazio del genitore.
-                let forma = nel_file.geom.as_deref().and_then(|geom| {
-                    Forma::di(self.copia.documento.node(*nodo)?, geom, e.ctm_genitore?)
-                });
-                fuori.insert(
-                    *nodo,
-                    Pezzo {
-                        id: nel_file.id,
-                        titoli: nel_file.titoli,
-                        resto: self.copia.mappa.resto_sicuro(&nel_file.resto),
-                        forma,
-                    },
-                );
-            }
+        if let (Some(pezzo), Some(intero)) = (
+            fuori.get_mut(&n.id),
+            tratti(corpo).and_then(|t| t.into_iter().next()),
+        ) {
+            pezzo.resto.coda = intero.resto.coda;
+        }
+        for (nodo, nel_file) in suoi {
+            // Il motore tiene le misure di prima della ricetta: quelle di
+            // ora le dice il corpo, nello spazio del genitore.
+            let forma = nel_file.geom.as_deref().and_then(|geom| {
+                Forma::di(self.copia.documento.node(nodo)?, geom, e.ctm_genitore?)
+            });
+            fuori.insert(
+                nodo,
+                Pezzo {
+                    id: nel_file.id,
+                    titoli: nel_file.titoli,
+                    resto: self.copia.mappa.resto_sicuro(&nel_file.resto),
+                    forma,
+                },
+            );
         }
     }
 
@@ -283,27 +258,6 @@ pub(super) fn in_elem(titoli: &[Titolo]) -> Vec<Value> {
 
 fn scritti(titoli: &[Titolo]) -> String {
     titoli.iter().map(|t| t.scritto.as_str()).collect()
-}
-
-/// Vero se due elementi di un corpo possono essere lo stesso oggetto: una
-/// forma si scrive col suo tag o come `<path>`, e i corpi non sono tutti
-/// dello stesso Fub.
-fn stesso_disegno(a: &str, b: &str) -> bool {
-    let forma = |t: &str| {
-        matches!(
-            t,
-            "path" | "line" | "polyline" | "polygon" | "rect" | "circle" | "ellipse"
-        )
-    };
-    a == b || (forma(a) && forma(b))
-}
-
-/// Gli oggetti dentro `n`, dal primo all'ultimo.
-pub(super) fn numera(n: &Node, fuori: &mut Vec<NodeId>) {
-    for c in n.children().into_iter().flatten() {
-        fuori.push(c.id);
-        numera(c, fuori);
-    }
 }
 
 /// Un elemento di un corpo: il percorso dal corpo (`[]` è lui), il tag, l'id.

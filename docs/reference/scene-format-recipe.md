@@ -75,8 +75,8 @@ grafica espansa. Così:
 - nasconderlo, mostrarlo, bloccarlo e sbloccarlo, che cambiano solo il suo
   `display` e il suo `fub:locked`, tengono la ricetta;
 - rientrare il file o cambiarne i fine riga non conta;
-- ogni altro cambio dell'elemento, in Fub senza il motore o fuori da Fub,
-  fa cadere la ricetta (§4).
+- con ogni altro cambio dell'elemento, in Fub senza il motore o fuori da
+  Fub, l'impronta non torna: si guarda che cosa è cambiato (§4).
 
 ## 3. Le versioni
 
@@ -104,7 +104,9 @@ approssimato, il dettaglio comincia con «la ricetta »).
 
 | Caso | Che cosa succede alla ricetta | Avviso |
 |---|---|---|
-| l'impronta non torna (l'elemento è cambiato fuori da Fub) | cade alla scrittura dopo, mai riscritta | sì |
+| l'impronta non torna, ma il corpo disegna lo stesso oggetto | vale; l'impronta nuova nasce alla prima riscrittura | no |
+| l'impronta non torna, e di un gruppo è cambiata una parte | vale per le parti non cambiate | sì |
+| l'impronta non torna, e non si riconosce o non si legge tutto | cade alla scrittura dopo, mai riscritta | sì |
 | l'elemento non c'è (orfana, o l'id è cambiato) | cade alla scrittura dopo | no |
 | una seconda ricetta per lo stesso id | vale la prima, la seconda cade alla scrittura dopo | sì |
 | base64 rotto, JSON che non si legge, `apply_recipe` la rifiuta | resta parola per parola | sì |
@@ -113,6 +115,25 @@ approssimato, il dettaglio comincia con «la ricetta »).
 | due elementi con lo stesso id | il disegno è in sola lettura (scena), la ricetta resta | sì |
 | `v` più grande | resta, il disegno è in sola lettura | sì |
 | più di 50 000 ricette (`MAX_RICETTE`) | nessuna si applica, restano tutte, il disegno è in sola lettura | — |
+
+**Un corpo cambiato fuori da Fub** (`crates/fub-disegno/src/ritocco.rs`) si
+confronta con quello che la ricetta scriverebbe ora, tutti e due letti dal
+motore. L'ordine degli attributi, gli spazi, gli id, gli spazi dei nomi di altri
+programmi e uno `style` al posto degli attributi non contano. Se l'oggetto non è
+più lo stesso:
+
+- di un gruppo semplice, ogni figlio che è ancora quello di Fub resta il suo
+  pezzo, anche solo spostato o con un'altra opacità; gli altri, e l'ordine, sono
+  quelli del file;
+- il gruppo ricomposto si scrive e si confronta ancora col file: se non disegna
+  le stesse cose, vale il file e l'oggetto è grafica semplice;
+- è grafica semplice anche ciò che il motore non legge per intero: un elemento o
+  una proprietà fuori dall'elenco di `ritocco.rs` (animazioni, `<use>`, fogli di
+  stile, `var()`), un filtro, una maschera o un marcatore diversi, un'immagine
+  aggiunta, un corpo oltre 4 MiB o più di 16 MiB in tutto il disegno.
+
+Uno `style` o una `class` sull'elemento con la ricetta lo rendono estraneo alla
+scena, come per ogni oggetto: la ricetta non si applica.
 
 Una ricetta non porta mai un percorso del disco al motore: i nodi immagine e
 documento collocato e ogni `link` non nullo la fanno rifiutare prima di
@@ -168,6 +189,13 @@ Il corpo è un elemento solo con l'id dell'oggetto:
   `stroke-miterlimit`, un filtro) restano estranei: si disegnano e si
   conservano come sono.
 
+Un testo tiene le sue parole anche fuori dalla ricetta
+(`crates/fub-disegno/src/parole.rs`), perché un altro programma e uno screen
+reader le trovino: nel `<title>` del suo contorno, su una riga; nel `<desc>` se
+ha già un titolo; da nessuna parte se ha tutti e due. Un titolo uguale alle
+parole di prima è di Fub, e cambia col testo. Un corpo senza, scritto prima,
+vale com'è e le prende alla prima riscrittura.
+
 Gli id che l'esportazione scrive (le risorse a cui si rimanda) diventano
 id nuovi di Fub (`r…` le risorse, `o…` il resto), coi loro rimandi. Un
 corpo che non sarebbe un elemento del formato fa rifiutare il gesto
@@ -189,8 +217,10 @@ o ciò che è del gruppo. I suoi pezzi non cambiano allora né posto né id:
   `fub:shape`, anche quando l'esportazione li scriverebbe `<line>` o
   `<polygon>`: la scena li riconosce soltanto così.
 - **Un pezzo senza id** ne prende uno, che poi tiene.
-- **I testi** nel corpo sono contorni, come in ogni corpo espanso: le parole
-  sono nella ricetta.
+- **I pezzi si cambiano uno per uno**: il file non scrive quale elemento è
+  quale pezzo, lo dice il gruppo espanso di nuovo, che ha gli elementi agli
+  stessi posti (`crates/fub-disegno/src/pezzi.rs`). Il gruppo si riscrive poi
+  intero.
 - **Un pezzo senza riempimento né contorno e un gruppo vuoto** il motore non
   li porta: la riscrittura li perderebbe, e il gesto si rifiuta
   (`unmapped`) senza scrivere niente.
@@ -229,4 +259,4 @@ Un programma che non conosce le ricette disegna il corpo e conserva il
 `<metadata>`, se conserva i metadati. Fub con il motore spento apre il file
 come grafica semplice: le ricette restano parola per parola finché il
 motore non scrive. Se un altro programma cambia l'elemento, l'impronta non
-torna e la ricetta cade alla scrittura dopo (§4).
+torna, e Fub tiene ciò che riconosce ancora (§4).

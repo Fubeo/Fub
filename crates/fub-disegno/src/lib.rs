@@ -44,8 +44,10 @@ pub mod id;
 pub mod mappa;
 /// Il motore iscritto in `fub-motori`, costruito alla prima richiesta.
 pub mod motore;
+mod parole;
 /// Ciò che il motore non sa modificare e che resta com'è nel file.
 pub mod perdite;
+mod pezzi;
 /// Le preferenze del motore come impostazione di Fub (`draw.motore`).
 pub mod preferenze;
 /// Lo spessore delle linee a spessore variabile: il profilo e il contorno.
@@ -53,6 +55,7 @@ mod profilo;
 mod resto;
 /// La ricetta di un oggetto ricco accanto all'elemento.
 pub mod ricetta;
+mod ritocco;
 /// Le sfumature del motore scritte come risorse private della scena.
 mod sfumature;
 mod simboli;
