@@ -66,6 +66,7 @@ import {
 import { besideAddress, isAddressLine } from "./block-id";
 import { perBlock } from "./per-block";
 import { decodeDestination, escapeLinkLabel, linkDestination, normalizeLabel } from "./link-syntax";
+import { TABLE_CHORDS } from "./table-chords";
 import { escapePipes } from "./table-model";
 import { CALLOUT_TYPES } from "./kinds";
 import { EDIT_FORMULA_ACTION, EDIT_FORMULA_CHORD, editFormulaCommand, formulaAtCursor } from "./math-open";
@@ -1325,18 +1326,18 @@ const ACTIONS: readonly (readonly [string, MarkdownAction])[] = [
   ["markdown.property.add", { run: addProperty, chord: "Mod-;" }],
   ["markdown.property.up", { run: moveProperty(-1), applicable: canMoveProperty(-1), chord: "Alt-ArrowUp" }],
   ["markdown.property.down", { run: moveProperty(1), applicable: canMoveProperty(1), chord: "Alt-ArrowDown" }],
-  ["markdown.table.row.before", { ...tableAction(insertTableRow("before")), chord: "Mod-Alt-Shift-ArrowUp" }],
-  ["markdown.table.row.after", { ...tableAction(insertTableRow("after")), chord: "Mod-Alt-Shift-ArrowDown" }],
-  ["markdown.table.row.up", { ...tableAction(moveTableRow(-1)), chord: "Mod-Alt-ArrowUp" }],
-  ["markdown.table.row.down", { ...tableAction(moveTableRow(1)), chord: "Mod-Alt-ArrowDown" }],
-  ["markdown.table.row.delete", { ...tableAction(deleteTableRow), chord: "Mod-Alt-Backspace" }],
-  ["markdown.table.column.before", { ...tableAction(insertTableColumn("before")), chord: "Mod-Alt-Shift-ArrowLeft" }],
-  ["markdown.table.column.after", { ...tableAction(insertTableColumn("after")), chord: "Mod-Alt-Shift-ArrowRight" }],
-  ["markdown.table.column.left", { ...tableAction(moveTableColumn(-1)), chord: "Mod-Alt-ArrowLeft" }],
-  ["markdown.table.column.right", { ...tableAction(moveTableColumn(1)), chord: "Mod-Alt-ArrowRight" }],
-  ["markdown.table.column.delete", { ...tableAction(deleteTableColumn), chord: "Mod-Alt-Shift-Backspace" }],
-  ["markdown.table.sort.ascending", { ...tableAction(sortTableRows(1)), chord: "Mod-Alt-s" }],
-  ["markdown.table.sort.descending", { ...tableAction(sortTableRows(-1)), chord: "Mod-Alt-Shift-s" }],
+  ["markdown.table.row.before", { ...tableAction(insertTableRow("before")), chord: TABLE_CHORDS["markdown.table.row.before"] }],
+  ["markdown.table.row.after", { ...tableAction(insertTableRow("after")), chord: TABLE_CHORDS["markdown.table.row.after"] }],
+  ["markdown.table.row.up", { ...tableAction(moveTableRow(-1)), chord: TABLE_CHORDS["markdown.table.row.up"] }],
+  ["markdown.table.row.down", { ...tableAction(moveTableRow(1)), chord: TABLE_CHORDS["markdown.table.row.down"] }],
+  ["markdown.table.row.delete", { ...tableAction(deleteTableRow), chord: TABLE_CHORDS["markdown.table.row.delete"] }],
+  ["markdown.table.column.before", { ...tableAction(insertTableColumn("before")), chord: TABLE_CHORDS["markdown.table.column.before"] }],
+  ["markdown.table.column.after", { ...tableAction(insertTableColumn("after")), chord: TABLE_CHORDS["markdown.table.column.after"] }],
+  ["markdown.table.column.left", { ...tableAction(moveTableColumn(-1)), chord: TABLE_CHORDS["markdown.table.column.left"] }],
+  ["markdown.table.column.right", { ...tableAction(moveTableColumn(1)), chord: TABLE_CHORDS["markdown.table.column.right"] }],
+  ["markdown.table.column.delete", { ...tableAction(deleteTableColumn), chord: TABLE_CHORDS["markdown.table.column.delete"] }],
+  ["markdown.table.sort.ascending", { ...tableAction(sortTableRows(1)), chord: TABLE_CHORDS["markdown.table.sort.ascending"] }],
+  ["markdown.table.sort.descending", { ...tableAction(sortTableRows(-1)), chord: TABLE_CHORDS["markdown.table.sort.descending"] }],
   ...colorActions(),
   ...pageActions(),
 ];
