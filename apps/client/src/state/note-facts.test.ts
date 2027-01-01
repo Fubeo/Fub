@@ -17,6 +17,7 @@ vi.mock("../host/query", () => ({
 
 import { forwardNotice } from "./kernel";
 import { emit } from "./store";
+import { relativeTime } from "../ui/when";
 import {
   ENTRIES_WINDOW,
   followNoteFacts,
@@ -97,6 +98,40 @@ describe("i tre dati di una nota", () => {
     // Un tempo a zero non è una data: il disco non l'ha detta.
     fake.entries.mockResolvedValueOnce({ items: [{ id: "Zero.md", mtime: 0 }], offset: 0, total: 1 });
     expect(await modifiedFromEntries("Zero.md")).toBeNull();
+  });
+});
+
+describe("l'anagrafe di una cartella grande", () => {
+  it("si chiede la finestra dopo, finché la nota si trova", async () => {
+    const first = Array.from({ length: 1000 }, (_, at) => ({ id: `Diario/${at}.md`, mtime: 1 }));
+    fake.entries.mockResolvedValueOnce({ items: first, offset: 0, total: 1001 });
+    fake.entries.mockResolvedValueOnce({ items: [{ id: "Diario/z.md", mtime: 77 }], offset: 1000, total: 1001 });
+    expect(await modifiedFromEntries("Diario/z.md")).toBe(77);
+    expect(fake.entries).toHaveBeenLastCalledWith({ offset: 1000, limit: 1000 }, "document", { path: "Diario", descendants: false });
+    expect(fake.entries).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("il tempo che invecchia", () => {
+  it("ridisegna gli stessi dati quando «adesso» non è più vero, senza rileggere; smontato, smette", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 7, 19, 9, 30) });
+    try {
+      const modified = Date.now();
+      const read = vi.fn(async () => modified);
+      const drawn: string[] = [];
+      const stop = followNoteFacts(() => "Nota.md", (facts) => drawn.push(relativeTime(facts.modified!)), ports({ modified: read }), () => () => {});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(drawn).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(drawn).toHaveLength(2);
+      expect(drawn[1]).not.toBe(drawn[0]);
+      expect(read).toHaveBeenCalledTimes(1);
+      stop();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(drawn).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -16,7 +16,7 @@ import { isFolderPage, pageName } from "../../../../rules/mirrored";
 import { renamedPageName, renamedPagePath } from "../../../../state/page-rename";
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
-import { noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabels, noteFactsOf, renderNoteFacts } from "./note-facts";
+import { factsFocus, noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabels, noteFactsOf, renderNoteFacts } from "./note-facts";
 import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
@@ -1109,6 +1109,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   function placeReadingFacts(): void {
     readingFactsLife?.close();
     readingFactsLife = null;
+    const refocus = factsFocus(reading);
     for (const old of reading.querySelectorAll(":scope .note-facts")) old.remove();
     if (mode !== "reading") return;
     if (unmountReadingPage && readingFactTags() !== readingPageTags) mountReadingPage();
@@ -1119,13 +1120,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const row = renderNoteFacts(labels, factsActions, readingFactsLife);
     // In fondo alla testata della pagina, come in Scrittura.
     const header = reading.querySelector(":scope > .cm-fub-page");
-    if (header) {
-      header.append(row);
-      return;
-    }
-    const title = [...reading.querySelectorAll("h1")].find((h1) => !h1.closest(".embed-loaded, [data-ui-slot]"));
-    if (title) title.after(row);
+    const title = header ? null : [...reading.querySelectorAll("h1")].find((h1) => !h1.closest(".embed-loaded, [data-ui-slot]"));
+    if (header) header.append(row);
+    else if (title) title.after(row);
     else reading.prepend(row);
+    refocus();
   }
   /// I dati nuovi (o la lingua nuova) nella Live, nei Blocchi e in Lettura.
   const drawFacts = (): void => {
