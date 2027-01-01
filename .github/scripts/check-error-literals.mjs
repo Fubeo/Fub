@@ -26,7 +26,7 @@ const THRESHOLDS = {
   "fub-features": 57,
   "fub-host": 363,
   "fub-kernel": 160,
-  "fub-wasm-host": 37,
+  "fub-wasm-host": 36,
 };
 
 const LITERAL =

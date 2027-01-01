@@ -1,21 +1,7 @@
-// Il testo a pezzi che si scrive sul posto (livello Standard): le righe di
-// un testo coi loro pezzi, come le cambia il campo di scrittura, e come
-// tornano righe del file (formato della scena, testo).
+// Il testo a pezzi (livello Standard): le righe di un testo coi loro pezzi,
+// come le cambiano il pannello e gli stili, e come tornano righe del file
+// (formato della scena, testo).
 //
-// - **Il campo lavora su questo modello, non sul suo DOM.** Ciò che si
-//   scrive, si cancella o si formatta cambia il modello, e il campo lo
-//   ridisegna: i pezzi restano quelli che il file scriverà.
-// - **Ciò che si scrive prende lo stile del carattere prima**, o del primo
-//   dopo all'inizio di una riga, come nei programmi di scrittura; dopo un
-//   a capo, quello della fine della riga spezzata.
-// - **Una riga nuova copia la riga in cui nasce**, senza `id`, e scende
-//   dell'interlinea del testo, come le righe nuove dell'operazione `text`;
-//   la riga spezzata tiene i suoi attributi, così la prima riga resta dove
-//   comincia il testo.
-// - **Un intervallo cambia carattere per carattere.** Grassetto, corsivo,
-//   sottolineato e barrato si accendono se manca a qualcuno, e si spengono
-//   se ce l'hanno tutti. Un valore uguale a quello della riga si toglie dal
-//   pezzo, che resta corto, o se ne va.
 // - **Una linea della riga o del testo** non si spegne in un pezzo, perché
 //   SVG la tira sotto tutto ciò che contiene: scende ai pezzi che la
 //   tengono, e la riga o il testo la lasciano.
@@ -67,10 +53,8 @@ export interface Caret {
 /// mostra.
 export const INHERITED: readonly string[] = ["fill", "font-family", "font-size", "font-weight", "font-style", "letter-spacing"];
 
-/// Le enfasi che si accendono e si spengono su un intervallo.
+/// Le enfasi che si accendono e si spengono.
 export type Emphasis = "bold" | "italic" | "underline" | "strike";
-
-export const EMPHASES: readonly Emphasis[] = ["bold", "italic", "underline", "strike"];
 
 /// La linea di `text-decoration` di ogni enfasi che ne ha una.
 const LINES: Readonly<Partial<Record<Emphasis, string>>> = { underline: "underline", strike: "line-through" };
@@ -166,11 +150,6 @@ export function lineRuns(line: RichLine): TextLine {
   return spans.map((span): Run => (span.attrs === null ? span.text : { text: span.text, attrs: span.attrs }));
 }
 
-/// Il testo di `rich`, una riga per riga.
-export function richText(rich: Rich): string {
-  return rich.lines.map(lineText).join("\n");
-}
-
 /// Il valore di `name`, uno di [`INHERITED`], che vede il tratto `span`
 /// della riga `line`.
 export function seenIn(rich: Rich, line: RichLine, span: Span | null, name: string): string | undefined {
@@ -218,55 +197,7 @@ export function sizeIn(rich: Rich, line: RichLine, span: Span | null): number {
 }
 
 // ---------------------------------------------------------------------------
-// I punti.
-// ---------------------------------------------------------------------------
-
-/// Negativo se `a` viene prima di `b`, positivo se dopo.
-export function compareCarets(a: Caret, b: Caret): number {
-  return a.line - b.line || a.offset - b.offset;
-}
-
-/// `a` e `b` in ordine.
-export function ordered(a: Caret, b: Caret): [Caret, Caret] {
-  return compareCarets(a, b) <= 0 ? [a, b] : [b, a];
-}
-
-/// `caret` dentro `rich`.
-export function clampCaret(rich: Rich, caret: Caret): Caret {
-  const line = Math.max(0, Math.min(rich.lines.length - 1, caret.line));
-  const size = lineText(rich.lines[line]!).length;
-  return { line, offset: Math.max(0, Math.min(size, caret.offset)) };
-}
-
-/// I tratti di `spans` prima e dopo `offset`.
-function splitAt(spans: readonly Span[], offset: number): [Span[], Span[]] {
-  const before: Span[] = [];
-  const after: Span[] = [];
-  let at = 0;
-  for (const span of spans) {
-    const end = at + span.text.length;
-    if (end <= offset) before.push(span);
-    else if (at >= offset) after.push(span);
-    else {
-      before.push({ text: span.text.slice(0, offset - at), attrs: span.attrs });
-      after.push({ text: span.text.slice(offset - at), attrs: span.attrs });
-    }
-    at = end;
-  }
-  return [before, after];
-}
-
-/// Gli attributi del pezzo a `caret`: quelli del carattere prima, o del
-/// primo dopo all'inizio di una riga; `null` per il testo della riga.
-export function styleAt(rich: Rich, caret: Caret): Attrs | null {
-  const line = rich.lines[caret.line];
-  if (line === undefined) return null;
-  const [before, after] = splitAt(line.spans, caret.offset);
-  return (before[before.length - 1] ?? after[0])?.attrs ?? null;
-}
-
-// ---------------------------------------------------------------------------
-// Scrivere e cancellare.
+// Le righe nuove.
 // ---------------------------------------------------------------------------
 
 /// L'interlinea di una riga nuova, come la dà l'operazione `text`: il `dy`
@@ -292,60 +223,12 @@ export const cleanText = (text: string): string => xmlText(text);
 // Formattare.
 // ---------------------------------------------------------------------------
 
-/// `rich` con i tratti fra `from` e `to` passati per `change`, che riceve il
-/// tratto e la sua riga e dà gli attributi del pezzo.
-function mapRange(rich: Rich, from: Caret, to: Caret, change: (span: Span, line: RichLine) => Attrs | null): Rich {
-  const [start, end] = ordered(clampCaret(rich, from), clampCaret(rich, to));
-  const lines = rich.lines.map((line, i) => {
-    if (i < start.line || i > end.line) return line;
-    const a = i === start.line ? start.offset : 0;
-    const b = i === end.line ? end.offset : lineText(line).length;
-    if (a >= b) return line;
-    const [before, rest] = splitAt(line.spans, a);
-    const [inside, after] = splitAt(rest, b - a);
-    const changed = inside.map((span) => ({ text: span.text, attrs: change(span, line) }));
-    return { attrs: line.attrs, spans: canonicalSpans([...before, ...changed, ...after]) };
-  });
-  return { ...rich, lines };
-}
-
-/// I tratti fra `from` e `to`, con la loro riga; quelli vuoti no.
-function spansIn(rich: Rich, from: Caret, to: Caret): Array<{ readonly line: RichLine; readonly span: Span }> {
-  const [start, end] = ordered(clampCaret(rich, from), clampCaret(rich, to));
-  const out: Array<{ line: RichLine; span: Span }> = [];
-  for (let i = start.line; i <= end.line; i++) {
-    const line = rich.lines[i]!;
-    const a = i === start.line ? start.offset : 0;
-    const b = i === end.line ? end.offset : lineText(line).length;
-    if (a >= b) continue;
-    const [, rest] = splitAt(line.spans, a);
-    const [inside] = splitAt(rest, b - a);
-    for (const span of inside) out.push({ line, span });
-  }
-  return out;
-}
-
-/// Vero se l'intervallo fra `from` e `to` non ha caratteri.
-export function emptyRange(rich: Rich, from: Caret, to: Caret): boolean {
-  return spansIn(rich, from, to).length === 0;
-}
-
 /// Gli attributi `attrs` con `name` a `value`, o senza se `value` è `null`.
 function withAttr(attrs: Attrs | null, name: string, value: string | null): Attrs | null {
   const out: Record<string, string> = { ...(attrs ?? {}) };
   if (value === null) delete out[name];
   else out[name] = value;
   return Object.keys(out).length === 0 ? null : out;
-}
-
-/// Il valore di `name` che vede la riga `line`, senza i pezzi.
-const lineSeen = (rich: Rich, line: RichLine, name: string): string | undefined => line.attrs[name] ?? rich.attrs[name] ?? rich.inherited[name];
-
-/// `rich` coi caratteri fra `from` e `to` che vedono `value` in `name`, uno
-/// di [`INHERITED`]: un pezzo che lo vedrebbe comunque dalla riga non lo
-/// scrive.
-export function setInRange(rich: Rich, from: Caret, to: Caret, name: string, value: string): Rich {
-  return mapRange(rich, from, to, (span, line) => withAttr(span.attrs, name, sameValue(name, lineSeen(rich, line, name), value) ? null : value));
 }
 
 /// `rich` con `value` in `name`, uno di [`INHERITED`], sul testo intero: le
@@ -604,55 +487,6 @@ function withLine(attrs: Attrs | null, which: string, on: boolean): Attrs | null
   if (on) lines.add(which);
   else lines.delete(which);
   return withAttr(attrs, "text-decoration", decorationValue(lines));
-}
-
-/// Vero se ogni carattere fra `from` e `to` ha l'enfasi `which`; con un
-/// intervallo vuoto, il carattere a `from` come lo scriverebbe `styleAt`.
-export function emphasisIn(rich: Rich, from: Caret, to: Caret, which: Emphasis): boolean {
-  const spans = spansIn(rich, from, to);
-  if (spans.length > 0) return spans.every(({ line, span }) => hasEmphasis(rich, line, span, which));
-  const line = rich.lines[clampCaret(rich, from).line]!;
-  return hasEmphasis(rich, line, { text: "", attrs: styleAt(rich, from) }, which);
-}
-
-/// `rich` coi caratteri fra `from` e `to` con l'enfasi `which` accesa o
-/// spenta.
-export function emphasize(rich: Rich, from: Caret, to: Caret, which: Emphasis, on: boolean): Rich {
-  if (which === "bold") return setInRange(rich, from, to, "font-weight", on ? "bold" : "normal");
-  if (which === "italic") return setInRange(rich, from, to, "font-style", on ? "italic" : "normal");
-  const line = LINES[which]!;
-  if (on) return mapRange(rich, from, to, (span, row) => (linesOf(rich, row, span).has(line) ? span.attrs : withLine(span.attrs, line, true)));
-  // Spegnere: la linea della riga o del testo scende prima ai tratti.
-  const [start, end] = ordered(clampCaret(rich, from), clampCaret(rich, to));
-  let next = rich;
-  if (ownLines(rich.attrs).has(line)) {
-    next = {
-      attrs: withLine(rich.attrs, line, false) ?? {},
-      inherited: rich.inherited,
-      lines: rich.lines.map((row) => ({ attrs: withLine(row.attrs, line, true) ?? {}, spans: row.spans })),
-    };
-  }
-  const lines = next.lines.map((row, i) => {
-    if (i < start.line || i > end.line || !ownLines(row.attrs).has(line)) return row;
-    return { attrs: withLine(row.attrs, line, false) ?? {}, spans: canonicalSpans(row.spans.map((span) => ({ text: span.text, attrs: withLine(span.attrs, line, true) }))) };
-  });
-  next = { ...next, lines };
-  return mapRange(next, start, end, (span) => withLine(span.attrs, line, false));
-}
-
-/// `rich` con l'enfasi `which` fra `from` e `to` cambiata: spenta se ce
-/// l'hanno tutti, accesa altrimenti.
-export function toggleEmphasis(rich: Rich, from: Caret, to: Caret, which: Emphasis): Rich {
-  return emphasize(rich, from, to, which, !emphasisIn(rich, from, to, which));
-}
-
-/// I valori di `name`, uno di [`INHERITED`], dei caratteri fra `from` e
-/// `to`; con un intervallo vuoto, quello del carattere che si scriverebbe.
-export function valuesIn(rich: Rich, from: Caret, to: Caret, name: string): Array<string | undefined> {
-  const spans = spansIn(rich, from, to);
-  if (spans.length > 0) return spans.map(({ line, span }) => seenIn(rich, line, span, name));
-  const line = rich.lines[clampCaret(rich, from).line]!;
-  return [seenIn(rich, line, { text: "", attrs: styleAt(rich, from) }, name)];
 }
 
 // ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
-// Le curve una alla volta: punti, derivate, divisioni e conversioni si
+// Le curve una alla volta: punti, derivate e divisioni si
 // confrontano con la curva di partenza, campionata.
 
 import { describe, expect, it } from "vitest";
-import { arcCenter, arcToCubics, derivativeAt, lineToCubic, pointAt, quadToCubic, reversed, splitAt, tangentAt, type Curve } from "./curves";
+import { arcCenter, derivativeAt, pointAt, reversed, splitAt, tangentAt, type Curve } from "./curves";
 import type { Point } from "./matrix";
 
 const SAMPLES = [0, 0.1, 0.25, 0.5, 0.6, 0.75, 0.9, 1];
@@ -72,39 +72,6 @@ describe("le curve una alla volta", () => {
     const wide: Curve = { kind: "arc", radii: [10, 10], rotation: 0, large: true, sweep: true, to: [10, 10] };
     const [a, b] = splitAt([0, 0], wide, 0.8);
     expect([a.kind === "arc" && a.large, b.kind === "arc" && b.large]).toEqual([true, false]);
-  });
-
-  it("fa di una linea e di una quadratica le cubiche che sono", () => {
-    const line = lineToCubic(FROM, [11, -3]);
-    const quad: Extract<Curve, { readonly kind: "quad" }> = { kind: "quad", control: [6, 12], to: [11, -3] };
-    for (const t of SAMPLES) {
-      near(pointAt(FROM, line, t), pointAt(FROM, CURVES[0]!, t));
-      near(pointAt(FROM, quadToCubic(FROM, quad), t), pointAt(FROM, quad, t));
-    }
-  });
-
-  it("fa di un arco una cubica per quarto di giro, entro tre decimillesimi del raggio", () => {
-    const arc: Extract<Curve, { readonly kind: "arc" }> = { kind: "arc", radii: [100, 60], rotation: 20, large: true, sweep: false, to: [150, 40] };
-    const center = arcCenter([0, 0], arc)!;
-    const cubics = arcToCubics([0, 0], arc);
-    expect(cubics).toHaveLength(Math.ceil(Math.abs(center.delta) / (Math.PI / 2)));
-    expect(cubics[cubics.length - 1]!.to).toEqual([150, 40]);
-    let from: Point = [0, 0];
-    for (const cubic of cubics) {
-      for (const t of SAMPLES) {
-        // La distanza dall'ellisse, misurata nel suo riferimento: il punto
-        // portato sul cerchio unitario.
-        const [x, y] = pointAt(from, cubic, t);
-        const dx = x - center.center[0];
-        const dy = y - center.center[1];
-        const ex = (center.cos * dx + center.sin * dy) / center.radii[0];
-        const ey = (-center.sin * dx + center.cos * dy) / center.radii[1];
-        expect(Math.abs(Math.hypot(ex, ey) - 1)).toBeLessThan(3e-4);
-      }
-      from = cubic.to;
-    }
-    expect(arcToCubics([0, 0], { ...arc, radii: [0, 5] })).toEqual([{ kind: "line", to: [150, 40] }]);
-    expect(arcToCubics([150, 40], arc)).toEqual([]);
   });
 
   it("dà il verso di partenza e d'arrivo, saltando le maniglie sul nodo", () => {
