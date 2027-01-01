@@ -132,6 +132,45 @@ describe("extractProse", () => {
     expect(prose("Testo[^a].\n\n[^a]: La nota vera.")).toEqual([`Testo${PLACEHOLDER}.`, "La nota vera."]);
   });
 
+  it("una formula è un segnaposto, comunque sia scritta", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Prima.\n\n$$\n\\text{speling} x\n$$\n\nDopo.")).toEqual(["Prima.", "Dopo."]);
+    for (const formula of ["$$speling x$$", "$a_1 speling b_1$", "$\\{ speling \\}$", "$a *speling* b$", "$a\nspeling$"]) {
+      expect(prose(`Vale ${formula} qui.`), formula).toEqual([`Vale ${o} qui.`]);
+    }
+    expect(prose("| a |\n|---|\n| $x \\| speling$ |")).toEqual(["a"]);
+    expect(prose("Costa $5 e $6 in tutto.")).toEqual(["Costa $5 e $6 in tutto."]);
+  });
+
+  it("un commento è un segnaposto anche su più righe e con altro dentro", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Un %%commento **con** speling%% qui.")).toEqual([`Un ${o} qui.`]);
+    expect(prose("Un %%commento\nsu due speling%% qui.")).toEqual([`Un ${o} qui.`]);
+  });
+
+  it("di una discussione legge il passo, non il messaggio", () => {
+    const doc = "Un {==pasò==}{>>messaggio speling<<} qui.";
+    expect(prose(doc)).toEqual(["Un pasò qui."]);
+    const s = state(doc);
+    const [segment] = extractProse(s, [{ from: 0, to: doc.length }]);
+    expect(locate(segment!, 3, 7)).toMatchObject({ from: 6, to: 10 });
+  });
+
+  it("non legge il tipo di un riquadro né la casella di uno stato personale", () => {
+    expect(prose("> [!warning] Titolo\n> Corpo.")).toEqual(["Titolo\nCorpo."]);
+    expect(prose("> [!warning]- Titolo\n> Corpo.")).toEqual(["Titolo\nCorpo."]);
+    expect(prose("> [!warning]\n> Corpo.")).toEqual(["Corpo."]);
+    expect(prose("- [/] in corso\n- [-] tolto")).toEqual(["in corso", "tolto"]);
+  });
+
+  it("una nota in riga non si attacca alla parola che la porta", () => {
+    expect(prose("Una parola^[nota qui] e altro.")).toEqual(["Una parola (nota qui) e altro."]);
+  });
+
+  it("pedici e apici non portano i loro segni", () => {
+    expect(prose("Un H~2~O e x^2^.")).toEqual(["Un H2O e x2."]);
+  });
+
   it("scrive il carattere di un escape senza la barra", () => {
     expect(prose("Un \\*asterisco\\* letterale.")).toEqual(["Un *asterisco* letterale."]);
   });

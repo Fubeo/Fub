@@ -16,7 +16,9 @@ l'elenco, F8 va al segno successivo), un riquadro dice cosa non va e offre:
 
 Il correttore legge soltanto la prosa: titoli, paragrafi, voci di elenco,
 citazioni, celle di tabella e note. Salta il frontmatter, il codice, le
-formule, l'HTML, gli indirizzi dei link, i wikilink, i tag e i commenti `%%`.
+formule, l'HTML, gli indirizzi dei link, i wikilink, i tag, i commenti `%%` e
+i messaggi delle discussioni (il passo commentato si legge), il tipo di un
+riquadro e la casella di un'attività.
 Una correzione si offre soltanto quando la parola sta tutta in un tratto di
 testo semplice: un segno che attraversa il markup (`**`, `_`) si mostra ma non
 si corregge. In sola lettura le correzioni non ci sono.
