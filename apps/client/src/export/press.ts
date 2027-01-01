@@ -13,6 +13,16 @@ import type { Lifetime } from "../ui/lifetime";
 /// arriva in un giro suo.
 export const CLICK_WAIT_MS = 80;
 
+/// I controlli che aprono qualcosa attaccato a sé: rifarli sotto un menu
+/// aperto toglierebbe il posto a cui il fuoco torna, e sotto la scelta di un
+/// colore del sistema la chiuderebbe. Il ridisegno li aspetta: arriva con la
+/// scelta fatta, o col gesto dopo.
+function opens(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  const control = target.closest("label")?.querySelector("input") ?? target;
+  return control.matches("input[type=color]") || target.closest("[aria-haspopup]") !== null;
+}
+
 export interface PressGate {
   /// Vero se il ridisegno deve aspettare: `redraw` parte quando si può.
   hold(): boolean;
@@ -32,7 +42,7 @@ export function pressGate(element: HTMLElement, lifetime: Lifetime, redraw: () =
     redraw();
   };
   const releaseSoon = () => {
-    if (!down) return;
+    if (!down && !waiting) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(release, CLICK_WAIT_MS);
   };
@@ -42,10 +52,10 @@ export function pressGate(element: HTMLElement, lifetime: Lifetime, redraw: () =
   }, { capture: true });
   // Il clic è arrivato: il controllo risponde su un pannello che si può
   // rifare, e il ridisegno rimasto indietro lo segue se non l'ha già fatto.
-  lifetime.listen(element, "click", () => {
+  lifetime.listen(element, "click", (event) => {
     window.clearTimeout(timer);
     down = false;
-    if (waiting) timer = window.setTimeout(release, 0);
+    if (waiting && !opens(event.target)) timer = window.setTimeout(release, 0);
   }, { capture: true });
   lifetime.listen(element, "keydown", (event) => {
     if (event.key !== "Tab" || down) return;

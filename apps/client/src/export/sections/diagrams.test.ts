@@ -10,6 +10,7 @@ import type { SectionContext } from "./index";
 interface Mounted {
   readonly body: HTMLElement;
   readonly changes: { profile: ExportProfile; live: boolean }[];
+  readonly previews: (ExportProfile | null)[];
   readonly profile: () => ExportProfile;
   readonly clearOwn: ReturnType<typeof vi.fn>;
 }
@@ -19,6 +20,7 @@ interface Mounted {
 function mount(start: ExportProfile = defaultProfile(), own = 0): Mounted {
   let profile = start;
   const changes: Mounted["changes"] = [];
+  const previews: Mounted["previews"] = [];
   const clearOwn = vi.fn();
   const host = document.createElement("div");
   const redraw = () => host.replaceChildren(diagramsBody(context));
@@ -32,7 +34,7 @@ function mount(start: ExportProfile = defaultProfile(), own = 0): Mounted {
       if (!options?.live) redraw();
     },
     open: () => undefined,
-    preview: () => undefined,
+    preview: (next) => void previews.push(next),
     highlight: () => undefined,
     redraw,
     memory: new Map(),
@@ -40,7 +42,7 @@ function mount(start: ExportProfile = defaultProfile(), own = 0): Mounted {
   };
   redraw();
   document.body.append(host);
-  return { body: host, changes, profile: () => profile, clearOwn };
+  return { body: host, changes, previews, profile: () => profile, clearOwn };
 }
 
 afterEach(() => {
@@ -73,13 +75,28 @@ describe("la sezione Diagrammi", () => {
   });
 
   it("passando su uno stile le pagine lo mostrano, uscendo tornano a quello scelto", () => {
-    const { body, changes, profile } = mount();
+    const { body, changes, previews, profile } = mount();
     body.querySelector("[data-dg=inchiostro]")!.dispatchEvent(new Event("pointerenter"));
-    expect(changes[changes.length - 1]).toMatchObject({ live: true });
-    expect(profile().diagrammi.stile).toBe("inchiostro");
+    expect(previews[previews.length - 1]?.diagrammi.stile).toBe("inchiostro");
     body.querySelector(".export-dg-styles")!.dispatchEvent(new Event("pointerleave"));
-    expect(changes[changes.length - 1]).toMatchObject({ live: true });
+    expect(previews[previews.length - 1]).toBeNull();
+    // Un'anteprima non è una scelta: il profilo non cambia mai.
+    expect(changes).toEqual([]);
     expect(profile().diagrammi.stile).toBe("nota");
+  });
+
+  it("un colore scritto nel campo resta, passando su uno stile e scegliendolo", () => {
+    const { body, profile } = mount();
+    body.querySelector<HTMLButtonElement>("#export-dg-color-diagramma-nodi")!.click();
+    const hex = body.querySelector<HTMLInputElement>(".export-dg-hex")!;
+    hex.value = "#123456";
+    hex.dispatchEvent(new Event("input"));
+    const aurora = body.querySelector<HTMLButtonElement>("[data-dg=aurora]")!;
+    aurora.dispatchEvent(new Event("pointerenter"));
+    expect(profile().colori["diagramma-nodi"]).toBe("#123456");
+    aurora.click();
+    expect(profile().colori["diagramma-nodi"]).toBe("#123456");
+    expect(profile().diagrammi.stile).toBe("aurora");
   });
 
   it("un colore della tavolozza vince sullo stile, «tuo», e torna a quello dello stile", () => {

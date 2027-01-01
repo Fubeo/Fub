@@ -97,6 +97,20 @@ describe("la sezione Pagina", () => {
     expect(document.activeElement?.id).toBe("export-page-mirror");
   });
 
+  it("il pulsante che apre un menu resta finché il menu è aperto", async () => {
+    space.openSection("testata");
+    const slot = $("#export-header-sopra-centro");
+    slot.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    type("#export-page-watermark", "BOZZA");
+    window.dispatchEvent(new Event("pointerup"));
+    slot.click();
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(slot.isConnected).toBe(true);
+    // Il gesto dopo, dovunque sia, lascia rifare il pannello.
+    window.dispatchEvent(new Event("pointerup"));
+    await vi.waitFor(() => expect(slot.isConnected).toBe(false));
+  });
+
   it("alzato altrove, il puntatore lascia rifare il pannello poco dopo", async () => {
     const mirror = $("#export-page-mirror");
     mirror.dispatchEvent(new Event("pointerdown", { bubbles: true }));
