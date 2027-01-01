@@ -221,9 +221,10 @@ impl<'a> Written<'a> {
     }
 
     /// La pagina che da `from` porta a `to`, dalla radice del vault se il link
-    /// partiva da lì.
+    /// partiva da lì. Verso la nota stessa basta il frammento; senza, serve il
+    /// nome del file, o il link non porterebbe a niente.
     fn page_to(&self, from: &DocId, to: &DocId) -> String {
-        if from == to {
+        if from == to && (self.heading.is_some() || self.block.is_some()) {
             String::new()
         } else if self.page.trim_start().starts_with('/') {
             format!("/{}", percent_encode_path(to.as_str()))
@@ -502,6 +503,97 @@ pub(crate) fn carried_links(
         text.replace_range(from..to, &reference);
     }
     Ok(text)
+}
+
+/// Le modifiche ai link relativi di `doc` quando tutto il suo testo passa in
+/// `arrival`, che sta in un'altra cartella: ognuno apre ancora il file che
+/// apriva. `joins` dice quali file finiscono anche loro in `arrival`. Un link
+/// che non porta a niente resta com'è.
+pub(crate) fn rebased(
+    host: &dyn HostApi,
+    doc: &DocId,
+    read: &Read,
+    arrival: &DocId,
+    joins: &dyn Fn(&DocId) -> bool,
+) -> Result<Vec<TextEdit>, PluginError> {
+    if folder(doc) == folder(arrival) {
+        return Ok(Vec::new());
+    }
+    let definitions = definitions(&read.model);
+    let in_links = read.model.links.iter().filter_map(|link| {
+        let LinkTarget::Path(raw) = &link.target else {
+            return None;
+        };
+        // Di un link per riferimento cambia la definizione.
+        match Reference::of(&read.source, link, &definitions) {
+            Some(_) => None,
+            None => Written::of(&read.source, link.span, raw),
+        }
+    });
+    let in_definitions = definitions
+        .iter()
+        .filter_map(|definition| definition.written(&read.source));
+    let mut edits = Vec::new();
+    for written in in_links.chain(in_definitions) {
+        if written.own_page() || written.page.trim_start().starts_with('/') {
+            continue;
+        }
+        let Some(found) = written.reached(host, doc)? else {
+            continue;
+        };
+        let to = if joins(&found) { arrival } else { &found };
+        edits.push(TextEdit::replace(
+            written.page_span,
+            relative_ref(arrival, to),
+        ));
+    }
+    Ok(edits)
+}
+
+/// Fra i link relativi di `range` ce n'è uno che in `arrival` porterebbe
+/// altrove, o a niente, e che non si sa riscrivere perché nel sorgente la
+/// destinazione è scritta in un altro modo (escape)?
+pub(crate) fn has_stuck_link(
+    host: &dyn HostApi,
+    doc: &DocId,
+    read: &Read,
+    range: Span,
+    arrival: &DocId,
+) -> Result<bool, PluginError> {
+    if folder(doc) == folder(arrival) {
+        return Ok(false);
+    }
+    let definitions = definitions(&read.model);
+    let inside = |span: Span| span.start >= range.start && span.end <= range.end;
+    for link in read.model.links.iter().filter(|link| inside(link.span)) {
+        let LinkTarget::Path(raw) = &link.target else {
+            continue;
+        };
+        if raw.starts_with('/') {
+            continue;
+        }
+        let movable = match Reference::of(&read.source, link, &definitions) {
+            // Una definizione che resta di là si scrive nel link.
+            Some(reference) => {
+                !inside(reference.definition.span)
+                    || reference.definition.written(&read.source).is_some()
+            }
+            None => Written::of(&read.source, link.span, raw).is_some(),
+        };
+        if movable {
+            continue;
+        }
+        let opens = |from: &DocId| match reached(host, link.target.clone(), from) {
+            // Un host che non sa risolvere non ferma il gesto.
+            Err(PluginError::Unserved(_)) => Ok(None),
+            answer => answer,
+        };
+        let now = opens(doc)?;
+        if now.is_some() && now != opens(arrival)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn folder(doc: &DocId) -> Option<&str> {

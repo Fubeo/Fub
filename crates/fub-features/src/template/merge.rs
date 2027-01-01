@@ -5,7 +5,9 @@ use super::*;
 mod entering;
 mod links;
 
-use crate::carried::{read, Read};
+use fub_abi::model::Span;
+
+use crate::carried::{read, rebased, Read};
 use crate::footnotes::Taken;
 use entering::{after, changed, left_open, Entering};
 use links::retarget;
@@ -63,7 +65,8 @@ pub(super) fn merge(
         if text_policy::strip_bom(&body.source).trim().is_empty() {
             continue;
         }
-        check_relative_assets(host, source, &into, None)?;
+        let whole = Span::new(0, body.source.len());
+        check_relative_links(host, source, &body, &into, whole)?;
         // Una sorgente che altri citano si può cestinare solo se i loro link
         // passano alla destinazione, quelli del testo e quelli delle
         // proprietà. Si sa già qui: la simulazione li mostra, e uno che non
@@ -95,11 +98,20 @@ pub(super) fn merge(
         for (source, body) in order {
             // I link che l'unione porterà sulla destinazione, anche quelli di
             // una sorgente verso sé stessa o verso un'altra che entra.
-            let moving: Vec<TextEdit> = relinks
+            let mut moving: Vec<TextEdit> = relinks
                 .iter()
                 .filter(|edit| &edit.doc == source)
                 .flat_map(|edit| edit.edit.edits.iter().cloned())
                 .collect();
+            // Quelli relativi si scrivono dalla cartella della destinazione.
+            let joins = |doc: &DocId| trash_sources && bodies.iter().any(|(one, _)| one == doc);
+            let moved = rebased(host, source, body, &into, &joins)?;
+            moving.retain(|edit| {
+                !moved.iter().any(|other| {
+                    edit.span.start < other.span.end && other.span.start < edit.span.end
+                })
+            });
+            moving.extend(moved);
             let entering = Entering::of(
                 host,
                 (source, body),
@@ -170,12 +182,13 @@ pub(super) fn merge(
         };
         let entering = read(host, &into).and_then(|target| {
             let mut taken = Taken::of(&target);
+            let moved = rebased(host, source, &latest, &into, &|_| false)?;
             let entering = Entering::of(
                 host,
                 (source, &latest),
                 (&into, &target.source),
                 &mut taken,
-                &[],
+                &moved,
                 (prepend, &separator, left_open(&target).as_deref()),
             )?;
             Ok((
