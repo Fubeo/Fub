@@ -44,6 +44,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SERIES = join(HERE, "..", "src", "theme", "scrittoio");
 const AUTHOR = join(HERE, "author");
 const SAMPLE = join(AUTHOR, "sample");
+const EXAMPLES = join(AUTHOR, "examples");
 
 const verify = process.argv.includes("--verify");
 
@@ -56,7 +57,7 @@ const vite = await createServer({
   logLevel: "warn",
 });
 
-/** @type {{ VARIANTS: readonly { light: string, contrast: string }[], SHEETS: Record<string,Record<string,string>>, sheet: (l: string, c: string) => string, roles: () => string[], OPTIONAL_ROLES: readonly string[] }} */
+/** @type {{ LIGHTS: readonly string[], palette: (l: string, c: string, h?: number) => Record<string,string>, VARIANTS: readonly { light: string, contrast: string }[], SHEETS: Record<string,Record<string,string>>, sheet: (l: string, c: string) => string, roles: () => string[], OPTIONAL_ROLES: readonly string[] }} */
 const recipe = await vite.ssrLoadModule("/src/theme/scrittoio/recipe.ts");
 /** @type {{ SKIN: string, assemble: (c: Record<string,string>) => string }} */
 const skin = await vite.ssrLoadModule("/src/theme/scrittoio/skin/order.ts");
@@ -86,6 +87,37 @@ function wrapNames(names) {
   }
   if (line !== "") lines.push(line);
   return lines;
+}
+
+/// La tinta dell'esempio di soli colori: un blu d'ardesia.
+const EXAMPLE_HUE = 250;
+
+/// Il foglio dell'esempio di soli colori per una luce: quello di serie, con
+/// ogni colore della ricetta ricalcolato sulla tinta dell'esempio, poi un
+/// blocco che ridice i colori quando la persona sceglie il contrasto alto.
+function exampleSheet(light) {
+  const series = recipe.palette(light, "normal");
+  const colors = recipe.palette(light, "normal", EXAMPLE_HUE);
+  const high = recipe.palette(light, "high", EXAMPLE_HUE);
+  const text = recipe.sheet(light, "normal");
+  let body = text.slice(text.indexOf(":root {"));
+  for (const [role, value] of Object.entries(series)) {
+    body = body.replace(`  --${role}: ${value};`, () => `  --${role}: ${colors[role]};`);
+  }
+  return [
+    `/* Ardesia, ${light === "dark" ? "notte" : "giorno"}: un tema di soli colori sopra la serie. Cambiano i`,
+    "   colori; misure, caratteri e tempi sono quelli di serie, ricopiati perché un",
+    "   foglio è completo. GENERATO da `theme/generate.mjs`: per farne un tema tuo",
+    "   copia la cartella altrove e cambia lì i valori. */",
+    body.trimEnd(),
+    "",
+    "/* Il contrasto alto. Un foglio portato dal tema vale a ogni contrasto: senza",
+    "   questo blocco chi sceglie il contrasto alto vede i colori di sopra. */",
+    ':root[data-contrast="high"] {',
+    ...Object.entries(high).filter(([role, value]) => value !== colors[role]).map(([role, value]) => `  --${role}: ${value};`),
+    "}",
+    "",
+  ].join("\n");
 }
 
 let diffCount = 0;
@@ -172,6 +204,7 @@ try {
   const layerCount = (layer) => anatomy.HOOKS.filter((hook) => anatomy.HOOK_LAYERS[hook] === layer).length;
   await derived("contract.json", contractText, "a ricetta, anatomia e profilo", AUTHOR);
 
+  const exampleManifest = await readFile(join(EXAMPLES, "skin", "manifest.json"), "utf8");
   const guide = [
     `# Tema ${engine}`,
     "",
@@ -195,11 +228,34 @@ try {
     "",
     "## Struttura minima",
     "",
-    "Una cartella installabile contiene `manifest.json`, un foglio per ogni luce dichiarata (`sheet-light.css` e/o `sheet-dark.css`), `skin.css` opzionale e asset locali. Il campione `sample/` è un bundle non-serie completo, generato dagli stessi cancelli.",
+    "Una cartella installabile contiene `manifest.json`, un foglio per ogni luce dichiarata (`sheet-light.css` e/o `sheet-dark.css`), `skin.css` opzionale e asset locali. Il campione `sample/` è un bundle non-serie completo, generato dagli stessi cancelli: serve a chi porta tutto da sé. Per cambiare qualcosa si parte dai due esempi della sezione qui sotto.",
     "",
     "## Partire dalla serie",
     "",
     "Con `\"extends\": \"fub.serie\"` nel manifest un tema parte dal tema di serie e porta solo ciò che cambia. I fogli diventano facoltativi: una luce senza foglio usa quello di serie della stessa luce e dello stesso contrasto, anche alto. Un foglio portato dal tema resta completo: passa i ruoli e i contrasti come ogni foglio. La pelle di serie resta montata, e `skin.css` si aggiunge dopo di lei: una regola del tema vince su quella di serie a parità di specificità, e un componente che il tema non nomina resta vestito dalla serie, anche quando arriva con una versione di Fub più nuova. Una `skin.css` assente o vuota è il caso normale. Quando la serie cambia, il tema eredita il cambio. Ereditare da un altro tema non si può.",
+    "",
+    "Due esempi pronti, da copiare:",
+    "",
+    "- `examples/skin/`: una pelle di cento righe (angoli vivi, filetti al posto delle ombre), senza fogli.",
+    "- `examples/colors/`: soli colori, due fogli e nessuna pelle.",
+    "",
+    "### Passo per passo",
+    "",
+    "1. Copia la cartella dell'esempio fuori dal repository e cambia nel manifest `id`, `name` e `asset_namespace` (`theme://<id>/`). Il manifest intero è questo:",
+    "",
+    "   ```json",
+    ...exampleManifest.trimEnd().split("\n").map((line) => `   ${line}`),
+    "   ```",
+    "",
+    "2. In Fub accendi la modalità sviluppatore (Impostazioni › Avanzate › Sviluppo). Poi, in Impostazioni › Temi, «Collega una cartella…»: il tema compare fra gli installati, in sviluppo, e si rimonta a ogni salvataggio. «Installa da cartella…» ne fa invece una copia, e se l'id c'è già chiede se sostituirlo.",
+    "3. Cambia la pelle o i colori e salva. Se un cancello rifiuta il tema, i motivi stanno in Impostazioni › Temi, sotto «Temi installati», col file, la riga e il perché. Un hook scritto male, o che non c'è più, è detto per nome, con quello vicino se esiste.",
+    "",
+    "Da sapere:",
+    "",
+    "- **Solo la pelle.** Non copiare `sample/skin.css`: è la pelle di serie intera. Scrivi le regole che cambiano, coi selettori della serie: una regola meno specifica di quella che vuoi battere perde senza avvisi. Usa i ruoli (`var(--accent)`), non colori fissi: così la regola vale in ogni luce e a ogni contrasto.",
+    `- **Solo i colori.** Un foglio è sempre intero, coi ${roles.length} ruoli: parti da quelli dell'esempio e cambia i valori. Un foglio portato dal tema vale a ogni contrasto: il blocco \`:root[data-contrast="high"]\` in fondo dà i colori del contrasto alto, e il cancello lo misura come il resto.`,
+    "- **Le scelte della persona vincono sempre.** Carattere, corpo, interlinea e larghezza di lettura vengono dalle sue preferenze, non dal foglio; se sceglie una tinta diversa da quella di partenza, anche i colori.",
+    "- **I nomi contano.** Un CSS nella radice che non è `sheet-light.css`, `sheet-dark.css` o `skin.css` ferma la cartella, e così un campo facoltativo del manifest scritto quasi giusto (`extend`, `font`): nessuno li leggerebbe. Le prove e gli appunti stanno in una sottocartella.",
     "",
     `Il manifest usa \`engine: ${engine}\`; l'id deve essere un singolo componente di path sicuro e \`asset_namespace\` deve essere esattamente \`theme://<id>/\`. Il tema non dichiara permessi; può dichiarare impostazioni sue (\`settings\`), che la shell mostra nelle Preferenze. Un engine sconosciuto, un id insicuro, un namespace diverso, un manifest malformato o una luce non dichiarata vengono rifiutati. Un tema \`theme-1\` resta installato ma la shell non lo monta: lo segnala con una diagnosi e ricade sul tema di serie.`,
     "",
@@ -252,7 +308,7 @@ try {
     "- Caratteri: massimo 8 voci in `fonts`, 2 MiB per file e 6 MiB complessivi.",
     `- Icone: massimo ${iconLimits.icons} nomi, ${iconLimits.paths} tracciati e ${iconLimits.icon_bytes / 1024} KiB per nome, ${iconLimits.set_bytes / 1024} KiB per il file del set.`,
     "- Link simbolici, traversal e file non regolari sono rifiutati.",
-    "- L'installazione copia in `<config>/themes/.tmp-…` e pubblica con rename atomico; un id già presente è una collisione e non viene sovrascritto.",
+    "- L'installazione copia in `<config>/themes/.tmp-…` e pubblica con rename atomico; un id già presente è una collisione: si sostituisce solo se la persona sceglie «Sostituisci».",
     "",
     "## Fallback e anteprima",
     "",
@@ -260,9 +316,9 @@ try {
     "",
     "## Ciclo autore",
     "",
-    "Da `apps/client`: eseguire `npm run theme:generate`, poi `npm run theme:verify`; per la resa usare anche `npm run bench:verify` e `npm run bench:a11y`. Non modificare a mano `contract.json`, questo README o i file del campione: sono derivati e la verifica byte-per-byte deve restare verde.",
+    "Da `apps/client`: eseguire `npm run theme:generate`, poi `npm run theme:verify`; per la resa usare anche `npm run bench:verify` e `npm run bench:a11y`. Non modificare a mano `contract.json`, questo README, i file del campione o i fogli di `examples/colors/`: sono derivati e la verifica byte-per-byte deve restare verde.",
     "",
-    "Nell'app, con la modalità sviluppatore accesa, Impostazioni › Aspetto › «Tutti i componenti» apre una pagina con ogni componente che il tema veste, in ogni suo stato, poi la tavolozza, i caratteri e i primitivi del kit. Vale il tema in uso o quello in anteprima; i due interruttori in testa provano l'altra luce e il contrasto alto senza salvare niente, un clic su un componente ne mostra gli hook da copiare, e un tema rifiutato mostra lì la sua diagnosi.",
+    "Nell'app, con la modalità sviluppatore accesa, Impostazioni › Temi › «Tutti i componenti» apre una pagina con ogni componente che il tema veste, in ogni suo stato, poi la tavolozza, i caratteri e i primitivi del kit. Vale il tema in uso o quello in anteprima; i due interruttori in testa provano l'altra luce e il contrasto alto senza salvare niente, un clic su un componente ne mostra gli hook da copiare, e un tema rifiutato mostra lì la sua diagnosi.",
     "",
   ].join("\n");
   await derived("README.md", guide, "ai conti del contratto", AUTHOR);
@@ -280,6 +336,13 @@ try {
   await derived("sheet-dark.css", recipe.sheet("dark", "normal"), "alla ricetta", SAMPLE);
   await derived("sheet-light.css", recipe.sheet("light", "normal"), "alla ricetta", SAMPLE);
   await derived("skin.css", assembledSkin, "all'anatomia", SAMPLE);
+
+  // L'esempio di soli colori: un foglio completo per luce, coi colori della
+  // ricetta su un'altra tinta, e il blocco del contrasto alto. Il manifest e
+  // la pelle di `examples/skin/` sono scritti a mano.
+  for (const light of recipe.LIGHTS) {
+    await derived(`colors/sheet-${light}.css`, exampleSheet(light), "alla ricetta", EXAMPLES, `examples/colors/sheet-${light}.css`);
+  }
 } finally {
   await vite.close();
 }

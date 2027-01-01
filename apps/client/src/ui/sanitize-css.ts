@@ -1,5 +1,6 @@
 import postcss, { type AtRule, type ChildNode, type Declaration, type Root, type Rule } from "postcss";
 import { t } from "../i18n/strings";
+import { editDistanceAtMost1 } from "../rules/edit-distance";
 import {
   CSS_NAME_START,
   decodeCssEscapes,
@@ -537,7 +538,9 @@ function selectorViolations(
     const tokens = selectorTokens(rule.selector);
     for (const hook of tokens.hooks) {
       if (!allowed.has(hook.text)) {
-        out.push(violation(source, start + hook.index, "selector-hook", `hook .${hook.text} non dichiarato`, `.${hook.text}`));
+        const near = allowedHooks.find((name) => editDistanceAtMost1(name, hook.text));
+        const why = `hook .${hook.text} non dichiarato${near === undefined ? "" : `, forse .${near}`}`;
+        out.push(violation(source, start + hook.index, "selector-hook", why, `.${hook.text}`));
       }
     }
     if (hooksOnly) return;

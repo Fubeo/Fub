@@ -33,6 +33,8 @@ mod caratteri;
 mod collegare;
 #[path = "themes/collegata.rs"]
 mod collegata;
+#[path = "themes/esempi.rs"]
+mod esempi;
 #[path = "themes/extends.rs"]
 mod extends;
 #[path = "themes/icone.rs"]

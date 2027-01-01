@@ -1,0 +1,103 @@
+/* Squadra: una pelle sopra la serie. Angoli vivi, filetti al posto delle
+   ombre, etichette in maiuscoletto. Ciò che qui non si nomina resta di serie.
+
+   I colori sono ruoli (`var(--…)`), mai esadecimali: così ogni regola vale in
+   chiaro, in scuro e col contrasto alto. Ogni selettore è scritto come quello
+   di serie che vuole battere: a parità di specificità vince il tema. */
+
+/* ── I controlli ─────────────────────────────────────────────────────────── */
+
+.kit-button {
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: transparent;
+  letter-spacing: 0.02em;
+}
+.kit-button:hover,
+.kit-button:active {
+  border-color: var(--accent);
+  background: var(--overlay-hover);
+}
+
+.segmented {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.segmented-option {
+  border-radius: 0;
+}
+
+.kit-tab {
+  border-radius: 0;
+}
+.kit-tab[aria-selected="true"],
+.kit-tab[aria-selected="true"]:hover {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ── Le finestre e i menu ────────────────────────────────────────────────── */
+
+.kit-dialog {
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  box-shadow: var(--shadow-2);
+}
+.kit-dialog-title {
+  font-size: var(--text-lg);
+  letter-spacing: 0.01em;
+}
+.kit-row,
+.context-menu:not(.menu-editor) .menu-items .kit-row {
+  border-radius: 0;
+}
+
+/* ── La cornice ──────────────────────────────────────────────────────────── */
+
+.pill {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.pill:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.vault-chip {
+  border-radius: 0;
+  letter-spacing: 0.02em;
+}
+
+.panel-title,
+.sidebar .panel-title,
+.files-panel .panel-title {
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tree-row {
+  border-radius: 0;
+}
+.tree-row:hover {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* ── I suggerimenti ──────────────────────────────────────────────────────── */
+
+.shell-tooltip {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+kbd,
+.titlebar-shortcut {
+  border-radius: 0;
+  font-family: var(--font-mono);
+}
+
+.link-card-title {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
