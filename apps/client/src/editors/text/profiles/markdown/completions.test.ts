@@ -178,6 +178,17 @@ describe("wikilinkSource (headless)", () => {
     expect(afterChoice(alias, named, 9)).toBe("vedi [[Alpha|lei]]¦ fine");
   });
 
+  it("una nota col `#` nel nome resta fra le proposte scritto il `#`", async () => {
+    const notes = async () => ["Corsi/C #.md", "C.md"];
+    const at = async (doc: string) => wikilinkSource(notes)(ctxAt(doc, doc.length));
+    const res = (await at("vedi [[c #")) as CompletionResult;
+    expect(res.from).toBe(7);
+    expect(res.options.map((o) => o.label)).toEqual(["C #"]);
+    expect(await at("vedi [[C#Tit")).toBeNull();
+    expect(await at("vedi [[#")).toBeNull();
+    expect(await at("vedi [[C #|a")).toBeNull();
+  });
+
   it("con più cursori la scelta vale per tutti, come prima", async () => {
     const doc = "[[Al]]\n[[Al]]";
     const res = (await wikilinkSource(searchNotes)(ctxAt(doc, 4))) as CompletionResult;
@@ -331,6 +342,15 @@ describe("tagSource (headless)", () => {
     const res = (await tagSource(listTags)(ctxAt(doc, doc.length))) as CompletionResult;
     expect(res.from).toBe(8);
     expect(res.to).toBe(doc.length);
+  });
+
+  it("dentro un link aperto non propone tag, dopo il link sì", async () => {
+    for (const doc of ["vedi [[C #", "vedi [[#ru", "vedi [[C #ru]]"]) {
+      const pos = doc.endsWith("]]") ? doc.length - 2 : doc.length;
+      expect(await tagSource(listTags)(ctxAt(doc, pos)), doc).toBeNull();
+    }
+    const after = "vedi [[C]] #ru";
+    expect(await tagSource(listTags)(ctxAt(after, after.length))).not.toBeNull();
   });
 
   it("dentro il codice inline non propone tag", async () => {
