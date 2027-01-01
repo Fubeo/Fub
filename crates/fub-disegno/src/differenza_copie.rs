@@ -17,8 +17,9 @@
 //!   da sola resta un testo com'è. Un valore fuori dalla grammatica non cambia.
 //! - **Un rettangolo, un cerchio o un'ellisse restano tali**, con le misure
 //!   del posto nuovo; girati, con quelle dell'originale e la `transform`.
-//!   Inclinati diventano un tracciato. Succede solo se i loro attributi dicono
-//!   tutto l'aspetto, con l'opacità e il tratteggio: con un altro costrutto la
+//!   Così anche col tratto stirato (`differenza_tratto.rs`); inclinati
+//!   diventano un tracciato. Succede solo se i loro attributi dicono tutto
+//!   l'aspetto, con l'opacità e il tratteggio: con un altro costrutto la
 //!   copia va con la sua ricetta, e con un filtro del file è com'è scritto
 //!   l'originale (`differenza_com_e_scritta.rs`), come quella di ogni oggetto.
 //! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
@@ -90,7 +91,7 @@ pub(super) struct Rimandato<'a> {
     pub posto: usize,
     pub nodo: &'a Node,
     pub genitore: Option<NodeId>,
-    pub locale: Affine,
+    pub spazio: tratto::Spazio,
     pub id: String,
     pub pezzi: Riscritti,
 }
@@ -288,11 +289,13 @@ impl Lavoro<'_> {
 
     /// Il `<rect>`, il `<circle>` o l'`<ellipse>` di `nodo`, copia di una
     /// forma semplice, in un genitore che ha `locale` come inversa della sua
-    /// matrice.
+    /// matrice. Con `stirata` il suo tratto resta tale solo nello spazio
+    /// dell'originale ([`Lavoro::spazio_del_tratto`]).
     pub(super) fn forma_semplice_copiata(
         &self,
         nodo: &Node,
         locale: Affine,
+        stirata: bool,
         evenodd_genitore: bool,
     ) -> Option<(String, Map<String, Value>)> {
         let e = self.originale(nodo)?;
@@ -316,14 +319,15 @@ impl Lavoro<'_> {
             .appearance
             .stroke()
             .is_some_and(|s| !s.paint.is_none() && s.dash.is_some());
-        let dritta = b.abs().max(c.abs()) <= 1e-9 * grande && !(ribaltata && tratteggiata);
+        let lungo_gli_assi = b.abs().max(c.abs()) <= 1e-9 * grande;
+        let dritta = lungo_gli_assi && !(ribaltata && tratteggiata) && !stirata;
         let ((sx, sy, ox, oy), spazio) = if dritta {
             ((a, d, dx, dy), locale)
         } else {
-            // Di una forma inclinata, o schiacciata mentre gira, lo spessore
-            // non sta in un numero solo. È anche il caso del pezzo di un
-            // taglio, i cui punti sono quelli dell'originale stirati.
-            if !simile(nello_spazio) {
+            // Inclinata, o schiacciata mentre gira, è un tracciato. Così il
+            // pezzo di un taglio, i cui punti sono quelli dell'originale
+            // stirati.
+            if !simile(m) || !(lungo_gli_assi || simile(nello_spazio)) {
                 return None;
             }
             ((1.0, 1.0, 0.0, 0.0), nello_spazio.inverse())
@@ -333,36 +337,8 @@ impl Lavoro<'_> {
         }
         let decimali = decimali_nel(spazio);
         let mut attrs = Map::new();
-        let mut scrivi = |nome: &str, v: f64| {
-            attrs.insert(nome.into(), json!(super::numero(v, decimali)));
-        };
-        let tag = match misure {
-            Misure::Rettangolo([x, y, w, h, rx, ry]) => {
-                let (x0, y0) = (sx * x + ox, sy * y + oy);
-                scrivi("x", x0.min(x0 + sx * w));
-                scrivi("y", y0.min(y0 + sy * h));
-                scrivi("width", sx.abs() * w);
-                scrivi("height", sy.abs() * h);
-                if rx > 0.0 && ry > 0.0 {
-                    scrivi("rx", sx.abs() * rx);
-                    scrivi("ry", sy.abs() * ry);
-                }
-                "rect"
-            }
-            Misure::Ellisse([cx, cy, rx, ry]) => {
-                scrivi("cx", sx * cx + ox);
-                scrivi("cy", sy * cy + oy);
-                let (rx, ry) = (sx.abs() * rx, sy.abs() * ry);
-                if e.tag == "circle" && vicini(rx, ry) {
-                    scrivi("r", rx);
-                    "circle"
-                } else {
-                    scrivi("rx", rx);
-                    scrivi("ry", ry);
-                    "ellipse"
-                }
-            }
-        };
+        let tondo = e.tag == "circle";
+        let tag = misure_scalate(&misure, [sx, sy, ox, oy], decimali, tondo, &mut attrs);
         scrivi_aspetto(nodo, spazio, tag, &self.riferimenti, &mut attrs).ok()?;
         if let Some(s) = nodo.appearance.stroke().filter(|s| !s.paint.is_none()) {
             let scala = 1.0 / spazio.determinant().abs().sqrt();
@@ -568,8 +544,50 @@ pub(super) fn in_un_attributo(valore: &str) -> String {
         .replace('\t', "&#9;")
 }
 
+/// Scrive in `attrs` le misure di una forma semplice scalata lungo gli assi di
+/// `sx` e `sy` e spostata di `ox` e `oy`, e dà il suo tag. Un cerchio, `tondo`,
+/// lo resta se i suoi raggi sono uguali.
+pub(super) fn misure_scalate(
+    misure: &Misure,
+    [sx, sy, ox, oy]: [f64; 4],
+    decimali: usize,
+    tondo: bool,
+    attrs: &mut Map<String, Value>,
+) -> &'static str {
+    let mut scrivi = |nome: &str, v: f64| {
+        attrs.insert(nome.into(), json!(super::numero(v, decimali)));
+    };
+    match *misure {
+        Misure::Rettangolo([x, y, w, h, rx, ry]) => {
+            let (x0, y0) = (sx * x + ox, sy * y + oy);
+            scrivi("x", x0.min(x0 + sx * w));
+            scrivi("y", y0.min(y0 + sy * h));
+            scrivi("width", sx.abs() * w);
+            scrivi("height", sy.abs() * h);
+            if rx > 0.0 && ry > 0.0 {
+                scrivi("rx", sx.abs() * rx);
+                scrivi("ry", sy.abs() * ry);
+            }
+            "rect"
+        }
+        Misure::Ellisse([cx, cy, rx, ry]) => {
+            scrivi("cx", sx * cx + ox);
+            scrivi("cy", sy * cy + oy);
+            let (rx, ry) = (sx.abs() * rx, sy.abs() * ry);
+            if tondo && vicini(rx, ry) {
+                scrivi("r", rx);
+                "circle"
+            } else {
+                scrivi("rx", rx);
+                scrivi("ry", ry);
+                "ellipse"
+            }
+        }
+    }
+}
+
 /// Se `m` gira, specchia, sposta e scala allo stesso modo in ogni direzione.
-fn simile(m: Affine) -> bool {
+pub(super) fn simile(m: Affine) -> bool {
     let [a, b, c, d, ..] = m.as_coeffs();
     let (x, y) = (a.hypot(b), c.hypot(d));
     let grande = x.max(y);

@@ -110,6 +110,9 @@ mod riscrittura_intera;
 #[path = "differenza_scrittura.rs"]
 mod scrittura;
 pub use scrittura::*;
+#[path = "differenza_tratto.rs"]
+mod tratto;
+pub(crate) use tratto::Appunti;
 #[path = "differenza_uguaglianze.rs"]
 mod uguaglianze;
 pub(crate) use testo::{figlio_sul_tracciato, peso_e_corsivo};
@@ -220,6 +223,18 @@ pub(crate) fn differenza(
     unita: Option<&HashSet<NodeId>>,
     punti: bool,
 ) -> Result<Differenza, Rifiuto> {
+    differenza_incollando(copia, dopo, scrittore, unita, punti, None)
+}
+
+/// [`differenza`] di un comando che incolla `appunti`.
+pub(crate) fn differenza_incollando(
+    copia: &Copia,
+    dopo: &Document,
+    scrittore: Option<Scrittore<'_>>,
+    unita: Option<&HashSet<NodeId>>,
+    punti: bool,
+    appunti: Option<&Appunti>,
+) -> Result<Differenza, Rifiuto> {
     let prima = Posti::di(&copia.documento);
     let poi = Posti::di(dopo);
     let mut lavoro = Lavoro {
@@ -236,6 +251,8 @@ pub(crate) fn differenza(
         ids: HashMap::new(),
         locali: HashMap::new(),
         gruppi_nuovi: HashMap::new(),
+        appunti,
+        originali: HashMap::new(),
         spazi_dei_nuovi: HashMap::new(),
         dati: HashSet::new(),
         riscritti: HashSet::new(),
@@ -430,6 +447,11 @@ pub(crate) fn differenza(
     let ops = riscrittura_intera::con_gli_id_di_prima(&copia.mappa, ops)?;
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
+    }
+    if copia.mappa.un_foglio_muove(&ops) {
+        return Err(no(
+            "una regola di stile del file sposterebbe l'oggetto scritto",
+        ));
     }
     Ok(Differenza { ops, ids, locali })
 }
@@ -675,6 +697,11 @@ struct Lavoro<'a> {
     /// I gruppi nuovi fatti di oggetti di prima, col loro genitore: il
     /// `<g>` non ha `transform`, il suo spazio è quello del genitore.
     gruppi_nuovi: HashMap<NodeId, Option<NodeId>>,
+    /// Gli appunti da cui il comando incolla.
+    appunti: Option<&'a Appunti>,
+    /// Dagli oggetti nuovi a quelli di prima da cui nascono
+    /// ([`Lavoro::lega_all_originale`]).
+    originali: HashMap<NodeId, tratto::Origine<'a>>,
     /// Dallo spazio di un livello nuovo con una `transform` al documento del
     /// motore: la copia di un livello con la maschera o il filtro
     /// ([`Lavoro::effetti_del_livello_nuovo`]).

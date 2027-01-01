@@ -25,6 +25,8 @@ mod contagocce;
 mod copia_aspetto;
 mod copia_col_filtro;
 mod copia_livello_maschera;
+#[cfg(feature = "completo")]
+mod copia_tratto_scalato;
 mod copie_delle_forme;
 mod differenza;
 mod disegno_intatto;

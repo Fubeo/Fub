@@ -207,6 +207,9 @@ pub(crate) struct Banco {
     /// fra una revisione e l'altra, perché è il commit stesso a cambiare la
     /// revisione.
     pub(crate) scelti_dello_strumento: Option<scelti::Scelti>,
+    /// Ciò che Copia o Taglia ha preso: resta fra una revisione e l'altra,
+    /// come gli appunti del motore.
+    pub(crate) appunti: Option<differenza::Appunti>,
 }
 
 impl Banco {
@@ -239,6 +242,7 @@ impl Banco {
                 ponte: strumento::Ponte::default(),
                 ultimo_di_selezione: None,
                 scelti_dello_strumento: None,
+                appunti: None,
             })
         })
     }

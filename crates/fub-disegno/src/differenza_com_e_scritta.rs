@@ -196,7 +196,9 @@ impl<'a> Lavoro<'a> {
             let e = e.ok_or_else(non_si_legge)?;
             (e.nodo, e.ctm())
         };
-        let propria = crate::mappa::propria(&radice);
+        // `None` anche quando a muoverlo è uno `style` o un foglio.
+        let nome = scritto[1..].split(|c: char| c.is_whitespace() || "/>".contains(c));
+        let propria = mappa.propria(nome.into_iter().next().unwrap_or_default(), &radice);
         let (Some(ctm_genitore), Some(propria)) = (ctm_genitore, propria) else {
             return Err(no("una transform dell'originale non si legge"));
         };

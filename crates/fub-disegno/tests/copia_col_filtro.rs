@@ -302,3 +302,19 @@ fn un_filtro_che_non_si_legge_su_un_oggetto_senza_id_si_rifiuta() {
     let esito = copia(&svg, "livello");
     assert_eq!((esito.refused.is_some(), esito.ops), (true, None));
 }
+
+/// Mosso da uno `style`, la copia com'è scritta finirebbe altrove: si rifiuta.
+/// Un pezzo del gruppo lo porta con sé, e la copia è uguale.
+#[test]
+fn col_filtro_e_una_transform_nello_stile_la_copia_non_si_sposta() {
+    for a in LETTI.into_iter().chain([NUVOLE]) {
+        let a = format!(r#"{a} style="transform: translate(30px, 0)""#);
+        for modo in ["duplica", "sposta"] {
+            for forma in [scelto, stella, gruppo_col_filtro] {
+                let svg = foglio_con(DEFS, &forma(&a));
+                assert!(copia(&svg, modo).refused.is_some(), "{modo}: {svg}");
+            }
+            copia_uguale_con(DEFS, &gruppo_con_dentro(&a), modo);
+        }
+    }
+}

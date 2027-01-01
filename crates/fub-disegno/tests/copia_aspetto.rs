@@ -54,7 +54,7 @@ fn forme(id: &str, a: &str) -> [(&'static str, String); 4] {
     ]
 }
 
-fn foglio(dentro: &str) -> String {
+pub(crate) fn foglio(dentro: &str) -> String {
     foglio_con(DEFS, dentro)
 }
 
@@ -161,7 +161,7 @@ pub(crate) fn senza(svg: &str, id: &str) -> String {
     }
 }
 
-fn pixel_diversi(a: &str, b: &str) -> u64 {
+pub(crate) fn pixel_diversi(a: &str, b: &str) -> u64 {
     let facce = crate::casi::facce();
     let opzioni = Opzioni {
         larghezza: 800,

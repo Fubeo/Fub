@@ -23,6 +23,7 @@ use crate::apertura::{attributi, valore};
 use crate::effetti_dei_livelli::EffettiDeiLivelli;
 use crate::espansa::Tratto;
 use crate::resto::{DelFile, Resto};
+use crate::trasformazioni_css::DalFoglio;
 
 /// La lunghezza massima del nome di un livello di Fub, in caratteri
 /// (`fub:layer`, `docs/reference/scene-format.md` §3).
@@ -74,7 +75,7 @@ pub struct Elemento {
     /// L'elemento che lo contiene, fra quelli della mappa; `None` sotto la
     /// radice.
     pub genitore: Option<usize>,
-    /// La sua `transform`; `None` se non si legge (anche se viene da `style`).
+    /// La sua `transform`; `None` se non si legge, o se viene da un CSS.
     pub propria: Option<Affine>,
     /// Dallo spazio del genitore al documento del motore; `None` se una
     /// `transform` di un antenato non si legge.
@@ -134,14 +135,6 @@ pub(crate) fn scritti(ruolo: Role, attr: &[crate::apertura::Attributo]) -> Vec<(
     di_una_forma
         .map(|a| (a.nome.clone(), a.valore.clone()))
         .collect()
-}
-
-/// [`Elemento::propria`] dall'attributo `transform`.
-pub(crate) fn propria(attr: &[crate::apertura::Attributo]) -> Option<Affine> {
-    valore(attr, "transform").map_or(
-        Some(Affine::IDENTITY),
-        crate::apertura::leggi_trasformazione,
-    )
 }
 
 /// [`Elemento::velati`] di un elemento con `valori` nel file, dentro un
@@ -519,6 +512,10 @@ pub struct Mappa {
     /// Ciò che il motore non tiene degli elementi della scena, per percorso.
     resti: HashMap<Vec<usize>, Resto>,
     del_file: DelFile,
+    /// Ciò che i fogli di stile dicono degli elementi della scena, per percorso.
+    dai_fogli: HashMap<Vec<usize>, DalFoglio>,
+    /// Chi si ridimensiona solo con la `transform` ([`DelFile::con_la_transform`]), per percorso.
+    con_la_transform: HashSet<Vec<usize>>,
     /// La maschera e il filtro dei livelli, com'erano scritti.
     pub(crate) effetti_dei_livelli: EffettiDeiLivelli,
     /// I titoli di ogni estraneo con un id, anche di quelli che il motore ripete: nel motore l'id
@@ -613,6 +610,8 @@ impl Mappa {
             tratti_estranei: BTreeMap::new(),
             resti: HashMap::new(),
             del_file: DelFile::default(),
+            dai_fogli: HashMap::new(),
+            con_la_transform: HashSet::new(),
             effetti_dei_livelli: EffettiDeiLivelli::default(),
             titoli_degli_estranei: HashMap::new(),
             lingua: Default::default(),
@@ -640,6 +639,15 @@ impl Mappa {
                     if let Some(id) = e.id.as_ref().filter(|id| self.ricette.applicata(id)) {
                         self.corpi.insert(id.clone(), scritto.to_string());
                         coperti.push(e.path.as_slice());
+                    }
+                    if self.del_file.con_la_transform(scritto) {
+                        self.con_la_transform.insert(e.path.clone());
+                    }
+                    let fogli = &self.del_file.trasformati;
+                    if !fogli.vuoti() {
+                        let (_, attr) = attributi(testo, da).unwrap_or_default();
+                        let dice = fogli.sull_elemento(e.tag, &attr);
+                        self.dai_fogli.insert(e.path.clone(), dice);
                     }
                     let resto = self.del_file.sicuro(&Resto::dell_elemento(scritto));
                     if resto != Resto::default() {
@@ -676,6 +684,14 @@ impl Mappa {
                                 let mut percorso = p.to_vec();
                                 percorso.extend(&t.percorso);
                                 percorso[p.len()] += f.elements[0];
+                                let fogli = &self.del_file.trasformati;
+                                let dice = fogli.su(&t.tag, t.id.as_deref(), t.classi());
+                                t.propria.0 = match (dice.matrice, t.propria) {
+                                    (Some(m), (_, false)) => m,
+                                    // Lo `style` e un foglio: quale vince non si sa.
+                                    (Some(_), _) => None,
+                                    (None, (m, _)) => m,
+                                };
                                 t.resto = self.del_file.sicuro(&t.resto);
                                 self.tratti_estranei.insert(percorso, t);
                             }
@@ -754,6 +770,92 @@ impl Mappa {
     /// L'elemento estraneo `percorso`.
     pub(crate) fn estraneo(&self, percorso: &[usize]) -> Option<&Tratto> {
         self.tratti_estranei.get(percorso)
+    }
+
+    /// Ciò che i fogli di stile del file dicono di `e`.
+    pub(crate) fn dai_fogli(&self, e: &Elemento) -> DalFoglio {
+        self.dai_fogli.get(&e.percorso).copied().unwrap_or_default()
+    }
+
+    /// Vero se con la sua geometria cambiata `e` non sarebbe più lui.
+    pub(crate) fn solo_con_la_transform(&self, e: &Elemento) -> bool {
+        self.con_la_transform.contains(&e.percorso)
+    }
+
+    /// Vero se un foglio muoverebbe un elemento che `ops` aggiungono.
+    pub(crate) fn un_foglio_muove(&self, ops: &[serde_json::Value]) -> bool {
+        self.del_file.trasformati.prende(ops)
+    }
+
+    /// La `transform` di un elemento `tag`; `None` se non si legge o se a muoverlo è un CSS.
+    pub(crate) fn propria(&self, tag: &str, a: &[crate::apertura::Attributo]) -> Option<Affine> {
+        self.del_file.trasformati.propria(tag, a)
+    }
+
+    /// La `transform` con cui `e` si dipinge, anche da un foglio; `None` se non si legge.
+    fn dipinta(&self, e: &Elemento) -> Option<Affine> {
+        self.dai_fogli(e).matrice.unwrap_or(e.propria)
+    }
+
+    /// Dallo spazio in cui `e` si dipinge al documento del motore: [`Elemento::ctm`], anche dove
+    /// la `transform` viene da un foglio.
+    pub(crate) fn spazio(&self, e: &Elemento) -> Option<Affine> {
+        let (sopra, propria) = self.spazi(e);
+        Some(sopra? * propria?)
+    }
+
+    /// Lo spazio del genitore di `e` e la sua `transform`, come si dipingono ([`Mappa::spazio`]).
+    pub(crate) fn spazi(&self, e: &Elemento) -> (Option<Affine>, Option<Affine>) {
+        let sopra = match e.genitore {
+            Some(k) => self.spazio(&self.elementi[k]),
+            None => e.ctm_genitore,
+        };
+        (sopra, self.dipinta(e))
+    }
+
+    /// Le `transform` degli elementi senza un oggetto che stanno in `percorso`, o lo contengono
+    /// senza che la scena li legga, e di ciò che lì un `<use>` ripete. Il corpo di una ricetta non
+    /// conta: lo ridice lei.
+    pub(crate) fn non_letti_attorno(&self, percorso: &[usize]) -> Vec<Option<Affine>> {
+        let estranei = self.tratti_estranei.iter();
+        let attorno = estranei.filter(|(p, _)| p.starts_with(percorso) || percorso.starts_with(p));
+        let mut fuori = Vec::new();
+        let mut ripetuti = Vec::new();
+        for (_, t) in attorno {
+            fuori.push(t.propria.0);
+            ripetuti.extend(t.usa.as_deref());
+        }
+        // Ciò che si ripete può ripetere altro, e uno solo basta guardarlo una volta.
+        let mut visti = HashSet::new();
+        while let Some(id) = ripetuti.pop() {
+            if !visti.insert(id) {
+                continue;
+            }
+            let letto = self
+                .dell_id(id)
+                .map(|i| self.elementi[i].percorso.as_slice());
+            let ripetuto = letto.or_else(|| {
+                let mut tutti = self.tratti_estranei.iter();
+                let (p, _) = tutti.find(|(_, t)| t.id.as_deref() == Some(id))?;
+                Some(p.as_slice())
+            });
+            let Some(ripetuto) = ripetuto else { continue };
+            let letti = self.elementi.iter();
+            let letti = letti.filter(|e| e.percorso.starts_with(ripetuto));
+            fuori.extend(letti.map(|e| self.dipinta(e)));
+            let estranei = self.tratti_estranei.iter();
+            for (_, t) in estranei.filter(|(p, _)| p.starts_with(ripetuto)) {
+                fuori.push(t.propria.0);
+                ripetuti.extend(t.usa.as_deref());
+            }
+        }
+        let senza_oggetto = self.elementi.iter().filter(|e| {
+            e.nodo.is_none()
+                && e.motivo != Some(crate::ricetta::COPERTO)
+                && (e.percorso.starts_with(percorso) || percorso.starts_with(&e.percorso))
+        });
+        fuori.extend(senza_oggetto.map(|e| self.dipinta(e)));
+        fuori
     }
 
     /// I percorsi degli estranei che sono figli dell'elemento `sopra`, nell'ordine del file.

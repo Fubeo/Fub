@@ -86,6 +86,12 @@ cambia l'altro; un filtro condiviso o di un altro programma resta uno solo.
 - La copia che non si sa fare si rifiuta, e il disegno resta com'è: per esempio
   fuori da un gruppo che dà i colori con uno `style`.
 
+Un contorno stirato, più largo da una parte che dall'altra, resta così nella
+copia dello stesso disegno. Un gruppo con un'opacità o una fusione che ne ha
+dentro di stirati in modi diversi, o uno stirato da un elemento o da uno stile
+che Fub non legge, non si duplica e non si incolla, e Fub lo dice: dopo un Taglia lo
+riporta Annulla.
+
 Un oggetto che porta su di sé un ritaglio o una maschera scritti da un altro
 programma non si copia, non si taglia e non si duplica, e Fub lo dice: la copia
 li perderebbe. Il livello che lo contiene si duplica intero.
