@@ -327,7 +327,7 @@ describe("blocchi", () => {
     expect(run("markdown.mathblock", "$$\na\n\nb|\n$$")).toBe("a\n\nb|");
     expect(stateAt("markdown.mathblock", "$$\na\n$$\ntesto| esterno\n$$\nb\n$$").active).toBe(false);
     expect(run("markdown.mathblock", "$$\na\n$$\ntesto| esterno\n$$\nb\n$$"))
-      .toBe("$$\na\n$$\n$$\ntesto| esterno\n$$\n$$\nb\n$$");
+      .toBe("$$\na\n$$\n\n$$\ntesto| esterno\n$$\n\n$$\nb\n$$");
     expect(stateAt("markdown.mathblock", "```text\n$$\nx|\n$$\n```").active).toBe(false);
     expect(run("markdown.mathblock", "```text\n$$\nx|\n$$\n```")).toBe("```text\n$$\nx|\n$$\n```");
     expect(run("markdown.mathblock", "$$\nb\n$|$")).toBe("b|");

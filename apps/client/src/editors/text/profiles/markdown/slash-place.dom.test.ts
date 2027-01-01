@@ -57,6 +57,15 @@ describe("un blocco dal «/» in una riga che ha soltanto i suoi segni", () => {
     expect(chosen("- /x", "markdown.mathblock").after).not.toContain("-");
   });
 
+  it.each([
+    ["- voce\n- /x\n\nCoda.", "- voce\n\n$$\n\n$$\n\nCoda."],
+    ["testo\n/x\nsotto", "testo\n\n$$\n\n$$\n\nsotto"],
+    ["testo /x", "testo\n\n$$\n\n$$"],
+  ])("la formula nasce staccata dal testo accanto: %s", (text, after) => {
+    const made = chosen(text, "markdown.mathblock");
+    expect({ ...made, after: made.after.replace("«»", "") }).toEqual({ after, undone: text });
+  });
+
   it("il ripiegabile in una citazione porta il segno su ogni riga", () => {
     const { after } = chosen("> /x", "markdown.details");
     expect(after.split("\n").every((line) => line.startsWith(">"))).toBe(true);

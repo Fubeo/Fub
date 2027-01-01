@@ -37,6 +37,7 @@ import { FieldSpan } from "./math/field-span";
 import type { LeaveReason, MathEditor, MathEditorOptions, MathPreferences, MathStart } from "./math/editor";
 import { unwrapFormula } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
+import { textApartFromMath } from "./math-apart";
 import {
   blockFormulaOpen, blockTexRange, EDIT_FORMULA_CHORD, mathOpenable, mathTouchable, openableFormula, openFormula,
   openFormulaField, requestFormula, setOpenFormula,
@@ -1115,6 +1116,7 @@ export function mathPopovers(lookup: FormulaLookup): Extension {
     openFormulaField,
     dollarRule,
     typedBlock,
+    textApartFromMath,
     mathPlugin,
     mathClicks,
     theme,

@@ -105,6 +105,10 @@ citazione o un elenco resta sorgente: «Modifica la formula» ne sceglie il TeX.
   escono. Tolto tutto, sparisce anche `$…$`; scrivere lo rimette.
 - Ctrl Z e Ctrl Y tornano indietro dentro la formula; Invio ed Esc escono. Da
   un blocco in fondo alla nota si esce su una riga nuova.
+- Un blocco su più righe a filo di altro testo per il Markdown è testo di quel
+  paragrafo, e la Live non lo disegna: «Formula a blocco» nasce con le righe vuote che mancano, e
+  nella Live la prima lettera scritta sulla riga accanto a un blocco ci mette
+  in mezzo una riga vuota (`math-apart.ts`). Un `^id` resta a filo.
 - Il lettore di schermo sente dove sta il cursore («numeratore», «esponente di
   x», «fine della formula»), una volta per posto.
 
