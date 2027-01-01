@@ -26,6 +26,7 @@ import {
   type MarginLayout,
   type MarginView,
 } from "./model";
+import { marginIconName } from "./icons";
 import { canMove, openRuns } from "./motion";
 import { marginTabLabel } from "./tabs";
 import { withBoxBack } from "./undo";
@@ -461,7 +462,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       },
       ...siblings.map((sib, i): MenuItem => ({
         label: marginTabLabel(sib),
-        icon: sib.icon,
+        icon: marginIconName(sib.icon),
         group: t("margine.menu.spostaIn"),
         heading: i === 0,
         run: () => moveBox(viewId, sib.id),

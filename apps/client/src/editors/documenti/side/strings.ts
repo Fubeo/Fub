@@ -59,7 +59,7 @@ const IT = {
   moved: "Il testo è cambiato e questa revisione non si ritrova con certezza: riprova dall'elenco aggiornato.",
   nameLabel: "Il tuo nome",
   nameHint: "Firma commenti e risposte nel documento e resta nelle Impostazioni.",
-  nameSaveFailed: "Il nome firma il commento, ma non è rimasto nelle Impostazioni.",
+  nameSaveFailed: "Fub firma con questo nome, ma non è rimasto nelle Impostazioni.",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -120,7 +120,7 @@ const EN: Record<keyof typeof IT, string> = {
   moved: "The text changed and this revision can't be found for certain: try again from the updated list.",
   nameLabel: "Your name",
   nameHint: "It signs your comments and replies in the document and stays in Settings.",
-  nameSaveFailed: "The name signs the comment, but it was not kept in Settings.",
+  nameSaveFailed: "Fub signs with this name, but it was not kept in Settings.",
 };
 
 const DOC_SIDE_CATALOG = catalog(IT, { en: EN });

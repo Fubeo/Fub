@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../lifetime";
 import { mountMarginBoxes } from "./boxes";
+import { mountMarginIcons } from "./icons";
 import { notify } from "../notify";
 import { BOX_MIN, defaultLayout, withBox, withIcon, withoutTab, type MarginLayout, type MarginView } from "./model";
 
@@ -257,6 +258,27 @@ describe("ui/margin/boxes (T11)", () => {
     said.run();
     expect(m.layout().last.nota).toBe("n2");
     expect(m.reveal).toHaveBeenCalledWith("outline");
+    m.life.close();
+  });
+
+  it("nel menu del riquadro ogni scheda in cui spostarlo ha la sua figura", async () => {
+    const { closeContextMenu } = await import("../menu");
+    const m = mountNote();
+    mountMarginIcons(m.life);
+    m.change((from) => withIcon(withIcon(from, "n2", "branch"), "n3", "bookmark"));
+    const box = makeBoxEl("outline");
+    const more = document.createElement("button");
+    more.className = "box-more";
+    box.append(more);
+    stack.append(box);
+    more.click();
+    const rows = [...document.querySelectorAll<HTMLElement>(".context-menu [role^=menuitem]")];
+    for (const name of ["Legami", "Grafo"]) {
+      const row = rows.find((el) => el.textContent?.includes(name));
+      expect(row?.querySelector("svg"), name).not.toBeNull();
+      expect(row, name).toBeDefined();
+    }
+    closeContextMenu();
     m.life.close();
   });
 

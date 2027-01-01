@@ -23,8 +23,9 @@ mostra una pila di **riquadri** (`.box`), raggruppati in due famiglie di schede:
   stesso posto, indipendentemente dal file aperto.
 
 I nomi di serie delle schede sono quelli del prototipo (per una nota «Nota»,
-«Legami», «Grafo»); una scheda rinominata tiene il suo nome. Un secondo clic
-sulla scheda attiva (o «Nome e figura…» nel suo menu, o F2) la modifica sul posto: la
+«Legami», «Grafo»); una scheda rinominata tiene il suo nome. «Nome e figura…»
+nel menu di una scheda, o F2, la modifica sul posto; per le schede del file
+basta anche un secondo clic su quella attiva. La
 figura diventa un bottone che apre le figure in una griglia da sei, il nome
 un campo che sta sopra il nome, largo quanto lui. Il campo resta
 aperto mentre si sceglie la figura; nome e figura si salvano insieme con Invio,
