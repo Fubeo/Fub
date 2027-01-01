@@ -71,6 +71,10 @@ sha256 = "sha256:ddfe827f3e6e2e77e81ab06f74e71021222bfc4d918144cc8ea73aeda95a1c5
 path = "patches/0016-scala-della-radice-nei-simboli.patch"
 sha256 = "sha256:534ca3b7179bc547915f5d782a4f0203494705d7f67f3304c4a54a721e52d19c"
 
+[[patch]]
+path = "patches/0017-livelli-isolati.patch"
+sha256 = "sha256:ab5e95b462f1203f162675306fcc21d5d9d46ec0da078acd9c24341137678967"
+
 [[file]]
 path = "ASSETS.md"
 upstream = "sha256:2417b03b20596fb6d2b266c5acb2d31c1dd33a4922f1db49b4979f6d23975eaa"
@@ -4059,7 +4063,7 @@ upstream = "sha256:0523a92b8c9e44b5bb5d06195efe020ccdf6a6f1ea06d8e02ba5924aa1ecc
 [[file]]
 path = "crates/svg/src/import.rs"
 upstream = "sha256:24f26c62389ee3487dbee54e2eab5ce9919a6a2e718e209a4fab45fffc073769"
-result = "sha256:be58a50f443897f54a20e16c0592ca8ee208dc83674ed966a896d7e555a66654"
+result = "sha256:84196fb21e478dae6ff455a632821a04e155cb68c4ecfa063fda820bab012b75"
 
 [[file]]
 path = "crates/svg/src/import/convert.rs"
@@ -4258,7 +4262,7 @@ upstream = "sha256:237cc705409966d1e445ea7f91f55cecf693382d118e93bd6372461cabf3d
 [[file]]
 path = "crates/svg/tests/it/symbols_layers.rs"
 upstream = "sha256:18c084514ff9a594990680c63ba7821f69247e310b2068b25f8acd142300f0bc"
-result = "sha256:040b647ee7fc55708b77348e9b3f009b1a9e249eb1e58dbf7152a1c005fd2399"
+result = "sha256:948064a5c70336c6c7db787e8b4e9b29f0fac2fdaa98196787126edbd08a5c3c"
 
 [[file]]
 path = "crates/svg/tests/it/text_layout.rs"

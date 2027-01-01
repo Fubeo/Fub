@@ -73,9 +73,11 @@ import { pageRangeOf } from "./page-range";
 import type { measureSheets } from "./probe";
 import type { PdfToWrite } from "./save";
 import { numberHeadings } from "./themes";
-import { createToolbar, profileMenuItems, type ExportView, type Toolbar } from "./toolbar";
+import { createToolbar, profileMenuItems, shownProfileName, type ExportView, type Toolbar } from "./toolbar";
 import { DiagramMemory, diagramLookKey, diagramPrintLook, overrideFor, preparePrintVectors, vectorOf, type DiagramPrintLook } from "./vectors";
 import { composingKey } from "../kit/ime";
+
+export { shownProfileName };
 
 /// Come si disegna un diagramma della resa montata: per la sua posizione fra
 /// i diagrammi della nota, `null` per quello di una nota trasclusa.
@@ -633,7 +635,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     const store = options.profiles;
     if (!store) {
       showContextMenu(anchor, [
-        { label: base.nome, choice: "radio", checked: true, run: () => switchTo(baseId, base) },
+        { label: shownProfileName(baseId, base.nome), choice: "radio", checked: true, run: () => switchTo(baseId, base) },
       ], { label: t("pdf_export.profile.menu") });
       return;
     }
@@ -666,7 +668,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     adopt(id, next);
     if (shown !== next) space.setProfile(shown);
     if (!left) return;
-    const name = left.base.nome;
+    const name = shownProfileName(left.id, left.base.nome);
     const said = notify(t("pdf_export.profiles.dropped", { name }), "info", {
       label: t("app.undo"),
       hint: t("pdf_export.profiles.dropped.undo", { name }),
@@ -1003,7 +1005,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       previewing = null;
       showSettings(settingsOf(next));
       pages.setMarks(pageMarksOf(next));
-      toolbar.setProfile(next.nome, next !== base);
+      toolbar.setProfile(shownProfileName(baseId, next.nome), next !== base);
       restyleDiagrams();
       // Testata, frontespizio e indice non cambiano le misure della nota:
       // si ridisegnano i fogli, anche dal vivo (un testo tuo mentre si scrive).
@@ -1062,7 +1064,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     },
   };
 
-  toolbar.setProfile(profile.nome, false);
+  toolbar.setProfile(shownProfileName(baseId, profile.nome), false);
   renderSide();
   container.append(root);
   // Lo spazio aperto lo dice la radice (`data-export-space`), che la pelle

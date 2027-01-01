@@ -69,6 +69,10 @@ pub const MAX_ID_BYTE: usize = 200;
 /// Il nome del profilo che c'è sempre, anche senza nessun file.
 pub const NOME_DI_SERIE: &str = "Di serie";
 
+/// Lo stesso nome come lo mostra l'interfaccia in inglese: si può scrivere nel
+/// comando, non finisce mai in un file.
+pub const NOME_DI_SERIE_INGLESE: &str = "Built-in";
+
 /// Le chiavi che non si conoscono, conservate com'erano.
 pub type Altro = Map<String, Value>;
 

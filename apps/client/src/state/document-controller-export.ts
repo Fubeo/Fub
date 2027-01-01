@@ -31,6 +31,7 @@ import { reveal } from "./document-controller-modes";
 import { handToSystem } from "./vault";
 import { themeSeries } from "../theme/theme";
 import { vaultFolders } from "../host/query";
+import type { ExportProfile } from "../export/profile";
 import type { PdfToWrite } from "../export/save";
 import { WRITE_COMMAND } from "../export/headless";
 import { deniedSaves, heldWhy } from "./document-controller-save";
@@ -189,12 +190,12 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
       return;
     }
     const mount = await exportMountOf(doc);
-    const [{ openExportSpace }, { commandProfileStore }] = await Promise.all([exportSpacePart.load(), exportProfilePart.load()]);
+    const [{ openExportSpace, shownProfileName }, { commandProfileStore }] = await Promise.all([exportSpacePart.load(), exportProfilePart.load()]);
     // Il profilo da cui si parte è quello che vale per la nota: il suo tipo,
     // il vault, «Di serie». Senza i profili (un core che non li ha) si parte
     // da «Di serie».
     const profiles = commandProfileStore((command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)));
-    const start = await profiles.list(doc).then(
+    const start: { skipped: boolean; from: { profileId?: string; profile?: ExportProfile } } = await profiles.list(doc).then(
       (shelf) => {
         const chosen = shelf.profiles.find((entry) => entry.id === shelf.effective && entry.profile !== null);
         return { skipped: shelf.defaultSkipped === true, from: chosen?.profile ? { profileId: chosen.id, profile: chosen.profile } : {} };
@@ -260,7 +261,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
     });
     const close = () => space.close();
     openExport = { pane: r, close };
-    if (start.skipped) notify(t("pdf_export.profiles.default_unreadable", { name: space.profile.nome }), "info");
+    if (start.skipped) notify(t("pdf_export.profiles.default_unreadable", { name: shownProfileName(start.from.profileId ?? "", space.profile.nome) }), "info");
   } catch (error) {
     notify(t("pdf_export.failed", { reason: errorText(error) }), "guasto");
   }

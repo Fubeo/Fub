@@ -246,6 +246,8 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions, max_nodes: usize) -> Resul
             }
             im.add_unclipped(&mut l, 0, std::mem::take(&mut loose));
             l.visible = !im.hidden.contains(g.id());
+            // Isolation alone doesn't stop a group being a layer (`only_clips`).
+            l.isolate = g.isolate();
             im.keep_data(g.id(), &mut l);
             im.keep_events(g.id(), &mut l);
             im.keep_foreign(g.id(), &mut l);
