@@ -778,7 +778,7 @@ fn health_issues(
 }
 
 /// Il grafo locale: il seme più i suoi vicini fino a `depth`, con gli archi fra
-/// loro. Due domande al canale dati (i vicini, poi i documenti per i gruppi) e
+/// loro. Due domande al canale dati (i vicini, poi i link di tutti insieme) e
 /// non una per nota: è la ragione per cui `Neighbors` prende un'espressione.
 fn local_graph(
     host: &dyn ReadApi,
@@ -797,19 +797,21 @@ fn local_graph(
         unique.insert(neighbor.doc.as_str());
         unique.insert(neighbor.via.as_str());
     }
-    let nodes: Vec<String> = unique.into_iter().map(str::to_string).collect();
-    let mut seen = std::collections::BTreeSet::new();
-    let mut edges = Vec::new();
-    for neighbor in neighbors {
-        let edge = match direction {
-            LinkDirection::Inbound => (neighbor.doc.to_string(), neighbor.via.to_string()),
-            _ => (neighbor.via.to_string(), neighbor.doc.to_string()),
-        };
-        if !seen.insert(edge.clone()) {
-            continue;
-        }
-        edges.push(json!({ FROM: edge.0, TO: edge.1 }));
-    }
+    // Gli archi si chiedono ai nodi trovati, non alla camminata: il passo di
+    // `Neighbors` dice per dove si è arrivati, non chi nomina chi, e fra due
+    // vicine non passa.
+    let seeds = QueryExpr::of(fub_abi::query::QueryPredicate::Docs {
+        docs: unique
+            .iter()
+            .map(|doc| fub_abi::model::DocId::new(*doc))
+            .collect(),
+    });
+    let mut edges = edge_values(host, seeds, LinkDirection::Outbound)?;
+    edges.retain(|e| {
+        let (from, to) = endpoints(e);
+        unique.contains(from.as_str()) && unique.contains(to.as_str())
+    });
+    let nodes = unique.into_iter().map(str::to_string).collect();
     Ok((nodes, edges))
 }
 
