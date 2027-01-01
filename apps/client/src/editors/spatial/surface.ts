@@ -64,7 +64,7 @@ import type { DrawingLink } from "./vector-source";
 import { imageInfo, svgSize } from "../media/image-view";
 import { mountZoomView, type ZoomView } from "../media/zoom-view";
 import { drawPaperTone, holdPaper, onPaperChange } from "../pdf/paper";
-import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type LinkTargets, type OutlineNode } from "./describe";
+import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type GroupPieces, type LinkTargets, type OutlineNode } from "./describe";
 import { familyKey } from "./fonts/faces";
 import { DrawingFonts, markupFonts, vaultFontsOf, type FontNotes, type VaultFontPort } from "./fonts/vault";
 import { VECTOR_EXPORTS, VECTOR_MODES, VECTOR_PROFILE } from "./modes";
@@ -105,6 +105,7 @@ import { SourceText } from "./scene/text";
 import { href as parseHref } from "./scene/values";
 import { parseXml, XmlError } from "./scene/xml";
 import { linkTarget, nodeOf } from "./tools/arrange";
+import { bodyItems } from "./tools/body-pieces";
 import { createDrawEditor, type DrawEditor, type DrawExport, type DrawImages, type DrawLinks, type DrawPlace, type SpazioSalvatoLayout } from "./tools/editor";
 import { cardChrome, inspectorChrome, type InspectorChrome } from "./tools/editor/chrome/hosts";
 import { exportDialog } from "./tools/export-dialog";
@@ -261,6 +262,13 @@ function targetsOf(engine: SceneEngine): LinkTargets {
   const model = engine.model;
   if (model !== null) return (item) => linkTarget(nodeOf(model, item));
   return sceneTargets(readScene(engine.text));
+}
+
+/// I pezzi dei gruppi che il motore ha riscritto, se il documento ha un
+/// modello: uno che si guarda soltanto non ne ha.
+function piecesOf(engine: SceneEngine): GroupPieces {
+  const model = engine.model;
+  return (item) => (model === null ? [] : bodyItems(model, nodeOf(model, item), item));
 }
 
 /// I percorsi dei collegamenti di `nodes`, una volta ciascuno, nell'ordine
@@ -856,7 +864,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const outlineShown = (): readonly OutlineNode[] => {
     const engine = shownEngine();
     if (engine === null) return [];
-    if (outlined?.text !== text) outlined = { text, nodes: outline(engine.scene(), options.onOpenPath === undefined ? undefined : targetsOf(engine)) };
+    if (outlined?.text !== text) outlined = { text, nodes: outline(engine.scene(), options.onOpenPath === undefined ? undefined : targetsOf(engine), piecesOf(engine)) };
     return outlined.nodes;
   };
 

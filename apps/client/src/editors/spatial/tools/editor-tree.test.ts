@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { SceneEngine } from "../scene/engine";
 import { doc } from "../scene/test-support";
+import { t } from "../strings";
 import { LAYER } from "./test-support";
 import { banco, drag, key, mount, spoken, surface } from "./editor-test-support";
 
@@ -507,5 +508,49 @@ describe("spostare dall'albero, nel Completo", () => {
     expect(banco.editor.engine.text).toBe(STACKED);
     expect(activeKey()).toBe("og1g1g1g1");
     expect([...banco.host.querySelectorAll<HTMLElement>(".draw-object-thumb")].every((holder) => holder.hidden)).toBe(true);
+  });
+});
+
+describe("i pezzi di un gruppo riscritto dal motore nell'albero, nel Completo", () => {
+  const ricetta = btoa(JSON.stringify({ format: "vectorcraft-recipe", version: 1, node: { id: 1, kind: { type: "group", children: [], clip: true } } }));
+  const RISCRITTO = doc(
+    `<metadata><vectorcraft:recipe xmlns:vectorcraft="urn:vectorcraft:editing" for="g1a2b3c4d" hash="d1a28125d58e22cb" v="1">${ricetta}</vectorcraft:recipe></metadata>`
+      + '<rect id="o77777777" x="0" y="60" width="10" height="10" fill="#000000"/>'
+      + '<g id="g1a2b3c4d"><defs><clipPath id="rjq1ew48l"><path d="M0 0 L50 0 L50 50 L0 50 Z"/></clipPath></defs><g id="oo2l4lvwv" clip-path="url(#rjq1ew48l)" opacity="0.5">'
+      + '<rect id="oa1a1a1a1" x="10" y="10" width="20" height="20" fill="#000000"/><rect id="ob2b2b2b2" x="30" y="10" width="10" height="10" fill="#0072b2"/></g></g>',
+  );
+  const tree = (): HTMLElement => banco.host.querySelector<HTMLElement>('[role="tree"]')!;
+  const rows = (): HTMLElement[] => [...banco.host.querySelectorAll<HTMLElement>(".draw-object")];
+  const inTree = (name: string, init: KeyboardEventInit = {}): KeyboardEvent => key(name, init, tree());
+
+  /// Apre l'albero col gruppo aperto e il suo primo pezzo attivo e scelto.
+  function openPiece(): void {
+    mount(RISCRITTO);
+    banco.host.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Oggetti"]')!.click();
+    inTree("Home");
+    inTree("ArrowRight");
+    inTree("ArrowDown");
+    expect(banco.editor.selection).toEqual(["ob2b2b2b2"]);
+  }
+
+  it("ci sono, si scelgono dalla riga, e non hanno occhio né lucchetto", () => {
+    openPiece();
+    expect(rows().map((row) => row.dataset.key)).toEqual(["g1a2b3c4d", "ob2b2b2b2", "oa1a1a1a1", "o77777777"]);
+    expect(rows().map((row) => row.querySelector(".draw-object-label")!.textContent)).toEqual(["Gruppo, 2 oggetti", "Rettangolo, Blu", "Rettangolo, Nero", "Rettangolo, Nero"]);
+    expect(rows().map((row) => row.hasAttribute("data-toggles"))).toEqual([true, false, false, true]);
+    expect(formatIssues(checkAccessibility(banco.host))).toBe("");
+  });
+
+  it("rinominarli o spostarli da qui non cambia il disegno, e Fub dice perché", () => {
+    openPiece();
+    inTree("F2");
+    expect(banco.host.querySelector(".draw-object-rename")).toBeNull();
+    expect(spoken()).toBe(t("draw.reason.bodyPiece"));
+    for (const verso of ["ArrowDown", "ArrowUp"]) {
+      inTree(verso, { altKey: true });
+      expect(spoken()).toBe(t("draw.reason.bodyPiece"));
+    }
+    expect(banco.editor.engine.text).toBe(RISCRITTO);
+    expect(banco.changes).toEqual([]);
   });
 });
