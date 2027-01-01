@@ -52,7 +52,7 @@ fn top_to_bottom_section_stacks_lines_from_the_right() {
     assert!(c0.width > c0.height);
     // Line two of the first paragraph is left of line one.
     let p = d.para(StoryRef::Body, &Path::top(0)).unwrap();
-    let wrap = l.index.get(&(StoryRef::Body, Path::top(0))).map(|v| v[0]).unwrap();
+    let wrap = l.body_lines(&Path::top(0))[0];
     let Placed::Lines { para, .. } = &l.pages[wrap.0].items[wrap.1] else { panic!() };
     assert!(para.lines.len() >= 2 && para.lines[1].start < p.len());
     let c_next = l.caret(&Pos::body(0, para.lines[1].start + 1)).unwrap();

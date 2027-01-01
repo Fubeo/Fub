@@ -160,7 +160,7 @@ fn a_ligatures_kerning_pair_sits_on_its_last_cluster() {
 }
 
 fn first_para(d: &Document) -> Arc<ParaLayout> {
-    lay(d).pages.into_iter().flat_map(|p| p.items).find_map(|it| if let Placed::Lines { para, .. } = it { Some(para) } else { None }).unwrap()
+    lay(d).pages.into_iter().flat_map(|p| p.items.clone()).find_map(|it| if let Placed::Lines { para, .. } = it { Some(para) } else { None }).unwrap()
 }
 
 #[test]
