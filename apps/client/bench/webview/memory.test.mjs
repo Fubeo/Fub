@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { COLLECT_SCRIPT, buildCollector, collect, pendenza, pendenzaSenzaGradini, quiet } from "./memory.mjs";
+import { COLLECT_SCRIPT, buildCollector, collect, pendenza, pendenzaSenzaGradini, quiet, residueOver, roundValues } from "./memory.mjs";
 
 describe("la raccolta forzata della WebView per R1 (#284)", () => {
   it("con il gancio spento non raccoglie niente e lo dice", async () => {
@@ -162,5 +162,26 @@ describe("le soglie delle pendenze di R1 scoprono una perdita", () => {
   it("una perdita di più di un gradino a ogni giro non si nasconde fra i gradini", () => {
     expect(pendenzaSenzaGradini(leak(steepest, 45))).toBeGreaterThan(2 * steady);
     expect(pendenza(leak(steepest, 45))).toBeGreaterThan(whole);
+  });
+});
+
+describe("lo swap conta nella memoria tenuta", () => {
+  const read = (pss, swap) => ({ pss, swap, anon: pss - 100, shmem: 5, groups: { webview: { pss, swap, anon: pss - 100, shmem: 5 } } });
+
+  it("una memoria che cresce mentre il sistema la sposta nello swap ha pendenza positiva", () => {
+    // Ogni giro ne lascia 2 MiB, e il sistema ne sposta 5 nello swap.
+    const rounds = Array.from({ length: 20 }, (_, i) => ({ closed: read(600 - 3 * i, 5 * i) }));
+    const values = {};
+    roundValues(rounds, ["webview"], residueOver(read(400, 0)), values);
+    expect(values["R1.giri.primo.MiB"]).toBe(200);
+    expect(values["R1.giri.pendenza.MiB"]).toBe(2);
+    expect(values["R1.giri.webview.pendenza.MiB"]).toBe(2);
+    expect(values["R1.giri.webview.anon.pendenza.MiB"]).toBe(2);
+    expect(values["R1.giri.webview.shmem.pendenza.MiB"]).toBe(0);
+  });
+
+  it("una lettura che manca resta mancante", () => {
+    expect(residueOver(read(400, 0))(null, "webview")).toBe(null);
+    expect(residueOver(null)(read(400, 0), null)).toBe(null);
   });
 });

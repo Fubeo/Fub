@@ -113,7 +113,7 @@ dice «gancio assente: l'app non è costruita con bench-gc». `--gc=no` misura
 senza raccolta, come prima. Ogni lettura
 porta anche la PSS finita nello swap (`swap`): su una macchina sotto carico
 la PSS può scendere perché il sistema ha spostato pagine, non perché la
-memoria è tornata.
+memoria è tornata. I valori di R1 (partenza, residui, pendenze) sommano le due.
 
 La memoria della WebView sale e scende a dente di sega, di circa 150 MiB, col
 ritmo del suo GC. Con dieci giri e la retta dei minimi quadrati, una lettura

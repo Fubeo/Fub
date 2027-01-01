@@ -39,7 +39,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
-import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, r1Rounds, roundValues, settled } from "./memory.mjs";
+import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, r1Rounds, roundValues, held, residueOver, settled } from "./memory.mjs";
 import { drag } from "./gesture.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
 import { FINE_RECORDER_SCRIPT, IDLE_RAF_SCRIPT, blockedOf, blockedText, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
@@ -1602,15 +1602,14 @@ const SCENARIOS = {
     // partenza divisa per processo quanto il residuo.
     const groups = [...new Set([empty, opened, closed, late, ...rounds.map((r) => r.closed)].flatMap((mem) => Object.keys(mem?.groups ?? {})))].sort();
     const put = (key, mem) => {
-      values[`R1.${key}.MiB`] = mem?.pss ?? null;
-      for (const group of groups) values[`R1.${key}.${group}.MiB`] = mem?.groups[group]?.pss ?? null;
+      values[`R1.${key}.MiB`] = held(mem);
+      for (const group of groups) values[`R1.${key}.${group}.MiB`] = held(mem?.groups[group]);
     };
     put("vuota", empty);
     put("aperte", opened);
     put("chiuse", closed);
     put("chiuse.tardi", late);
-    const minus = (a, b) => (a === null || b === null ? null : Math.round((a - b) * 10) / 10);
-    const residue = (mem, group, field = "pss") => minus(group ? mem?.groups[group]?.[field] ?? null : mem?.[field] ?? null, group ? empty?.groups[group]?.[field] ?? null : empty?.[field] ?? null);
+    const residue = residueOver(empty);
     values["R1.residuo.MiB"] = residue(late);
     for (const group of groups) values[`R1.residuo.${group}.MiB`] = residue(late, group);
     // I residui dei giri e gli elementi della pagina, con le loro pendenze.
