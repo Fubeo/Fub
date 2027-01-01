@@ -252,7 +252,7 @@ use create::{
 };
 #[cfg(test)]
 use create::{context_at, valid_date};
-use extract::{check_relative_assets, extract};
+use extract::{check_relative_links, extract};
 #[cfg(test)]
 use insert::{datetime_now, insert_target, split_frontmatter};
 use insert::{insert_datetime, insert_template, why};

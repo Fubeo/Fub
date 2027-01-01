@@ -843,36 +843,6 @@ fn extracting_with_nothing_in_its_place_leaves_no_link_and_undoes_in_one_step() 
     assert!(!ws.documents().contains(&DocId::new("spostata.md")));
 }
 
-#[test]
-fn extract_refuses_to_move_relative_embedded_assets_across_folders() {
-    let vault = Vault::new();
-    let source = "![photo](images/pic.png)\n";
-    vault.put("notes/source.md", source);
-    let mut ws = vault.open();
-    ws.set_active_context(Some(
-        fub_abi::session::ViewContext::new("main")
-            .with_doc(Some(DocId::new("notes/source.md")))
-            .with_selections(Some(fub_abi::session::SelectionSet::anchored(
-                Span::new(0, source.len()),
-                source,
-            ))),
-    ));
-    let err = ws
-        .invoke_command(
-            NOTES_EXTRACT,
-            serde_json::json!({"name":"other/new"}),
-            InvokeMode::Apply,
-            Actor::User,
-        )
-        .unwrap_err();
-    assert!(matches!(err, fub_abi::PluginError::Conflict(_)));
-    assert_eq!(
-        ws.read_source(&DocId::new("notes/source.md")).unwrap(),
-        source
-    );
-    assert!(!ws.documents().contains(&DocId::new("other/new.md")));
-}
-
 /// Estrae tutto `source` in `name`: l'esito e il vault dopo.
 fn extracting(
     vault: &Vault,
@@ -919,27 +889,26 @@ fn an_extracted_note_with_a_namesake_is_linked_by_its_path() {
 }
 
 #[test]
-fn extract_refuses_a_relative_link_that_would_break_and_no_other() {
+fn extract_to_another_folder_rewrites_what_would_break_and_nothing_else() {
     let vault = Vault::new();
     vault.put("notes/altra.md", "altra\n");
-    let broken = "vedi [altra](altra.md)";
-    let to = serde_json::json!({"name": "other/new"});
-    let (ws, outcome) = extracting(&vault, "notes/source.md", broken, to.clone());
-    assert!(matches!(
-        outcome.unwrap_err(),
-        fub_abi::PluginError::Conflict(_)
-    ));
-    assert_eq!(
-        ws.read_source(&DocId::new("notes/source.md")).unwrap(),
-        broken
+    vault.put("notes/images/pic.png", "png");
+    // Dalla cartella d'arrivo il terzo porta già lì, scritto nel modo più
+    // corto; gli altri sono già rotti, un punto che resta nella nota, un indirizzo.
+    let source = "![foto](images/pic.png) [a](altra.md) [b](../notes/altra.md) \
+                  [c](manca.md) [d](#sezione) [e](https://a.it)";
+    let (ws, outcome) = extracting(
+        &vault,
+        "notes/source.md",
+        source,
+        serde_json::json!({"name": "other/new"}),
     );
-    assert!(!ws.documents().contains(&DocId::new("other/new.md")));
-    drop(ws);
-    // Dalla cartella d'arrivo porta allo stesso file; è già rotto; è un punto
-    // della nota; è un indirizzo.
-    let fine = "[a](../notes/altra.md) [b](manca.md) [c](#sezione) [d](https://a.it)";
-    let (_, outcome) = extracting(&vault, "notes/source.md", fine, to);
-    outcome.expect("niente si rompe");
+    outcome.expect("estratta");
+    assert_eq!(
+        ws.read_source(&DocId::new("other/new.md")).unwrap(),
+        "![foto](../notes/images/pic.png) [a](../notes/altra.md) [b](../notes/altra.md) \
+         [c](manca.md) [d](../notes/source.md#sezione) [e](https://a.it)"
+    );
 }
 
 #[test]

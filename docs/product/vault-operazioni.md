@@ -66,11 +66,13 @@ note a un'altra, in coda o in testa. In tutti e due i casi:
 - i **link**, wiki e Markdown, verso un titolo o un blocco spostato, nella nota
   di partenza e nelle altre, passano alla nota di arrivo;
 - la simulazione mostra il testo che poi si trova, e un annullamento solo
-  riporta tutto com'era.
+  riporta tutto com'era;
+- se la nota di arrivo è in un'altra **cartella**, i link e le immagini col
+  percorso relativo sono riscritti da lì, e aprono ancora lo stesso file. Uno
+  che non portava a niente resta com'è; uno scritto con una barra rovesciata nel
+  percorso non si riscrive: il gesto si ferma prima di toccare le note, e lo dice.
 
-«Sposta in…» porta i blocchi in un'altra nota con le stesse regole. Se la nota di
-arrivo è in un'altra cartella, i link e le immagini col percorso relativo che si
-spostano sono riscritti da lì.
+«Sposta in…» porta i blocchi in un'altra nota con le stesse regole.
 
 Unendo, le proprietà di una nota che entra non diventano testo: quelle che
 mancano passano fra le proprietà della nota di arrivo, scritte com'erano, e agli

@@ -6,8 +6,8 @@ use fub_abi::command::{AppliedStep, Reversal, WritePlan};
 use fub_abi::model::Span;
 
 use crate::carried::{
-    boards::relinked, carried_links, read, references::left_behind, request_of, retarget, Arrival,
-    Names, Read,
+    boards::relinked, carried_links, has_stuck_link, read, references::left_behind, request_of,
+    retarget, Arrival, Names, Read,
 };
 use crate::footnotes::{joined, Carried, Taken};
 use crate::source_lines::{closed_with, closer_of};
@@ -99,7 +99,7 @@ pub(super) fn extract(
     };
     let leaving = Leaving::of(original, span, &taken);
     for part in std::iter::once(&span).chain(&leaving.notes.brought) {
-        check_relative_assets(host, &from, &id, Some(*part))?;
+        check_relative_links(host, &from, &leaving.read, &id, *part)?;
     }
     if mode.is_dry_run() {
         let reference = foreseen_reference(host, &id)?;
@@ -521,59 +521,20 @@ fn slug_from_text(text: &str) -> Option<String> {
     (!name.is_empty() && check_name(name, Naming::New).is_ok()).then(|| name.to_string())
 }
 
-/// Relative paths cannot be transplanted to another directory without rewriting
-/// their link syntax. Reject before either note is mutated; absolute vault paths
-/// and external URLs retain their meaning. A plain link is rejected only when it
-/// reaches something now and would reach something else, or nothing, from
-/// `target`: a link that is already broken, or that `target` still follows to
-/// the same file, does not stop the gesture.
-pub(super) fn check_relative_assets(
+/// I link relativi si riscrivono dalla cartella nuova. Uno che non si sa
+/// riscrivere ferma il gesto prima che tocchi una nota.
+pub(super) fn check_relative_links(
     host: &dyn HostApi,
     source: &DocId,
+    read: &Read,
     target: &DocId,
-    selected: Option<fub_abi::model::Span>,
+    part: Span,
 ) -> Result<(), PluginError> {
-    if source.as_str().rsplit_once('/').map(|(dir, _)| dir)
-        == target.as_str().rsplit_once('/').map(|(dir, _)| dir)
-    {
-        return Ok(());
-    }
-    let model = host.read_model(source)?;
-    for link in model.links {
-        let inside =
-            selected.is_none_or(|span| link.span.start >= span.start && link.span.end <= span.end);
-        if !inside
-            || !matches!(&link.target, LinkTarget::Path(path) if !path.starts_with('/'))
-            || (!link.embed && link.target.names_host())
-        {
-            continue;
-        }
-        if link.embed || leads_elsewhere(host, &link.target, source, target)? {
-            return Err(PluginError::Conflict(Text::message(
-                E_ASSET_MOVE,
-                vec![Arg::text(A_DOC, source.as_str())],
-            )));
-        }
+    if has_stuck_link(host, source, read, part, target)? {
+        return Err(PluginError::Conflict(Text::message(
+            E_ASSET_MOVE,
+            vec![Arg::text(A_DOC, source.as_str())],
+        )));
     }
     Ok(())
-}
-
-/// Scritto in `target` invece che in `source`, il link porta altrove?
-fn leads_elsewhere(
-    host: &dyn HostApi,
-    link: &LinkTarget,
-    source: &DocId,
-    target: &DocId,
-) -> Result<bool, PluginError> {
-    let reached = |from: &DocId| match host.query_index(IndexQuery::Resolve {
-        target: link.clone(),
-        from: Some(from.clone()),
-    }) {
-        Ok(IndexResult::Resolved(found)) => Ok(found.map(|found| found.doc)),
-        // Un host che non sa risolvere non ferma il gesto.
-        Ok(_) | Err(PluginError::Unserved(_)) => Ok(None),
-        Err(error) => Err(error),
-    };
-    let now = reached(source)?;
-    Ok(now.is_some() && now != reached(target)?)
 }
