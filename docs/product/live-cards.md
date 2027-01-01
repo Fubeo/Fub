@@ -145,10 +145,10 @@ salvataggio va al disegno, mai alla nota.
 - Da attiva, Esc annulla prima il gesto in corso o toglie la scelta, poi esce
   dalla scheda.
 
-La specie è `editors/core/cards/kinds/drawing.ts`, che compone la scheda
-d'immagine (`kinds/image.ts`) con l'editor dei disegni compatto
-(`editors/spatial/surface.ts` con `compact`, la cromatura `cardChrome` di
-`editors/spatial/tools/editor/chrome/hosts.ts`).
+La specie è `editors/core/cards/kinds/drawing.ts`: la scheda d'immagine
+(`kinds/image.ts`) con l'editor dei disegni compatto (`compact` di
+`editors/spatial/surface.ts`, `cardChrome` di `tools/editor/chrome/hosts.ts`).
+Note, disegni e lavagne si scrivono nella scheda con `kinds/writing-slot.ts`.
 
 ## La zona lavagna
 

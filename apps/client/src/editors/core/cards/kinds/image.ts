@@ -39,17 +39,13 @@
 // non tocca il DOM, e ciò che aveva aperto si chiude.
 
 import { t } from "../../../../i18n/strings";
+import type { Lifetime } from "../../../../ui/lifetime";
 import type { ResourceDescriptor } from "../../../media/media-types";
 import { decodeImage, type DecodedImage } from "../../../media/image-view";
 import { isWholeZone, zoneKey, zoneOf, type ImageZone } from "../../../canvas/crop";
-import {
-  snapshotPart,
-  type CardContext,
-  type CardMode,
-  type CardRenderer,
-  type CardSnapshot,
-  type CardView,
-} from "../contract";
+import { closeSnapshot } from "../../../canvas/card-cache";
+import type { CardContext, CardMode, CardRenderer, CardSnapshot, CardView } from "../contract";
+import { canvasSnapshot, CardStill, decodeByElement, rasterize, partWidth } from "./still";
 
 /// Ciò che la porta legge: i byte del file e il suo descrittore (il tipo MIME
 /// decide come si decodifica, non il nome).
@@ -74,9 +70,6 @@ export const IMAGE_CARD_MAX_BYTES = 64 * 1024 * 1024;
 
 /// Il prefisso della parte in cache: l'immagine intera.
 export const IMAGE_SNAPSHOT_PREFIX = "whole";
-
-/// Quante volte la larghezza della scheda può essere larga l'immagine ferma.
-const DENSITY = 2;
 
 /// Che cosa mostra la scheda, in `data-card-state`.
 type ImageCardState = "placeholder" | "loading" | "picture" | "vector" | "unreadable" | "too-large" | "missing";
@@ -114,24 +107,17 @@ function mountImageCard(
   /// Cresce a ogni lettura nuova, cambio di modo, cambio del file e `destroy`:
   /// una risposta con una generazione vecchia non tocca niente.
   let generation = 0;
-  /// La parte dipinta ora nel `<canvas>` della scheda, se c'è.
-  let painted: string | null = null;
   /// Gli URL di blob aperti e non ancora revocati.
   const urls = new Set<string>();
   /// L'URL dell'SVG mostrato, se la scheda mostra un SVG.
   let vectorUrl: string | null = null;
-  /// La proporzione del contenuto mostrato (T39): dell'immagine ferma dipinta,
-  /// o dell'SVG (la zona, se c'è); `null` se non si vede un'immagine.
-  let aspect: number | null = null;
-
-  /// Tiene la proporzione del contenuto; se è cambiata, la tela ridisegna
-  /// l'inchiostro della scheda.
-  const seeAspect = (next: number | null): void => {
-    const value = next !== null && Number.isFinite(next) && next > 0 ? next : null;
-    if (value === aspect) return;
-    aspect = value;
-    if (!lifetime.closed) context.contentShown?.();
-  };
+  /// Il pulsante del messaggio mostrato, finché si vede.
+  let messageLife: Lifetime | null = null;
+  const still = new CardStill(context, {
+    prefix: cropped ? zoneKey(zone) : IMAGE_SNAPSHOT_PREFIX,
+    label,
+    show: (canvas) => show("picture", canvas),
+  });
 
   const revoke = (url: string): void => {
     if (!urls.delete(url)) return;
@@ -143,8 +129,10 @@ function mountImageCard(
       revoke(vectorUrl);
       vectorUrl = null;
     }
-    if (state !== "picture") painted = null;
-    if (state !== "picture" && state !== "vector") seeAspect(null);
+    messageLife?.close();
+    messageLife = null;
+    if (state !== "picture") still.forget();
+    if (state !== "picture" && state !== "vector") still.seeAspect(null);
     root.dataset.cardState = state;
     root.replaceChildren(...children);
   };
@@ -165,45 +153,18 @@ function mountImageCard(
     open.type = "button";
     open.className = "canvas-card-open";
     open.textContent = t("canvas.card.open");
-    lifetime.listen(open, "click", () => port.open(path));
     show(state, line, open);
-  };
-
-  const part = (): string => snapshotPart(cropped ? zoneKey(zone) : IMAGE_SNAPSHOT_PREFIX, context.size().width * DENSITY);
-
-  const paint = (key: string, snapshot: CardSnapshot): boolean => {
-    const canvas = document.createElement("canvas");
-    canvas.className = "canvas-card-picture";
-    canvas.width = snapshot.bitmap.width;
-    canvas.height = snapshot.bitmap.height;
-    const drawing = canvas.getContext("2d");
-    if (!drawing) return false;
-    drawing.drawImage(snapshot.bitmap, 0, 0);
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", label);
-    show("picture", canvas);
-    painted = key;
-    // La proporzione che si vede: quella dell'immagine ferma (il canvas sta
-    // intero nella scheda, `object-fit: contain`), o quella scritta con lei.
-    seeAspect(snapshot.aspect ?? snapshot.bitmap.width / snapshot.bitmap.height);
-    return true;
-  };
-
-  /// L'immagine in cache per la misura di adesso, se c'è e si dipinge.
-  const fromCache = (): boolean => {
-    const key = part();
-    if (painted === key) return true;
-    const cached = context.snapshots.get(path, key);
-    return cached !== undefined && paint(key, cached);
+    messageLife = lifetime.child();
+    messageLife.listen(open, "click", () => port.open(path));
   };
 
   const load = async (): Promise<void> => {
     const mine = ++generation;
     const current = (): boolean => mine === generation && !lifetime.closed;
-    const key = part();
+    const key = still.part();
     const vector = isSvgPath(path);
-    if (!vector && fromCache()) return;
-    if (painted === null && vectorUrl === null) {
+    if (!vector && still.fromCache()) return;
+    if (still.painted === null && vectorUrl === null) {
       const line = document.createElement("span");
       line.className = "canvas-card-loading";
       line.textContent = t("canvas.card.loading");
@@ -245,8 +206,8 @@ function mountImageCard(
     let snapshot: CardSnapshot;
     try {
       snapshot = cropped
-        ? await rasterizeZone(image, naturalSize(image, read.bytes), widthOf(key), zone)
-        : await rasterize(image, naturalWidth(image, read.bytes), widthOf(key));
+        ? await rasterizeZone(image, naturalSize(image, read.bytes), partWidth(key), zone)
+        : await rasterize(image.blob, naturalWidth(image, read.bytes), partWidth(key), () => image.url);
     } catch {
       if (current()) message("unreadable", t("canvas.card.unreadable", { name }));
       return;
@@ -257,14 +218,7 @@ function mountImageCard(
       closeSnapshot(snapshot);
       return;
     }
-    // Prima si dipinge, poi si dà alla cache: un'immagine più grande del suo
-    // tetto la cache la chiude subito, e la scheda l'ha già copiata.
-    if (!paint(key, snapshot)) {
-      closeSnapshot(snapshot);
-      message("unreadable", t("canvas.card.unreadable", { name }));
-      return;
-    }
-    context.snapshots.put(path, key, snapshot);
+    if (!still.keep(key, snapshot)) message("unreadable", t("canvas.card.unreadable", { name }));
   };
 
   const showVector = (image: DecodedImage, key: string, current: () => boolean): void => {
@@ -281,7 +235,7 @@ function mountImageCard(
     // Il file è cambiato con la scheda viva: la copia di prima non serve più.
     if (vectorUrl !== null) revoke(vectorUrl);
     vectorUrl = image.url;
-    seeAspect(shownAspect(image.width ?? 0, image.height ?? 0, zone));
+    still.seeAspect(shownAspect(image.width ?? 0, image.height ?? 0, zone));
     // L'immagine ferma dell'SVG, per quando la scheda sarà ferma: se il motore
     // non sa dipingerlo, la scheda ferma mostra titolo e specie.
     void picture
@@ -292,8 +246,8 @@ function mountImageCard(
         const height = picture.naturalHeight || image.height || 0;
         piece?.measured(width, height);
         const shown = shownAspect(width, height, zone);
-        seeAspect(shown);
-        const snapshot = rasterizeVector(picture, image, widthOf(key), zone);
+        still.seeAspect(shown);
+        const snapshot = rasterizeVector(picture, image, partWidth(key), zone);
         // L'immagine ferma porta la proporzione dell'SVG: da ferma la scheda
         // dà lo stesso `contentAspect` che da viva.
         if (snapshot !== null) context.snapshots.put(path, key, shown === null ? snapshot : { ...snapshot, aspect: shown });
@@ -311,18 +265,20 @@ function mountImageCard(
     }
     generation++;
     if (root.dataset.cardState === "missing") return;
-    if (painted !== null || fromCache()) return;
+    if (still.painted !== null || still.fromCache()) return;
     placeholder();
   };
 
-  lifetime.listen(root, "dblclick", () => {
+  // Il doppio clic su «Apri» è già due clic suoi.
+  lifetime.listen(root, "dblclick", (event) => {
     if (root.dataset.cardState === "missing") return;
+    if (event.target instanceof Element && event.target.closest("button")) return;
     port.open(path);
   });
   lifetime.add(
     port.watch(path, () => {
       context.snapshots.forget(path);
-      painted = null;
+      still.forget();
       if (mode === "live") {
         void load();
       } else {
@@ -348,13 +304,13 @@ function mountImageCard(
     resize: () => {
       if (lifetime.closed) return;
       if (mode === "live") {
-        if (root.dataset.cardState === "vector" || painted === part()) return;
+        if (root.dataset.cardState === "vector" || still.painted === still.part()) return;
         void load();
       } else {
-        fromCache();
+        still.fromCache();
       }
     },
-    contentAspect: () => (lifetime.closed ? null : aspect),
+    contentAspect: () => (lifetime.closed ? null : still.aspect),
     destroy: () => lifetime.close(),
   };
 }
@@ -376,11 +332,6 @@ function isSvgPath(path: string): boolean {
   return /\.svg$/i.test(path);
 }
 
-/// La larghezza della parte: `whole@640` → 640.
-function widthOf(part: string): number {
-  return Number(part.slice(part.lastIndexOf("@") + 1));
-}
-
 /// La larghezza vera del raster, dai byte, quando si sa. Per un JPEG il lato
 /// più lungo: l'orientamento EXIF può girarlo, e conta solo per non
 /// ingrandire.
@@ -389,44 +340,6 @@ function naturalWidth(image: DecodedImage, bytes: Uint8Array): number | null {
   const size = rasterSize(image.format, bytes);
   if (size === null) return null;
   return image.format === "JPEG" ? Math.max(size[0], size[1]) : size[0];
-}
-
-/// L'immagine ferma di un raster, larga al più `target`, con una sola
-/// decodifica.
-async function rasterize(image: DecodedImage, natural: number | null, target: number): Promise<CardSnapshot> {
-  const create = (globalThis as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
-  if (typeof create !== "function") return rasterizeByElement(image.url, target);
-  if (natural !== null && natural <= target) return bitmapSnapshot(await create(image.blob));
-  if (natural !== null) {
-    const bitmap = await create(image.blob, { resizeWidth: target, resizeQuality: "high" });
-    if (bitmap.width === target) return bitmapSnapshot(bitmap);
-    // Il motore non ha ridotto: si riduce una volta in un canvas.
-    return shrinkInCanvas(bitmap, target);
-  }
-  // Larghezza ignota: si decodifica una volta, poi si riduce se serve.
-  const whole = await create(image.blob);
-  if (whole.width <= target) return bitmapSnapshot(whole);
-  try {
-    const bitmap = await create(whole, { resizeWidth: target, resizeQuality: "high" });
-    if (bitmap.width === target) return bitmapSnapshot(bitmap);
-    bitmap.close();
-    return shrinkInCanvas(whole, target);
-  } finally {
-    whole.close();
-  }
-}
-
-/// Senza `createImageBitmap`: l'immagine si decodifica in un `<img>` mai
-/// messo nel DOM, poi si dipinge ridotta in un canvas (la zona, se c'è).
-async function rasterizeByElement(url: string, target: number, zone?: ImageZone): Promise<CardSnapshot> {
-  const picture = document.createElement("img");
-  picture.decoding = "async";
-  picture.src = url;
-  await picture.decode();
-  const width = picture.naturalWidth;
-  const height = picture.naturalHeight;
-  if (!(width > 0) || !(height > 0)) throw new Error(`image ${url} decoded without a size`);
-  return zone ? zoneSnapshot(picture, width, height, zone, target) : canvasSnapshot(picture, width, height, target);
 }
 
 /// Le misure vere del raster, dai byte, quando si sanno. Di un JPEG si sa
@@ -451,7 +364,10 @@ async function rasterizeZone(
   zone: ImageZone,
 ): Promise<CardSnapshot> {
   const create = (globalThis as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
-  if (typeof create !== "function") return rasterizeByElement(image.url, target, zone);
+  if (typeof create !== "function") {
+    const { picture, width, height } = await decodeByElement(image.url);
+    return zoneSnapshot(picture, width, height, zone, target);
+  }
   const turned = zone.turn % 180 !== 0;
   // La larghezza decodificata che dà alla zona, vista ruotata, `target`
   // pixel di larghezza, per un'immagine alta `aspect` volte la larghezza.
@@ -552,48 +468,6 @@ function rasterizeVector(picture: HTMLImageElement, image: DecodedImage, target:
     return isWholeZone(zone) ? canvasSnapshot(picture, width, height, target, true) : zoneSnapshot(picture, width, height, zone, target, true);
   } catch {
     return null;
-  }
-}
-
-function shrinkInCanvas(bitmap: ImageBitmap, target: number): CardSnapshot {
-  try {
-    return canvasSnapshot(bitmap, bitmap.width, bitmap.height, target);
-  } finally {
-    bitmap.close();
-  }
-}
-
-/// Un canvas largo al più `target` (o proprio `target` se `fit`, per un SVG
-/// che non ha una risoluzione sua), con le proporzioni della sorgente.
-function canvasSnapshot(
-  source: CanvasImageSource,
-  width: number,
-  height: number,
-  target: number,
-  fit = false,
-): CardSnapshot {
-  const scale = fit ? target / width : Math.min(1, target / width);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  const drawing = canvas.getContext("2d");
-  if (!drawing) throw new Error("image card canvas has no 2d context");
-  drawing.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return { bitmap: canvas, bytes: canvas.width * canvas.height * 4 };
-}
-
-function bitmapSnapshot(bitmap: ImageBitmap): CardSnapshot {
-  return { bitmap, bytes: bitmap.width * bitmap.height * 4 };
-}
-
-/// Chiude un'immagine ferma che non entra in cache (risposta tardiva).
-function closeSnapshot(snapshot: CardSnapshot): void {
-  const bitmap = snapshot.bitmap as { close?: () => void; width: number; height: number };
-  if (typeof bitmap.close === "function") {
-    bitmap.close();
-  } else {
-    bitmap.width = 0;
-    bitmap.height = 0;
   }
 }
 

@@ -26,19 +26,11 @@
 //   incorpora) la scheda è un link: il nome del file con «Apri».
 
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
-import { notify } from "../../../../ui/notify";
 import { plural, t } from "../../../../i18n/strings";
 import type { CanvasNode } from "../../../canvas/model";
 import type { EditorSurface } from "../../registry";
-import type {
-  CardContext,
-  CardEditor,
-  CardEditorPort,
-  CardEditorState,
-  CardMode,
-  CardRenderer,
-  CardView,
-} from "../contract";
+import type { CardContext, CardEditor, CardEditorPort, CardMode, CardRenderer, CardView } from "../contract";
+import { WritingSlot } from "./writing-slot";
 
 /// Quante zone lavagna, una dentro l'altra, si mostrano al più: oltre, la
 /// scheda è un link (E25, «oltre tre livelli un link»).
@@ -135,12 +127,7 @@ class CanvasCard implements CardView {
   #restEditor: CardEditor | null = null;
   /// Il testo di cui si sono contate le schede l'ultima volta.
   #counted: string | null = null;
-  /// La scrittura: la vita dell'editor in apertura o aperto, il suo
-  /// contenitore e l'editor, quando c'è.
-  #editLife: Lifetime | null = null;
-  #writer: HTMLElement | null = null;
-  #editor: CardEditor | null = null;
-  #leaving: Promise<void> | null = null;
+  readonly #slot: WritingSlot;
 
   constructor(port: CanvasCardPort, _node: CanvasNode, host: HTMLElement, mode: CardMode, context: CardContext) {
     this.#port = port;
@@ -156,6 +143,22 @@ class CanvasCard implements CardView {
     this.#rest.inert = true;
     this.#root.append(this.#rest);
     host.append(this.#root);
+    this.#slot = new WritingSlot(context, {
+      what: "note: la lavagna",
+      // Col componente della lavagna spento la porta dà un altro editor.
+      accepts: (editor) => isBoard(editor.surface?.()),
+      shown: () => {
+        this.#rest.hidden = true;
+        this.#root.dataset.cardState = "editing";
+        this.resize();
+      },
+      // La lavagna a riposo la sessione l'ha già portata al testo nuovo.
+      back: (wrote) => {
+        this.#rest.hidden = false;
+        delete this.#root.dataset.cardState;
+        if (wrote) this.resize();
+      },
+    });
     context.lifetime.add(() => this.destroy());
     if (this.#deep) this.#showLink();
     else this.#openRest();
@@ -254,152 +257,37 @@ class CanvasCard implements CardView {
     if (this.#destroyed || mode === this.#mode) return;
     this.#mode = mode;
     // Una scheda ferma non scrive: ciò che l'editor tiene va alla sessione.
-    if (mode !== "live") this.#stopEditing();
+    if (mode !== "live") this.#slot.stop();
   }
 
   resize(): void {
     if (this.#destroyed) return;
     const full = this.#context.fullPage?.() === true;
-    for (const editor of [this.#restEditor, this.#editor]) {
+    for (const editor of [this.#restEditor, this.#slot.editor]) {
       const surface = editor?.surface?.();
       if (isBoard(surface)) surface.setFullPage?.(full);
     }
   }
 
   leave(): void {
-    this.#leaveEditing();
+    this.#slot.leave();
   }
 
   edit(): boolean {
-    if (this.#editLife !== null) return true;
+    if (this.#slot.active) return true;
     const editors = this.#context.editors;
-    if (this.#destroyed || this.#deep || this.#leaving !== null || this.#mode !== "live" || !editors) return false;
+    if (this.#destroyed || this.#deep || this.#slot.leaving || this.#mode !== "live" || !editors) return false;
     if (this.#root.dataset.cardBoard === "unavailable") return false;
-    const life = openLifetime();
-    this.#editLife = life;
     const writer = document.createElement("div");
     writer.className = "canvas-card-board-editor";
-    writer.dataset.cardState = "editing";
-    // Nascosta finché non c'è: fino ad allora si vede la lavagna a riposo.
-    writer.hidden = true;
-    this.#writer = writer;
-    this.#root.append(writer);
-    editors.open(this.#context.path, writer, { compact: true, readOnly: false, lifetime: life, heading: null }).then(
-      (editor) => this.#opened(life, editor),
-      (error: unknown) => {
-        console.warn(`note: la lavagna ${this.#context.path} non si apre nella scheda`, error);
-        this.#opened(life, null);
-      },
-    );
+    this.#slot.start(editors, { writer, into: this.#root, compact: true });
     return true;
-  }
-
-  /// L'editor è arrivato (o no) per la scrittura che ha vita `life`.
-  #opened(life: Lifetime, editor: CardEditor | null): void {
-    if (life.closed || this.#editLife !== life) {
-      editor?.destroy();
-      return;
-    }
-    if (editor === null || !isBoard(editor.surface?.())) {
-      editor?.destroy();
-      this.#stopEditing();
-      this.#context.writing?.(null);
-      return;
-    }
-    if (editor.state() === "readonly") {
-      const reason = this.#readOnlyWhy(editor);
-      editor.destroy();
-      this.#stopEditing();
-      this.#context.editState?.("readonly", reason);
-      this.#context.writing?.(null);
-      notify(reason, "info");
-      return;
-    }
-    this.#editor = editor;
-    const writer = this.#writer;
-    if (writer) writer.hidden = false;
-    this.#rest.hidden = true;
-    this.#root.dataset.cardState = "editing";
-    const report = (state: CardEditorState): void => {
-      if (this.#editLife !== life) return;
-      if (state === "readonly" && editor.closed?.() === true) {
-        // La lavagna se n'è andata mentre ci si scriveva: ciò che c'era è
-        // nella bozza della sessione, e la scheda torna a riposo.
-        this.#stopEditing();
-        this.#context.editState?.(null);
-        this.#context.writing?.(null);
-        return;
-      }
-      if (state === "readonly") this.#context.editState?.("readonly", this.#readOnlyWhy(editor));
-      else this.#context.editState?.(state);
-    };
-    life.add(editor.onState(report));
-    report(editor.state());
-    // Gli strumenti sono della lavagna: la riga della scheda resta vuota.
-    this.#context.writing?.({ toolbar: null });
-    this.resize();
-    editor.focus();
-  }
-
-  #readOnlyWhy(editor: CardEditor): string {
-    const name = this.#context.path.split("/").pop() || this.#context.path;
-    return editor.readOnlyWhy?.() ?? t("canvas.card.readonly_why", { name });
-  }
-
-  /// Esce dalla scrittura: la lavagna va alla sessione (e si salva), poi
-  /// l'editor si smonta e torna quella a riposo, che la sessione ha già
-  /// portato al testo nuovo.
-  #leaveEditing(): void {
-    const life = this.#editLife;
-    if (life === null) return;
-    const editor = this.#editor;
-    const writer = this.#writer;
-    this.#editLife = null;
-    this.#editor = null;
-    this.#writer = null;
-    if (editor === null || writer === null) {
-      life.close();
-      writer?.remove();
-      this.#rest.hidden = false;
-      return;
-    }
-    writer.inert = true;
-    const leaving = editor
-      .leave()
-      .catch((error: unknown) => {
-        console.warn(`note: la lavagna ${this.#context.path} non si salva uscendo`, error);
-      })
-      .finally(() => {
-        if (this.#leaving === leaving) this.#leaving = null;
-        life.close();
-        writer.remove();
-        if (this.#destroyed) return;
-        this.#rest.hidden = false;
-        delete this.#root.dataset.cardState;
-        this.resize();
-      });
-    this.#leaving = leaving;
-  }
-
-  /// Smette di scrivere subito: l'editor si smonta (la porta porta alla
-  /// sessione ciò che teneva) e torna la lavagna a riposo.
-  #stopEditing(): void {
-    const life = this.#editLife;
-    if (life === null) return;
-    const writer = this.#writer;
-    this.#editLife = null;
-    this.#editor = null;
-    this.#writer = null;
-    life.close();
-    writer?.remove();
-    this.#rest.hidden = false;
-    delete this.#root.dataset.cardState;
   }
 
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
-    this.#stopEditing();
+    this.#slot.destroy();
     this.#restLife?.close();
     this.#restLife = null;
     this.#restEditor = null;

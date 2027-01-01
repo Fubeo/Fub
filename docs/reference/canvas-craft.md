@@ -6,7 +6,8 @@
 > (`craftCardRenderer`, `CraftCardPort`), `CRAFT_EXTENSIONS` in
 > `apps/client/src/editors/core/cards/contract.ts`, il lato della shell in
 > `apps/client/src/state/document-controller-ports.ts` (`canvasCards.craft`,
-> `openCardWith`); le prove in `kinds/craft.test.ts` e `contract.test.ts`.
+> `openCardWith`), l'immagine ferma in `kinds/still.ts` (la stessa delle schede
+> d'immagine); le prove in `kinds/craft.test.ts` e `contract.test.ts`.
 
 Un file `.vectorcraft`, `.figcraft` o `.pcraft` è una scheda di specie
 `craft` ([le specie](canvas-cards.md#le-specie)). L'XMP di LightCraft no:
