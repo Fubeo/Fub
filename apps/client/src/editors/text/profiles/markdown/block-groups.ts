@@ -23,6 +23,7 @@ import { t } from "../../../../i18n/strings";
 import { calloutHead, opensQuoted, type CalloutHead } from "./callout-head";
 import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
+import { codeFenceAt, setLanguage } from "./code-fence";
 import { codeBlockAt, linkAt, tableRowAt, taskAt } from "./menu";
 import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { liveStrings } from "./strings";
@@ -473,8 +474,8 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       radio: true,
       checked: current === value,
       run: () => void host.write((state) => {
-        const fresh = codeBlockAt(state, Math.min(block.start, state.doc.length));
-        return fresh ? { changes: { from: fresh.info.from, to: fresh.info.to, insert: value }, userEvent: "input" } : null;
+        const fresh = codeFenceAt(state, Math.min(block.start, state.doc.length));
+        return fresh ? setLanguage(state, fresh, value) : null;
       }),
     });
     return [

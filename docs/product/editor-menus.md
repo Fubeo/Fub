@@ -138,7 +138,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Link a un file (PDF, immagine, foglio, documento, disegno, lavagna, file qualunque) | la testata dice la specie («Link al PDF», «Immagine incorporata») e la prima voce la apre («Apri il PDF», «Apri l'immagine»); poi le voci del link alla nota |
 | Link a una nota che non c'è ancora | testata «Nota che non c'è ancora»; Crea la nota (Alt Invio), Cerca nel vault; Copia il link, Modifica il link…, Togli il link |
 | Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: il clic creerebbe una nota col nome del file |
-| Indirizzo web | Apri nel browser, Copia l'indirizzo, Togli il link |
+| Indirizzo web | Apri nel browser, Copia l'indirizzo, Modifica il link…, Togli il link. Un indirizzo scritto da solo non ha un link da togliere |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
 | Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
@@ -149,7 +149,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
 | Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
 | Elenco e attività | sull'attività Segna come fatta e Scadenza… (il calendario); Aumenta o Riduci il rientro, solo quando si può; Tipo di elenco ▸ |
-| Blocco di codice | Copia il codice, Linguaggio ▸, «Togli il blocco, tieni il testo» in fondo |
+| Blocco di codice | Copia il codice, Linguaggio ▸ (il titolo e le righe segnate restano), «Togli il blocco, tieni il testo» in fondo. In una citazione o in un elenco il codice si copia senza i `>` e i rientri |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |
 
