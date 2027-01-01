@@ -97,12 +97,14 @@ portano il file. Così anche un wikilink in Lettura, quando la nota esiste; in
 Live il collegamento è testo e trascinarlo sposta il testo.
 
 `Invio` nella casella apre il primo risultato del testo scritto: se la risposta
-non è ancora arrivata la aspetta, e con una domanda a metà non apre niente.
+non è ancora arrivata la aspetta, e con una domanda a metà non apre niente;
+senza risultati non apre e non crea niente.
 «Mostra altri» fa la stessa domanda, con le stesse opzioni. Una ricerca salvata
 con l'espressione regolare accesa si salva fra barre (`/modello/`); un tag
 premuto o una ricerca salvata spengono l'opzione, perché sono già scritti nella
 sintassi della barra. «Applica» di «Sostituisci» vale per il vault in cui si è
-letta l'anteprima.
+letta l'anteprima e per le note che mostrava: un'esclusione messa o tolta dopo
+la chiude, e si rilegge.
 
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la

@@ -49,6 +49,9 @@ let widerContext = false;
 const excluded = new Set<string>();
 const excludedFolders = new Set<string>();
 let shownHits: DocumentMatch[] = [];
+/// La domanda (e l'ordine) di `shownHits`: rifatta la stessa, la lista resta
+/// lunga com'era.
+let shownQuestion = "";
 let searchTimer: number | undefined;
 /// Una risposta lenta di una query vecchia non deve sovrascrivere i risultati di
 /// una più recente. Il contatore scritto a mano che stava qui è diventato il
@@ -100,12 +103,10 @@ export function mountSearch(lifetime: Lifetime): void {
       });
     } else if (e.key === "Escape") {
       searchInputEl.value = "";
-      excluded.clear();
-      excludedFolders.clear();
-      race.cancel();
-      searchResultsEl.innerHTML = "";
-      searchSummaryEl.textContent = "";
-      drawExclusions();
+      changeExclusions(() => {
+        excluded.clear();
+        excludedFolders.clear();
+      });
     }
   });
   wireSearchListKeys(lifetime);
@@ -166,10 +167,16 @@ function clearSearchState(): void {
   searchInputEl.value = "";
   excluded.clear();
   excludedFolders.clear();
-  shownHits = [];
-  race.cancel();
-  searchResultsEl.innerHTML = "";
-  searchSummaryEl.textContent = "";
+  // A casella vuota la ricerca svuota la lista e toglie etichette e attesa.
+  void runSearch();
+}
+
+/// Cambia le esclusioni e rifà la ricerca. Il piano di «Sostituisci» era stato
+/// letto con quelle di prima: «Applica» scriverebbe in una nota appena esclusa.
+function changeExclusions(change: () => void): void {
+  change();
+  searchTools?.invalidate();
+  void runSearch();
 }
 
 /// Avvia una ricerca da fuori (il click su un tag, `ViewUpdate::RunSearch`, un
@@ -193,12 +200,12 @@ const REPLACE_LIMIT = 500;
 
 /// La domanda che la casella fa adesso, opzioni ed esclusioni comprese. La
 /// fanno uguale la prima finestra, le successive e «Sostituisci».
-function currentExpression(query: string): ReturnType<typeof searchExpression> {
+function currentExpression(query: string, exclusions = true): ReturnType<typeof searchExpression> {
   const options = searchTools?.options();
   const expression = searchExpression(
     options ? queryText(query, options) : query,
-    [...excluded],
-    [...excludedFolders],
+    exclusions ? [...excluded] : [],
+    exclusions ? [...excludedFolders] : [],
   );
   return options ? applyOptions(expression, options) : expression;
 }
@@ -210,7 +217,8 @@ async function currentReplacement(): Promise<Replacement> {
   const options = searchTools?.options();
   if (raw === "" || !options) return { reason: "empty" };
   const expression = currentExpression(raw);
-  const find = replaceableText(expression, options);
+  // Le esclusioni scelgono le note, non la stringa: si legge ciò che è scritto.
+  const find = replaceableText(currentExpression(raw, false), options);
   if (find === null) return { reason: "not_text" };
   const docs: string[] = [];
   for (;;) {
@@ -260,6 +268,7 @@ async function drawSearch(): Promise<boolean> {
   if (!query) {
     race.cancel();
     stopWaiting();
+    shownHits = [];
     searchResultsEl.innerHTML = "";
     searchSummaryEl.textContent = "";
     return true;
@@ -280,6 +289,8 @@ async function drawSearch(): Promise<boolean> {
     showSearchResults([], errorText(error, "specie"), false, 0);
     return true;
   }
+  const question = questionOf(expression);
+  const rows = question === shownQuestion ? shownHits.length : 0;
   // Caricamento: si mostra solo se il giro è ancora l'ultimo dopo
   // `SKELETON_DELAY_MS`, così una risposta rapida non lampeggia. Un elenco
   // ancora vuoto mostra la sagoma dei risultati; uno pieno resta dov'è.
@@ -313,7 +324,7 @@ async function drawSearch(): Promise<boolean> {
       const indexing = stillIndexing();
       const page = await expected(
         Promise.resolve()
-          .then(() => loadHits(expression, 0))
+          .then(() => loadHits(expression, rows))
           .catch((e: unknown): SearchFailure => ({ error: errorText(e, "specie") })),
       );
       if (isFailure(page)) {
@@ -323,7 +334,9 @@ async function drawSearch(): Promise<boolean> {
       const hits: DocumentMatch[] = page.items;
       const total = page.total;
 
-      showSearchResults(hits, null, await expected(indexing), total);
+      const unfinished = await expected(indexing);
+      shownQuestion = question;
+      showSearchResults(hits, null, unfinished, total);
       return true;
     } finally {
       window.clearTimeout(slow);
@@ -343,17 +356,22 @@ function stillIndexing(): Promise<boolean> {
   return vaultStatus().then((s) => s.indexing === "running").catch(() => false);
 }
 
+function questionOf(expression: ReturnType<typeof searchExpression>): string {
+  return `${sortMode} ${JSON.stringify(expression)}`;
+}
+
+/// Quante note si chiedono per volta, nell'ordine scelto.
+const pageSize = (): number => (sortMode === "relevance" ? SEARCH_PAGE : SORT_PAGE);
+
 /// Carica i risultati nell'ordine scelto. Per rilevanza è la finestra del
-/// kernel (`already` + una pagina); per nome o data, una finestra larga che si
+/// kernel, almeno `rows` righe; per nome o data, una finestra larga che si
 /// ordina qui, con le date chieste al vault solo quando servono.
 async function loadHits(
   expression: ReturnType<typeof searchExpression>,
-  already: number,
+  rows: number,
 ): Promise<{ items: DocumentMatch[]; total: number }> {
-  if (sortMode === "relevance") {
-    return matchingDocuments(expression, { offset: 0, limit: already + SEARCH_PAGE });
-  }
-  const loaded = await matchingDocuments(expression, { offset: 0, limit: already + SORT_PAGE });
+  const loaded = await matchingDocuments(expression, { offset: 0, limit: Math.max(rows, pageSize()) });
+  if (sortMode === "relevance") return loaded;
   const times = sortMode.startsWith("modified") ? await entryTimes() : {};
   return { items: sortHits(loaded.items, sortMode, times), total: loaded.total };
 }
@@ -373,6 +391,7 @@ function showSearchResults(
   total = hits.length,
 ): void {
   stopWaiting();
+  const refocus = focusInList();
   // Il conteggio è un **argomento**, non una parola declinata: «1 risultato»
   // e «2 risultati» erano due rami di un ternario, che è la forma che una
   // lingua con tre plurali non può scrivere. Vale qui come vale in Rust, dove
@@ -392,6 +411,7 @@ function showSearchResults(
     li.appendChild(retry);
     searchResultsEl.appendChild(li);
     setTooltip(searchSummaryEl, error);
+    refocus();
     return;
   }
   const counted = total > hits.length
@@ -571,8 +591,7 @@ function showSearchResults(
       omit.textContent = t("search.exclude");
       omit.setAttribute("aria-label", t("search.exclude_doc", { doc: row.doc }));
       omit.addEventListener("click", () => {
-        excluded.add(row.doc);
-        void runSearch();
+        changeExclusions(() => excluded.add(row.doc));
       });
       li.appendChild(omit);
       const slash = row.doc.lastIndexOf("/");
@@ -585,8 +604,7 @@ function showSearchResults(
         omitFolder.textContent = t("search.exclude_folder", { folder });
         omitFolder.setAttribute("aria-label", t("search.exclude_folder", { folder }));
         omitFolder.addEventListener("click", () => {
-          excludedFolders.add(folder);
-          void runSearch();
+          changeExclusions(() => excludedFolders.add(folder));
         });
         li.appendChild(omitFolder);
       }
@@ -599,7 +617,7 @@ function showSearchResults(
     more.type = "button";
     more.className = "search-result";
     more.textContent = testoP8("search.more", hits.length, total);
-    more.addEventListener("click", () => void runSearchMore(total));
+    more.addEventListener("click", () => void runSearchMore());
     li.appendChild(more);
     newItems.appendChild(li);
   }
@@ -622,51 +640,71 @@ function showSearchResults(
   const exclusions = excluded.size + excludedFolders.size;
   if (!error && hits.length === 0 && !indexing && exclusions > 0) {
     const li = document.createElement("li");
+    li.className = "hit-no-exclusions";
     const clear = document.createElement("button");
     clear.type = "button";
     clear.className = "search-result";
     clear.textContent = t("search.exclusions_clear", { count: exclusions });
-    clear.addEventListener("click", () => {
+    clear.addEventListener("click", () => changeExclusions(() => {
       excluded.clear();
       excludedFolders.clear();
-      void runSearch();
-    });
+    }));
     li.appendChild(clear);
     newItems.appendChild(li);
   }
   searchResultsEl.appendChild(newItems);
   wireSearchListSelection();
+  refocus();
+}
+
+/// Ridisegnare la lista butta il pulsante che ha il fuoco. Rende chi lo rimette,
+/// a lista nuova: sulla stessa riga se c'è ancora, se no su quella che ha preso
+/// il suo posto; dal menu dell'ordine, sul menu.
+function focusInList(): () => void {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || !searchResultsEl.contains(focused)) return () => {};
+  const rows = (): HTMLElement[] => [...searchResultsEl.querySelectorAll<HTMLElement>(".search-result")];
+  const own = focused.closest("li")?.querySelector<HTMLElement>(".search-result");
+  if (!own) {
+    const control = focused.tagName.toLowerCase();
+    return () => (searchResultsEl.querySelector<HTMLElement>(`.search-tools ${control}`) ?? searchInputEl).focus();
+  }
+  const before = rows();
+  const at = before.indexOf(own);
+  const text = own.textContent;
+  // La stessa nota può avere più righe «Occorrenza 2»: la riga è la sua nota
+  // (il titolo più vicino sopra) e il suo testo.
+  const note = (all: HTMLElement[], index: number): string => {
+    for (let i = index; i >= 0; i--) {
+      const path = all[i]!.querySelector(".hit-path")?.textContent;
+      if (path) return path;
+    }
+    return "";
+  };
+  const doc = note(before, at);
+  return () => {
+    const after = rows();
+    const same = after.findIndex((row, index) => row.textContent === text && note(after, index) === doc);
+    (after[same] ?? after[Math.min(at, after.length - 1)] ?? searchInputEl).focus();
+  };
 }
 
 /// Gli operatori della barra, uno per riga: cosa si scrive e cosa fa.
-const SYNTAX: readonly (readonly [string, Parameters<typeof t>[0]])[] = [
-  ["tag:progetto", "search.syntax.tag"],
-  ["folder:Diario", "search.syntax.folder"],
-  ["path:2026/", "search.syntax.path"],
-  ["file:riunione", "search.syntax.file"],
-  ["heading:obiettivi", "search.syntax.heading"],
-  ["line:(rosa spina)", "search.syntax.line"],
-  ["section:(rosa spina)", "search.syntax.section"],
-  ["task:todo", "search.syntax.task"],
-  ["due:<2026-11-01", "search.syntax.due"],
-  ['"frase esatta"', "search.syntax.phrase"],
-  ["/regex/", "search.syntax.regex"],
-  ["[stato:fatto]", "search.syntax.property"],
-  ["a OR b", "search.syntax.or"],
-  ["-parola", "search.syntax.not"],
-  ["(a OR b) c", "search.syntax.group"],
-];
+const SYNTAX = [
+  "tag", "folder", "path", "file", "heading", "line", "section", "task", "due",
+  "phrase", "regex", "property", "or", "not", "group",
+] as const;
 
 function syntaxHelp(): HTMLElement {
   const list = document.createElement("dl");
   list.className = "search-syntax";
-  for (const [example, key] of SYNTAX) {
+  for (const name of SYNTAX) {
     const term = document.createElement("dt");
     const code = document.createElement("code");
-    code.textContent = example;
+    code.textContent = t(`search.syntax.${name}.example`);
     term.append(code);
     const detail = document.createElement("dd");
-    detail.textContent = t(key);
+    detail.textContent = t(`search.syntax.${name}`);
     list.append(term, detail);
   }
   return list;
@@ -681,6 +719,9 @@ function drawExclusions(): void {
     bar.className = "search-exclusions";
     searchSummaryEl.after(bar);
   }
+  // Togliendo un'etichetta dalla tastiera il fuoco passa a quella dopo, e
+  // dall'ultima alla casella.
+  const focused = [...bar.children].indexOf(document.activeElement as Element);
   bar.replaceChildren();
   const chips: [string, () => void][] = [
     ...[...excluded].map((doc): [string, () => void] => [pageName(doc), () => excluded.delete(doc)]),
@@ -693,11 +734,11 @@ function drawExclusions(): void {
     chip.className = "search-chip";
     chip.textContent = `− ${label} ×`;
     chip.setAttribute("aria-label", t("search.exclusion_remove", { name: label }));
-    chip.addEventListener("click", () => {
-      remove();
-      void runSearch();
-    });
+    chip.addEventListener("click", () => changeExclusions(remove));
     bar.append(chip);
+  }
+  if (focused >= 0) {
+    ((bar.children[Math.min(focused, chips.length - 1)] as HTMLElement | undefined) ?? searchInputEl).focus();
   }
 }
 
@@ -758,26 +799,31 @@ function openAt(el: HTMLElement, doc: string, byteOffset?: number): void {
 
 
 /// Pagina successiva della stessa query: oltre-200 trovabile (R06) senza
-/// caricare tutto il vault — si chiede la finestra dopo, col `total` che il
-/// kernel ha già contato prima della finestra.
-async function runSearchMore(knownTotal: number): Promise<void> {
+/// caricare tutto il vault.
+async function runSearchMore(): Promise<void> {
   const query = searchInputEl.value.trim();
   if (!query) return;
-  const shown = shownHits.length;
+  const rows = shownHits.length + pageSize();
   await race.last(async (expected) => {
     type SearchPage = { items: DocumentMatch[]; total: number };
+    let question = "";
     const indexing = stillIndexing();
     const page: SearchPage | { error: string } = await expected(
       Promise.resolve()
-        .then(() => loadHits(currentExpression(query), shown))
-        .then((p) => ({ items: p.items, total: p.total }))
+        .then(() => {
+          const expression = currentExpression(query);
+          question = questionOf(expression);
+          return loadHits(expression, rows);
+        })
         .catch((e: unknown) => ({ error: errorText(e, "specie") })),
     );
     if ("error" in page) {
       showSearchResults([], page.error);
       return;
     }
-    showSearchResults(page.items, null, await expected(indexing), Math.max(knownTotal, page.total));
+    const unfinished = await expected(indexing);
+    shownQuestion = question;
+    showSearchResults(page.items, null, unfinished, page.total);
   });
 }
 
@@ -785,7 +831,10 @@ async function runSearchMore(knownTotal: number): Promise<void> {
 /// selezione a frecce (U16): il focus resta nel campo, le frecce muovono la
 /// selezione senza spostarlo.
 function openFirstResult(): void {
-  searchResultsEl.querySelector<HTMLButtonElement>(".search-result")?.click();
+  const first = searchResultsEl.querySelector<HTMLButtonElement>(".search-result");
+  // A mani vuote la prima riga è «Crea questa nota» o «Togli le esclusioni»:
+  // sono gesti da fare apposta, non un risultato da aprire.
+  if (first && !first.closest(".hit-create, .hit-no-exclusions")) first.click();
 }
 
 /// Risultati come lista di comandi, non listbox: le righe aprono documenti o

@@ -10,6 +10,11 @@ describe("searchedName", () => {
     expect(searchedName("Riunione con Anna")).toBe("Riunione con Anna");
   });
 
+  it("il taglio di un testo lungo non lascia un punto in coda né mezza faccina", () => {
+    expect(searchedName(`${"a".repeat(79)}. Poi altro`)).toBe("a".repeat(79));
+    expect(searchedName("a".repeat(79) + "😀😀")).toBe("a".repeat(79) + "😀");
+  });
+
   it("non normalizza: maiuscole e accenti restano", () => {
     // Il nome delle cose lo decide chi le ha, non l'app.
     expect(searchedName("Perché Sì")).toBe("Perché Sì");

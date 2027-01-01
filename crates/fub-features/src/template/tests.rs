@@ -1014,3 +1014,71 @@ fn the_template_mark_is_stripped_against_the_text_it_was_read_from() {
         assert_eq!(args["expected_revision"], serde_json::json!(read.0));
     }
 }
+
+/// Una nota appena aperta ha il cursore in cima, prima delle sue proprietà:
+/// ciò che si inserisce va dopo, o il blocco `---` diventerebbe testo.
+#[test]
+fn an_insertion_at_the_top_leaves_the_properties_in_place() {
+    use fub_abi::VaultRead as _;
+    let doc = DocId::new("nota.md");
+    let inserted = |source: &str, template: Option<&str>, at: usize| {
+        let mut host = MemoryHost::new()
+            .with_document("nota.md", source)
+            .with_document("Templates/t.md", template.unwrap_or_default())
+            .with_model("nota.md", parsed_model("nota.md", source));
+        host.set_active(Some("nota.md"));
+        host.set_caret(Some(at));
+        let args = serde_json::json!({ "template": "Templates/t.md" });
+        match template {
+            Some(_) => insert_template(Args::new(&args), InvokeMode::Apply, &mut host),
+            None => insert_datetime(Args::new(&args), InvokeMode::Apply, &mut host),
+        }
+        .unwrap();
+        host.read_document(&doc).unwrap()
+    };
+    let note = "---\na: 1\n---\nTesto\n";
+    assert_eq!(
+        inserted(note, Some("CORPO\n"), 0),
+        "---\na: 1\n---\nCORPO\nTesto\n"
+    );
+    // Un testo del modello fra le proprietà non ci sta, in nessun punto.
+    assert_eq!(
+        inserted(note, Some("CORPO\n"), 6),
+        "---\na: 1\n---\nCORPO\nTesto\n"
+    );
+    assert_eq!(inserted(note, None, 0), "---\na: 1\n---\n2023-11-14Testo\n");
+    // Una data come valore di una proprietà si scrive dov'è il cursore.
+    assert_eq!(
+        inserted("---\na: \n---\n", None, 7),
+        "---\na: 2023-11-14\n---\n"
+    );
+    // Il blocco che finisce col file non ha un a capo dopo di sé.
+    assert_eq!(
+        inserted("---\na: 1\n---", Some("CORPO"), 0),
+        "---\na: 1\n---\nCORPO"
+    );
+    // Un `---` che non apre proprietà è testo come un altro.
+    assert_eq!(inserted("---\n", Some("CORPO\n"), 0), "CORPO\n---\n");
+}
+
+/// Il segno d'ordine dei byte in testa al file del modello non è testo: a
+/// metà di una nota sarebbe un carattere invisibile.
+#[test]
+fn the_byte_order_mark_of_a_template_is_not_inserted() {
+    use fub_abi::VaultRead as _;
+    for template in ["\u{feff}CORPO", "\u{feff}---\nb: 2\n---\nCORPO"] {
+        let mut host = MemoryHost::new()
+            .with_document("nota.md", "prima dopo")
+            .with_document("Templates/t.md", template)
+            .with_model("nota.md", parsed_model("nota.md", "prima dopo"));
+        host.set_active(Some("nota.md"));
+        host.set_caret(Some(6));
+        let args = serde_json::json!({ "template": "Templates/t.md" });
+        insert_template(Args::new(&args), InvokeMode::Apply, &mut host).unwrap();
+        assert_eq!(
+            host.read_document(&DocId::new("nota.md")).unwrap(),
+            "prima CORPOdopo",
+            "{template:?}"
+        );
+    }
+}

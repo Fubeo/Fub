@@ -14,8 +14,10 @@ disegno», descritte in [Vault e file](vault-and-files.md):
 - senza nome si chiamano «Documento senza titolo» e «Foglio senza titolo»
   («Untitled document» e «Untitled spreadsheet» in inglese), e se quel nome è
   preso « 1», « 2», … con la convenzione dei nomi liberi;
-- un nome senza estensione riceve `.docx` o `.xlsx`; un nome con un'altra
-  estensione, anche di un formato vicino come `.odt` o `.xlsm`, è un errore;
+- un nome senza estensione riceve `.docx` o `.xlsx`; un nome con
+  l'estensione di un altro formato che Fub apre, come `.odt` o `.xlsm`, è un
+  errore; un'altra scritta dopo un punto resta nel nome (`foto.zip` diventa
+  `foto.zip.docx`);
 - un nome semplice nasce nella cartella `folder`, se è data, altrimenti nella
   radice; un path esplicito conserva la propria cartella;
 - un nome occupato è un errore e mai una sovrascrittura, e prima di scrivere
