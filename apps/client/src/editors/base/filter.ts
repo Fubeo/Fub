@@ -269,7 +269,7 @@ export function propertyKind(raws: Iterable<unknown>): ValueKind {
 /// per una data si scrive la data ISO, che il modello confronta con le date.
 /// Senza specie nota vale la regola di `scalar` della ricerca: un numero o un
 /// booleano scritti nella forma canonica diventano numero e booleano, il resto
-/// testo. Un valore che non si legge nella sua specie resta testo:
+/// testo, anche un numero che riscritto cambierebbe (`007`). Un valore che non si legge nella sua specie resta testo:
 /// `valueProblem` lo dice prima che si scriva.
 export function typedValue(text: string, kind: ValueKind = "other", decimal: "," | "." = "."): string | number | boolean {
   const value = text.trim();
@@ -279,7 +279,9 @@ export function typedValue(text: string, kind: ValueKind = "other", decimal: ","
   if (value === "false") return false;
   if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) {
     const number = Number(value);
-    if (Number.isFinite(number)) return number;
+    // «007» e «1.10» da numeri cambierebbero: restano testo, che il modello
+    // confronta come numero con un numero.
+    if (String(number) === value) return number;
   }
   return value;
 }

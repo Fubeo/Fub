@@ -133,17 +133,35 @@ pub fn test_with_types(
 
 /// `contains`: elenco → appartenenza, testo → sottostringa (senza distinguere
 /// maiuscole: chi filtra a mano non ricorda come aveva scritto il tag), resto →
-/// uguaglianza.
+/// uguaglianza. La riga di ricerca legge `3`, `true` e `2026-03-18` come numero,
+/// booleano e data: dentro un testo si cercano com'erano scritti, perché
+/// `[titolo:3]` trovi «Capitolo 3».
 fn contains(got: &PropertyValue, want: &PropertyScalar) -> bool {
     match got {
-        PropertyValue::List(items) => items.contains(want),
-        PropertyValue::Text(haystack) => match want {
-            PropertyScalar::Text(needle) => haystack
+        PropertyValue::List(items) => items.iter().any(|item| match item {
+            PropertyScalar::Text(text) => item == want || written(want).as_ref() == Some(text),
+            _ => item == want,
+        }),
+        PropertyValue::Text(haystack) => written(want).is_some_and(|needle| {
+            haystack
                 .to_lowercase()
-                .contains(needle.to_lowercase().as_str()),
-            other => *got == PropertyValue::from(other.clone()),
-        },
+                .contains(needle.to_lowercase().as_str())
+        }),
         other => *other == PropertyValue::from(want.clone()),
+    }
+}
+
+/// Il valore cercato come sta scritto in un testo; `None` se non si scrive.
+fn written(want: &PropertyScalar) -> Option<String> {
+    match want {
+        PropertyScalar::Text(text) => Some(text.clone()),
+        PropertyScalar::Number(number) => Some(number.to_string()),
+        PropertyScalar::Bool(value) => Some(value.to_string()),
+        PropertyScalar::Date(date) if date.time.is_none() => Some(format!(
+            "{:04}-{:02}-{:02}",
+            date.year, date.month, date.day
+        )),
+        _ => None,
     }
 }
 
@@ -465,7 +483,7 @@ pub fn lone_wikilink(text: &str) -> Option<LinkTarget> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DateOrder, PropertyTime};
+    use crate::model::{DateOrder, PropertyDate, PropertyTime};
 
     /// I link delle proprietà: link, elenco, testo che è solo un link; non un
     /// link dentro altro testo, non un URL, non un numero.
@@ -698,6 +716,37 @@ mod tests {
             &PropertySelect::None,
         );
         assert_eq!(ids(&rows), vec!["c.md"], "sottostringa, maiuscole a parte");
+    }
+
+    /// La riga di ricerca legge `3` come numero, `true` come booleano e una data
+    /// ISO come data: in un testo si cercano com'erano scritti.
+    #[test]
+    fn contains_finds_a_number_a_bool_and_a_date_written_in_a_text() {
+        let front = fm(serde_json::json!({
+            "titolo": "Capitolo 3 del 2026-03-18, true",
+            "numeri": ["3", "sette"],
+            "voto": 30,
+        }));
+        let has = |key: &str, want: PropertyScalar| {
+            let filter = filter(key, PropertyTest::Contains(want));
+            test(&front, &filter, &DateFormats::ISO)
+        };
+        let day = PropertyScalar::Date(PropertyDate {
+            year: 2026,
+            month: 3,
+            day: 18,
+            time: None,
+        });
+        assert!(has("titolo", PropertyScalar::Number(3.0)));
+        assert!(has("titolo", PropertyScalar::Bool(true)));
+        assert!(has("titolo", day));
+        assert!(!has("titolo", PropertyScalar::Number(4.0)));
+        assert!(has("numeri", PropertyScalar::Number(3.0)));
+        assert!(!has("numeri", PropertyScalar::Number(7.0)));
+        assert!(
+            !has("voto", PropertyScalar::Number(3.0)),
+            "un numero si confronta intero"
+        );
     }
 
     #[test]
