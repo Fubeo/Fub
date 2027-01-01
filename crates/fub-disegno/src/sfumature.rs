@@ -32,8 +32,7 @@ use crate::differenza::{decimali_nel, numero, scrivi_matrice};
 
 /// Le cifre di una posizione o di un'opacità, come le scrive il client.
 const DECIMALI_QUOTA: usize = 4;
-/// Quanto un fuoco sta dentro il cerchio, al più, in raggi (`FOCUS_LIMIT`
-/// nel client).
+/// Quanto un fuoco sta dentro il cerchio, al più, in raggi.
 const LIMITE_DEL_FUOCO: f64 = 0.99;
 
 /// Vero se la sfumatura `p` si scrive come una risorsa della scena: lineare

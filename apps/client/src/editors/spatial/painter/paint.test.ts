@@ -16,7 +16,6 @@ import {
   PaintBuilder,
   resourcesFor,
   symbolsFor,
-  wholeDocumentLayer,
   type ImageLayer,
   type LiveLayer,
   type PaintDef,
@@ -689,24 +688,5 @@ describe("le ripetizioni", () => {
     const merged = sceneOf(doc(`${LAYER}${foreign}<g id="p1" fub:repeat="grid 2 1 20 0"><rect id="a" width="10" height="10"/>${foreign}<use id="c1" transform="translate(20 0)" href="#a"/></g></g>`));
     expect(kinds(merged)).toEqual(["image", "live", "image", "live"]);
     expect([...merged.originals]).toEqual(["a"]);
-  });
-});
-
-describe("un documento intero come immagine", () => {
-  it("tiene il prologo tranne la dichiarazione XML e ricostruisce la radice", () => {
-    const text = '﻿<?xml version="1.0" encoding="ISO-8859-1"?>\n<!DOCTYPE svg [<!ENTITY e "x">]>\n'
-      + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="5"><text>&e;</text></svg>';
-    const layer = wholeDocumentLayer(text)!;
-    expect(layer.prolog).toBe('\n<!DOCTYPE svg [<!ENTITY e "x">]>\n');
-    expect(layer.body).toBe("<text>&e;</text></svg>");
-    expect(layer.transparent).toBe(false);
-    expect(layer.root.attrs).toBe(' xmlns="http://www.w3.org/2000/svg"');
-    expect(wholeDocumentLayer(text)).toBe(layer);
-  });
-
-  it("chiude una radice autochiusa e rifiuta ciò che non è un SVG", () => {
-    expect(wholeDocumentLayer('<svg xmlns="http://www.w3.org/2000/svg"/>')?.body).toBe("</svg>");
-    expect(wholeDocumentLayer("<html/>")).toBeNull();
-    expect(wholeDocumentLayer("<svg><g></svg>")).toBeNull();
   });
 });

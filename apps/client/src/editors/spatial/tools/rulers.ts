@@ -25,10 +25,7 @@
 //   freccia mostra dove sta l'alto del foglio.
 
 import { formatNumber } from "../number";
-import type { Bounds } from "../scene/geometry";
-import type { Point } from "../scene/matrix";
-import { UNIT_SIZE, type LengthUnit, type RulerGuide } from "../scene/rulers";
-import type { View } from "../view";
+import { UNIT_SIZE, type LengthUnit } from "../scene/rulers";
 
 /// La distanza più piccola, in pixel, fra due tacche col numero.
 export const RULER_LABEL_PX = 56;
@@ -146,38 +143,4 @@ export function rulerTicks(offset: number, scale: number, length: number, unit: 
     ticks.push({ at: offset + k * pitch, level, value: Math.round((k / divisions) * chosen.step * 1e6) / 1e6 || 0 });
   }
   return { ticks, places: placesOf(chosen.step) };
-}
-
-/// Ciò che i righelli mostrano.
-export interface RulerView {
-  readonly camera: View;
-  /// La misura del foglio, in pixel.
-  readonly width: number;
-  readonly height: number;
-  readonly unit: LengthUnit;
-  /// La pagina, la selezione e il puntatore nella scena, se ci sono.
-  readonly page: Bounds | null;
-  readonly selection: Bounds | null;
-  readonly pointer: Point | null;
-}
-
-/// Una guida che si trascina: dov'è, e se rilasciata lì se ne va, perché il
-/// puntatore è sopra un righello o fuori dal foglio.
-export interface MovingGuide {
-  readonly axis: "x" | "y";
-  readonly at: number;
-  readonly away: boolean;
-}
-
-/// Ciò che le linee delle guide mostrano.
-export interface GuideView {
-  readonly camera: View;
-  readonly width: number;
-  readonly height: number;
-  readonly guides: readonly RulerGuide[];
-  /// La guida sotto il puntatore; quella che si sposta non si vede al suo
-  /// posto di prima.
-  readonly hot: number | null;
-  readonly hidden: number | null;
-  readonly moving: MovingGuide | null;
 }

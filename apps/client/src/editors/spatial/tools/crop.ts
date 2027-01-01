@@ -19,8 +19,8 @@
 //   stanno a due decimali, come la geometria (formato della scena, §7), e
 //   dopo l'arrotondamento il rettangolo si riporta dentro il riquadro
 //   scritto: il file non mostra mai un margine trasparente fuori
-//   dall'immagine. I calcoli del gesto (`dragCrop`, `slideImage`) sono
-//   esatti, e li arrotonda solo la scrittura.
+//   dall'immagine. I calcoli del gesto (`dragCrop`) sono esatti, e li
+//   arrotonda solo la scrittura.
 
 import { formatNumber } from "../number";
 import type { Bounds } from "../scene/geometry";
@@ -28,9 +28,8 @@ import type { Point } from "../scene/matrix";
 import type { DocumentModel, ElementPart, LeafNode } from "../scene/model";
 import type { Op } from "../scene/ops";
 import { length, reference, trim } from "../scene/values";
-import { elemOf, nodeOf, plainAttributes, Plan, type Arranged } from "./arrange";
+import { elemOf, plainAttributes, Plan } from "./arrange";
 import type { NewIds } from "./edit";
-import type { Unit } from "./hit";
 import { homeOf, resourcesOf, usersOf } from "./resources";
 
 /// Il ritaglio di un'immagine, nelle sue coordinate: il riquadro
@@ -205,15 +204,6 @@ export function dragCrop(
   return { box, rect: bounds(x0, y0, x1, y1) };
 }
 
-/// L'immagine spostata di `delta`, nelle sue coordinate, sotto il ritaglio
-/// che resta fermo, e fermata dove il ritaglio toccherebbe il suo bordo.
-export function slideImage(crop: Crop, delta: Point): Crop {
-  const { box, rect } = crop;
-  const dx = clamp(delta[0], rect.max[0] - box.max[0], rect.min[0] - box.min[0]);
-  const dy = clamp(delta[1], rect.max[1] - box.max[1], rect.min[1] - box.min[1]);
-  return { box: bounds(box.min[0] + dx, box.min[1] + dy, box.max[0] + dx, box.max[1] + dy), rect };
-}
-
 // ---------------------------------------------------------------------------
 // Scrivere un ritaglio.
 // ---------------------------------------------------------------------------
@@ -280,7 +270,7 @@ export function rectChanges(clip: LeafNode, rect: RectWrite): { readonly part: n
 
 /// Le operazioni che danno a `node` il ritaglio `next`; `[]` se non cambia
 /// niente, una volta scritto, o se l'immagine ha un altro ritaglio, che non
-/// si cambia (`uncropOps` lo toglie).
+/// si cambia.
 export function cropOps(model: DocumentModel, node: ElementPart, next: Crop, ids: NewIds): Op[] {
   const state = cropState(model, node);
   if (state === null || state.kind === "other") return [];
@@ -324,27 +314,4 @@ export function cropOps(model: DocumentModel, node: ElementPart, next: Crop, ids
     fresh(clip);
   }
   return [...plan.finish([]).ops];
-}
-
-// ---------------------------------------------------------------------------
-// Togliere un ritaglio.
-// ---------------------------------------------------------------------------
-
-/// Le immagini fra `units` che hanno un `clip-path`, ritaglio o no.
-export function croppedImages(model: DocumentModel, units: readonly Unit[]): Unit[] {
-  return units.filter((unit) => {
-    if (unit.role !== "image") return false;
-    const node = nodeOf(model, unit);
-    if (node.kind !== "leaf" || node.refs.length === 0) return false;
-    const written = plainAttributes(node).get("clip-path");
-    return written !== undefined && trim(written) !== "none";
-  });
-}
-
-/// Toglie il `clip-path` dalle immagini di `units` che lo hanno. La
-/// selezione resta la stessa.
-export function uncropOps(model: DocumentModel, units: readonly Unit[], ids: NewIds): Arranged {
-  const plan = new Plan(model, ids);
-  for (const unit of croppedImages(model, units)) plan.ops.push({ op: "set", id: plan.idOf(nodeOf(model, unit)), attrs: { "clip-path": null } });
-  return plan.finish(units.map((unit) => plan.keyOf(nodeOf(model, unit), unit.key)));
 }

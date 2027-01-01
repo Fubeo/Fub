@@ -5,8 +5,7 @@
 // al cursore sono ciò che garantisce che il grafo non «scivoli» sotto il
 // puntatore.
 //
-// Lo smoothing vive in due metà: `stepCamera` (pura, testabile da sola) e la
-// factory `createCameraState` che la tiene assieme a un bersaglio da inseguire.
+// Lo smoothing sta in `stepCamera`: un passo verso il bersaglio da inseguire.
 // Il perché dell'inseguimento: rotella e tasti producono salti di scala, e un
 // salto istantaneo disorienta; inseguire il bersaglio a costante di tempo
 // 90 ms rende lo zoom morbido senza mai restare indietro in modo percepibile.
@@ -111,29 +110,6 @@ export function fit(
   };
 }
 
-/// Il fit che lascia posto alle etichette. Stanno a destra del nodo, in px di
-/// schermo a corpo fisso: quanto sporgono oltre il bordo destro dei bound
-/// dipende dalla scala, e la scala dallo spazio che resta. `overhang` risponde
-/// alla prima domanda; pochi giri bastano alla seconda, e la riserva tenuta è
-/// la più grande vista, così un giro che sbaglia sbaglia per eccesso.
-export function fitWithOverhang(
-  b: WorldBound,
-  v: Viewport,
-  overhang: (scale: number, b: WorldBound) => number,
-  pad = 0.08,
-  limits: ScaleLimits = GRAPH_SCALE_LIMITS,
-): Camera {
-  let c = fit(b, v, pad, 0, limits);
-  let reserve = 0;
-  for (let round = 0; round < 4; round++) {
-    const next = overhang(c.scale, b);
-    if (!(next > reserve + 0.5)) break;
-    reserve = next;
-    c = fit(b, v, pad, reserve, limits);
-  }
-  return c;
-}
-
 /// Lo stato inseguito: i tre valori correnti, i tre bersagli, e la velocità
 /// residua del pan. I bersagli sono ciò che le azioni dell'utente toccano; la
 /// corrente è ciò che il pittore legge, e li avvicina `stepCamera`.
@@ -182,109 +158,5 @@ export function stepCamera(st: MotionState, dt: number): MotionState {
     targetTy,
     vx: resting ? 0 : vx,
     vy: resting ? 0 : vy,
-  };
-}
-
-/// La factory usata dal ciclo di vita: le azioni (pan, zoom, fit) scrivono i
-/// bersagli, `step(dt)` insegue e ritorna la camera corrente, `ready()`
-/// dice quando il rAF può spegnersi.
-export interface CameraState {
-  state(): Camera;
-  /// Imposta i bersagli; con `jump` la corrente salta subito lì (il fit
-  /// iniziale non deve essere inseguito dal primo frame).
-  set(c: Camera, jump?: boolean): void;
-  setReducedMotion(reduced: boolean): void;
-  zoom(factor: number, x: number, y: number): void;
-  /// Sposta la vista di (dx, dy) px, subito e senza inerzia: è il gesto che
-  /// segue il puntatore. Ferma un'inerzia ancora in corso.
-  pan(dx: number, dy: number): void;
-  /// Lascia andare la vista alla velocità del gesto (px/ms): l'inerzia.
-  fling(vx: number, vy: number): void;
-  centerOn(worldX: number, worldY: number, scale: number, v: Viewport): void;
-  fit(b: WorldBound, v: Viewport): void;
-  step(dt: number): Camera;
-  ready(): boolean;
-}
-
-/// `overhang`, se c'è, è lo sporto delle etichette che `fit` lascia libero
-/// (vedi `fitWithOverhang`). `limits` vale per zoom, `centerOn` e fit.
-export function createCameraState(
-  reducedMotion = false,
-  overhang?: (scale: number, b: WorldBound) => number,
-  limits: ScaleLimits = GRAPH_SCALE_LIMITS,
-): CameraState {
-  let st = createMotionState();
-  let reduced = reducedMotion;
-  const current = (): Camera => ({ scale: st.scale, tx: st.tx, ty: st.ty });
-  const arrive = (): void => {
-    st = { ...st, scale: st.targetScale, tx: st.targetTx, ty: st.targetTy, vx: 0, vy: 0 };
-  };
-  return {
-    state: current,
-    setReducedMotion(value) {
-      reduced = value;
-      if (reduced) arrive();
-    },
-    set(c, jump = false) {
-      if (jump || reduced) {
-        st = { ...st, scale: c.scale, tx: c.tx, ty: c.ty, targetScale: c.scale, targetTx: c.tx, targetTy: c.ty, vx: reduced ? 0 : st.vx, vy: reduced ? 0 : st.vy };
-      } else {
-        st = { ...st, targetScale: c.scale, targetTx: c.tx, targetTy: c.ty };
-      }
-    },
-    zoom(factor, x, y) {
-      // Lo zoom si applica al **bersaglio**: se l'utente ruota la rotella in
-      // rapida successione, ogni giro parte da dov'era diretto il precedente e
-      // la sequenza non perde zoom a metà inseguimento. La corrente non si
-      // tocca: la muove solo `step`, che la insegue morbida.
-      const base: Camera = { scale: st.targetScale, tx: st.targetTx, ty: st.targetTy };
-      const z = zoomAtPoint(base, factor, { x, y }, limits);
-      st = { ...st, targetScale: z.scale, targetTx: z.tx, targetTy: z.ty };
-      if (reduced) arrive();
-    },
-    pan(dx, dy) {
-      // Il pan muove insieme corrente e bersaglio: la vista resta attaccata
-      // al puntatore. L'inerzia la decide il rilascio (`fling`), con la
-      // velocità vera del gesto.
-      st = {
-        ...st,
-        tx: st.tx + dx,
-        ty: st.ty + dy,
-        targetTx: st.targetTx + dx,
-        targetTy: st.targetTy + dy,
-        vx: 0,
-        vy: 0,
-      };
-    },
-    fling(vx, vy) {
-      if (reduced) return;
-      st = { ...st, vx, vy };
-    },
-    centerOn(worldX, worldY, scale, v) {
-      // Come per zoom: si sposta il bersaglio; la corrente lo insegue con
-      // `step`. Salti istantanei della corrente riservati al fit iniziale
-      // (`set` con `jump`).
-      const s = Math.min(limits.max, Math.max(limits.min, scale));
-      st = { ...st, targetScale: s, targetTx: v.w / 2 - worldX * s, targetTy: v.h / 2 - worldY * s };
-      if (reduced) arrive();
-    },
-    fit(b, v) {
-      const f = overhang ? fitWithOverhang(b, v, overhang, undefined, limits) : fit(b, v, undefined, undefined, limits);
-      st = { ...st, targetScale: f.scale, targetTx: f.tx, targetTy: f.ty };
-    },
-    step(dt) {
-      if (reduced) arrive();
-      else st = stepCamera(st, dt);
-      return current();
-    },
-    ready() {
-      return (
-        Math.abs(st.scale - st.targetScale) < 0.001 &&
-        Math.abs(st.tx - st.targetTx) < 0.5 &&
-        Math.abs(st.ty - st.targetTy) < 0.5 &&
-        st.vx === 0 &&
-        st.vy === 0
-      );
-    },
   };
 }

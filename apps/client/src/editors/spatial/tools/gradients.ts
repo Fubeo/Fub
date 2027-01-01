@@ -1,47 +1,28 @@
-// Le sfumature degli oggetti (livello Standard): lineari e radiali, nel
-// riempimento e nel contorno. Ciò che ne leggono il pannello delle proprietà
-// e lo strumento Sfumatura, e le operazioni che le danno, le cambiano e le
-// tolgono, ciascuna in un passo che si annulla (formato della scena,
-// risorse).
+// Le sfumature degli oggetti: lineari e radiali, nel riempimento e nel
+// contorno, come le leggono il pannello delle proprietà e il contagocce
+// (formato della scena, risorse).
 //
-// - **Ogni oggetto ha la sua.** Una sfumatura è una risorsa privata di chi
-//   la usa, nelle sue coordinate (`userSpaceOnUse`): spostare, ruotare o
-//   scalare l'oggetto la porta con sé. Chi cambia una sfumatura che non è
-//   soltanto sua, perché condivisa, di un altro programma, ereditata da un
-//   gruppo o usata anche dall'altro colore, ne riceve una copia e cambia
-//   quella; gli altri la tengono com'era. I campioni restano colori.
+// - **Di chi è una sfumatura.** È di un oggetto solo se è una risorsa
+//   privata che nessun altro usa; condivisa, di un altro programma,
+//   ereditata da un gruppo o usata anche dall'altro colore, no. I campioni
+//   restano colori.
 // - **Dove sta si legge nella scena**: i capi della linea di una lineare, e
 //   un punto della riga di uguale colore che passa per il primo; il centro
 //   di una radiale, i capi di due suoi raggi e il fuoco. Un oggetto
-//   deformato la mostra deformata, e i punti restano dove si vedono. Da loro
-//   si riscrive nelle coordinate dell'oggetto, con una `gradientTransform`
-//   soltanto dove serve.
-// - **Ciò che si vede resta.** Le righe di uguale colore di una lineare non
-//   stanno sempre di traverso alla linea: un oggetto inclinato le inclina.
-//   Spostare un capo tiene l'angolo fra le righe e la linea; una linea
-//   tracciata di nuovo le vuole di traverso, come si vede.
-// - **Sul posto quando si può:** una sfumatura che resta dello stesso tipo,
-//   coi punti in egual numero, cambia con `set`, i punti con `part`; un
-//   punto in più o in meno, o un tipo nuovo, fanno una sfumatura nuova al
-//   posto della vecchia, che il motore toglie.
-// - **Il ripiego** di chi la usa è la media dei suoi colori, pesata
-//   sull'opacità: è ciò che si vede dove la sfumatura non si trova.
+//   deformato la mostra deformata, e i punti restano dove si vedono.
+// - **Il colore medio** di una sfumatura è la media dei suoi colori, pesata
+//   sull'opacità.
 
-import { formatNumber } from "../number";
 import type { Bounds } from "../scene/geometry";
-import { apply, compose, invert, IDENTITY, translate, type Matrix, type Point } from "../scene/matrix";
+import { apply, compose, invert, IDENTITY, type Matrix, type Point } from "../scene/matrix";
 import type { DocumentModel, ElementPart, LeafNode } from "../scene/model";
-import type { Op } from "../scene/ops";
-import { formatTransform, type Elem } from "../scene/serialize";
-import { fraction, length, opacity as parseOpacity, paint, paintReference, transform as parseTransform, trim, type Paint } from "../scene/values";
+import { paint, paintReference, transform as parseTransform, type Paint } from "../scene/values";
 import { elemOf, plainAttributes } from "./arrange";
-import type { NewIds } from "./edit";
 import { geometryBox, type Unit } from "./hit";
-import { paintEachOps, paintParts, type PaintPart, type Restyled } from "./look";
-import type { Measure } from "./measure";
+import { paintParts, type PaintPart } from "./look";
 import { hatchOf } from "./hatches";
 import { customColor } from "./palette";
-import { gradientOf, homeOf, paintCode, resourcesOf, usersOf, type Home } from "./resources";
+import { gradientOf, paintCode, resourcesOf, usersOf } from "./resources";
 
 /// Il colore che si cambia: il riempimento o il contorno.
 export type PaintChannel = "fill" | "stroke";
@@ -79,9 +60,6 @@ export type GradientPlace =
   | { readonly kind: "linear"; readonly start: Point; readonly end: Point; readonly across: Point }
   | { readonly kind: "radial"; readonly center: Point; readonly a: Point; readonly b: Point; readonly focus: Point };
 
-/// Un punto di [`GradientPlace`] che si sposta.
-export type PlaceGrip = "start" | "end" | "center" | "a" | "b" | "focus";
-
 /// Una parte della selezione che mostra il colore che si cambia, con la
 /// sfumatura che usa.
 export interface Painted extends PaintPart {
@@ -117,17 +95,6 @@ export interface UsedGradient {
   /// usata da nessun altro.
   readonly own: boolean;
 }
-
-/// Quanto un fuoco sta dentro il cerchio, al più, in raggi: fuori, SVG 1.1
-/// lo riporta sul bordo e SVG 2 disegna un cono, e i lettori non si
-/// troverebbero d'accordo.
-export const FOCUS_LIMIT = 0.99;
-
-/// Un numero della geometria come lo scrive il file.
-const coord = (value: number): string => formatNumber(value, 2);
-
-/// Una posizione o un'opacità come le scrive il file.
-const share = (value: number): string => formatNumber(value, 4);
 
 // ---------------------------------------------------------------------------
 // Leggere.
@@ -304,34 +271,11 @@ export function gradientSummary(parts: readonly Painted[]): GradientSummary {
   return { count: parts.length, gradients: used.length, kind, stops, angle };
 }
 
-/// I punti di `place`, nell'ordine in cui la tastiera li percorre.
-export function placeGrips(place: GradientPlace): Array<readonly [PlaceGrip, Point]> {
-  return place.kind === "linear"
-    ? [
-        ["start", place.start],
-        ["end", place.end],
-      ]
-    : [
-        ["center", place.center],
-        ["a", place.a],
-        ["b", place.b],
-        ["focus", place.focus],
-      ];
-}
-
 // ---------------------------------------------------------------------------
 // Dove sta.
 // ---------------------------------------------------------------------------
 
 const sub = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1]];
-const add = (p: Point, v: Point): Point => [p[0] + v[0], p[1] + v[1]];
-const scale = (v: Point, k: number): Point => [v[0] * k, v[1] * k];
-const dot = (u: Point, v: Point): number => u[0] * v[0] + u[1] * v[1];
-const cross = (u: Point, v: Point): number => u[0] * v[1] - u[1] * v[0];
-const span = (p: Point, q: Point): number => Math.hypot(p[0] - q[0], p[1] - q[1]);
-const mid = (p: Point, q: Point): Point => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-/// `v` girato di un quarto, nel verso di SVG.
-const quarter = (v: Point): Point => [-v[1], v[0]];
 
 /// `degrees` fra -180 escluso e 180, senza `-0`, come gli angoli della
 /// cornice.
@@ -345,25 +289,6 @@ function normalized(degrees: number): number {
 export function placeAngle(place: GradientPlace): number {
   const v = place.kind === "linear" ? sub(place.end, place.start) : sub(place.a, place.center);
   return normalized((Math.atan2(v[1], v[0]) * 180) / Math.PI);
-}
-
-/// `m` attorno a `pivot`, che resta fermo.
-const about = (pivot: Point, m: Matrix): Matrix => compose(translate(pivot[0], pivot[1]), compose(m, translate(-pivot[0], -pivot[1])));
-
-/// `place` portata da `m`, una trasformazione della scena.
-export function placeMapped(place: GradientPlace, m: Matrix): GradientPlace {
-  if (place.kind === "linear") return { kind: "linear", start: apply(m, place.start), end: apply(m, place.end), across: apply(m, place.across) };
-  return { kind: "radial", center: apply(m, place.center), a: apply(m, place.a), b: apply(m, place.b), focus: apply(m, place.focus) };
-}
-
-/// `place` girata attorno al suo mezzo, o al centro di una radiale, finché
-/// la linea, o il primo raggio, non ha l'angolo `degrees`.
-export function placeTurned(place: GradientPlace, degrees: number): GradientPlace {
-  const pivot = place.kind === "linear" ? mid(place.start, place.end) : place.center;
-  const turn = ((degrees - placeAngle(place)) * Math.PI) / 180;
-  const cos = Math.cos(turn);
-  const sin = Math.sin(turn);
-  return placeMapped(place, about(pivot, [cos, sin, -sin, cos, 0, 0]));
 }
 
 /// Dove nasce una sfumatura su una parte con la matrice `matrix` e il
@@ -390,79 +315,14 @@ export function defaultPlace(kind: GradientKind, matrix: Matrix, box: Bounds | n
   return { kind, center: at(cx, cy), a: at(cx + rx, cy), b: at(cx, cy + ry), focus: at(cx, cy) };
 }
 
-/// `place` come sfumatura dell'altro tipo, dov'era: il mezzo della linea
-/// diventa il centro, e il suo secondo capo il capo del raggio, in un
-/// cerchio; il diametro del primo raggio diventa la linea. `null` se
-/// `place` non ha misura.
-export function placeAs(place: GradientPlace, kind: GradientKind): GradientPlace | null {
-  if (place.kind === kind) return place;
-  if (place.kind === "linear") {
-    if (span(place.start, place.end) === 0) return null;
-    const center = mid(place.start, place.end);
-    return { kind: "radial", center, a: place.end, b: add(center, quarter(sub(place.end, center))), focus: center };
-  }
-  if (span(place.a, place.center) === 0) return null;
-  const start = sub(scale(place.center, 2), place.a);
-  return { kind: "linear", start, end: place.a, across: add(start, quarter(sub(place.a, start))) };
-}
-
-/// Dove sta il punto `p` della scena lungo la linea di `place`: sulla riga
-/// di uguale colore che passa per lui, per una lineare; per una radiale
-/// lungo il primo raggio. 0 al primo capo, 1 al secondo, oltre fuori.
-export function placeAt(place: GradientPlace, p: Point): number {
-  if (place.kind === "linear") {
-    const d = sub(place.end, place.start);
-    const w = sub(place.across, place.start);
-    const den = cross(d, w);
-    if (Math.abs(den) > 1e-12 * dot(d, d)) return cross(sub(p, place.start), w) / den;
-    const squared = dot(d, d);
-    return squared > 0 ? dot(sub(p, place.start), d) / squared : 0;
-  }
-  const r = sub(place.a, place.center);
-  const squared = dot(r, r);
-  return squared > 0 ? dot(sub(p, place.center), r) / squared : 0;
-}
-
 // ---------------------------------------------------------------------------
 // I punti.
 // ---------------------------------------------------------------------------
-
-/// `stops` in ordine, ognuno fra 0 e 1, coi colori minuscoli: a parità di
-/// posizione resta l'ordine di prima.
-export function sortedStops(stops: readonly GradientStop[]): GradientStop[] {
-  const clamp = (value: number): number => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
-  return stops
-    .map((stop) => ({ offset: clamp(stop.offset), color: stop.color.toLowerCase(), opacity: clamp(stop.opacity) }))
-    .map((stop, at) => ({ stop, at }))
-    .sort((p, q) => p.stop.offset - q.stop.offset || p.at - q.at)
-    .map(({ stop }) => stop);
-}
 
 /// I tre canali di `#rrggbb`.
 function rgbOf(color: string): [number, number, number] {
   const value = paint(color);
   return value === null || value === "none" ? [0, 0, 0] : [value[0], value[1], value[2]];
-}
-
-/// `stops` rovesciati: il primo colore all'altro capo.
-export function reversedStops(stops: readonly GradientStop[]): GradientStop[] {
-  return stops.map((stop) => ({ ...stop, offset: 1 - stop.offset })).reverse();
-}
-
-/// La sfumatura che nasce da `color`: lui pieno al primo capo, trasparente
-/// all'altro, come in Inkscape e in Figma. Senza un colore, dal bianco al
-/// nero, come in Illustrator.
-export function fadeOf(color: string | null): GradientStop[] {
-  if (color === null) {
-    return [
-      { offset: 0, color: "#ffffff", opacity: 1 },
-      { offset: 1, color: "#000000", opacity: 1 },
-    ];
-  }
-  return [
-    { offset: 0, color, opacity: 1 },
-    { offset: 1, color, opacity: 0 },
-  ];
 }
 
 /// La media dei colori di `stops` lungo la sfumatura, pesata sull'opacità:
@@ -498,329 +358,3 @@ export function averageColor(stops: readonly GradientStop[]): string {
   if (total === 0) return first.color;
   return hex(weight > 1e-9 ? sum.map((value) => value / weight) : plain.map((value) => value / total));
 }
-
-// ---------------------------------------------------------------------------
-// Scrivere.
-// ---------------------------------------------------------------------------
-
-/// Un cambio delle sfumature della selezione.
-export type GradientChange =
-  /// Il tipo: un colore, il primo della sfumatura, o una sfumatura; un
-  /// colore diventa la sua dissolvenza.
-  | { readonly kind: GradientKind | "color" }
-  /// I punti: un colore diventa una lineare.
-  | { readonly stops: readonly GradientStop[] }
-  | { readonly spread: Spread }
-  /// L'angolo della linea, o del primo raggio, come [`placeAngle`].
-  | { readonly angle: number }
-  /// Dove sta, nella scena, uguale per tutte; un colore diventa la
-  /// sfumatura `look`, se c'è, o la sua dissolvenza.
-  | { readonly place: GradientPlace; readonly look?: GradientLook }
-  /// Ciascuna la dissolvenza del suo primo colore, o del suo colore, dove
-  /// sta.
-  | { readonly fade: true }
-  /// Ciascuna coi punti rovesciati.
-  | { readonly reverse: true };
-
-/// Ciò che una parte diventa: un colore, o una sfumatura dove sta; con
-/// `place` `null` le coordinate restano quelle che sono.
-type Next = { readonly color: string } | { readonly look: GradientLook; readonly place: GradientPlace | null };
-
-/// Ciò che `part` diventa con `change`; `null` se resta com'è.
-function nextOf(part: Painted, change: GradientChange): Next | null {
-  const used = part.gradient;
-  const fresh = (kind: GradientKind, stops: readonly GradientStop[]): Next | null => {
-    const placed = defaultPlace(kind, part.matrix, part.box);
-    return placed === null ? null : { look: { kind, stops, spread: "pad" }, place: placed };
-  };
-  if ("kind" in change) {
-    if (change.kind === "color") return used === null ? null : { color: used.look.stops[0]!.color };
-    if (used === null) return fresh(change.kind, fadeOf(part.base));
-    if (used.look.kind === change.kind) return null;
-    const placed = (used.place === null ? null : placeAs(used.place, change.kind)) ?? defaultPlace(change.kind, part.matrix, part.box);
-    return placed === null ? null : { look: { ...used.look, kind: change.kind }, place: placed };
-  }
-  if ("stops" in change) {
-    const stops = sortedStops(change.stops);
-    if (stops.length === 0) return null;
-    return used === null ? fresh("linear", stops) : { look: { ...used.look, stops }, place: used.place };
-  }
-  if ("spread" in change) return used === null ? null : { look: { ...used.look, spread: change.spread }, place: used.place };
-  if ("angle" in change) return used === null || used.place === null ? null : { look: used.look, place: placeTurned(used.place, change.angle) };
-  if ("fade" in change) {
-    const stops = fadeOf(used === null ? part.base : used.look.stops[0]!.color);
-    return used === null ? fresh("linear", stops) : { look: { ...used.look, stops }, place: used.place };
-  }
-  if ("reverse" in change) return used === null ? null : { look: { ...used.look, stops: reversedStops(used.look.stops) }, place: used.place };
-  const kind = change.place.kind;
-  const look = change.look ?? used?.look ?? { kind, stops: fadeOf(part.base), spread: "pad" as const };
-  return { look: { kind, stops: sortedStops(look.stops), spread: look.spread }, place: change.place };
-}
-
-/// I punti che dicono dove sta `place`.
-const pointsOf = (place: GradientPlace): readonly Point[] => (place.kind === "linear" ? [place.start, place.end, place.across] : [place.center, place.a, place.b, place.focus]);
-
-/// Le coordinate di una sfumatura che sta in `place`, per una parte con la
-/// matrice `matrix`, nelle sue coordinate, e la `gradientTransform` se
-/// serve; `null` se la parte schiaccia il piano o la sfumatura non ha
-/// misura.
-export function writtenPlace(place: GradientPlace, matrix: Matrix): Record<string, string> | null {
-  const back = invert(matrix);
-  if (back === null || !pointsOf(place).every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return null;
-  const local = (p: Point): Point => apply(back, p);
-  const rounded = (p: Point): Point => [Number(coord(p[0])), Number(coord(p[1]))];
-  if (place.kind === "linear") {
-    const q1 = rounded(local(place.start));
-    const q2 = rounded(local(place.end));
-    const d = sub(q2, q1);
-    const squared = dot(d, d);
-    if (!(squared > 0)) return null;
-    const out: Record<string, string> = { x1: coord(q1[0]), y1: coord(q1[1]), x2: coord(q2[0]), y2: coord(q2[1]) };
-    const w = sub(local(place.across), local(place.start));
-    const den = cross(d, w);
-    if (!(Math.abs(den) > 1e-9 * Math.sqrt(squared) * Math.hypot(w[0], w[1]))) return out;
-    // Le righe di uguale colore, di traverso alla linea nelle coordinate
-    // della sfumatura, vanno lungo `w` in quelle della parte: uno
-    // scorrimento lungo la linea, che tiene fermi i due capi.
-    const n = quarter(d);
-    const sigma = -cross(n, w) / den;
-    if (Math.abs(sigma) < 1e-6) return out;
-    const k = sigma / squared;
-    out.gradientTransform = formatTransform(about(q1, [1 + k * n[0] * d[0], k * n[0] * d[1], k * n[1] * d[0], 1 + k * n[1] * d[1], 0, 0]));
-    return out;
-  }
-  const c = rounded(local(place.center));
-  const u = sub(local(place.a), local(place.center));
-  const v = sub(local(place.b), local(place.center));
-  const r = Number(coord(Math.hypot(u[0], u[1])));
-  if (!(r > 0) || !(Math.abs(cross(u, v)) > 1e-9 * r * r)) return null;
-  // Il cerchio portato sull'ellisse, il raggio orizzontale su `u` e quello
-  // verticale su `v`: nessuna trasformazione se ci stanno già.
-  const tolerance = 1e-4 * r;
-  const plain = Math.abs(u[0] - r) <= tolerance && Math.abs(u[1]) <= tolerance && Math.abs(v[0]) <= tolerance && Math.abs(v[1] - r) <= tolerance;
-  const shape = plain ? IDENTITY : about(c, [u[0] / r, u[1] / r, v[0] / r, v[1] / r, 0, 0]);
-  const inside = invert(shape);
-  if (inside === null) return null;
-  const out: Record<string, string> = { cx: coord(c[0]), cy: coord(c[1]), r: coord(r) };
-  // Il fuoco dentro il bordo anche dopo l'arrotondamento: al più, nel
-  // centro.
-  const f = sub(apply(inside, local(place.focus)), c);
-  const away = Math.hypot(f[0], f[1]);
-  for (let step = 0; step <= 99; step++) {
-    const limit = FOCUS_LIMIT - step / 100;
-    const k = away > limit * r ? (limit * r) / away : 1;
-    const fx = Number(coord(c[0] + f[0] * k));
-    const fy = Number(coord(c[1] + f[1] * k));
-    if (Math.hypot(fx - c[0], fy - c[1]) >= r && step < 99) continue;
-    if (step < 99 && (fx !== c[0] || fy !== c[1])) {
-      out.fx = coord(fx);
-      out.fy = coord(fy);
-    }
-    break;
-  }
-  if (!plain) out.gradientTransform = formatTransform(shape);
-  return out;
-}
-
-/// Gli attributi di un punto, come li scrive il file.
-function stopAttrs(stop: GradientStop): Record<string, string> {
-  const attrs: Record<string, string> = { offset: share(stop.offset), "stop-color": stop.color };
-  if (stop.opacity < 1) attrs["stop-opacity"] = share(stop.opacity);
-  return attrs;
-}
-
-/// Gli attributi di SVG di una sfumatura che [`gradientOps`] scrive o
-/// toglie: le coordinate, le unità, la trasformazione e come continua.
-const GRADIENT_ATTRS = ["gradientUnits", "x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy", "gradientTransform", "spreadMethod"] as const;
-
-/// Gli attributi di una sfumatura con le coordinate `coords`.
-function gradientAttrs(look: GradientLook, coords: Readonly<Record<string, string>>): Record<string, string> {
-  const attrs: Record<string, string> = { gradientUnits: "userSpaceOnUse", ...coords };
-  if (look.spread !== "pad") attrs.spreadMethod = look.spread;
-  return attrs;
-}
-
-/// Le coordinate che la sfumatura `node` ha già, com'è scritta: per una
-/// sfumatura che cambia i punti e resta dove sta, senza che la si possa
-/// riscrivere nelle coordinate di chi la usa.
-function keptCoords(node: LeafNode): Record<string, string> {
-  const written = plainAttributes(node);
-  const out: Record<string, string> = {};
-  for (const name of GRADIENT_ATTRS) {
-    const value = written.get(name);
-    if (value !== undefined && name !== "spreadMethod") out[name] = trim(value);
-  }
-  return out;
-}
-
-/// Ciò che vale un attributo che manca.
-const UNWRITTEN: Readonly<Record<string, string>> = {
-  gradientUnits: "objectBoundingBox",
-  spreadMethod: "pad",
-  gradientTransform: formatTransform(IDENTITY),
-  offset: "0",
-  "stop-color": "#000000",
-  "stop-opacity": "1",
-};
-
-/// Vero se il file scrive `before` dove si scriverebbe `after`, `null` per
-/// un attributo che manca: lo stesso numero, lo stesso colore, la stessa
-/// trasformazione.
-function sameAttr(name: string, before: string | null, after: string | null): boolean {
-  const was = before ?? UNWRITTEN[name] ?? null;
-  const will = after ?? UNWRITTEN[name] ?? null;
-  if (was === null || will === null) return was === will;
-  if (trim(was) === will) return true;
-  switch (name) {
-    case "gradientUnits":
-    case "spreadMethod":
-      return false;
-    case "gradientTransform": {
-      const m = parseTransform(was);
-      return m !== null && formatTransform(m) === will;
-    }
-    case "offset": {
-      const n = fraction(was);
-      return n !== null && share(n) === will;
-    }
-    case "stop-opacity": {
-      const n = parseOpacity(was);
-      return n !== null && share(n) === will;
-    }
-    case "stop-color":
-      return customColor(was) === will;
-    default: {
-      const n = length(was);
-      return n !== null && coord(n) === will;
-    }
-  }
-}
-
-/// I `set` che portano la sfumatura `node`, usata come `used`, a `look`,
-/// con gli attributi `wanted`; nessuno se è già così.
-function setOps(node: LeafNode, used: UsedGradient, look: GradientLook, wanted: Readonly<Record<string, string>>): Op[] {
-  const ops: Op[] = [];
-  const id = node.facts.id!;
-  const written = plainAttributes(node);
-  const attrs: Record<string, string | null> = {};
-  for (const name of GRADIENT_ATTRS) {
-    const before = written.get(name) ?? null;
-    const after = name === "spreadMethod" ? (look.spread === "pad" ? null : look.spread) : (wanted[name] ?? null);
-    if (!sameAttr(name, before, after)) attrs[name] = after;
-  }
-  if (Object.keys(attrs).length > 0) ops.push({ op: "set", id, attrs });
-  const elem = elemOf(node);
-  look.stops.forEach((stop, at) => {
-    const index = used.parts[at]!;
-    const before = elem?.children?.[index]?.attrs ?? {};
-    const after = stopAttrs(stop);
-    const changes: Record<string, string | null> = {};
-    for (const name of ["offset", "stop-color", "stop-opacity"]) {
-      if (!sameAttr(name, before[name] ?? null, after[name] ?? null)) changes[name] = after[name] ?? null;
-    }
-    if (Object.keys(changes).length > 0) ops.push({ op: "set", id, part: [index], attrs: changes });
-  });
-  return ops;
-}
-
-/// Una sfumatura nuova, privata.
-function gradientElem(id: string, look: GradientLook, attrs: Readonly<Record<string, string>>): Elem {
-  return {
-    tag: look.kind === "linear" ? "linearGradient" : "radialGradient",
-    attrs: { id, "fub:role": "private", ...attrs },
-    children: look.stops.map((stop) => ({ tag: "stop", attrs: stopAttrs(stop) })),
-  };
-}
-
-/// Ciò che una parte mostra dopo un cambio, pronto da scrivere: un colore,
-/// o una sfumatura con gli attributi della sua geometria, che con
-/// `inPlace` è la sua, cambiata dove sta.
-type Plan =
-  | { readonly color: string }
-  | { readonly look: GradientLook; readonly attrs: Readonly<Record<string, string>>; readonly inPlace: boolean };
-
-/// Ciò che `part` mostra con `change`; `null` se resta com'è, o se la
-/// sfumatura non ci sta.
-function planOf(part: Painted, change: GradientChange, resources: ReadonlyMap<string, LeafNode>): Plan | null {
-  const next = nextOf(part, change);
-  if (next === null || "color" in next) return next;
-  const used = part.gradient;
-  const node = used === null ? undefined : resources.get(used.id);
-  const spread: Record<string, string> = next.look.spread === "pad" ? {} : { spreadMethod: next.look.spread };
-  if (next.place !== null) {
-    const coords = writtenPlace(next.place, part.matrix);
-    if (coords === null) return null;
-    const attrs = gradientAttrs(next.look, coords);
-    const inPlace = used !== null && node !== undefined && used.own && used.look.kind === next.look.kind && used.parts.length === next.look.stops.length;
-    return { look: next.look, attrs, inPlace };
-  }
-  // Una sfumatura che non si riscrive nelle coordinate di chi la usa
-  // cambia i punti dove sta, se è dello stesso tipo.
-  if (node === undefined || used === null || used.look.kind !== next.look.kind) return null;
-  const attrs = { ...keptCoords(node), ...spread };
-  return { look: next.look, attrs, inPlace: used.own && used.parts.length === next.look.stops.length };
-}
-
-/// Ciò che una parte mostrerebbe, per l'anteprima: l'attributo che scrive
-/// il colore, e un colore o la sfumatura intera, con un id qualunque.
-export interface PreviewPaint {
-  readonly name: "fill" | "stroke";
-  readonly value: string | Elem;
-}
-
-/// Il cambio pronto, e quante parti cambiano.
-export interface GradientChanged extends Restyled {
-  /// Le parti a cui il cambio arriva.
-  readonly reached: number;
-}
-
-/// Le operazioni che danno `change` alle parti di `units` che mostrano
-/// `channel`, o soltanto a quelle di `only`, in un passo; la selezione
-/// resta la stessa.
-export function gradientOps(
-  model: DocumentModel,
-  units: readonly Unit[],
-  channel: PaintChannel,
-  change: GradientChange,
-  measure: Measure,
-  ids: NewIds,
-  only: ReadonlySet<ElementPart> | null = null,
-): GradientChanged {
-  const resources = resourcesOf(model);
-  const before: Op[] = [];
-  const values = new Map<ElementPart, string>();
-  let home: Home | null = null;
-  let reached = 0;
-  for (const part of paintedParts(model, units, channel)) {
-    if (only !== null && !only.has(part.node)) continue;
-    const plan = planOf(part, change, resources);
-    if (plan === null) continue;
-    reached++;
-    if ("color" in plan) {
-      values.set(part.node, plan.color);
-      continue;
-    }
-    const used = part.gradient;
-    const node = used === null ? undefined : resources.get(used.id);
-    const fallback = averageColor(plan.look.stops);
-    if (plan.inPlace) {
-      before.push(...setOps(node!, used!, plan.look, plan.attrs));
-      values.set(part.node, `url(#${used!.id}) ${fallback}`);
-      continue;
-    }
-    if (home === null) {
-      home = homeOf(model);
-      before.push(...home.prelude);
-    }
-    const id = ids.next("resource");
-    // Accanto a quella che prende il posto, se stanno nella stessa `defs`.
-    const beside = used !== null && used.own && node?.parent?.facts.id === home.parent;
-    before.push({ op: "add", parent: home.parent, pos: beside ? { after: used.id } : { last: true }, elem: gradientElem(id, plan.look, plan.attrs) });
-    values.set(part.node, `url(#${id}) ${fallback}`);
-  }
-  return { ...paintEachOps(model, units, channel, values, before, measure, ids), reached };
-}
-
-// ---------------------------------------------------------------------------
-// Coordinate nuove.
-// ---------------------------------------------------------------------------

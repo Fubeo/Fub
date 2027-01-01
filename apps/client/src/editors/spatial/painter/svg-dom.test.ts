@@ -11,7 +11,7 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { SceneEngine } from "../scene/engine";
 import type { ContainerNode, ElementPart } from "../scene/model";
 import { doc } from "../scene/test-support";
-import { IMAGE_PLACEHOLDER, PaintBuilder, wholeDocumentLayer, type PaintScene } from "./paint";
+import { IMAGE_PLACEHOLDER, PaintBuilder, type PaintScene } from "./paint";
 import { toScene, toScreen, viewTransform, type View } from "../view";
 import { createSvgPainter, miniaturePicture, paintMiniature, shapeCount, type ScenePainter } from "./svg-dom";
 import { aroundCenter, blobs, decoded, host, HOSTILE, largeRects, LAYER, live, owner, sceneOf, setUp, tearDown, urls } from "./test-support";
@@ -526,18 +526,5 @@ describe("lo smontaggio", () => {
     painter.update(sceneOf(SceneEngine.open(doc(`${LAYER}<rect id="a" width="1" height="1"/></g>`)), builder));
     expect(live.size).toBe(0);
     expect(host.querySelectorAll("img")).toHaveLength(0);
-  });
-
-  it("mostra un documento intero come un'immagine sola", async () => {
-    const painter = createSvgPainter(host, owner);
-    const layer = wholeDocumentLayer('<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script><rect width="9" height="9"/></svg>')!;
-    painter.update({ root: { attrs: [], page: null, units: "px", guides: [] }, layers: [layer], resources: [], symbols: [], originals: new Set() });
-    await decoded();
-    expect(host.querySelectorAll("rect, script")).toHaveLength(0);
-    const text = await blobs.get(host.querySelector("img")!.getAttribute("src")!)!.text();
-    expect(text).toContain("<script>x()</script>");
-    expect(text).not.toContain("background:none");
-    painter.update({ root: { attrs: [], page: null, units: "px", guides: [] }, layers: [layer], resources: [], symbols: [], originals: new Set() });
-    expect(urls).toBe(1);
   });
 });

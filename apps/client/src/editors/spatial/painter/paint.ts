@@ -67,7 +67,6 @@ import {
 } from "../scene/model";
 import { parseGuides, parseUnits, type LengthUnit, type RulerGuide } from "../scene/rulers";
 import { escapeAttribute, NamespaceScope } from "../scene/serialize";
-import { SourceText } from "../scene/text";
 import { href as hrefKind, length, numberList, urlIds } from "../scene/values";
 import { viewMatrix } from "../view";
 import {
@@ -76,10 +75,8 @@ import {
   NS_SVG,
   NS_XLINK,
   NS_XML,
-  parseXml,
   SVG_NS,
   valueOf,
-  XmlError,
   type ElementNode,
   type XmlDocument,
 } from "../scene/xml";
@@ -948,10 +945,10 @@ export class PaintBuilder {
   }
 
   /// La scena del documento di `source`, che non è in sola lettura: un
-  /// documento in sola lettura si disegna con [`wholeDocumentLayer`].
+  /// documento in sola lettura si disegna intero, come immagine.
   build(source: PaintSource): PaintScene {
     const model = source.model;
-    if (model === null) throw new Error("documento in sola lettura: si disegna intero, con wholeDocumentLayer");
+    if (model === null) throw new Error("documento in sola lettura: si disegna intero, come immagine");
     if (model !== this.lastModel) {
       this.byText = this.textIndex();
       this.resourcesByText = this.resourceIndex();
@@ -1697,44 +1694,4 @@ export function imageDocument(layer: ImageLayer, frame: ImageFrame, css = ""): s
     + `<g transform="rotate(${num(angle)}) translate(${num(-frame.x)} ${num(-frame.y)})">`
     + `<${root.name}${root.attrs} x="${num(bx)}" y="${num(by)}" width="${num(bw)}" height="${num(bh)}"`
     + ` viewBox="${box}"${styled}>${layer.body}</g></svg>`;
-}
-
-/// Lo strato immagine di un documento intero: un SVG estraneo prima di
-/// «Modifica», o un documento in sola lettura. Il testo resta com'è, tranne
-/// la dichiarazione XML e la vista della radice; `null` se non è un SVG ben
-/// formato.
-export function wholeDocumentLayer(text: string): ImageLayer | null {
-  // Lo stesso testo dà lo stesso strato: il painter non lo ridisegna.
-  if (lastWhole !== null && lastWhole.text === text) return lastWhole.layer;
-  const layer = readWholeDocument(text);
-  lastWhole = { text, layer };
-  return layer;
-}
-
-let lastWhole: { text: string; layer: ImageLayer | null } | null = null;
-let wholeSerial = 0;
-
-function readWholeDocument(text: string): ImageLayer | null {
-  let doc: XmlDocument;
-  try {
-    doc = parseXml(new SourceText(text), true);
-  } catch (error) {
-    if (error instanceof XmlError) return null;
-    throw error;
-  }
-  const element = doc.element(doc.root);
-  if (element === null || element.ns !== NS_SVG || element.local !== "svg") return null;
-  const raw = text.slice(0, element.start);
-  const prolog = raw.replace(/^﻿/, "").replace(/^\s*<\?xml[\s?][^]*?\?>/, "");
-  const selfClosing = text.charCodeAt(element.openEnd - 2) === 0x2f;
-  const body = selfClosing ? `</${element.name}>${text.slice(element.openEnd)}` : text.slice(element.openEnd);
-  return {
-    kind: "image",
-    key: `documento|${++wholeSerial}`,
-    prolog,
-    root: imageRootOf(element),
-    body,
-    transparent: false,
-    containers: [],
-  };
 }

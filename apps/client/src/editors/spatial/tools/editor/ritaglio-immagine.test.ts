@@ -10,7 +10,7 @@ import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { t } from "../../strings";
 import type { Bounds } from "../../scene/geometry";
 import { doc } from "../../scene/test-support";
-import { cropState, uncropOps } from "../crop";
+import { cropState } from "../crop";
 import { NewIds } from "../edit";
 import { LAYER, open, type Opened } from "../test-support";
 import { applied } from "../tip-support";
@@ -63,6 +63,9 @@ afterEach(() => {
   owner.close();
   root.remove();
 });
+
+/// Ciò che toglie il ritaglio all'immagine di prova.
+const SENZA_RITAGLIO = { op: "set", id: "oi1i1i1i1", attrs: { "clip-path": null } } as const;
 
 interface Finto {
   readonly ctx: EditorContext;
@@ -184,7 +187,7 @@ describe("lo strumento sul foglio", () => {
     tasto("Enter");
     f.ctx.cropImage();
     tira(f, [200, 150], [100, 100]);
-    applied(f.opened, uncropOps(f.opened.engine.model!, f.ctx.selectedUnits(), f.ctx.newIds()).ops);
+    applied(f.opened, SENZA_RITAGLIO);
     const intera = f.opened.engine.text;
     f.scegli(["oi1i1i1i1"]);
     expect(f.ctx.croppingImage()).toBe(false);
@@ -220,7 +223,7 @@ describe("lo strumento sul foglio", () => {
     tasto("Enter");
     f.ctx.cropImage();
     tira(f, [200, 150], [100, 100]);
-    applied(f.opened, uncropOps(f.opened.engine.model!, f.ctx.selectedUnits(), f.ctx.newIds()).ops);
+    applied(f.opened, SENZA_RITAGLIO);
     const intera = f.opened.engine.text;
     tasto("Enter");
     expect(f.opened.engine.text).toBe(intera);

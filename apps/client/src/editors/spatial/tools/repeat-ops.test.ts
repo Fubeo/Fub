@@ -9,7 +9,7 @@ import { doc } from "../scene/test-support";
 import { duplicateOps, ungroupOps, type Arranged } from "./arrange";
 import { gesture, NewIds, removeOps } from "./edit";
 import type { SceneIndex, Unit } from "./hit";
-import { expandCopiesIn, followRepeats, repeatOriginals, startRepeat } from "./repeat-ops";
+import { expandCopiesIn, followRepeats, repeatOriginals } from "./repeat-ops";
 import { LAYER, open, type Opened } from "./test-support";
 import { attrOf } from "./tip-support";
 
@@ -43,26 +43,6 @@ function nearBox(actual: Bounds | null | undefined, expected: Bounds): void {
 
 const SHAPES = doc(`${LAYER}<rect id="oa" x="0" y="0" width="10" height="10"/><circle id="ob" cx="30" cy="5" r="5"/><rect id="oc" x="60" y="0" width="10" height="10"/></g>`);
 
-const SQUARE: Bounds = { min: [0, 0], max: [10, 10] };
-
-describe("i valori di partenza", () => {
-  it("radiale: otto volte, col centro sotto l'originale e le copie che non si toccano", () => {
-    expect(startRepeat("radial", SQUARE)).toEqual({ kind: "radial", count: 8, center: [5, 20] });
-    // Un originale alto e stretto tiene il centro fuori da sé.
-    expect(startRepeat("radial", { min: [0, 0], max: [4, 50] })).toEqual({ kind: "radial", count: 8, center: [2, 75] });
-  });
-
-  it("griglia: tre per tre, coi passi di un quarto più larghi, e un lato zero prende l'altro", () => {
-    expect(startRepeat("grid", { min: [0, 0], max: [10, 20] })).toEqual({ kind: "grid", columns: 3, rows: 3, step: [13, 25] });
-    expect(startRepeat("grid", { min: [0, 0], max: [0, 8] })).toEqual({ kind: "grid", columns: 3, rows: 3, step: [10, 10] });
-  });
-
-  it("specchio: l'asse verticale sul bordo destro", () => {
-    expect(startRepeat("mirror", { min: [1, 2], max: [11.004, 7] })).toEqual({ kind: "mirror", axis: [[11, 2], [11, 7]] });
-    // Senza altezza l'asse ha comunque due punti.
-    expect(startRepeat("mirror", { min: [0, 3], max: [5, 3] })).toEqual({ kind: "mirror", axis: [[5, 3], [5, 4]] });
-  });
-});
 /// Un disegno con una ripetizione radiale di quattro di un quadrato.
 const RADIAL = doc(
   `${LAYER}<g id="or" fub:repeat="radial 4 5 25"><rect id="oa" x="0" y="0" width="10" height="10"/>`

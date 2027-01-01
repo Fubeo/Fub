@@ -602,32 +602,6 @@ export function paintParts(model: DocumentModel, units: readonly Unit[], channel
   });
 }
 
-/// Le operazioni che danno a ogni parte di `values`, fra quelle di `units`
-/// che mostrano `channel`, il suo colore, a un testo intero, dopo `before`:
-/// le risorse che i colori usano, già pronte. Un colore si scrive com'è,
-/// ripiego compreso. La selezione resta la stessa.
-export function paintEachOps(
-  model: DocumentModel,
-  units: readonly Unit[],
-  channel: "fill" | "stroke",
-  values: ReadonlyMap<ElementPart, string>,
-  before: readonly Op[],
-  measure: Measure,
-  ids: NewIds,
-): Restyled {
-  const plan = new Plan(model, ids);
-  plan.ops.push(...before);
-  const changes = new Changes(plan, model, measure);
-  const parts = partsOf(model, units);
-  for (const part of channel === "fill" ? parts.fills : parts.strokes) {
-    const value = values.get(part.node);
-    if (value === undefined) continue;
-    const name = channel === "stroke" && INKED.has(part.role) ? "fill" : channel;
-    if (part.role !== "text" || name !== "fill" || !changes.text(part, (rich) => restyleWhole(rich, name, value))) changes.write(part, name, value, sameText);
-  }
-  return changes.finish(units);
-}
-
 /// Il testo `node` con le sue righe e i suoi pezzi, e ciò che eredita da chi
 /// lo contiene; `null` se un'operazione non saprebbe riscriverlo intero.
 export function textRich(node: ElementPart): Rich | null {
