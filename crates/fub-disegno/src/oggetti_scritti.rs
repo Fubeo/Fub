@@ -1,10 +1,17 @@
-//! Gli oggetti del file che hanno un filtro, o lo hanno dentro, com'è scritto.
-//! Il motore ne tiene una traduzione che non sempre è uguale (colori lineari,
-//! zona del filtro, sfocature storte) o non ce l'ha: la copia di uno di loro
-//! riparte da qui (`differenza_com_e_scritta.rs`).
+//! Gli oggetti del file da copiare com'è scritto: quelli che hanno, o hanno
+//! dentro, qualcosa di cui il motore tiene solo una traduzione, o niente. La
+//! copia di uno di loro riparte da qui (`differenza_com_e_scritta.rs`).
+//!
+//! - Un filtro: i colori lineari, la zona, le sfocature storte non sempre
+//!   tornano uguali.
+//! - Un'immagine: la ricetta non la porta, e di una del vault il motore non ha
+//!   i byte.
+//! - Gli attributi [`PERSI`]: il motore ne disegna l'effetto, come le punte di
+//!   una linea, ma non li tiene.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 use fub_scene::{Item, Role};
 use vectorcraft_doc::{Document, Node};
@@ -25,6 +32,12 @@ const NON_EREDITATE: [&str; 9] = [
     "opacity",
     "overflow",
 ];
+
+/// Gli attributi che mettono le punte a una linea.
+const PUNTE: [&str; 4] = ["marker", "marker-start", "marker-mid", "marker-end"];
+
+/// Gli attributi che il motore non tiene, oltre alle punte.
+const PERSI: [&str; 2] = ["vector-effect", "shape-rendering"];
 
 /// Un elemento dentro un testo SVG: gli indici fra i figli elemento dalla
 /// radice del testo, e dove sta.
@@ -83,38 +96,37 @@ pub(crate) fn elementi(testo: &str) -> Option<Vec<Scritto>> {
     aperti.is_empty().then_some(fuori)
 }
 
-/// Un oggetto con un filtro, suo o di ciò che ha dentro.
-#[derive(Clone, Debug)]
-struct ColFiltro {
-    /// Dove sta in [`Filtrati::testo`].
+/// Un oggetto da copiare com'è scritto, per ciò che ha o che ha dentro.
+#[derive(Clone, Debug, Default)]
+struct Oggetto {
+    /// Dove sta in [`ComeScritti::testo`].
     tratto: Range<usize>,
     /// Quanti filtri ha, lui compreso.
     filtri: usize,
+    /// Vero se ha un'immagine o un attributo che il motore non tiene.
+    altro: bool,
 }
 
-/// Gli oggetti col filtro di un disegno, senza i livelli, le risorse e i corpi
-/// espansi, che si rifanno dalla ricetta.
+/// Gli oggetti di un disegno da copiare com'è scritto, senza i livelli, le
+/// risorse e i corpi espansi, che si rifanno dalla ricetta.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Filtrati {
-    /// Gli oggetti più in alto, uno dopo l'altro, com'erano scritti.
-    testo: String,
+pub(crate) struct ComeScritti {
+    /// Gli oggetti più in alto, uno dopo l'altro. Con le immagini può essere
+    /// grande: i cloni lo dividono.
+    testo: Arc<str>,
     /// Per percorso, anche quelli dentro un altro.
-    oggetti: HashMap<Vec<usize>, ColFiltro>,
+    oggetti: HashMap<Vec<usize>, Oggetto>,
     /// I contenitori che passano ai figli più della pittura: il carattere,
     /// una classe, uno `style`.
     stili: HashSet<Vec<usize>>,
 }
 
-impl Filtrati {
+impl ComeScritti {
     /// Quelli di `testo`; `coperti` sono gli oggetti con la ricetta.
-    pub(crate) fn leggi(testo: &str, items: &[Item], coperti: &[&[usize]]) -> Filtrati {
-        let mut fuori = Filtrati::default();
-        // La lettura intera costa: si fa solo se un filtro è applicato.
-        let applicato = testo.match_indices("filter").any(|(i, nome)| {
-            let dopo = testo[i + nome.len()..].trim_start();
-            dopo.starts_with(['=', ':'])
-        });
-        let Some(scritti) = applicato.then(|| elementi(testo)).flatten() else {
+    pub(crate) fn leggi(testo: &str, items: &[Item], coperti: &[&[usize]]) -> ComeScritti {
+        let mut fuori = ComeScritti::default();
+        // La lettura intera costa: si fa solo se serve.
+        let Some(scritti) = ne_ha(testo).then(|| elementi(testo)).flatten() else {
             return fuori;
         };
         let livelli: HashSet<&[usize]> = items
@@ -139,9 +151,11 @@ impl Filtrati {
             if matches!(tag, "g" | "a") && passa_uno_stile(attr.clone()) {
                 fuori.stili.insert(p.to_vec());
             }
+            let filtro = ha_un_filtro(&attr);
+            let altro = tag == "image" || ha(&attr, &PUNTE) || ha(&attr, &PERSI);
             if p.is_empty()
                 || livelli.contains(p)
-                || !ha_un_filtro(&attr)
+                || !(filtro || altro)
                 || via.iter().any(|v| p.starts_with(v))
             {
                 continue;
@@ -151,17 +165,16 @@ impl Filtrati {
                 if livelli.contains(&p[..n]) {
                     break;
                 }
-                let o = fuori.oggetti.entry(p[..n].to_vec()).or_insert(ColFiltro {
-                    tratto: 0..0,
-                    filtri: 0,
-                });
-                o.filtri += 1;
+                let o = fuori.oggetti.entry(p[..n].to_vec()).or_default();
+                o.filtri += usize::from(filtro);
+                o.altro |= altro;
             }
         }
         // I più in alto si tengono interi, gli altri sono un loro pezzo.
         let mut percorsi: Vec<Vec<usize>> = fuori.oggetti.keys().cloned().collect();
         percorsi.sort();
         let mut alto: Option<(Vec<usize>, usize, usize)> = None;
+        let mut interi = String::new();
         for p in percorsi {
             let Some(t) = tratti.get(p.as_slice()).cloned() else {
                 continue;
@@ -169,8 +182,8 @@ impl Filtrati {
             let (da, qui) = match &alto {
                 Some((sopra, da, qui)) if p.starts_with(sopra) => (*da, *qui),
                 _ => {
-                    let qui = fuori.testo.len();
-                    fuori.testo.push_str(&testo[t.clone()]);
+                    let qui = interi.len();
+                    interi.push_str(&testo[t.clone()]);
                     alto = Some((p.clone(), t.start, qui));
                     (t.start, qui)
                 }
@@ -179,6 +192,7 @@ impl Filtrati {
                 o.tratto = t.start - da + qui..t.end - da + qui;
             }
         }
+        fuori.testo = interi.into();
         fuori
     }
 
@@ -191,7 +205,7 @@ impl Filtrati {
         &self.testo
     }
 
-    /// L'oggetto `percorso` com'è scritto, se ha un filtro o lo ha dentro.
+    /// L'oggetto `percorso` com'è scritto, se si copia così.
     pub(crate) fn com_e_scritto(&self, percorso: &[usize]) -> Option<&str> {
         self.testo.get(self.oggetti.get(percorso)?.tratto.clone())
     }
@@ -205,6 +219,18 @@ impl Filtrati {
             .map(Vec::as_slice)
     }
 
+    /// Vero se l'oggetto `percorso` ha un filtro, o lo ha dentro.
+    pub(crate) fn ha_un_filtro(&self, percorso: &[usize]) -> bool {
+        self.oggetti.get(percorso).is_some_and(|o| o.filtri > 0)
+    }
+
+    /// Vero se la linea `percorso` ha le punte, che il motore tiene come
+    /// oggetti accanto a lei.
+    pub(crate) fn ha_le_punte(&self, percorso: &[usize]) -> bool {
+        let attr = self.com_e_scritto(percorso).and_then(|t| attributi(t, 0));
+        attr.is_some_and(|(_, attr)| ha(&attr, &PUNTE))
+    }
+
     /// Vero se il motore non ha letto tutti i filtri dell'oggetto `percorso`,
     /// che tiene come `nodo`: senza il file la sua copia li perderebbe.
     pub(crate) fn ne_perde(&self, percorso: &[usize], nodo: &Node, mappa: &Mappa) -> bool {
@@ -213,14 +239,50 @@ impl Filtrati {
             .is_some_and(|o| effetti_in(nodo, mappa) < o.filtri)
     }
 
-    /// Vero se nel livello `percorso` un oggetto senza id ha un filtro che il
-    /// motore non ha letto: la copia del livello non saprebbe dove riprenderlo.
-    pub(crate) fn ne_perde_senza_id(
+    /// Vero se nel livello `percorso` un oggetto ha qualcosa che il motore non
+    /// ha letto e che la copia del livello non saprebbe dove riprendere.
+    pub(crate) fn ne_perde_il_livello(
         &self,
         percorso: &[usize],
         livello: &Node,
         mappa: &Mappa,
     ) -> bool {
+        self.ne_ha_di_slegati(percorso, mappa) || self.ne_perde_senza_id(percorso, livello, mappa)
+    }
+
+    /// Vero se nel livello `percorso` un oggetto con un'immagine o con un
+    /// attributo che il motore non tiene non si sa quale oggetto del motore
+    /// sia, o quali siano le sue punte.
+    fn ne_ha_di_slegati(&self, percorso: &[usize], mappa: &Mappa) -> bool {
+        // Quelli dentro un altro vanno con lui.
+        let mut suoi = self
+            .oggetti
+            .iter()
+            .filter(|(p, o)| {
+                o.altro && p.starts_with(percorso) && !self.oggetti.contains_key(&p[..p.len() - 1])
+            })
+            .map(|(p, _)| p.as_slice())
+            .peekable();
+        if suoi.peek().is_none() {
+            return false;
+        }
+        let legati: HashSet<&[usize]> = mappa.percorsi_legati().collect();
+        suoi.any(|p| {
+            let attr = || self.com_e_scritto(p).and_then(|t| attributi(t, 0));
+            // Con le punte sotto la linea il motore mette altro in mezzo.
+            !legati.contains(p)
+                || attr().is_some_and(|(_, attr)| {
+                    let ordine = ["paint-order", "style"].map(|n| valore(&attr, n));
+                    ha(&attr, &PUNTE)
+                        && ha(&attr, &["paint-order"])
+                        && ordine.iter().flatten().any(|v| v.contains("markers"))
+                })
+        })
+    }
+
+    /// Vero se nel livello `percorso` un oggetto senza id ha un filtro che il
+    /// motore non ha letto.
+    fn ne_perde_senza_id(&self, percorso: &[usize], livello: &Node, mappa: &Mappa) -> bool {
         let senza_id = |p: &[usize]| {
             let attr = self.com_e_scritto(p).and_then(|t| attributi(t, 0));
             attr.is_some_and(|(_, attr)| valore(&attr, "id").is_none())
@@ -228,7 +290,9 @@ impl Filtrati {
         let scritti: usize = self
             .oggetti
             .iter()
-            .filter(|(p, _)| p.len() == percorso.len() + 1 && p.starts_with(percorso))
+            .filter(|(p, o)| {
+                o.filtri > 0 && p.len() == percorso.len() + 1 && p.starts_with(percorso)
+            })
             .filter(|(p, _)| senza_id(p))
             .map(|(_, o)| o.filtri)
             .sum();
@@ -248,7 +312,7 @@ pub(crate) fn perde_un_filtro(mappa: &Mappa, documento: &Document, id: &str) -> 
         .is_some_and(|(percorso, nodo)| {
             mappa
                 .effetti_dei_livelli
-                .filtrati
+                .come_scritti
                 .ne_perde(percorso, nodo, mappa)
         })
 }
@@ -268,10 +332,31 @@ fn effetti_in(n: &Node, mappa: &Mappa) -> usize {
         + figli.map(|c| effetti_in(c, mappa)).sum::<usize>()
 }
 
+/// Vero se `testo` può avere un oggetto da copiare com'è scritto.
+fn ne_ha(testo: &str) -> bool {
+    testo.contains("<image")
+        || ["filter", PUNTE[0], PERSI[0], PERSI[1]].iter().any(|nome| {
+            testo.match_indices(nome).any(|(i, nome)| {
+                let dopo = testo[i + nome.len()..]
+                    .trim_start_matches(|c: char| c == '-' || c.is_ascii_lowercase());
+                dopo.trim_start().starts_with(['=', ':'])
+            })
+        })
+}
+
 fn ha_un_filtro(attr: &[Attributo]) -> bool {
-    let scritto = valore(attr, "filter").map(str::trim);
-    scritto.is_some_and(|v| !v.is_empty() && v != "none")
-        || valore(attr, "style").is_some_and(|s| crate::perdite::dichiara(s, "filter"))
+    ha(attr, &["filter"])
+}
+
+/// Vero se uno di `nomi` è fra gli attributi `attr`, o nel loro `style`, con un
+/// valore che non è `none`.
+fn ha(attr: &[Attributo], nomi: &[&str]) -> bool {
+    let stile = valore(attr, "style");
+    nomi.iter().any(|nome| {
+        let scritto = valore(attr, nome).map(str::trim);
+        scritto.is_some_and(|v| !v.is_empty() && v != "none")
+            || stile.is_some_and(|s| crate::perdite::dichiara(s, nome))
+    })
 }
 
 /// Vero se un contenitore con gli attributi `attr` passa ai figli più della

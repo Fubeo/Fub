@@ -23,7 +23,9 @@ mod comandi;
 mod common;
 mod contagocce;
 mod copia_aspetto;
+mod copia_attributi;
 mod copia_col_filtro;
+mod copia_immagine;
 mod copia_livello_maschera;
 #[cfg(feature = "completo")]
 mod copia_tratto_scalato;

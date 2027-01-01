@@ -88,7 +88,7 @@ impl StatoFamiglia for Stato {
         };
         let nudo = |nome: &String| senza_il_suo_involucro(copia, nome);
         let perde = |nome: &String| {
-            crate::filtri_scritti::perde_un_filtro(&copia.mappa, &copia.documento, nome)
+            crate::oggetti_scritti::perde_un_filtro(&copia.mappa, &copia.documento, nome)
         };
         let rifiutato = match id {
             "object.setProps" => selezione.iter().any(tratto),

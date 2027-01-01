@@ -902,6 +902,15 @@ impl Mappa {
         self.dagli_estranei.get(&nodo).map(Vec::as_slice)
     }
 
+    /// I percorsi degli elementi di cui si sa l'oggetto del motore.
+    pub(crate) fn percorsi_legati(&self) -> impl Iterator<Item = &[usize]> {
+        let elementi = self.elementi.iter().filter(|e| e.nodo.is_some());
+        let estranei = self.dagli_estranei.values();
+        elementi
+            .map(|e| e.percorso.as_slice())
+            .chain(estranei.map(Vec::as_slice))
+    }
+
     /// I titoli dell'estraneo che il motore chiama `nome`, o di cui `nome` è una copia; `None` se
     /// nessun estraneo ha quell'id.
     pub(crate) fn titoli_dell_estraneo(&self, nome: &str) -> Option<&[Titolo]> {

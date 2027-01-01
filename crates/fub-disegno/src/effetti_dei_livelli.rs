@@ -11,7 +11,7 @@ use serde_json::{json, Map, Value};
 
 use crate::apertura::{attributi, sciogli, valore};
 use crate::espansa::fine_del_tag;
-use crate::filtri_scritti::{elementi as scritti_in, Filtrati};
+use crate::oggetti_scritti::{elementi as scritti_in, ComeScritti};
 
 /// Gli attributi che applicano una risorsa al livello intero. Il `clip-path`
 /// non c'è: il ritaglio è nel motore, e si riscrive con la sua forma.
@@ -39,15 +39,15 @@ pub(crate) struct EffettiDeiLivelli {
     /// Le risorse private che usano, anche attraverso altre, come `elem` di
     /// un'operazione; `None` per una che un `elem` non sa dire.
     private: HashMap<String, Option<Value>>,
-    /// Gli oggetti col filtro: la loro copia usa le stesse risorse private.
-    pub(crate) filtrati: Filtrati,
+    /// Gli oggetti da copiare com'è scritto: usano le stesse risorse private.
+    pub(crate) come_scritti: ComeScritti,
 }
 
 impl EffettiDeiLivelli {
     /// Quelli di `testo`; `coperti` sono gli oggetti con la ricetta.
     pub(crate) fn leggi(testo: &str, items: &[Item], coperti: &[&[usize]]) -> EffettiDeiLivelli {
         let mut fuori = EffettiDeiLivelli {
-            filtrati: Filtrati::leggi(testo, items, coperti),
+            come_scritti: ComeScritti::leggi(testo, items, coperti),
             ..EffettiDeiLivelli::default()
         };
         let elementi = || {
@@ -72,7 +72,7 @@ impl EffettiDeiLivelli {
                     .insert(e.path.clone(), Effetti { scritti, transform });
             }
         }
-        if fuori.livelli.is_empty() && fuori.filtrati.nessuno() {
+        if fuori.livelli.is_empty() && fuori.come_scritti.nessuno() {
             return fuori;
         }
         let risorse: HashMap<&str, [usize; 2]> = elementi()
@@ -84,7 +84,7 @@ impl EffettiDeiLivelli {
             .values()
             .flat_map(|e| e.scritti.iter().flat_map(|(_, v)| rimandi(v)))
             .collect();
-        usate_in(fuori.filtrati.testo(), &mut da_leggere);
+        usate_in(fuori.come_scritti.testo(), &mut da_leggere);
         while let Some(id) = da_leggere.pop() {
             let Some(&[da, a]) = risorse.get(id.as_str()) else {
                 continue;

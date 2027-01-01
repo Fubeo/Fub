@@ -89,7 +89,9 @@ risorse](../reference/scene-format-resources.md#le-punte-delle-linee).
 - **«Incolla lo stile»** porta le punte della raccolta, anche in un altro
   disegno; un capo con «Un’altra punta» resta com'era.
 - **Duplicare, copiare e incollare** portano le punte con la linea: in un
-  altro disegno, una punta uguale a una che c'è già usa quella.
+  altro disegno, una punta uguale a una che c'è già usa quella. Nel Completo i
+  casi che si rifiutano, e quello in cui le punte si perdono, sono in
+  [Appunti](drawing-clipboard.md#nel-disegno-completo).
 - **I connettori** che un disegno porta hanno le punte come ogni linea
   ([Disegni, connettori](drawing-connectors.md)).
 - **In Visualizzazione e nell'export** le punte sono quelle del file, uguali a

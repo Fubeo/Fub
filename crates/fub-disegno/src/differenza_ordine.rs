@@ -581,7 +581,7 @@ impl Lavoro<'_> {
                 if l.children().is_some_and(|f| !f.is_empty()) {
                     self.gruppi_nuovi.insert(l.id, None);
                     // La forma di un livello che ritaglia è nel suo `clipPath`.
-                    let figli = self.figli_del_livello_nuovo(l);
+                    let figli = self.figli_del_livello_nuovo(l)?;
                     if !self.figli_di_prima(&figli, prima)? {
                         nuovi.extend((0..figli.len()).map(|j| (Some(l.id), figli.clone(), j)));
                     }
@@ -609,20 +609,27 @@ impl Lavoro<'_> {
                     id: None,
                 });
             }
-            let parent = self.genitore(genitore)?;
-            let locale = self.matrice_del_genitore(genitore)?.inverse();
+            let fuori = self.fuori_dalla_busta(genitore, prima);
+            let parent = self.genitore(fuori)?;
+            let locale = self.matrice_del_genitore(fuori)?.inverse();
             if !locale.is_finite() {
                 return Err(no("il genitore ha una transform che non si inverte"));
             }
             let riscritto = self.riscritti.contains(&nodo.id);
-            // Prima di ogni traduzione: la copia di un oggetto con un filtro.
+            // Prima di ogni traduzione: la copia di un oggetto com'è scritto.
             if !prima.nodi.contains_key(&nodo.id) && !nodo.is_layer() {
-                if let Some(raw) = self.copia_com_e_scritta(nodo, genitore, locale, &mut copie)? {
+                if let Some(raw) =
+                    self.copia_com_e_scritta(nodo, dopo, fuori, locale, &mut copie)?
+                {
                     let pos = self.posto(genitore, &fratelli, i)?;
                     self.add
                         .push(json!({ "op": "add", "parent": parent, "pos": pos, "raw": raw }));
                     continue;
                 }
+            }
+            if fuori != genitore {
+                // Non è una copia: fuori dalla busta perderebbe l'opacità.
+                self.matrice_del_genitore(genitore)?;
             }
             if !prima.nodi.contains_key(&nodo.id) {
                 self.lega_all_originale(nodo);
@@ -638,7 +645,7 @@ impl Lavoro<'_> {
             // c'erano già ci vanno con un `move` ([`Lavoro::ordine`]), quelli
             // nuovi dopo, ciascuno col suo `add`.
             if !riscritto && nodo.is_layer() {
-                let figli = self.figli_del_livello_nuovo(nodo);
+                let figli = self.figli_del_livello_nuovo(nodo)?;
                 let di_prima = self.figli_di_prima(&figli, prima)?;
                 let attrs = self.attributi_del_livello(nodo, genitore)?;
                 self.gruppi_nuovi.insert(nodo.id, genitore);
