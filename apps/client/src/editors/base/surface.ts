@@ -27,7 +27,7 @@ import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
 import { controlAt, refocus, tableFocusOf, type TableFocus } from "./cell-focus";
 import { keepRowFocus } from "./row-focus";
-import { createMapView, type BaseMapTiles, type MapView } from "./map-view";
+import { createMapView, placed, type BaseMapTiles, type MapView } from "./map-view";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, createHeadMenu, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
@@ -2080,8 +2080,11 @@ export function mountBaseSurface(
     const whole = plan?.viewType === "table" || plan?.viewType === "calendar";
     // La linea del tempo mostra cento note con le date per volta; quelle
     // senza date le conta in testa.
-    const pool = plan?.viewType === "timeline" ? matches.filter((row) => row.span && (row.span.start !== null || row.span.end !== null)) : matches;
-    const page = whole ? pool : pool.slice(0, displayed);
+    const pool = plan?.viewType === "timeline" ? matches.filter((row) => row.span && (row.span.start !== null || row.span.end !== null))
+      : plan?.viewType === "map" && plan.map ? matches.filter((row) => placed(row, plan!.map!) !== null) : matches;
+    // Un segnaposto costa poco, e una mappa a metà inganna: dieci volte tante.
+    const shown = plan?.viewType === "map" ? displayed * 10 : displayed;
+    const page = whole ? pool : pool.slice(0, shown);
     try {
       if (plan?.viewType === "table") drawTable(page);
       else if (plan?.viewType === "calendar") drawCalendar(page);
@@ -2090,7 +2093,7 @@ export function mountBaseSurface(
       else if (plan?.viewType === "list") drawCards(page, true);
       else if (plan?.viewType === "kanban") drawKanban(page);
       else if (plan?.viewType === "map") drawMap(page);
-      if (!whole && displayed < pool.length) body.append(button(t("search.more", { shown: Math.min(displayed, pool.length), total: pool.length }), () => { displayed += VISIBLE_STEP; draw(); }));
+      if (!whole && shown < pool.length) body.append(button(t("search.more", { shown: Math.min(shown, pool.length), total: pool.length }), () => { displayed += VISIBLE_STEP; draw(); }));
       if (plan && plan.viewType !== "table") {
         body.append(listFooter({ columns: plan.columns, summaries: plan.summaries, values: summaries, count: matches.length, total: rows.length, searching: search.value.trim() !== "", locale: resolvedLanguage(), labelOf }));
       }

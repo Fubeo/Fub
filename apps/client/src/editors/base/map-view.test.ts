@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import { forwardNotice } from "../../state/kernel";
 import { mountBaseSurface } from "./surface";
 
 describe("Base, la vista Mappa", () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).buffer;
+  let colorKey: string | null = null;
+  let pins: { doc: string; values: Record<string, unknown> }[] | null = null;
+  afterEach(() => { colorKey = null; pins = null; });
   const mapQuery = async (request: IndexQuery): Promise<IndexResult> => {
-    if (request.kind === "documents") return { kind: "documents", value: { total: 1, offset: 0, items: [{ doc: "pin.md", properties: [] }] } };
+    if (request.kind === "documents") return { kind: "documents", value: { total: pins?.length ?? 1, offset: 0, items: (pins ?? [{ doc: "pin.md" }]).map(({ doc }) => ({ doc, properties: [] })) } };
     if (request.kind !== "custom" || typeof request.query !== "object" || !request.query) throw new Error("unexpected");
     if (!("op" in request.query) || typeof request.query.op !== "string") throw new Error("malformed operation");
     const op = request.query.op;
@@ -15,10 +18,10 @@ describe("Base, la vista Mappa", () => {
     if (op === "plan") return { kind: "custom", value: {
       view: "Map", view_type: "map", columns: [], column_labels: {}, required_props: [], all_properties: false,
       group: null, limit: null, create_defaults: {},
-      map: { lat_key: "lat", lon_key: "lon", label_key: null, color_key: null,
+      map: { lat_key: "lat", lon_key: "lon", label_key: null, color_key: colorKey,
         provider: { kind: "raster", network: true, url_template: "https://tiles.example.test/{z}/{x}/{y}.png", attribution: "Tiles" } },
     } };
-    return { kind: "custom", value: { rows: [{ doc: "pin.md", values: { lat: { kind: "number", value: 0 }, lon: { kind: "number", value: 0 } } }], summaries: {} } };
+    return { kind: "custom", value: { rows: pins ?? [{ doc: "pin.md", values: { lat: { kind: "number", value: 0 }, lon: { kind: "number", value: 0 } } }], summaries: {} } };
   };
   const mount = (hosts: readonly string[], tile: (url: string, kind: "raster" | "vector") => Promise<ArrayBuffer>, openSettings?: (key: string) => void, onOpenDocument: (doc: string) => void = () => {}) => {
     const host = document.createElement("div");
@@ -171,5 +174,61 @@ describe("Base, la vista Mappa", () => {
       expect(again.host.querySelector<HTMLButtonElement>(".base-map-enable")!.hidden).toBe(false);
       expect(again.host.querySelectorAll(".base-map-tiles image").length).toBe(0);
     } finally { again.done(); }
+  });
+
+  const number = (value: number) => ({ kind: "number", value });
+  const press = (host: HTMLElement, key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+    host.querySelector(".base-map-atlas")!.dispatchEvent(event);
+    return event;
+  };
+  const transform = (host: HTMLElement) => host.querySelector(".base-map-atlas g")!.getAttribute("transform");
+
+  it("ingrandendo i segnaposto restano della stessa misura, anche quelli riletti dopo", async () => {
+    const { host, done } = mount([], vi.fn(async () => PNG));
+    try {
+      await vi.waitFor(() => expect(host.querySelector(".base-map-marker")).not.toBeNull());
+      for (let step = 0; step < 20; step++) press(host, "+");
+      expect(transform(host)).toMatch(/scale\(8\)$/);
+      const marker = host.querySelector(".base-map-marker")!;
+      expect(Number(marker.getAttribute("r")) * 8).toBeCloseTo(5);
+      forwardNotice({ event: { type: "document_changed", id: "pin.md", changes: { aspects: ["frontmatter"], properties: ["lat"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+      await vi.waitFor(() => expect(host.querySelector(".base-map-marker")).not.toBe(marker));
+      expect(Number(host.querySelector(".base-map-marker")!.getAttribute("r")) * 8).toBeCloseTo(5);
+    } finally { done(); }
+  });
+
+  it("il centro della vista resta sul mondo, e una rotella mossa di lato o un tasto con Ctrl non la cambiano", async () => {
+    const { host, done } = mount([], vi.fn(async () => PNG));
+    try {
+      await vi.waitFor(() => expect(host.querySelector(".base-map-marker")).not.toBeNull());
+      for (let step = 0; step < 60; step++) { press(host, "ArrowLeft"); press(host, "ArrowUp"); }
+      expect(transform(host)).toBe("translate(360 180) scale(1)");
+      expect(press(host, "+", { ctrlKey: true }).defaultPrevented).toBe(false);
+      press(host, "+");
+      const before = transform(host);
+      const atlas = host.querySelector<SVGSVGElement>(".base-map-atlas")!;
+      atlas.getBoundingClientRect = () => new DOMRect(0, 0, 720, 360);
+      atlas.dispatchEvent(Object.assign(new MouseEvent("wheel", { clientX: 100, clientY: 50, bubbles: true, cancelable: true }), { deltaX: 40, deltaY: 0 }));
+      expect(transform(host)).toBe(before);
+    } finally { done(); }
+  });
+
+  it("il colore della nota vince su quello del tema", async () => {
+    colorKey = "colore";
+    pins = [{ doc: "pin.md", values: { lat: number(0), lon: number(0), colore: { kind: "text", value: "#c0392b" } } }];
+    const { host, done } = mount([], vi.fn(async () => PNG));
+    try {
+      await vi.waitFor(() => expect(host.querySelector(".base-map-marker")).not.toBeNull());
+      expect(host.querySelector<SVGElement>(".base-map-marker")!.style.getPropertyValue("fill")).toBe("#c0392b");
+    } finally { done(); }
+  });
+
+  it("le note senza coordinate non tolgono il posto a quelle che le hanno, e cento non bastano", async () => {
+    pins = Array.from({ length: 400 }, (_, index) => ({ doc: `n${index}.md`, values: index < 150 ? {} : { lat: number(index / 10), lon: number(0) } }));
+    const { host, done } = mount([], vi.fn(async () => PNG));
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-map-marker").length).toBe(250));
+    } finally { done(); }
   });
 });
