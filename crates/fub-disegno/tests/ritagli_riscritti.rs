@@ -140,6 +140,13 @@ fn uno<'a>(e: &'a [Elemento], id: &str) -> Option<&'a Elemento> {
     trovati.first().copied()
 }
 
+/// L'elemento `id` di `testo`, com'è scritto.
+pub fn scritto<'a>(testo: &'a str, id: &str) -> &'a str {
+    let tutti = elementi(testo);
+    let e = uno(&tutti, id).unwrap_or_else(|| panic!("manca {id}: {testo}"));
+    &testo[e.da..e.a]
+}
+
 /// L'id del gruppo più vicino che contiene `e`, fra quelli del disegno.
 fn genitore<'a>(tutti: &'a [Elemento], e: &Elemento, noti: &[&str]) -> Option<&'a str> {
     let mut sopra: Vec<&Elemento> = tutti
@@ -203,8 +210,11 @@ fn gli_stessi(caso: &str, prima: &str, dopo: &str) {
             "{caso}: {id} cambia gruppo: {dopo}"
         );
         for tag in ["title", "desc"] {
+            // Un testo diventato contorni tiene il suo titolo, e dice le parole nella descrizione.
+            let a_contorni = vecchio.tag == "text" && nuovo.tag != "text" && tag == "desc";
+            let parole = a_contorni.then(|| "Ciao".to_string());
             assert_eq!(
-                titolo(prima, vecchio, tag),
+                titolo(prima, vecchio, tag).or(parole),
                 titolo(dopo, nuovo, tag),
                 "{caso}: {tag} di {id}: {dopo}"
             );

@@ -122,6 +122,7 @@ pub(crate) fn classifica(perdite: &mut Perdite, testo: &str, items: &[Item], map
     }
     for e in mappa.elementi() {
         if e.motivo == Some(crate::ricetta::COPERTO)
+            || e.solo_nel_corpo()
             || e.motivo == Some(crate::apertura::CARTA_FUORI)
             || e.motivo == Some(crate::mappa::RITAGLIO_LEGATO)
         {

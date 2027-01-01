@@ -53,6 +53,47 @@ impl Lavoro<'_> {
                 self.liberati.insert(*id);
             }
         }
+        self.usciti_da_un_corpo(prima, poi);
+    }
+
+    /// I pezzi che il gesto porta fuori da un gruppo con la ricetta: nel corpo sono un disegno
+    /// espanso (un testo è i suoi contorni), non l'oggetto, e fuori si scrivono come nuovi. Un
+    /// gruppo si riscrive intero, con ciò che contiene.
+    fn usciti_da_un_corpo(&mut self, prima: &Posti<'_>, poi: &Posti<'_>) {
+        for id in prima.nodi.keys().filter(|id| poi.nodi.contains_key(id)) {
+            let Some(corpo) = self.corpo_di(prima.nodi[id].genitore, prima) else {
+                continue;
+            };
+            let sopra = poi.nodi[id].genitore;
+            if dentro_a(sopra, corpo, poi) || self.assorbiti.contains(id) {
+                continue;
+            }
+            // Dentro un altro pezzo uscito: lo scrive lui.
+            let di_prima = sopra.and_then(|g| prima.nodi.get(&g));
+            if di_prima.is_some_and(|p| self.corpo_di(p.genitore, prima) == Some(corpo)) {
+                continue;
+            }
+            self.liberati.insert(*id);
+            if !matches!(poi.nodi[id].nodo.kind, NodeKind::Path { .. }) {
+                self.riscritti.insert(*id);
+            }
+        }
+    }
+
+    /// Il gruppo semplice con la ricetta che contiene `nodo`, o lui stesso: il più esterno, che
+    /// tiene tutto il corpo.
+    fn corpo_di(&self, mut nodo: Option<NodeId>, posti: &Posti<'_>) -> Option<NodeId> {
+        let ricette = self.copia.mappa.ricette();
+        let mut fuori = None;
+        while let Some(n) = nodo {
+            let p = posti.nodi.get(&n)?;
+            let id = self.elemento(n).and_then(|e| e.id.as_deref());
+            if crate::pezzi::gruppo_semplice(p.nodo) && id.is_some_and(|i| ricette.applicata(i)) {
+                fuori = Some(n);
+            }
+            nodo = p.genitore;
+        }
+        fuori
     }
 
     pub(super) fn elemento(&self, nodo: NodeId) -> Option<&Elemento> {
@@ -327,6 +368,10 @@ impl Lavoro<'_> {
             }
         }
         for nodo in self.riscritti.clone() {
+            // Uscito da un corpo: se ne va col corpo.
+            if self.liberati.contains(&nodo) {
+                continue;
+            }
             let Some(e) = self.elemento(nodo).cloned() else {
                 return Err(Rifiuto::NonMappato(format!(
                     "il gesto riscrive l'oggetto {} che non viene da Fub",
@@ -692,11 +737,12 @@ impl Lavoro<'_> {
                     continue;
                 }
             }
-            // Un oggetto riscritto tiene il suo id (`differenza_riscrittura.rs`).
-            let vecchio = riscritto
-                .then(|| self.elemento(nodo.id).and_then(Elemento::id_del_file))
-                .flatten()
-                .map(str::to_string);
+            // Un oggetto riscritto, o uscito da un corpo, tiene il suo id
+            // (`differenza_riscrittura.rs`).
+            let suo = self
+                .elemento(nodo.id)
+                .filter(|e| riscritto || (self.liberati.contains(&nodo.id) && !e.ritaglia));
+            let vecchio = suo.and_then(Elemento::id_del_file).map(str::to_string);
             let id = match vecchio {
                 Some(id) => id,
                 None => self.id_nuovo(Specie::Oggetto)?,
@@ -844,8 +890,12 @@ impl Lavoro<'_> {
         // Riscritto senza più niente che solo il motore sa dire (gli Oggetti
         // sul tracciato espansi: lo stesso gruppo, ora semplice): il corpo
         // basta, e la ricetta di prima cade. Un tracciato che non disegna
-        // niente la tiene: l'import non lo porterebbe.
-        if ricetta::esito_albero(nodo) > Esito::Corpo || ricetta::non_disegna(nodo) {
+        // niente la tiene: l'import non lo porterebbe. Un testo anche: nel
+        // corpo è i suoi contorni, e senza ricetta non si scriverebbe più.
+        if ricetta::esito_albero(nodo) > Esito::Corpo
+            || ricetta::non_disegna(nodo)
+            || ha_un_testo(nodo)
+        {
             let byte = ricetta::codifica(nodo, locale, &self.simboli).map_err(no)?;
             self.ricette.nuove.push(vectorcraft_svg::recipe_element(
                 id,
@@ -936,4 +986,21 @@ fn con_figli(tag: &str, attrs: Map<String, Value>, figli: Vec<Value>) -> Value {
         elem["children"] = json!(figli);
     }
     elem
+}
+
+/// Vero se `n` è un testo o ne contiene uno.
+fn ha_un_testo(n: &Node) -> bool {
+    let figli = n.children().into_iter().flatten();
+    matches!(n.kind, NodeKind::Text(_)) || figli.into_iter().any(|c| ha_un_testo(c))
+}
+
+/// Vero se `sopra` è il genitore cercato, o uno dei suoi antenati lo è.
+fn dentro_a(mut sopra: Option<NodeId>, cercato: NodeId, posti: &Posti<'_>) -> bool {
+    while let Some(n) = sopra {
+        if n == cercato {
+            return true;
+        }
+        sopra = posti.nodi.get(&n).and_then(|p| p.genitore);
+    }
+    false
 }

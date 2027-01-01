@@ -160,8 +160,8 @@ impl Lavoro<'_> {
             return Ok(Riscritti::new());
         };
         let (mut di_prima, mut nuovi) = (vec![prima.id], vec![nodo.id]);
-        riscrittura_intera::numera(prima, &mut di_prima);
-        riscrittura_intera::numera(nodo, &mut nuovi);
+        crate::pezzi::numera(prima, &mut di_prima);
+        crate::pezzi::numera(nodo, &mut nuovi);
         if di_prima.len() != nuovi.len() {
             return Ok(Riscritti::new());
         }

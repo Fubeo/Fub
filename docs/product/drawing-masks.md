@@ -54,8 +54,27 @@ ritaglia, l'opacità o gli effetti del gruppo, i pezzi restano nello stesso
 ordine, anche quelli nascosti, e tengono nomi, classi e commenti scritti da un
 altro programma; connettori, poligoni e stelle restano tali. Se nel gruppo c'è
 un pezzo senza riempimento né contorno, o un gruppo vuoto, la modifica non si
-fa, perché andrebbero persi. Un testo dentro il gruppo resta un testo per Fub,
-ma un altro programma ne vede i contorni delle lettere.
+fa, perché andrebbero persi. Un testo dentro il gruppo resta un testo per Fub;
+un altro programma ne vede i contorni delle lettere, con le parole nel titolo
+del contorno (nella descrizione, se il testo ha già un titolo tuo): una ricerca
+e uno screen reader le trovano.
+
+**I pezzi si cambiano anche dopo.** In un gruppo che Fub ha riscritto si
+spostano, ridimensionano, ruotano, ricolorano, duplicano, eliminano e riordinano
+i pezzi come prima: con Ctrl e il trascinamento, con gli strumenti e dalla
+scheda Livelli. Un pezzo bloccato non si cambia, e Fub lo dice. Non si può
+ancora tenere scelto un pezzo così per cambiarlo dal pannello Proprietà, né
+scegliere la forma che ritaglia.
+
+**Un gruppo ritoccato con un altro programma resta un gruppo.** Se Inkscape o un
+altro programma salva il file scrivendolo in un altro modo, il gruppo si apre
+intero. Se ha cambiato, spostato, tolto o aggiunto qualcosa, vedi la sua
+modifica: le parti non toccate restano come le aveva Fub, quelle cambiate sono
+come l'altro programma le ha scritte, e un testo ricolorato fuori diventa
+tracciati. Una riga fra le parti che restano com'erano lo dice. Quando Fub non
+è sicuro di leggere tutta la modifica (un filtro nuovo, un'immagine aggiunta, lo
+stile o la classe messi sul gruppo intero) vale il file, e il gruppo si apre
+come grafica semplice.
 
 **Anche un livello ritaglia.** «Crea maschera di ritaglio», nel [menu dei
 livelli](drawing-layers.md#nel-completo-la-scheda-livelli), usa l'oggetto più

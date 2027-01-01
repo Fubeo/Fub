@@ -138,7 +138,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     let (copia_testo, _, profili) = copia_per_l_import(testo, &mut elementi, &scena.items);
     let senza_carta = elementi.iter().any(|e| e.motivo == Some(CARTA_FUORI));
 
-    let documento = if elementi.is_empty() && scena.items.len() <= 1 {
+    let mut documento = if elementi.is_empty() && scena.items.len() <= 1 {
         // Niente da importare: una scena troncata o vuota.
         Document::new(0.0, 0.0)
     } else {
@@ -160,7 +160,6 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
             Err(panico) => return Err(ErroreApertura::Panico(panico)),
         }
     };
-    let mut documento = documento;
     let mut simboli = crate::simboli::leggi(&scena.items, base, &mut documento);
     let legate = crate::simboli::istanze_legate(&scena.items, &simboli, &documento);
     simboli.segna_usati_da_altri(&scena.items, &legate);
@@ -204,6 +203,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     mappa.leggi_il_resto(testo, &scena.items, &mut documento);
     mappa.lega_le_facce(&documento);
     mappa.lega_i_ritagli(&documento);
+    mappa.lega_i_pezzi(&documento, base);
     campioni_del_file.coperti =
         campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
     let guide = crate::guide::leggi(testo, &scena.items, base, &mappa, &tavole, &mut documento);

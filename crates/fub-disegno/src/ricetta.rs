@@ -20,8 +20,8 @@
 //! motore diventa quello della ricetta, messo dove l'elemento sta, nascosto e
 //! bloccato come l'elemento. Una ricetta che non vale non blocca mai
 //! l'apertura e non si perde: l'elemento resta grafica semplice con un avviso, e la ricetta resta nel
-//! file finché si può leggere (rotta) o cade alla scrittura dopo (cambiata
-//! fuori da Fub, orfana, doppia). Una versione più nuova apre il disegno in
+//! file finché si può leggere (rotta) o cade alla scrittura dopo (orfana, doppia). Di un elemento
+//! cambiato fuori da Fub vale ciò che si riconosce ancora ([`crate::ritocco`]). Una versione più nuova apre il disegno in
 //! sola lettura. Alla scrittura ([`Scritte`]) la differenza riscrive il blocco
 //! delle ricette solo se cambia.
 //!
@@ -57,7 +57,7 @@ pub const AVVISO: &str = "la ricetta ";
 /// alla sua `transform`: lo stato dell'oggetto, nascosto e bloccato, che il
 /// corpo espanso non porta e che la differenza scrive con un `set`, come lo
 /// spostamento.
-const STATO: [&str; 2] = ["display", "fub:locked"];
+pub(crate) const STATO: [&str; 2] = ["display", "fub:locked"];
 
 /// L'impronta del testo di un elemento con la ricetta (formato della ricetta,
 /// §2): quella del motore ([`vectorcraft_svg::element_hash`], che non conta la
@@ -644,6 +644,7 @@ pub(crate) fn leggi(
     let mut piu_nuova: Option<u32> = None;
     let mut viste: HashSet<String> = HashSet::new();
     let mut coperti: Vec<Vec<usize>> = Vec::new();
+    let mut lettore = None;
     for v in &voci {
         let blocco = blocchi.iter().position(|b| b.0 == v.metadata);
         let elemento = elementi
@@ -659,7 +660,7 @@ pub(crate) fn leggi(
             stato: Stato::Tenuta,
             blocco,
         };
-        let esito = (|| -> Result<Vec<u8>, (Stato, String)> {
+        let esito = (|| -> Result<Letta<'_>, (Stato, String)> {
             let (Some(i), Some(_)) = (elemento, &nome) else {
                 return Err((Stato::DaTogliere, String::new()));
             };
@@ -691,22 +692,16 @@ pub(crate) fn leggi(
                 .get(e.percorso.as_slice())
                 .and_then(|[da, a]| testo.get(*da..*a))
                 .unwrap_or_default();
-            if v.hash.as_deref() != Some(impronta(corpo).as_str()) {
-                return Err((
-                    Stato::DaTogliere,
-                    "non vale più: l'elemento è cambiato fuori da Fub, si apre come grafica semplice"
-                        .into(),
-                ));
-            }
+            let ritoccato = v.hash.as_deref() != Some(impronta(corpo).as_str());
             let byte = v.bytes().ok_or_else(|| {
                 (
                     Stato::Tenuta,
                     "non si legge (base64 rotto): resta com'è, l'oggetto è grafica semplice".into(),
                 )
             })?;
-            Ok(byte)
+            Ok((byte, ritoccato.then_some(corpo)))
         })();
-        let byte = match esito {
+        let (byte, ritoccato) = match esito {
             Ok(b) => b,
             Err((stato, motivo)) => {
                 if let (Some(nome), false) = (&nome, motivo.is_empty()) {
@@ -723,7 +718,31 @@ pub(crate) fn leggi(
             None | Some([]) => Err(Posto::di(elementi, i)),
             Some(_) => Err(None),
         };
-        match applica(doc, &elementi[i], nodo, &byte, radice) {
+        let applicata = match ritoccato {
+            None => applica(doc, &elementi[i], nodo, &byte, radice),
+            // Un altro programma ha cambiato il corpo: vale ciò che si riconosce ancora.
+            Some(corpo) => {
+                let lettore =
+                    lettore.get_or_insert_with(|| crate::ritocco::Lettore::di(testo, items));
+                let e = &elementi[i];
+                match ritoccata(doc, e, nodo, &byte, radice, lettore, corpo) {
+                    Ok((ruolo, cambiato)) => {
+                        if cambiato {
+                            perdite.approssimato(nome.clone(), format!("{AVVISO}{RITOCCATA}"));
+                        }
+                        Ok(ruolo)
+                    }
+                    Err(Rifiutata::Motivo(_)) => {
+                        perdite.approssimato(nome, format!("{AVVISO}{CAMBIATA}"));
+                        voce.stato = Stato::DaTogliere;
+                        ricette.voci.push(voce);
+                        continue;
+                    }
+                    Err(altro) => Err(altro),
+                }
+            }
+        };
+        match applicata {
             Ok(ruolo) => {
                 ricette.nomi.extend(ruolo);
                 voce.stato = Stato::Valida;
@@ -885,6 +904,50 @@ fn togli_segnaposto(doc: &mut Document, id: NodeId) {
     }
 }
 
+/// L'avviso di una ricetta che non si riconosce più nel corpo.
+const CAMBIATA: &str =
+    "non vale più: l'elemento è cambiato fuori da Fub, si apre come grafica semplice";
+/// L'avviso di un gruppo ritoccato che resta un gruppo.
+const RITOCCATA: &str =
+    "vale in parte: l'elemento è cambiato fuori da Fub, e le parti cambiate sono come sono nel file";
+
+/// I byte di una ricetta, e il corpo del file se un altro programma l'ha ritoccato.
+type Letta<'a> = (Vec<u8>, Option<&'a str>);
+
+/// Ciò che un oggetto riprende dopo la mappa ([`nomi_di_ruolo`]).
+type Ruolo = Option<(NodeId, Option<String>)>;
+
+/// Come [`applica`], per un elemento che ha un altro `corpo` da quello della ricetta
+/// ([`crate::ritocco`]). Dice anche se una parte non è più quella della ricetta; `doc` cambia solo
+/// se riesce.
+fn ritoccata(
+    doc: &mut Document,
+    e: &Elemento,
+    nodo: Result<NodeId, Option<Posto>>,
+    byte: &[u8],
+    radice: Affine,
+    lettore: &mut crate::ritocco::Lettore<'_>,
+    corpo: &str,
+) -> Result<(Ruolo, bool), Rifiutata> {
+    let dubbio = || Rifiutata::Motivo(String::new());
+    let (Ok(nodo), Some(ctm)) = (nodo, e.ctm()) else {
+        return Err(dubbio());
+    };
+    let letto = doc.node(nodo).cloned().ok_or_else(dubbio)?;
+    let mut prova = doc.clone();
+    let ruolo = applica(&mut prova, e, Ok(nodo), byte, radice)?;
+    let nuovo = lettore.ricomponi(prova, &letto, corpo, ctm, radice);
+    let crate::ritocco::Ricomposto {
+        doc: nuovo,
+        cambiato,
+    } = nuovo.ok_or_else(dubbio)?;
+    *doc = nuovo;
+    if let Some(n) = doc.node_mut(nodo).filter(|_| cambiato) {
+        senza_nomi_dentro(n);
+    }
+    Ok((ruolo, cambiato))
+}
+
 /// Applica i byte di una ricetta all'oggetto dell'elemento `e`: `nodo` è
 /// l'oggetto del motore con il suo nome, o il posto dove metterlo se l'import
 /// non l'ha portato (`None`: nessuno o più di uno).
@@ -900,7 +963,7 @@ fn applica(
     nodo: Result<NodeId, Option<Posto>>,
     byte: &[u8],
     radice: Affine,
-) -> Result<Option<(NodeId, Option<String>)>, Rifiutata> {
+) -> Result<Ruolo, Rifiutata> {
     let manca = || Rifiutata::Motivo("non trova il suo oggetto nel motore".into());
     if matches!(nodo, Err(None)) {
         return Err(manca());
@@ -1003,8 +1066,8 @@ fn senza_file(byte: &[u8]) -> Result<(), Rifiutata> {
     }
 }
 
-/// I simboli che usano le ricette di `testo` che valgono ancora, col nome che
-/// hanno nel motore. L'import legge un simbolo d'altri soltanto se un `<use>`
+/// I simboli che usano le ricette di `testo` che hanno ancora il loro elemento,
+/// col nome che hanno nel motore. L'import legge un simbolo d'altri soltanto se un `<use>`
 /// lo mostra, e l'arte espansa di una ricetta non ne ha
 /// ([`crate::simboli::usi_provvisori`]).
 pub(crate) fn simboli_usati(testo: &str, items: &[Item]) -> BTreeSet<String> {
@@ -1013,19 +1076,15 @@ pub(crate) fn simboli_usati(testo: &str, items: &[Item]) -> BTreeSet<String> {
     if voci.is_empty() || voci.len() > MAX_RICETTE || !testo.contains("<symbol") {
         return nomi;
     }
-    let corpi: HashMap<&str, &str> = items
+    let elementi: HashSet<&str> = items
         .iter()
         .filter_map(|i| match i {
-            Item::Element(e) => {
-                let [da, a] = e.span.bytes;
-                Some((e.id.as_deref()?, testo.get(da..a)?))
-            }
+            Item::Element(e) => e.id.as_deref(),
             _ => None,
         })
         .collect();
     for v in &voci {
-        let corpo = corpi.get(v.for_id.as_str());
-        if corpo.map(|c| impronta(c)) != v.hash {
+        if !elementi.contains(v.for_id.as_str()) {
             continue;
         }
         let letto = v
