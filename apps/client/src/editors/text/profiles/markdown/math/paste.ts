@@ -10,7 +10,7 @@
 // che Word e LibreOffice leggono come un'equazione.
 //
 // Le regole sono senza DOM; in fondo l'aggancio all'incolla della nota.
-import type { EditorState } from "@codemirror/state";
+import { EditorSelection, type EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { textLines } from "../../../line-breaks";
 import { carriedMarkdown } from "../comments/copy";
@@ -219,11 +219,24 @@ export const formulaPaste = EditorView.domEventHandlers({
     if (carriedMarkdown(data) !== null) return false;
     const plain = data.getData("text/plain");
     if (!plain) return false;
-    const { from, to } = view.state.selection.main;
-    const insert = notePaste(view.state, from, plain.replace(/\r\n?/g, "\n"), to);
-    if (insert === null) return false;
+    const { state } = view;
+    const text = plain.replace(/\r\n?/g, "\n");
+    const { ranges } = state.selection;
+    // Con più cursori ognuno incolla secondo il posto in cui sta. Tante righe
+    // quanti cursori: una a testa, come fa CodeMirror, se nessuna formula ne
+    // prende più di una.
+    const lines = text.split("\n");
+    const whole = pastedFormulas(text) ?? text;
+    const each = ranges.length > 1 && lines.length === ranges.length && lines.map((line) => pastedFormulas(line) ?? line).join("\n") === whole;
+    const inserts = ranges.map(({ from, to }, k) => notePaste(state, from, each ? lines[k]! : text, to));
+    if (inserts.every((insert) => insert === null)) return false;
     event.preventDefault();
-    view.dispatch(view.state.replaceSelection(textLines(insert)), { userEvent: "input.paste" });
+    let k = 0;
+    view.dispatch(state.changeByRange((range) => {
+      const at = k++;
+      const insert = textLines(inserts[at] ?? (each ? lines[at]! : text));
+      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.cursor(range.from + insert.length) };
+    }), { userEvent: "input.paste", scrollIntoView: true });
     return true;
   },
 });

@@ -9,7 +9,7 @@ import { BORN, blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block } from "./model";
 import { pinnedHeadCount } from "./header-guard";
-import { breaks, chosenText, chunksOf, gapAfter, goneOf, isListItem, type Gone, type Layout, layoutOf, type Piece } from "./pieces";
+import { breaks, chosenText, chunksOf, closerOf, gapAfter, goneOf, isListItem, type Gone, type Layout, layoutOf, type Piece } from "./pieces";
 import { blankLines, type Provenance, sealed } from "./seams";
 import { modelOf, touchedBlocks } from "./transform";
 
@@ -245,6 +245,8 @@ export function moveSiblings(
     parts.push({ at: 0, length: 1, old: from, known: 0 });
     text = "\n";
   }
+  // Quanto è lunga la riga che chiude l'ultimo blocco della tratta (`closerOf`).
+  let closed = 0;
   order.forEach((k, i) => {
     const piece = pieces[k]!;
     if (i > 0) {
@@ -256,6 +258,12 @@ export function moveSiblings(
     placed.set(k, from + text.length);
     parts.push({ at: text.length, length: piece.to - piece.from, old: piece.from });
     text += doc.sliceString(piece.from, piece.to);
+    const closer = i + 1 < order.length ? closerOf(state, piece.block) : "";
+    if (closer) {
+      parts.push({ at: text.length, length: closer.length + 1, old: piece.to, known: 0 });
+      text += `\n${closer}`;
+      if (k === end) closed = closer.length + 1;
+    }
   });
   // Il cursore e la selezione dentro i blocchi spostati li seguono, anche
   // dalle righe vuote fra l'uno e l'altro.
@@ -281,7 +289,7 @@ export function moveSiblings(
     if (!part) return null;
     return part.known !== undefined && at - part.at >= part.known ? BORN : part.old + (at - part.at);
   };
-  const moved = { from: placed.get(start)!, to: placed.get(end)! + (pieces[end]!.to - pieces[end]!.from) };
+  const moved = { from: placed.get(start)!, to: placed.get(end)! + (pieces[end]!.to - pieces[end]!.from) + closed };
   // Dove i pezzi hanno cambiato vicino, e gli orli della finestra.
   const around = [from, from + text.length];
   order.forEach((k, i) => { if (i > 0 && order[i - 1]! + 1 !== k) around.push(placed.get(k)!); });

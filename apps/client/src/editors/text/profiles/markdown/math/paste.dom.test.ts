@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { liveReveal } from "../../../live-reveal";
@@ -174,6 +174,7 @@ function mount(doc: string, anchor = 0): EditorView {
         formulaPaste,
         livePreview({ openWikilink() {}, searchTag() {} }),
         Prec.highest(liveReveal.of("mai")),
+        EditorState.allowMultipleSelections.of(true),
       ],
     }),
   });
@@ -196,6 +197,33 @@ describe("incollare nella nota", () => {
     view.dispatch({ selection: { anchor: doc.indexOf("b$"), head: doc.indexOf("dopo") + 3 } });
     paste(view.contentDOM, "$c$");
     expect(view.state.doc.toString()).toBe("prima $a + $c$o");
+  });
+
+  /// Un cursore dopo ognuno dei segni `|` di `doc`.
+  function cursors(doc: string): EditorView {
+    const view = mount(doc);
+    const at = [...doc].flatMap((char, k) => (char === "|" ? [EditorSelection.cursor(k + 1)] : []));
+    view.dispatch({ selection: EditorSelection.create(at) });
+    return view;
+  }
+
+  it("con più cursori ognuno incolla secondo il suo posto", () => {
+    const view = cursors("a| `b|c` $x|y$");
+    paste(view.contentDOM, "\\(z\\)");
+    expect(view.state.doc.toString()).toBe("a|$z$ `b|\\(z\\)c` $x|zy$");
+    expect(view.state.selection.ranges).toHaveLength(3);
+  });
+
+  it("tante righe quanti cursori: una a testa", () => {
+    const view = cursors("a|\nb|");
+    paste(view.contentDOM, "\\(x\\)\n\\(y\\)");
+    expect(view.state.doc.toString()).toBe("a|$x$\nb|$y$");
+  });
+
+  it("una formula di più righe non si divide fra i cursori", () => {
+    const view = cursors("a|\nb|\nc|");
+    paste(view.contentDOM, "\\[\nx\n\\]");
+    expect(view.state.doc.toString()).toBe("a|$$\nx\n$$\nb|$$\nx\n$$\nc|$$\nx\n$$");
   });
 
   it("il testo con dollari che non sono formule entra com'è", () => {

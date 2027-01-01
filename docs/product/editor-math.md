@@ -316,8 +316,9 @@ parole.
   delimitatori. Nella nota, dentro una formula, lo stesso; fuori, le formule
   `\( \)` e `\[ \]` di un assistente diventano `$…$` e `$$…$$`, il testo
   intorno resta com'era. Il codice (in riga e nei recinti) non si tocca, e un
-  testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Le
-  regole stanno in `math/paste.ts`.
+  testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Con
+  più cursori ognuno segue il suo posto; tante righe quanti cursori vanno una
+  a testa, se nessuna formula ne prende più di una. Le regole stanno in `math/paste.ts`.
 - **Il tasto destro.** Su una formula, in Live, il menu ha in testa «Formula»
   col suo TeX, e poi, come nel prototipo: «Modifica la formula» (apre il
   riquadro o il blocco), «Copia il LaTeX» (il TeX come testo, con l'avviso

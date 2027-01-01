@@ -63,6 +63,28 @@ describe("spostare", () => {
     expect(moveBy("Uno\n\nDue\n", "Uno", 1)).toBe("Due\n\nUno\n");
   });
 
+  it("un blocco lasciato aperto in fondo alla nota si chiude quando qualcosa gli va dietro", () => {
+    expect(moveBy("Uno\n\n```js\nx", "x", -1)).toBe("```js\nx\n```\n\nUno");
+    expect(moveBy("Uno\n\n```js\nx", "Uno", 1)).toBe("```js\nx\n```\n\nUno");
+    expect(moveBy("Uno\n\n~~~~\n```", "~~~~", -1)).toBe("~~~~\n```\n~~~~\n\nUno");
+    expect(moveBy("Uno\n\n```", "```", -1)).toBe("```\n```\n\nUno");
+    expect(moveBy("Uno\n\n<!-- c\nx", "<!--", -1)).toBe("<!-- c\nx\n-->\n\nUno");
+    expect(moveBy("Uno\n\n<pre>\nx", "<pre>", -1)).toBe("<pre>\nx\n</pre>\n\nUno");
+  });
+
+  it("un blocco chiuso, o chiuso dalla sua voce, resta com'è", () => {
+    expect(moveBy("Uno\n\n```js\nx\n```", "x", -1)).toBe("```js\nx\n```\n\nUno");
+    expect(moveBy("- a\n- b\n  ```\n  x", "- b", -1)).toBe("- b\n  ```\n  x\n- a");
+    expect(moveBy("Uno\n\nDue\n\n```js\nx", "Due", -1)).toBe("Due\n\nUno\n\n```js\nx");
+  });
+
+  it("la copia di un codice lasciato aperto non finisce dentro di lui", () => {
+    const state = stateOf("Uno\n\n```js\nx");
+    const next = state.update(duplicateRun(state, blocksOf(state), { first: 1, last: 1 })).state;
+    expect(next.doc.toString()).toBe("Uno\n\n```js\nx\n```\n\n```js\nx");
+    expect(next.sliceDoc(next.selection.main.from, next.selection.main.to)).toBe("```js\nx");
+  });
+
   it("un file CRLF si sposta come uno LF", () => {
     expect(moveBy("Uno\r\n\r\nDue", "Due", -1)).toBe("Due\n\nUno");
   });
