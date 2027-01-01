@@ -276,8 +276,8 @@ Con «Tipografia italiana» accesa nelle Preferenze (`editor.typography`,
 spenta di serie, di questa macchina) la nota si scrive coi segni della
 tipografia italiana mentre si batte:
 
-- `"` diventa « dopo uno spazio, una parentesi o a inizio riga, » dopo una
-  parola; dentro una citazione già aperta diventa “ e ”;
+- `"` diventa « dopo uno spazio, una parentesi, un apostrofo (dell’«opera») o a
+  inizio riga, » dopo una parola; dentro una citazione già aperta diventa “ e ”;
 - `--` diventa —; un terzo `-` subito dopo rimette `---`;
 - `...` diventa …; l'apostrofo `'` diventa ’, anche a inizio parola (’90).
 

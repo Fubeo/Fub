@@ -66,9 +66,11 @@ describe("le regole del blocco", () => {
     const state = parsed(EditorState.create({ doc: SOURCE, extensions: markdown({ base: markdownGrammar }) }));
     const fence = codeFenceAt(state, SOURCE.indexOf("fn"))!;
     expect(codeBodyText(state, fence)).toBe("fn main() {}\nlet x = 1;");
-    expect(state.update(setLanguage(fence, "python")).state.doc.toString()).toBe(SOURCE.replace("rust", "python"));
+    expect(state.update(setLanguage(state, fence, "python")).state.doc.toString()).toBe(SOURCE.replace("rust", "python"));
     const bare = parsed(EditorState.create({ doc: "```\nx\n```", extensions: markdown({ base: markdownGrammar }) }));
-    expect(bare.update(setLanguage(codeFenceAt(bare, 4)!, "sql")).state.doc.toString()).toBe("```sql\nx\n```");
+    expect(bare.update(setLanguage(bare, codeFenceAt(bare, 4)!, "sql")).state.doc.toString()).toBe("```sql\nx\n```");
+    const rich = parsed(EditorState.create({ doc: '```js title="a b" {1,3}\nx\n```', extensions: markdown({ base: markdownGrammar }) }));
+    expect(rich.update(setLanguage(rich, codeFenceAt(rich, 26)!, "typescript")).state.doc.toString()).toBe('```typescript title="a b" {1,3}\nx\n```');
   });
 });
 
@@ -203,7 +205,7 @@ describe("«A capo» segue il suo blocco", () => {
     document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!.click();
     view.dispatch({ changes: { from: 0, insert: "Prima\n\n" } });
     expect(pressed()).toEqual(["false", "true"]);
-    view.dispatch(setLanguage(codeFenceAt(view.state, view.state.doc.toString().indexOf("uno"))!, "python"));
+    view.dispatch(setLanguage(view.state, codeFenceAt(view.state, view.state.doc.toString().indexOf("uno"))!, "python"));
     expect(pressed()).toEqual(["false", "true"]);
   });
 });
