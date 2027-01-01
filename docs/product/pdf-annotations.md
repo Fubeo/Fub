@@ -73,6 +73,11 @@ che serve soprattutto alle scansioni. Le misure sono in
 Miniature, schede vive, lavagna, stampa ed esportazione disegnano ancora nel
 thread principale.
 
+Anche lì un PDF chiuso libera i suoi caratteri. pdf.js aspetta ogni `FontFace`
+chiedendone la promessa (`loaded`, `load()`), e in WebKit chi la chiede tiene
+viva la faccia, coi suoi byte, finché vive la finestra (#920): il motore gli dà
+un `ownerDocument` (`pdf-fonts.ts`) le cui facce rispondono da sé.
+
 Quando la vista PDF scrive annotazioni sul file `.fubann` affiancato, passa
 dalla stessa `DocumentSession` condivisa con la lavagna: un gesto modifica il
 file tramite `SceneEngine` con gli stessi elementi della lavagna, le modifiche
