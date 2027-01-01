@@ -666,21 +666,44 @@ pub(crate) fn failure(error: wasmtime::Error) -> PluginError {
     if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
         return memory_budget(budget);
     }
-    PluginError::Internal(crash_text(&error).into())
+    if timed_out(&error) {
+        return PluginError::Internal(Text::key("host.wasm.timeout"));
+    }
+    PluginError::Internal(Text::message(
+        "host.wasm.crashed",
+        vec![Arg::text("error", format!("{error:#}"))],
+    ))
+}
+
+/// Se a fermare la chiamata è stata la scadenza dell'host; in quel caso la
+/// conta fra quelle fermate.
+fn timed_out(error: &wasmtime::Error) -> bool {
+    let expired = error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt);
+    if expired {
+        crate::budgets::note_call_timed_out();
+    }
+    expired
 }
 
 /// La causa di una chiamata caduta, in parole: la memoria finita e la scadenza
-/// si dicono per ciò che sono, il resto porta il testo di wasmtime. Serve anche
-/// agli errori di formato e di montaggio, che trasportano una stringa.
+/// si dicono per ciò che sono, il resto porta il testo di wasmtime. Serve agli
+/// errori di formato, che trasportano una stringa: altrove la frase è una chiave
+/// del catalogo ([`failure`]).
 pub(crate) fn crash_text(error: &wasmtime::Error) -> String {
     if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
         return budget.to_string();
     }
-    if error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
-        crate::budgets::note_call_timed_out();
+    if timed_out(error) {
         return "il componente non ha risposto entro il tempo concesso ed è stato fermato".into();
     }
     format!("il componente è caduto: {error:#}")
+}
+
+/// Un componente caduto mentre dichiarava `what`: quale dichiarazione era sta
+/// nei log, a chi lo accende arriva la causa nella sua lingua.
+pub(crate) fn undeclared(what: &str, error: wasmtime::Error) -> Text {
+    tracing::warn!(target: "fub.wasm", "{what}: dichiarazione non riuscita: {error:#}");
+    failure(error).message().clone()
 }
 
 /// Proxy `Plugin` sopra una singola istanza WASM.
@@ -1163,7 +1186,7 @@ impl WasmBundle {
         })
     }
 
-    fn declared_commands(inner: &Mutex<Instance>) -> Result<Vec<CommandSpec>, String> {
+    fn declared_commands(inner: &Mutex<Instance>) -> Result<Vec<CommandSpec>, Text> {
         let mut instance = inner.lock_instance().map_err(|why| why.to_string())?;
         let Instance { store, interfaces } = &mut *instance;
         let Some(commands) = interfaces.commands.as_ref() else {
@@ -1172,11 +1195,11 @@ impl WasmBundle {
         crate::limits::renew(&mut *store);
         let specs = commands
             .call_commands(&mut *store)
-            .map_err(|error| format!("comandi non dichiarati: {}", crash_text(&error)))?;
+            .map_err(|error| undeclared("comandi", error))?;
         Ok(specs.into_iter().map(tr::from_command_spec).collect())
     }
 
-    fn declared_views(inner: &Mutex<Instance>) -> Result<Vec<ViewSpec>, String> {
+    fn declared_views(inner: &Mutex<Instance>) -> Result<Vec<ViewSpec>, Text> {
         let mut instance = inner.lock_instance().map_err(|why| why.to_string())?;
         let Instance { store, interfaces } = &mut *instance;
         let Some(view) = interfaces.view.as_ref() else {
@@ -1185,14 +1208,14 @@ impl WasmBundle {
         crate::limits::renew(&mut *store);
         let specs = view
             .call_views(&mut *store)
-            .map_err(|error| format!("view non dichiarate: {}", crash_text(&error)))?;
+            .map_err(|error| undeclared("view", error))?;
         specs
             .into_iter()
             .map(tr::from_view_spec)
             .collect::<Result<_, _>>()
-            .map_err(|error| format!("view non traducibili: {error}"))
+            .map_err(|error| format!("view non traducibili: {error}").into())
     }
-    fn declared_grid_bytes(inner: &Mutex<Instance>) -> Result<Vec<GridSurfaceSpec>, String> {
+    fn declared_grid_bytes(inner: &Mutex<Instance>) -> Result<Vec<GridSurfaceSpec>, Text> {
         let mut instance = inner.lock_instance().map_err(|why| why.to_string())?;
         let Instance { store, interfaces } = &mut *instance;
         let Some(grid) = interfaces.grid_bytes.as_ref() else {
@@ -1201,7 +1224,7 @@ impl WasmBundle {
         crate::limits::renew(&mut *store);
         let surfaces = grid
             .call_surfaces(&mut *store)
-            .map_err(|error| format!("grid a byte non dichiarate: {}", crash_text(&error)))?;
+            .map_err(|error| undeclared("grid a byte", error))?;
         let mut supported = Vec::new();
         for surface in surfaces {
             if let Some(surface) = tr::from_optional_grid_bytes_surface(surface)
@@ -1263,8 +1286,7 @@ impl WasmBundle {
     pub fn grid_bytes_provider(&self) -> Result<Option<Box<dyn GridBytesProvider>>, PluginError> {
         let instance = self.component.instantiate().map_err(load_error)?;
         let inner = Arc::new(Mutex::new(instance));
-        let specs = Self::declared_grid_bytes(&inner)
-            .map_err(|error| PluginError::Internal(error.into()))?;
+        let specs = Self::declared_grid_bytes(&inner).map_err(PluginError::Internal)?;
         if specs.is_empty() {
             return Ok(None);
         }

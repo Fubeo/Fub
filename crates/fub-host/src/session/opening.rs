@@ -326,12 +326,15 @@ impl Host {
             }
         };
         startup_diagnostics.extend(external_mounts.diagnostics().iter().map(|diagnostic| {
-            PluginError::Io(
-                format!(
-                    "mount {} disattivato ({}): {}",
-                    diagnostic.name, diagnostic.target, diagnostic.message
-                )
-                .into(),
+            crate::StartupDiagnostic::about(
+                Text::message(
+                    "host.mount.off",
+                    vec![
+                        Arg::text("name", diagnostic.name.to_string()),
+                        Arg::text("target", diagnostic.target.to_string()),
+                    ],
+                ),
+                PluginError::Io(diagnostic.message.to_string().into()),
             )
         }));
         for diagnostic in &startup_diagnostics {
@@ -406,7 +409,7 @@ impl Host {
                 "startup diagnostic"
             );
         }
-        startup_diagnostics.extend(format_diagnostics);
+        startup_diagnostics.extend(format_diagnostics.into_iter().map(Into::into));
 
         // **I temi installati sulla macchina** (§29.4): l'unica porta è il
         // `BundleRegistry` appena montato, come per le feature ufficiali —

@@ -451,18 +451,23 @@ impl LimitedStartup {
     }
 }
 
+/// La diagnosi di un avvio limitato: perché, e quanti componenti restano fuori.
+pub fn limited_startup(reason: &str, skipped: usize) -> PluginError {
+    PluginError::Cancelled(fub_abi::Text::message(
+        "host.wasm.limited_startup",
+        vec![
+            fub_abi::text::Arg::text("reason", reason),
+            fub_abi::text::Arg::text("count", skipped.to_string()),
+        ],
+    ))
+}
+
 impl crate::registry::StartupSource for LimitedStartup {
     fn prepare(&self) -> Result<crate::registry::StartupSnapshot, PluginError> {
         Ok(crate::registry::StartupSnapshot {
             bundles: Vec::new(),
             formats: crate::PreparedFormatSource::empty(),
-            diagnostics: vec![PluginError::Cancelled(
-                format!(
-                    "modalita` limitata ({}): {} installazioni saltate",
-                    self.reason, self.skipped
-                )
-                .into(),
-            )],
+            diagnostics: vec![limited_startup(&self.reason, self.skipped).into()],
             validity: None,
             lease: None,
         })

@@ -11,7 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::edit::Revision;
 use fub_abi::schema::SchemaVersion;
+use fub_abi::text::{Arg, Message, Text};
 use fub_abi::traits::{abi_compatible, PluginManifest};
+use fub_abi::PluginError;
 use fub_host::registry::Bundle;
 use fub_kernel::{ConditionalWrite, RootedFsStorage, Trust, VaultStorage};
 use serde::{Deserialize, Serialize};
@@ -145,9 +147,11 @@ pub enum InstallError {
     /// Schema sconosciuto, anche se il JSON è sintatticamente valido.
     #[error("schema inventario {0} non supportato")]
     Schema(u32),
-    /// Invariante del manifest o dell'inventario violata.
-    #[error("inventario o manifest non valido: {0}")]
-    Invalid(String),
+    /// Invariante della sorgente, del manifest o dell'inventario violata. La
+    /// frase è una chiave del catalogo del core (`host.wasm.*`): la legge chi
+    /// installa, nella sua lingua.
+    #[error("inventario o manifest non valido: {}", .0.key)]
+    Invalid(Message),
     /// La regola ABI condivisa rifiuta la versione dichiarata.
     #[error("ABI `{0}` non supportata")]
     Abi(String),
@@ -170,6 +174,85 @@ pub enum InstallError {
     /// Blob diverso da quello verificato all'installazione.
     #[error("componente dell'installazione {0} alterato")]
     Integrity(u64),
+}
+
+impl InstallError {
+    fn invalid(key: &str) -> Self {
+        Self::invalid_with(key, Vec::new())
+    }
+
+    fn invalid_with(key: &str, args: Vec<Arg>) -> Self {
+        Self::Invalid(Message {
+            key: key.into(),
+            args,
+        })
+    }
+
+    fn broken(field: &str) -> Self {
+        Self::invalid_with(
+            "host.wasm.inventory_broken",
+            vec![Arg::text("field", field)],
+        )
+    }
+}
+
+/// Il rifiuto come lo legge chi installa: la specie di sempre, e una chiave del
+/// catalogo del core invece di una frase già in una lingua.
+impl From<InstallError> for PluginError {
+    fn from(error: InstallError) -> Self {
+        let said = |key: &str, args: Vec<Arg>| Text::message(key, args);
+        match error {
+            InstallError::Io(source) | InstallError::Operation { source, .. } => {
+                files_error(&source)
+            }
+            InstallError::Component(error) => crate::managed::load_error(error),
+            InstallError::Json(error) => Self::BadArgs(said(
+                "host.wasm.inventory_unreadable",
+                vec![Arg::text("error", error.to_string())],
+            )),
+            InstallError::Schema(version) => Self::BadArgs(said(
+                "host.wasm.inventory_schema",
+                vec![Arg::int("version", i64::from(version))],
+            )),
+            InstallError::Invalid(message) => Self::BadArgs(message.into()),
+            InstallError::Abi(version) => {
+                Self::BadArgs(said("host.wasm.abi", vec![Arg::text("version", version)]))
+            }
+            InstallError::AlreadyInstalled {
+                id,
+                installed,
+                candidate,
+            } => Self::AlreadyExists(said(
+                "host.wasm.already_installed",
+                vec![
+                    Arg::text("id", id),
+                    Arg::text("installed", installed),
+                    Arg::text("candidate", candidate),
+                ],
+            )),
+            InstallError::Conflict => Self::Conflict(Text::key("host.wasm.inventory_changed")),
+            InstallError::Missing(_) => Self::NotFound(Text::key("host.wasm.installation_missing")),
+            InstallError::Integrity(_) => {
+                Self::Conflict(Text::key("host.wasm.installation_damaged"))
+            }
+        }
+    }
+}
+
+/// Un guasto dei file dei componenti, con la specie che ha detto il sistema e
+/// le sue parole dentro una frase di Fub.
+pub fn files_error(error: &io::Error) -> PluginError {
+    let text = Text::message(
+        "host.wasm.files",
+        vec![Arg::text("error", error.to_string())],
+    );
+    match error.kind() {
+        io::ErrorKind::PermissionDenied => PluginError::PermissionDenied(text),
+        io::ErrorKind::NotFound => PluginError::NotFound(text),
+        io::ErrorKind::AlreadyExists => PluginError::AlreadyExists(text),
+        io::ErrorKind::InvalidInput | io::ErrorKind::InvalidData => PluginError::BadArgs(text),
+        _ => PluginError::Io(text),
+    }
 }
 
 /// Risultato della rimozione già pubblicata nell'inventario.
@@ -232,13 +315,11 @@ pub fn read_source_file(source: &Utf8Path) -> Result<Vec<u8>, InstallError> {
     let parent = source
         .parent()
         .filter(|p| !p.as_str().is_empty())
-        .ok_or_else(|| {
-            InstallError::Invalid("la sorgente richiede un percorso con directory esplicita".into())
-        })?;
+        .ok_or_else(|| InstallError::invalid("host.wasm.source_folder"))?;
     let input = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority())?;
     let name = source
         .file_name()
-        .ok_or_else(|| InstallError::Invalid("sorgente senza nome".into()))?;
+        .ok_or_else(|| InstallError::invalid("host.wasm.source_name"))?;
     let metadata = input
         .symlink_metadata(name)
         .map_err(|source| InstallError::Operation {
@@ -246,9 +327,7 @@ pub fn read_source_file(source: &Utf8Path) -> Result<Vec<u8>, InstallError> {
             source,
         })?;
     if !metadata.is_file() {
-        return Err(InstallError::Invalid(
-            "la sorgente non è un file regolare diretto".into(),
-        ));
+        return Err(InstallError::invalid("host.wasm.source_file"));
     }
     // Nessuna scansione dei sibling: un nome o un file concorrente non
     // pertinente non può cambiare l'esito della sorgente scelta.
@@ -257,9 +336,7 @@ pub fn read_source_file(source: &Utf8Path) -> Result<Vec<u8>, InstallError> {
         source,
     })?;
     if !file.metadata()?.is_file() {
-        return Err(InstallError::Invalid(
-            "la sorgente aperta non è un file regolare".into(),
-        ));
+        return Err(InstallError::invalid("host.wasm.source_file"));
     }
     let mut bytes = Vec::new();
     file.take(SOURCE_LIMIT + 1)
@@ -269,10 +346,13 @@ pub fn read_source_file(source: &Utf8Path) -> Result<Vec<u8>, InstallError> {
             source,
         })?;
     if bytes.len() as u64 > SOURCE_LIMIT {
-        return Err(InstallError::Invalid(format!(
-            "la sorgente supera il limite di {} MiB",
-            SOURCE_LIMIT / (1024 * 1024)
-        )));
+        return Err(InstallError::invalid_with(
+            "host.wasm.source_size",
+            vec![Arg::int(
+                "max",
+                i64::try_from(SOURCE_LIMIT / (1024 * 1024)).unwrap_or(i64::MAX),
+            )],
+        ));
     }
     Ok(bytes)
 }
@@ -321,10 +401,10 @@ impl InstalledPluginStore {
                     return Err(InstallError::Schema(inventory.schema_version.number()));
                 }
                 if !ignored.is_empty() {
-                    return Err(InstallError::Invalid(format!(
-                        "campi sconosciuti nell'inventario: {}",
-                        ignored.join(", ")
-                    )));
+                    return Err(InstallError::invalid_with(
+                        "host.wasm.inventory_fields",
+                        vec![Arg::text("fields", ignored.join(", "))],
+                    ));
                 }
                 inventory
             }
@@ -384,7 +464,7 @@ impl InstalledPluginStore {
         next.next_installation = next
             .next_installation
             .checked_add(1)
-            .ok_or_else(|| InstallError::Invalid("identità delle installazioni esaurite".into()))?;
+            .ok_or_else(|| InstallError::invalid("host.wasm.installations_exhausted"))?;
         // Anche un blob orfano è preservato se non corrisponde esattamente.
         // Se invece coincide, una seconda CAS con quei byte come precondizione
         // passa comunque dalla scrittura normale: è lei a rifiutare symlink,
@@ -456,18 +536,19 @@ impl InstalledPluginStore {
                     .is_none_or(|revocation| candidate.generation <= revocation.generation)
             })
         {
-            return Err(InstallError::Invalid(
-                "una release revocata richiede un feed firmato più recente della revoca".into(),
-            ));
+            return Err(InstallError::invalid("host.wasm.release_revoked"));
         }
         let bundle = WasmBundle::from_bytes(bytes, Trust::Community)?;
         let manifest = bundle.manifest();
         validate_manifest(&manifest)?;
         if manifest.id != current.manifest.id {
-            return Err(InstallError::Invalid(format!(
-                "l'aggiornamento non cambia l'identità: atteso `{}`, candidato `{}`",
-                current.manifest.id, manifest.id
-            )));
+            return Err(InstallError::invalid_with(
+                "host.wasm.update_identity",
+                vec![
+                    Arg::text("expected", current.manifest.id),
+                    Arg::text("candidate", manifest.id),
+                ],
+            ));
         }
         if manifest.version == current.manifest.version {
             return Err(InstallError::AlreadyInstalled {
@@ -584,9 +665,7 @@ impl InstalledPluginStore {
         let mut next = base.inventory.clone();
         let record = record_mut(&mut next, installation)?;
         if enabled && record.revoked {
-            return Err(InstallError::Invalid(
-                "il componente è revocato: serve una nuova release firmata".into(),
-            ));
+            return Err(InstallError::invalid("host.wasm.component_revoked"));
         }
         record.enabled = enabled;
         self.commit(base, &next)
@@ -698,9 +777,7 @@ fn validate_inventory(inventory: &Inventory) -> Result<(), InstallError> {
             || !identities.insert(plugin.installation)
             || !ids.insert(&plugin.manifest.id)
         {
-            return Err(InstallError::Invalid(
-                "identità duplicate o contatore incoerente".into(),
-            ));
+            return Err(InstallError::broken("installation"));
         }
         let digest = plugin.digest.0.strip_prefix("sha256:").unwrap_or_default();
         if digest.len() != 64
@@ -708,17 +785,15 @@ fn validate_inventory(inventory: &Inventory) -> Result<(), InstallError> {
                 .bytes()
                 .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
         {
-            return Err(InstallError::Invalid("digest non canonico".into()));
+            return Err(InstallError::broken("digest"));
         }
         if plugin.revoked != plugin.revocation.is_some() || (plugin.revoked && plugin.enabled) {
-            return Err(InstallError::Invalid(
-                "revoca incoerente con provenance o abilitazione".into(),
-            ));
+            return Err(InstallError::broken("revocation"));
         }
         validate_manifest(&plugin.manifest)?;
     }
     if inventory.next_installation == 0 {
-        return Err(InstallError::Invalid("contatore nullo".into()));
+        return Err(InstallError::broken("next_installation"));
     }
     Ok(())
 }
@@ -732,9 +807,7 @@ fn validate_manifest(manifest: &PluginManifest) -> Result<(), InstallError> {
         || manifest.name.is_empty()
         || manifest.version.is_empty()
     {
-        return Err(InstallError::Invalid(
-            "id, nome o versione non validi".into(),
-        ));
+        return Err(InstallError::invalid("host.wasm.manifest_identity"));
     }
     let owner = fub_abi::rules::ids::Owner::Plugin(&manifest.id);
     for name in manifest
@@ -742,15 +815,20 @@ fn validate_manifest(manifest: &PluginManifest) -> Result<(), InstallError> {
         .iter()
         .chain(manifest.settings.iter().map(|s| &s.key))
     {
-        fub_abi::rules::ids::check(name, owner)
-            .map_err(|error| InstallError::Invalid(error.to_string()))?;
+        fub_abi::rules::ids::check(name, owner).map_err(|_| {
+            InstallError::invalid_with(
+                "host.wasm.manifest_name",
+                vec![Arg::text("name", name.as_str())],
+            )
+        })?;
     }
     let mut settings = BTreeSet::new();
     for spec in &manifest.settings {
         if !settings.insert(&spec.key) || fub_abi::settings::permission_of_key(&spec.key).is_some()
         {
-            return Err(InstallError::Invalid(
-                "impostazione duplicata o riservata ai permessi".into(),
+            return Err(InstallError::invalid_with(
+                "host.wasm.manifest_setting",
+                vec![Arg::text("name", spec.key.as_str())],
             ));
         }
     }
@@ -760,7 +838,7 @@ fn validate_manifest(manifest: &PluginManifest) -> Result<(), InstallError> {
         .iter()
         .any(|timer| timer.id.is_empty() || !timers.insert(&timer.id))
     {
-        return Err(InstallError::Invalid("timer vuoto o duplicato".into()));
+        return Err(InstallError::invalid("host.wasm.manifest_timers"));
     }
     // «Usa se c'è» (K1): come i timer, niente id vuoti né doppi. Un nome che
     // ripete un `requires` si accetta: `requires` vince.
@@ -770,13 +848,11 @@ fn validate_manifest(manifest: &PluginManifest) -> Result<(), InstallError> {
         .iter()
         .any(|name| name.is_empty() || !uses.insert(name))
     {
-        return Err(InstallError::Invalid("uses vuoto o duplicato".into()));
+        return Err(InstallError::invalid("host.wasm.manifest_uses"));
     }
     if let fub_abi::traits::Delivery::Download { sha256, bytes, .. } = &manifest.delivery {
         if *bytes == 0 || sha256.len() != 64 || !sha256.bytes().all(|c| c.is_ascii_hexdigit()) {
-            return Err(InstallError::Invalid(
-                "download senza dimensione o sha256 non esadecimale di 64 caratteri".into(),
-            ));
+            return Err(InstallError::invalid("host.wasm.manifest_download"));
         }
     }
     Ok(())

@@ -6,6 +6,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CommandOutcome, RenderedDocument } from "../host/contract";
+import { t } from "../i18n/strings";
 import type { JobTeller } from "../panels/activity";
 import { printBlocks } from "./paginate/measure";
 import type { BlockSource, Scheduler } from "./paginate/slices";
@@ -252,6 +253,18 @@ describe("l'esportazione fuori dallo schermo", () => {
     const failed = h.notices.find((n) => n.kind === "guasto");
     expect(failed?.message).toContain("Relazione");
     expect(failed?.message).toContain("disco pieno");
+    stop();
+  });
+
+  it("una Base che non arriva entro il limite non ferma il PDF, ma un avviso lo dice", async () => {
+    const h = harness({
+      render: vi.fn(async () => ({ html: `<p>uno</p><div data-custom-kind="base"></div>`, parts: [] }) as unknown as RenderedDocument),
+      settleLimitMs: 30,
+    });
+    const stop = startHeadlessExport(h.deps);
+    h.emit(REQUEST_TOPIC, payload());
+    await vi.waitFor(() => expect(h.order).toContain("write"), { timeout: 4_000 });
+    expect(h.notices.map((n) => n.message)).toContain(t("pdf_export.headless.base_late", { doc: "Relazione" }));
     stop();
   });
 

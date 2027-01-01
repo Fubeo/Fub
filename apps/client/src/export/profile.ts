@@ -266,6 +266,9 @@ export interface StoredProfile {
   readonly future: boolean;
 }
 
+/// Di chi è un predefinito: del vault o di un tipo di nota.
+export type DefaultScope = "vault" | "type";
+
 /// I profili del vault e i predefiniti; per una nota anche il suo tipo e il
 /// profilo che vale.
 export interface ProfileShelf {
@@ -275,6 +278,10 @@ export interface ProfileShelf {
   readonly noteType: { readonly doc: string; readonly name: string } | null;
   /// L'id del profilo che vale per la nota (vuoto: «Di serie»).
   readonly effective: string;
+  /// I predefiniti che ci sono ma non si leggono, loro o il loro profilo.
+  readonly unreadableDefaults?: readonly DefaultScope[];
+  /// Uno di quelli valeva per la nota: si parte dal livello dopo.
+  readonly defaultSkipped?: boolean;
 }
 
 /// Dove stanno i profili salvati: il core, coi suoi comandi.
@@ -285,7 +292,7 @@ export interface ProfileStore {
   copy(id: string, name: string): Promise<string>;
   rename(id: string, name: string): Promise<void>;
   /// Il predefinito del vault, o del tipo della nota; `""` torna «Di serie».
-  setDefault(id: string, scope: "vault" | "type", note?: string): Promise<void>;
+  setDefault(id: string, scope: DefaultScope, note?: string): Promise<void>;
 }
 
 type Invoke = (command: string, args: Record<string, unknown>, mode: InvokeMode) => Promise<CommandOutcome>;
@@ -331,13 +338,18 @@ export function commandProfileStore(invoke: Invoke): ProfileStore {
         .map((row): StoredProfile => ({ id: String(row["id"] ?? ""), name: String(row["name"] ?? row["id"] ?? ""), profile: profileFromCore(row["profile"]), future: row["future"] === true }))
         .filter((row) => row.id !== "");
       const type = data["note_type"] as { doc?: unknown; name?: unknown } | null;
-      const effective = data["effective"] as { id?: unknown } | null;
+      const effective = data["effective"] as { id?: unknown; from?: unknown } | null;
+      const named: unknown = data["default_unreadable"];
+      const unreadable = Array.isArray(named) ? named.filter((scope): scope is DefaultScope => scope === "vault" || scope === "type") : [];
       return {
         profiles,
         vaultDefault: textOrNull(data["vault_default"]),
         typeDefault: textOrNull(data["type_default"]),
         noteType: type && typeof type.doc === "string" ? { doc: type.doc, name: String(type.name ?? type.doc) } : null,
         effective: typeof effective?.id === "string" ? effective.id : "",
+        unreadableDefaults: unreadable,
+        // Il predefinito del tipo vale prima di quello del vault.
+        defaultSkipped: unreadable.includes("type") || (unreadable.includes("vault") && effective?.from !== "type"),
       };
     },
     async save(id, profile) {

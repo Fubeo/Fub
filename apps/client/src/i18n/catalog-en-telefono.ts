@@ -323,6 +323,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "settings.catalog.digest": "Digest: {digest} · Size: {size} bytes · Contract version: {abi}",
 "settings.catalog.revoked": "Signed revocation: this release cannot be mounted.",
 "settings.catalog.permissions": "Permissions: {permissions}",
+"settings.catalog.kind.plugin": "Component",
+"settings.catalog.kind.theme": "Theme",
 "settings.catalog.no_permissions": "none",
 "settings.catalog.confirm": "{action} {name} ({version})? Signed publisher: {publisher}. License: {license}. Digest: {digest}.",
 "settings.catalog.confirm_revoked": "{action} {name} ({version})? Signed publisher: {publisher}. License: {license}. Digest: {digest}. This release is revoked.",

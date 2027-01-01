@@ -62,6 +62,43 @@ fn the_cause_of_a_crash_is_named_in_plain_words() {
     assert!(other.starts_with("il componente è caduto: "), "{other}");
 }
 
+/// Una chiamata fermata alla scadenza, o caduta, arriva come una frase nella
+/// lingua della persona, e quella fermata si conta.
+#[test]
+fn a_fallen_call_speaks_both_languages() {
+    use fub_host::settings::{core_catalog_assembled, CORE_DEFAULT_LOCALE};
+    let catalogs = core_catalog_assembled();
+    let said = |trap: wasmtime::Trap, language: &str| {
+        let fub_abi::PluginError::Internal(text) = super::failure(trap.into()) else {
+            panic!("un trap è un errore interno");
+        };
+        let locale = fub_abi::Locale {
+            language: language.into(),
+            ..Default::default()
+        };
+        fub_abi::text::Strings::new(&catalogs, CORE_DEFAULT_LOCALE, &locale).render(&text)
+    };
+    let before = crate::budgets::snapshot().timed_out_calls;
+    for (trap, language, piece) in [
+        (wasmtime::Trap::Interrupt, "it", "entro il tempo concesso"),
+        (wasmtime::Trap::Interrupt, "en", "did not answer in time"),
+        (
+            wasmtime::Trap::UnreachableCodeReached,
+            "it",
+            "Il componente è caduto: ",
+        ),
+        (
+            wasmtime::Trap::UnreachableCodeReached,
+            "en",
+            "The component crashed: ",
+        ),
+    ] {
+        let phrase = said(trap, language);
+        assert!(phrase.contains(piece), "{language}: «{phrase}»");
+    }
+    assert!(crate::budgets::snapshot().timed_out_calls >= before + 2);
+}
+
 /// `wasi:random` dà la lunghezza chiesta e byte che cambiano: prima dava
 /// sempre gli stessi otto, a qualunque lunghezza (I70).
 #[test]

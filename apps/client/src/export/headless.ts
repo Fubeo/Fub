@@ -107,6 +107,8 @@ export interface HeadlessDeps {
   readonly parent?: HTMLElement;
   readonly scheduler?: Scheduler;
   readonly waitMs?: number;
+  /// Per quanto si aspetta al più una Base (`OffscreenOptions`).
+  readonly settleLimitMs?: number;
   readonly measure?: (page: HTMLElement) => BlockSource & { dispose?(): void };
   /// Chi misura i fogli (i test ne danno uno finto: happy-dom non dispone).
   readonly measureSheets?: typeof measureSheets;

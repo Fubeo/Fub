@@ -22,11 +22,11 @@ const root = process.argv[2] ?? process.cwd();
 
 /// I crate i cui errori arrivano all'utente, e quanti letterali hanno oggi.
 const THRESHOLDS = {
-  "fub-app": 85,
+  "fub-app": 68,
   "fub-features": 45,
-  "fub-host": 363,
+  "fub-host": 359,
   "fub-kernel": 160,
-  "fub-wasm-host": 30,
+  "fub-wasm-host": 22,
 };
 
 const LITERAL =

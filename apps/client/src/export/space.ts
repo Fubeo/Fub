@@ -529,6 +529,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     onChange: () => {
       if (!closed) paginator.remeasure();
     },
+    onBaseLate: () => notify(t("pdf_export.base_late"), "info"),
     // I blocchi lasciati fuori col clic sulla pagina si ritrovano nella resa
     // nuova, prima dei cambi del Contenuto; uno che è cambiato non è più lo
     // stesso, e l'esclusione si perde dicendolo.
@@ -632,7 +633,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     const store = options.profiles;
     if (!store) {
       showContextMenu(anchor, [
-        { label: base.nome, choice: "radio", checked: true, run: () => adopt(baseId, base) },
+        { label: base.nome, choice: "radio", checked: true, run: () => switchTo(baseId, base) },
       ], { label: t("pdf_export.profile.menu") });
       return;
     }
@@ -656,6 +657,26 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     space.setProfile(next);
   }
 
+  /// Cambia profilo per una scelta dal menu. Le regolazioni non salvate di
+  /// quello di prima se ne vanno, e l'avviso lo dice con «Annulla», che le
+  /// rimette insieme al loro profilo. Il profilo mostrato è `shown`: la base
+  /// stessa, o le regolazioni che un «Annulla» ridà.
+  function switchTo(id: string, next: ExportProfile, shown = next): void {
+    const left = profile === base ? null : { id: baseId, base, profile };
+    adopt(id, next);
+    if (shown !== next) space.setProfile(shown);
+    if (!left) return;
+    const name = left.base.nome;
+    const said = notify(t("pdf_export.profiles.dropped", { name }), "info", {
+      label: t("app.undo"),
+      hint: t("pdf_export.profiles.dropped.undo", { name }),
+      run: () => {
+        if (!closed) switchTo(left.id, left.base, left.profile);
+      },
+    });
+    lifetime.add(() => said.withdraw());
+  }
+
   /// Adotta `next` come base dopo un'azione asincrona senza perdere le
   /// regolazioni fatte nel frattempo (tranne il nome). Un nome cambiato
   /// intanto non è una regolazione.
@@ -677,8 +698,8 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     const failed = (error: unknown) => notify(t("pdf_export.profiles.failed", { reason: errorText(error) }), "guasto");
     return {
       choose: (entry: StoredProfile | null) => {
-        if (entry === null) adopt("", defaultProfile());
-        else if (entry.profile) adopt(entry.id, entry.profile);
+        if (entry === null) switchTo("", defaultProfile());
+        else if (entry.profile) switchTo(entry.id, entry.profile);
       },
       saveNew: () => void (async () => {
         const id = baseId;
@@ -844,8 +865,15 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   // La nota cambiata altrove: una quiete, poi salva e rifà la resa.
   let followTimer = 0;
   let saving = false;
+  let savedMeanwhile = false;
   const follow = (event: "changed" | "saved") => {
-    if (closed || (saving && event === "saved")) return;
+    if (closed) return;
+    // Di solito è il salvataggio dello spazio stesso, e la resa si rifà alla
+    // sua fine; `refollow` lo ricorda per quando quel salvataggio fallisce.
+    if (saving && event === "saved") {
+      savedMeanwhile = true;
+      return;
+    }
     window.clearTimeout(followTimer);
     followTimer = window.setTimeout(() => void refollow(), FOLLOW_QUIET_MS);
   };
@@ -853,10 +881,12 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     if (closed) return;
     try {
       saving = true;
+      savedMeanwhile = false;
       await options.save?.();
     } catch {
-      // Un salvataggio fallito lo dice già la nota; la resa resta quella di prima.
-      return;
+      // Un salvataggio fallito lo dice già la nota; la resa resta quella di
+      // prima, a meno che intanto qualcun altro l'abbia salvata: si rilegge.
+      if (!savedMeanwhile) return;
     } finally {
       saving = false;
     }

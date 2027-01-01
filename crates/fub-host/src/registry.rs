@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use fub_abi::settings::{permission_of_key, SettingSource, SettingValue};
+use fub_abi::text::Text;
 use fub_abi::traits::{abi_compatible, HostApi, IndexQuery, IndexResult, Plugin, PluginManifest};
 use fub_abi::PluginError;
 use fub_kernel::workspace::{
@@ -23,6 +24,9 @@ use fub_features::SEARCH_ID;
 use crate::custody::Custody;
 use crate::JobHost;
 
+mod bundle_error;
+use bundle_error::with_rollback;
+pub use bundle_error::BundleError;
 mod only_providers;
 pub use only_providers::OnlyProviders;
 
@@ -38,7 +42,7 @@ pub enum BundleKind {
 #[derive(Debug, Default)]
 pub struct RegistrationReport {
     warnings: Vec<String>,
-    failure: Option<String>,
+    failure: Option<Text>,
 }
 
 impl RegistrationReport {
@@ -58,7 +62,7 @@ impl RegistrationReport {
         self
     }
 
-    pub fn failed(message: impl Into<String>) -> Self {
+    pub fn failed(message: impl Into<Text>) -> Self {
         Self {
             warnings: Vec::new(),
             failure: Some(message.into()),
@@ -73,7 +77,7 @@ impl RegistrationReport {
         }
     }
 
-    fn into_parts(self) -> (Vec<String>, Option<String>) {
+    fn into_parts(self) -> (Vec<String>, Option<Text>) {
         (self.warnings, self.failure)
     }
 }
@@ -525,7 +529,7 @@ impl Default for StartupValidity {
 pub struct StartupSnapshot {
     pub bundles: Vec<StartupBundle>,
     pub formats: crate::PreparedFormatSource,
-    pub diagnostics: Vec<PluginError>,
+    pub diagnostics: Vec<crate::StartupDiagnostic>,
     pub validity: Option<Arc<StartupValidity>>,
     pub lease: Option<StartupLease>,
 }
@@ -549,68 +553,6 @@ pub trait StartupSource: Send + Sync {
 impl StartupSource for Vec<StartupBundle> {
     fn prepare(&self) -> Result<StartupSnapshot, PluginError> {
         Ok(StartupSnapshot::new(self.clone()))
-    }
-}
-
-/// Perché un bundle non è montato.
-#[derive(Debug)]
-pub enum BundleError {
-    Abi { id: String, declared: String },
-    Declaration(RegistryError),
-    Unknown(String),
-    Preparation { id: String, error: String },
-    Activation { id: String, error: PluginError },
-    Registration { id: String, error: String },
-}
-
-impl std::fmt::Display for BundleError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            BundleError::Abi { id, declared } => write!(
-                f,
-                "`{id}` speaks contract `{declared}`, but this host speaks `{}`: will not mount",
-                fub_abi::traits::ABI_VERSION
-            ),
-            BundleError::Declaration(error) => write!(f, "{error}"),
-            BundleError::Unknown(id) => {
-                write!(f, "`{id}` is not a bundle this host knows how to mount")
-            }
-            BundleError::Preparation { id, error } => {
-                write!(f, "`{id}` could not be prepared: {error}")
-            }
-            BundleError::Activation { id, error } => {
-                write!(f, "`{id}` did not activate: {error}")
-            }
-            BundleError::Registration { id, error } => {
-                write!(f, "`{id}` did not register atomically: {error}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for BundleError {}
-
-impl From<BundleError> for PluginError {
-    fn from(error: BundleError) -> Self {
-        match error {
-            BundleError::Abi { .. } => PluginError::Unserved(error.to_string().into()),
-            BundleError::Unknown(_) => PluginError::NotFound(error.to_string().into()),
-            BundleError::Declaration(_)
-            | BundleError::Preparation { .. }
-            | BundleError::Registration { .. } => PluginError::Internal(error.to_string().into()),
-            BundleError::Activation { .. } => error.into_activation_error(),
-        }
-    }
-}
-
-impl BundleError {
-    fn into_activation_error(self) -> PluginError {
-        let BundleError::Activation { id, mut error } = self else {
-            unreachable!("called only for activation errors")
-        };
-        let message = error.message_mut();
-        *message = format!("`{id}` non si è attivato: {message}").into();
-        error
     }
 }
 
@@ -738,7 +680,7 @@ impl BundleRegistry {
         let bundle = {
             let registry = registry.read().map_err(|error| BundleError::Registration {
                 id: id.to_owned(),
-                error: error.to_string(),
+                error: error.to_string().into(),
             })?;
             if registry.mounted.iter().any(|bundle| bundle.id == id) {
                 return Ok(());
@@ -805,7 +747,7 @@ impl BundleRegistry {
                 .write()
                 .map_err(|error| BundleError::Registration {
                     id: id.clone(),
-                    error: error.to_string(),
+                    error: error.to_string().into(),
                 })?;
             ws.register_plugin(manifest, trust)
                 .map_err(BundleError::Declaration)?;
@@ -818,7 +760,10 @@ impl BundleRegistry {
                 Ok(initialized) => initialized,
                 Err(mut error) => {
                     rollback_declaration_guarded(workspace, &permit, &mut error);
-                    return Err(BundleError::Registration { id, error });
+                    return Err(BundleError::Registration {
+                        id,
+                        error: error.into(),
+                    });
                 }
             };
 
@@ -837,7 +782,10 @@ impl BundleRegistry {
                     &mut reason,
                 );
                 rollback_declaration_guarded(workspace, &permit, &mut reason);
-                return Err(BundleError::Registration { id, error: reason });
+                return Err(BundleError::Registration {
+                    id,
+                    error: reason.into(),
+                });
             }
         };
 
@@ -853,10 +801,7 @@ impl BundleRegistry {
             let mut rollback = String::new();
             append_permission_rollback_guarded(workspace, &initialized_permissions, &mut rollback);
             rollback_declaration_guarded(workspace, &permit, &mut rollback);
-            if !rollback.is_empty() {
-                let message = error.message_mut();
-                *message = format!("{message};{rollback}").into();
-            }
+            with_rollback(error.message_mut(), &rollback);
             drop_external(plugin, "failed plugin drop");
             return Err(BundleError::Activation { id, error });
         }
@@ -869,9 +814,10 @@ impl BundleRegistry {
         );
         let (warnings, failure) = match registration {
             Ok(report) => report.into_parts(),
-            Err(error) => (Vec::new(), Some(error.to_string())),
+            Err(error) => (Vec::new(), Some(error.message().clone())),
         };
-        if let Some(mut error) = failure {
+        if let Some(mut cause) = failure {
+            let mut error = String::new();
             let deactivation = fub_kernel::safety::external(
                 "plugin rollback deactivation",
                 |message| PluginError::Internal(message.into()),
@@ -887,7 +833,8 @@ impl BundleRegistry {
             rollback_declaration_guarded(workspace, &registrar.permit, &mut error);
             drop(registrar);
             drop_external(plugin, "rolled back plugin drop");
-            return Err(BundleError::Registration { id, error });
+            with_rollback(&mut cause, &error);
+            return Err(BundleError::Registration { id, error: cause });
         }
 
         for warning in warnings {
@@ -918,7 +865,10 @@ impl BundleRegistry {
                 rollback_declaration_guarded(workspace, &registrar.permit, &mut error);
                 drop(registrar);
                 drop_external(plugin, "unpublished plugin drop");
-                Err(BundleError::Registration { id, error })
+                Err(BundleError::Registration {
+                    id,
+                    error: error.into(),
+                })
             }
         }
     }
@@ -1012,7 +962,10 @@ impl BundleRegistry {
             Ok(keys) => keys,
             Err(mut error) => {
                 append_declaration_rollback(ws, &id, &mut error);
-                return Err(BundleError::Registration { id, error });
+                return Err(BundleError::Registration {
+                    id,
+                    error: error.into(),
+                });
             }
         };
 
@@ -1042,10 +995,7 @@ impl BundleRegistry {
         if let Err(mut error) = activation {
             let mut rollback = String::new();
             append_permission_rollback(ws, &initialized_permissions, &mut rollback);
-            if !rollback.is_empty() {
-                let message = error.message_mut();
-                *message = format!("{message};{rollback}").into();
-            }
+            with_rollback(error.message_mut(), &rollback);
             let _ = ws.deactivate_plugin(&id);
             return Err(BundleError::Activation { id, error });
         }
@@ -1058,10 +1008,11 @@ impl BundleRegistry {
         );
         let (warnings, failure) = match registration {
             Ok(report) => report.into_parts(),
-            Err(error) => (Vec::new(), Some(error.to_string())),
+            Err(error) => (Vec::new(), Some(error.message().clone())),
         };
         drop(registrar);
-        if let Some(mut error) = failure {
+        if let Some(mut cause) = failure {
+            let mut error = String::new();
             // Il plugin vede ancora il proprio host e i provider già entrati;
             // poi si ritirano le sole decisioni create da questo tentativo e,
             // infine, il kernel ritira provider e dichiarazione.
@@ -1077,7 +1028,8 @@ impl BundleRegistry {
                 }
                 Err(rollback) => error.push_str(&format!("; rollback failed: {rollback}")),
             }
-            return Err(BundleError::Registration { id, error });
+            with_rollback(&mut cause, &error);
+            return Err(BundleError::Registration { id, error: cause });
         }
 
         for warning in warnings {

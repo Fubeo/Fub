@@ -677,3 +677,119 @@ fn signed_theme_releases_cover_assets_update_and_revoke_without_erasing_user_cho
     assert!(!manager.catalog_theme_revoked(id).unwrap());
     assert_eq!(std::fs::read_to_string(user_choice).unwrap(), id);
 }
+
+/// Che cosa non va nel catalogo firmato lo dicono le due lingue, con la specie
+/// di sempre: mai una frase già scritta in una sola.
+#[test]
+fn the_signed_catalog_refusals_speak_both_languages() {
+    use fub_host::settings::{core_catalog_assembled, CORE_DEFAULT_LOCALE};
+    let catalogs = core_catalog_assembled();
+    let speaks = |error: CatalogError, kind: &str, it: &str, en: &str| {
+        let error = PluginError::from(error);
+        assert!(
+            serde_json::to_string(&error).unwrap().contains(kind),
+            "{error:?}"
+        );
+        for (language, piece) in [("it", it), ("en", en)] {
+            let locale = fub_abi::Locale {
+                language: language.into(),
+                ..Default::default()
+            };
+            let phrase = fub_abi::text::Strings::new(&catalogs, CORE_DEFAULT_LOCALE, &locale)
+                .render(error.message());
+            assert!(phrase.contains(piece), "{language}: «{phrase}»");
+        }
+    };
+    let bytes = std::fs::read(common::ping("")).expect("ping di prova");
+    let authority = authority();
+    let trust = CatalogTrust {
+        min_generation: 2,
+        ..authority.trust.clone()
+    };
+    let refused = |feed: &SignedFeed, now| verify_feed(&trust, feed, now).unwrap_err();
+    let of = |generation, expires_at| CatalogPayload {
+        generation,
+        expires_at,
+        entries: Vec::new(),
+    };
+
+    let mut unknown = sign(&authority, &of(2, 10));
+    unknown.key_id = "altra".into();
+    speaks(
+        refused(&unknown, 0),
+        "permission_denied",
+        "non conosce («altra»)",
+        "does not know (“altra”)",
+    );
+    let mut tampered = sign(&authority, &of(2, 10));
+    tampered.payload[0] ^= 1;
+    speaks(
+        refused(&tampered, 0),
+        "permission_denied",
+        "firma del catalogo",
+        "catalog's signature",
+    );
+    let old = sign(&authority, &of(1, 10));
+    speaks(refused(&old, 0), "conflict", "edizione 1,", "edition 1,");
+    let expired = sign(&authority, &of(2, 10));
+    speaks(refused(&expired, 11), "conflict", "scaduto", "expired");
+    let mut empty = expired.clone();
+    empty.payload = b"{}".to_vec();
+    empty.signature = B64.encode(authority.key_pair.sign(&empty.payload).as_ref());
+    speaks(
+        refused(&empty, 0),
+        "bad_args",
+        "non sa leggere («schema»)",
+        "cannot read (“schema”)",
+    );
+    speaks(
+        CatalogTrust::default()
+            .with_key("casa", "AAAA")
+            .unwrap_err(),
+        "bad_args",
+        "«casa» non è valida",
+        "“casa” is not valid",
+    );
+
+    let config = tempfile::tempdir().expect("config tempdir");
+    let manager = InstalledPluginManager::open(root(&config)).expect("manager opens");
+    let entry = |id: &str, revoked| CatalogEntry {
+        revoked,
+        ..entry_for(id, "0.1.0", &bytes)
+    };
+    let feed = sign(
+        &authority,
+        &CatalogPayload {
+            entries: vec![entry("demo.ping", false), entry("demo.via", true)],
+            ..of(2, 10)
+        },
+    );
+    let install = |id: &str, bytes: &[u8]| {
+        manager
+            .catalog_install(&trust, &feed, 0, id, "0.1.0", bytes)
+            .unwrap_err()
+    };
+    for (error, kind, it, en) in [
+        (
+            install("demo.via", &bytes),
+            "unserved",
+            "è stata ritirata",
+            "was withdrawn",
+        ),
+        (
+            install("demo.assente", &bytes),
+            "unserved",
+            "non ha «demo.assente» alla versione 0.1.0",
+            "does not have “demo.assente” at version 0.1.0",
+        ),
+        (install("demo.ping", b"x"), "conflict", "1 byte", "1 bytes"),
+        (
+            install("demo.ping", &vec![0; bytes.len()]),
+            "conflict",
+            "non è quello firmato",
+            "not the signed one",
+        ),
+    ] {
+        speaks(error, kind, it, en);
+    }
+}

@@ -146,6 +146,7 @@ mod secret_file;
 pub mod session;
 pub mod settings;
 pub mod shell;
+mod startup_diagnostic;
 /// Una bandiera di annullamento sola per chi ne ha più d'una, o un tempo limite.
 mod stop_relay;
 pub mod support;
@@ -229,5 +230,6 @@ pub use session::{
     ShellNotice, SnapshotHostError, VaultSession,
 };
 pub use settings::{initial_vault, versioning_enabled, CORE_ID};
+pub use startup_diagnostic::StartupDiagnostic;
 pub use theme::{ThemeInfo, ThemePayload};
 pub use vaults::{VaultEntry, VaultRegistry, VaultRegistryHandle};

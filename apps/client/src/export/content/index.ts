@@ -60,6 +60,11 @@ export interface ExportContentOptions extends ContentPorts {
   /// Ogni quanto si guarda se una Base ha la sua tabella, e per quanto.
   readonly basePollMs?: number;
   readonly basePollLimit?: number;
+  /// Ogni quanto si guarda una Base che non è arrivata entro il limite.
+  readonly baseSlowPollMs?: number;
+  /// Una Base non è arrivata entro il limite: chi esporta non la aspetta più,
+  /// e lo deve sapere. Una volta per resa.
+  readonly onBaseLate?: () => void;
   /// La resa com'è nella nota, prima dei cambi di ogni misura: i blocchi
   /// lasciati fuori uno per uno (il clic sulla pagina, T76) si ritrovano qui,
   /// con le stesse identità di quelli lasciati fuori per specie.
@@ -95,6 +100,9 @@ export class ExportContent {
   private readonly asked = new Set<Promise<void>>();
   /// La Base che si aspetta, e chi dice che non si aspetta più.
   private baseWait: { readonly done: Promise<void>; readonly end: () => void } | null = null;
+  /// Una Base di questa resa ha passato il limite: la si segue piano, senza
+  /// far aspettare chi esporta.
+  private baseLate = false;
   private disposed = false;
   private generation = 0;
   /// Le identità dei blocchi prima dei cambi che la resa ha adesso.
@@ -110,6 +118,8 @@ export class ExportContent {
     this.cardPages.clear();
     this.cardAsked.clear();
     this.asked.clear();
+    window.clearTimeout(this.baseTimer);
+    this.baseLate = false;
     this.endBaseWait();
   }
 
@@ -168,7 +178,11 @@ export class ExportContent {
     applyTransclusions(page, this.options.title, changes);
     const bases = applyBases(page, changes);
     if (bases.pending) this.watchBases(page);
-    else this.endBaseWait();
+    else {
+      window.clearTimeout(this.baseTimer);
+      this.baseLate = false;
+      this.endBaseWait();
+    }
     const { width, frame } = frameOf(layout);
     const cards = applyCards(page, content.cards, this.cardPages, { width, height: frame.height }, changes);
     for (const target of cards.wanted) this.loadCard(target, width);
@@ -304,13 +318,16 @@ export class ExportContent {
   }
 
   /// Una Base che non ha ancora disegnato: si guarda ogni tanto, e quando ha
-  /// la sua vista si misura da capo.
+  /// la sua vista si misura da capo. Passato il limite chi esporta non aspetta
+  /// più e `onBaseLate` lo dice; si continua a guardare, più di rado, finché la
+  /// Base arriva o lo spazio chiude.
   private watchBases(page: HTMLElement): void {
     window.clearTimeout(this.baseTimer);
     const every = this.options.basePollMs ?? 250;
+    const slowly = this.options.baseSlowPollMs ?? 2_000;
     let left = this.options.basePollLimit ?? 60;
     const generation = this.generation;
-    if (!this.baseWait) {
+    if (!this.baseWait && !this.baseLate) {
       let end: () => void = () => {};
       const done = new Promise<void>((resolve) => {
         end = resolve;
@@ -320,13 +337,18 @@ export class ExportContent {
     const check = () => {
       if (this.disposed || generation !== this.generation) return;
       if (page.isConnected && !basesPending(page)) this.options.onChange();
-      else if (page.isConnected && --left > 0) {
-        this.baseTimer = window.setTimeout(check, every);
+      else if (page.isConnected) {
+        if (!this.baseLate && --left <= 0) {
+          this.baseLate = true;
+          this.endBaseWait();
+          this.options.onBaseLate?.();
+        }
+        this.baseTimer = window.setTimeout(check, this.baseLate ? slowly : every);
         return;
       }
       this.endBaseWait();
     };
-    this.baseTimer = window.setTimeout(check, every);
+    this.baseTimer = window.setTimeout(check, this.baseLate ? slowly : every);
   }
 }
 

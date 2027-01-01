@@ -39,12 +39,12 @@ pub struct WasmEventHandler {
 
 /// Legge le rotte e congela il provider di indice sullo stesso `Arc`.
 ///
-/// `None` se il componente non esporta `fub:abi/index`; `Err(String)` se le
+/// `None` se il componente non esporta `fub:abi/index`; `Err(Text)` se le
 /// rotte sono illeggibili o il componente cade, per
 /// `RegistrationReport::failed`.
 pub(crate) fn index_provider_from_inner(
     inner: Arc<Mutex<crate::component::Instance>>,
-) -> Result<Option<WasmIndexProvider>, String> {
+) -> Result<Option<WasmIndexProvider>, fub_abi::Text> {
     let _guard = crate::component::enter_instance(crate::component::instance_identity(&inner))
         .map_err(|_| "re-entrant component call".to_string())?;
     let routes = {
@@ -54,12 +54,9 @@ pub(crate) fn index_provider_from_inner(
             return Ok(None);
         };
         crate::limits::renew(&mut instance.store);
-        let routes = index.call_routes(&mut instance.store).map_err(|error| {
-            format!(
-                "indice non dichiarato: {}",
-                crate::component::crash_text(&error)
-            )
-        })?;
+        let routes = index
+            .call_routes(&mut instance.store)
+            .map_err(|error| crate::component::undeclared("indice", error))?;
         routes
             .into_iter()
             .map(ic::from_query_route)
@@ -71,12 +68,12 @@ pub(crate) fn index_provider_from_inner(
 
 /// Legge la maschera e congela l'handler sullo stesso `Arc`.
 ///
-/// `None` se il componente non esporta `fub:abi/event-handler`; `Err(String)`
+/// `None` se il componente non esporta `fub:abi/event-handler`; `Err(Text)`
 /// se la maschera è illeggibile o il componente cade, per
 /// `RegistrationReport::failed`.
 pub(crate) fn event_handler_from_inner(
     inner: Arc<Mutex<crate::component::Instance>>,
-) -> Result<Option<WasmEventHandler>, String> {
+) -> Result<Option<WasmEventHandler>, fub_abi::Text> {
     let _guard = crate::component::enter_instance(crate::component::instance_identity(&inner))
         .map_err(|_| "re-entrant component call".to_string())?;
     let mask = {
@@ -88,12 +85,7 @@ pub(crate) fn event_handler_from_inner(
         crate::limits::renew(&mut instance.store);
         let mask = handler
             .call_subscribed(&mut instance.store)
-            .map_err(|error| {
-                format!(
-                    "sottoscrizione non dichiarata: {}",
-                    crate::component::crash_text(&error)
-                )
-            })?;
+            .map_err(|error| crate::component::undeclared("sottoscrizione", error))?;
         ic::from_event_mask(mask)
     };
     Ok(Some(WasmEventHandler { inner, mask }))

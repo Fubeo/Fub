@@ -258,9 +258,13 @@ export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuAc
     });
   }
   // Il predefinito è di un profilo salvato, o torna a «Di serie».
-  const vaultOn = (shelf.vaultDefault ?? "") === currentId;
+  // Uno che non si legge lo dice, e non conta come «Di serie»: si rifà o si toglie.
+  const unreadable = shelf.unreadableDefaults ?? [];
+  const broken = { description: t("pdf_export.profiles.broken") };
+  const vaultOn = (shelf.vaultDefault ?? "") === currentId && !(currentId === "" && unreadable.includes("vault"));
   items.push({
     label: t("pdf_export.profiles.default_vault"),
+    ...(unreadable.includes("vault") ? broken : {}),
     choice: "checkbox",
     checked: vaultOn,
     separator: true,
@@ -272,6 +276,7 @@ export function profileMenuItems(state: ProfileMenuState, actions: ProfileMenuAc
     const typeOn = shelf.typeDefault !== null && shelf.typeDefault === currentId;
     items.push({
       label: t("pdf_export.profiles.default_type", { type: shelf.noteType.name }),
+      ...(unreadable.includes("type") ? broken : {}),
       choice: "checkbox",
       checked: typeOn,
       disabled: currentId === "",

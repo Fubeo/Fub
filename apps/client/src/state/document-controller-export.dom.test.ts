@@ -150,3 +150,30 @@ describe("una nota che non si salva non si stampa e non si esporta", () => {
     await expect(parts.saveForPrint([NOTE])).resolves.toBeUndefined();
   });
 });
+
+describe("lo spazio «Esporta in PDF» e il predefinito", () => {
+  afterEach(async () => {
+    (await import("./document-controller-export")).closeExportSpaces();
+    (await import("./document-session")).documentSessions.closeAll();
+    activeStop?.();
+    activeStop = null;
+  });
+
+  it("un predefinito che non si legge si dice aprendo lo spazio, col profilo che vale al suo posto", async () => {
+    const host = await start();
+    await open(NOTE);
+    const api = host.module.api;
+    const invoke = api.invokeCommand.bind(api);
+    vi.spyOn(api, "invokeCommand").mockImplementation(async (command, ...rest) => {
+      if (command !== "pdf.profiles") return invoke(command, ...rest);
+      const payload = { profiles: [], vault_default: null, type_default: null, note_type: null, effective: { id: "", from: "default" }, default_unreadable: ["vault"] };
+      return { notify: null, effect: { kind: "custom", ns: "fub.pdf.profiles", payload }, undo: null } as never;
+    });
+    const parts = await import("./document-controller-export");
+    const { layout } = await import("./layout");
+    const { panes } = await import("./document-controller-state");
+    await parts.presentExport(panes.get(layout.focus)!, NOTE);
+    expect(parts.openExport).not.toBeNull();
+    await waitFor("l'avviso", () => document.body.textContent?.includes("La nota si apre con «Di serie»: il profilo predefinito non si legge") === true);
+  });
+});

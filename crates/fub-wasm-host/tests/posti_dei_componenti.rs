@@ -98,6 +98,17 @@ fn a_component_turned_off_frees_its_place_and_a_full_house_is_said_in_words() {
         assert!(!message.contains("host.wasm."), "{message}");
         assert!(message.contains("componenti attivi insieme"), "{message}");
     }
+    // Gli stessi guasti, quando la persona passa all'inglese.
+    host.publish_locale(fub_abi::Locale {
+        language: "en".into(),
+        ..Default::default()
+    });
+    for error in &host.startup_diagnostics(None).expect("diagnostics") {
+        let message = error.message().to_string();
+        assert!(message.starts_with("Component “"), "{message}");
+        assert!(message.contains("already active at once"), "{message}");
+    }
+    host.publish_locale(fub_abi::Locale::default());
     // Accendere a posti finiti porta un errore che la shell sa tradurre.
     let refused = manager
         .set_enabled(&host, installations[0], false)

@@ -80,3 +80,219 @@ fn installation_ids_are_strict_decimal_u64_strings() {
         );
     }
 }
+
+/// Un testo come lo legge chi ha Fub in `language`.
+fn said(text: &impl serde::Serialize, language: &str) -> String {
+    use fub_host::settings::{core_catalog_assembled, CORE_DEFAULT_LOCALE};
+    let text: fub_abi::Text = serde_json::from_value(serde_json::to_value(text).unwrap()).unwrap();
+    let locale = fub_abi::Locale {
+        language: language.into(),
+        ..Default::default()
+    };
+    let catalogs = core_catalog_assembled();
+    fub_abi::text::Strings::new(&catalogs, CORE_DEFAULT_LOCALE, &locale).render(&text)
+}
+
+/// Il rifiuto è una frase in ciascuna lingua: tradotta, e non una chiave.
+fn speaks_both(text: &impl serde::Serialize, it: &str, en: &str) {
+    for (language, piece) in [("it", it), ("en", en)] {
+        let phrase = said(text, language);
+        assert!(phrase.contains(piece), "{language}: «{phrase}»");
+        assert!(!phrase.contains("host.wasm."), "{language}: «{phrase}»");
+    }
+}
+
+/// Un archivio dei componenti che non risponde, un'installazione che non c'è e
+/// un catalogo da configurare si dicono nella lingua della persona.
+#[test]
+fn the_shell_refusals_speak_both_languages() {
+    let absent = InstalledPlugins::new(InstalledAvailability::NotConfigured);
+    speaks_both(
+        absent.manager().err().unwrap().message(),
+        "cartella di configurazione",
+        "configuration folder",
+    );
+    speaks_both(
+        parse_installation("x7").unwrap_err().message(),
+        "«x7» non è il numero",
+        "“x7” is not the number",
+    );
+
+    let temp = tempfile::tempdir().unwrap();
+    let dir = Utf8Path::from_path(temp.path()).unwrap();
+    let refused = |config| machine_catalog(config).err().unwrap();
+    for config in [None, Some(dir)] {
+        speaks_both(refused(config).message(), "non è configurato", "not set up");
+    }
+    let trust = dir.join("catalog-trust.json");
+    for (bytes, it, en) in [
+        ("{", "non si legge", "cannot be read"),
+        (
+            r#"{"keys":{},"min_generation":"0"}"#,
+            "chiave",
+            "key to trust",
+        ),
+        (
+            r#"{"keys":{"a":"b"},"min_generation":"x7"}"#,
+            "numero di edizione non valido («x7»)",
+            "invalid edition number (“x7”)",
+        ),
+    ] {
+        std::fs::write(&trust, bytes).unwrap();
+        speaks_both(refused(Some(dir)).message(), it, en);
+    }
+    std::fs::write(&trust, vec![b' '; 64 * 1024 + 1]).unwrap();
+    speaks_both(refused(Some(dir)).message(), "troppo grande", "too large");
+    std::fs::write(&trust, r#"{"keys":{},"min_generation":"0"}"#).unwrap();
+}
+
+/// L'avvio limitato dice perché, e una ragione scritta da chi amministra la
+/// macchina resta quella che è.
+#[test]
+fn the_limited_startup_reason_speaks_both_languages() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = Utf8Path::from_path(temp.path()).unwrap();
+    for (bytes, it, en) in [
+        (r#"{"enabled":true}"#, "stato scelto", "was chosen"),
+        ("{", "non si legge", "cannot be read"),
+        (r#"{"enabled":true,"reason":"prova"}"#, "prova", "prova"),
+    ] {
+        std::fs::write(dir.join("installed-limited.json"), bytes).unwrap();
+        let mode = limited_startup(Some(dir));
+        assert!(mode.enabled);
+        speaks_both(&mode.reason.unwrap(), it, en);
+    }
+}
+
+/// I rifiuti dell'archivio, quando passano dal catalogo, tengono la loro specie
+/// e si leggono in tutt'e due le lingue.
+#[test]
+fn the_store_refusals_keep_their_kind_and_speak_both_languages() {
+    let source = |path: &str| PluginError::from(catalog_artifact(path).unwrap_err());
+    speaks_both(source("x.wasm").message(), "percorso intero", "full path");
+
+    let temp = tempfile::tempdir().unwrap();
+    let dir = Utf8Path::from_path(temp.path()).unwrap();
+    let folder = source(dir.join(".").join("..").as_str());
+    speaks_both(
+        folder.message(),
+        "non porta a un file",
+        "not lead to a file",
+    );
+    std::fs::create_dir(dir.join("cartella")).unwrap();
+    let folder = source(dir.join("cartella").as_str());
+    speaks_both(folder.message(), "da un file vero", "from a real file");
+    let missing = source(dir.join("assente.wasm").as_str());
+    assert!(matches!(missing, PluginError::NotFound(_)), "{missing:?}");
+    speaks_both(missing.message(), "non riesce a leggere", "cannot read");
+
+    std::fs::create_dir(dir.join("wasm-plugins")).unwrap();
+    let store = fub_wasm_host::installed::InstalledPluginStore::open(dir).unwrap();
+    for (bytes, it, en) in [
+        ("{", "non si legge", "cannot be read"),
+        (
+            r#"{"schema_version":9,"next_installation":"1","plugins":[]}"#,
+            "formato 9",
+            "format 9",
+        ),
+        (
+            r#"{"schema_version":1,"next_installation":"1","plugins":[],"novita":1}"#,
+            "non conosce (novita)",
+            "does not know (novita)",
+        ),
+        (
+            r#"{"schema_version":1,"next_installation":"0","plugins":[]}"#,
+            "rovinato (campo «next_installation»)",
+            "damaged (field “next_installation”)",
+        ),
+    ] {
+        std::fs::write(dir.join("wasm-plugins/inventory.json"), bytes).unwrap();
+        let error = PluginError::from(fub_wasm_host::catalog::CatalogError::from(
+            store.snapshot().unwrap_err(),
+        ));
+        assert!(matches!(error, PluginError::BadArgs(_)), "{error:?}");
+        speaks_both(error.message(), it, en);
+    }
+}
+
+/// Un tema rifiutato, dalla cartella o dal catalogo, tiene la sua specie e si
+/// legge in tutt'e due le lingue.
+#[test]
+fn the_theme_refusals_speak_both_languages() {
+    use fub_host::theme::{DiskCause, ThemeError};
+    for (error, kind, it, en) in [
+        (
+            ThemeError::Engine {
+                id: "a.b".into(),
+                declared: "theme-9".into(),
+            },
+            "unserved",
+            "non conosce («theme-9»)",
+            "does not know (“theme-9”)",
+        ),
+        (
+            ThemeError::Malformed("riga 1".into()),
+            "bad_args",
+            "non si può usare: riga 1",
+            "cannot be used: riga 1",
+        ),
+        (
+            ThemeError::Permissions { id: "a.b".into() },
+            "permission_denied",
+            "chiede dei permessi",
+            "asks for permissions",
+        ),
+        (
+            ThemeError::InvalidId("../x".into()),
+            "bad_args",
+            "«../x» non va bene",
+            "“../x” is not right",
+        ),
+        (
+            ThemeError::Traversal {
+                id: "a.b".into(),
+                path: "../y".into(),
+            },
+            "bad_args",
+            "fuori dalla sua cartella («../y»)",
+            "outside its folder (“../y”)",
+        ),
+        (
+            ThemeError::AlreadyInstalled("a.b".into()),
+            "already_exists",
+            "«a.b» è già installato",
+            "“a.b” is already installed",
+        ),
+        (
+            ThemeError::Disk {
+                cause: DiskCause::Full,
+                detail: "pieno".into(),
+            },
+            "io",
+            "file del tema: pieno",
+            "theme files: pieno",
+        ),
+        (
+            ThemeError::Changed("/t".into()),
+            "conflict",
+            "è cambiata dopo il controllo",
+            "changed after it was checked",
+        ),
+        (
+            ThemeError::CatalogState {
+                file: "current".into(),
+            },
+            "bad_args",
+            "«current», che scrive soltanto Fub",
+            "“current”, which only Fub writes",
+        ),
+    ] {
+        let error = PluginError::from(error);
+        assert!(
+            serde_json::to_string(&error).unwrap().contains(kind),
+            "{error:?}"
+        );
+        speaks_both(error.message(), it, en);
+        assert!(!said(error.message(), "en").contains("host.theme."));
+    }
+}

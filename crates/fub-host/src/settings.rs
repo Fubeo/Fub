@@ -43,6 +43,7 @@ use fub_features::OfficialFeature;
 mod catalog;
 pub use catalog::*;
 mod catalog_chrome;
+mod catalog_componenti;
 mod catalog_diagnostica;
 mod catalog_documenti;
 mod catalog_keys;

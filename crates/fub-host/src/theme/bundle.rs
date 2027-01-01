@@ -2,6 +2,7 @@
 //! con il suo `Bundle`, e ciò che arriva alla shell (`ThemeInfo`, `ThemePayload`).
 
 use super::*;
+use fub_abi::text::{Arg, Text};
 
 /// Il manifest del tema di serie: la costante che il §29.4 chiede, identica al
 /// campione pinato dal banco di `fub_abi::theme` (id, nome, versione, motore,
@@ -166,16 +167,45 @@ impl ThemeError {
 /// dopo il controllo, [`Io`](PluginError::Io) per il resto.
 impl From<ThemeError> for PluginError {
     fn from(and: ThemeError) -> Self {
+        let said = |key: &str, args: Vec<Arg>| Text::message(key, args);
         match and {
-            ThemeError::Engine { .. } => PluginError::Unserved(and.to_string().into()),
-            ThemeError::Permissions { .. } => PluginError::PermissionDenied(and.to_string().into()),
-            ThemeError::Malformed(_)
-            | ThemeError::InvalidId(_)
-            | ThemeError::Traversal { .. }
-            | ThemeError::CatalogState { .. } => PluginError::BadArgs(and.to_string().into()),
-            ThemeError::AlreadyInstalled(_) => PluginError::AlreadyExists(and.to_string().into()),
-            ThemeError::Io(_) | ThemeError::Disk { .. } => PluginError::Io(and.to_string().into()),
-            ThemeError::Changed(_) => PluginError::Conflict(and.to_string().into()),
+            ThemeError::Engine { id, declared } => PluginError::Unserved(said(
+                "host.theme.engine",
+                vec![Arg::text("id", id), Arg::text("declared", declared)],
+            )),
+            ThemeError::Permissions { id } => PluginError::PermissionDenied(said(
+                "host.theme.permissions",
+                vec![Arg::text("id", id)],
+            )),
+            ThemeError::Malformed(error) => PluginError::BadArgs(said(
+                "host.theme.malformed",
+                vec![Arg::text("error", error)],
+            )),
+            ThemeError::InvalidId(id) => {
+                PluginError::BadArgs(said("host.theme.invalid_id", vec![Arg::text("id", id)]))
+            }
+            ThemeError::Traversal { id, path } => PluginError::BadArgs(said(
+                "host.theme.traversal",
+                vec![
+                    Arg::text("id", id),
+                    Arg::text("path", plain_text(&path).into_owned()),
+                ],
+            )),
+            ThemeError::CatalogState { file } => PluginError::BadArgs(said(
+                "host.theme.catalog_state",
+                vec![Arg::text("file", file)],
+            )),
+            ThemeError::AlreadyInstalled(id) => PluginError::AlreadyExists(said(
+                "host.theme.already_installed",
+                vec![Arg::text("id", id)],
+            )),
+            ThemeError::Io(error) | ThemeError::Disk { detail: error, .. } => {
+                PluginError::Io(said("host.theme.files", vec![Arg::text("error", error)]))
+            }
+            ThemeError::Changed(path) => PluginError::Conflict(said(
+                "host.theme.changed",
+                vec![Arg::text("path", plain_text(&path).into_owned())],
+            )),
         }
     }
 }

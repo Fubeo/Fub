@@ -99,6 +99,16 @@ describe("il menu del profilo", () => {
     expect(acts.copy).toHaveBeenCalled();
   });
 
+  it("un predefinito che non si legge lo dice, e da «Di serie» si può togliere", () => {
+    const acts = menuActions();
+    const items = profileMenuItems({ shelf: shelf({ noteType: { doc: "Tipi/Libro.md", name: "Libro" }, unreadableDefaults: ["type", "vault"] }), currentId: "", base: defaultProfile(), modified: false }, acts);
+    const vault = items.find((item) => item.label === "Predefinito per il vault");
+    expect(vault).toMatchObject({ checked: false, disabled: false, description: "il suo file non si legge" });
+    vault?.run?.();
+    expect(acts.toggleDefault).toHaveBeenCalledWith("vault");
+    expect(items.find((item) => item.label === "Predefinito per le note «Libro»")?.description).toBe("il suo file non si legge");
+  });
+
   it("un profilo futuro si usa ma non si salva né si rinomina", () => {
     const items = profileMenuItems({ shelf: shelf(), currentId: "futuro", base: defaultProfile(), modified: true }, menuActions());
     expect(items.find((item) => item.label === "Salva in «Futuro»")?.disabled).toBe(true);

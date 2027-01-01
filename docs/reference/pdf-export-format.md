@@ -150,13 +150,13 @@ quello del tema.
 ## I predefiniti
 
 Un predefinito è `{ "versione": 1, "profilo": "<id>" }`. Per una nota vale
-quello del suo tipo, poi quello del vault, poi «Di serie»; uno che nomina un
-profilo sparito lascia il posto al livello dopo, e «Di serie» toglie il file.
-Una `versione` più alta di 1 si legge e non si riscrive. I comandi
-(`fub.draw`): `pdf.profiles` (con `note`, anche `effective`: `id` e `from`),
-`pdf.profile_save`, `pdf.profile_copy`, `pdf.profile_rename` e
-`pdf.profile_default` (`scope` `vault` o `type`); argomenti ed effetti
-nelle loro spec (`pdf_export/command.rs`).
+quello del suo tipo, poi quello del vault, poi «Di serie» (che toglie il
+file). Lascia il posto al livello dopo chi nomina un profilo sparito e chi
+non si legge, lui o il suo profilo: in questo caso l'avviso lo dice, e dice
+quando se ne riscrive uno rotto. Una `versione` oltre 1 non si riscrive. I
+comandi (`fub.draw`): `pdf.profiles` (con `note`, anche `effective`: `id` e
+`from`; `default_unreadable`: quali non si leggono, `type` o `vault`),
+`pdf.profile_save`, `_copy`, `_rename` e `_default` (`scope` `vault` o `type`).
 
 ## La memoria di una nota
 
