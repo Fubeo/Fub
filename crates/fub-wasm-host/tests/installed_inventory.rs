@@ -444,7 +444,8 @@ fn unknown_inventory_fields_yield_to_future_schema_and_refuse_current_schema() {
         "future_plugin_field",
         "future_permission_field",
     ] {
-        assert!(message.contains(field), "campo non segnalato: {field}");
+        let told = format!("{:?}", message.args);
+        assert!(told.contains(field), "campo non segnalato: {field}");
     }
     assert!(matches!(
         store.set_enabled(&base, installed.installation, true),

@@ -185,6 +185,18 @@ export function rows(bundle: BundleInfo): PermissionRow[] {
   return [...known, ...unknown];
 }
 
+/// Le frasi dei permessi che una voce del catalogo nomina soltanto, prima che
+/// ci sia un componente installato: stesso ordine di [`rows`], e di uno che
+/// questo host non conosce resta anche il nome, l'unica cosa che se ne sa.
+export function declaredPhrases(names: readonly string[]): string[] {
+  const known = PERMISSIONS.filter((p) => names.includes(p)).map((p) => t(PHRASES[p]));
+  const unknown = names
+    .filter((name) => !(PERMISSIONS as readonly string[]).includes(name))
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => `${name}: ${t("permission.unknown")}`);
+  return [...known, ...unknown];
+}
+
 function row(bundle: BundleInfo, permission: string, value: unknown, known: boolean): PermissionRow {
   return {
     permission,

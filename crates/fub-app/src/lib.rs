@@ -282,11 +282,12 @@ pub fn run() {
     // Keep the manager alive in `InstalledPlugins`; the startup source is the
     // sole host integration point and its snapshot also carries formats.
     if let InstalledAvailability::Ready(manager) = &installed_availability {
-        let source: Arc<dyn fub_host::StartupSource> = if let Some(reason) = &limited.reason {
-            manager.limited_startup(reason.clone())
-        } else {
-            manager.clone()
-        };
+        let source: Arc<dyn fub_host::StartupSource> =
+            if let Some(reason) = limited.spoken(&host).reason {
+                manager.limited_startup(reason.as_literal().unwrap_or_default())
+            } else {
+                manager.clone()
+            };
         host = host.with_startup_source(source);
     }
 

@@ -8,7 +8,7 @@ import { state } from "../state/store";
 import { componentsReady, type Components } from "../state/components";
 import { notify } from "../ui/notify";
 import { setTooltip } from "../ui/tooltip";
-import { TRUST_LABELS, rows, type PermissionRow } from "../ui/permissions";
+import { declaredPhrases, TRUST_LABELS, rows, type PermissionRow } from "../ui/permissions";
 import { errorText } from "../host/errors";
 import { plural, t, type Key } from "../i18n/strings";
 import { show } from "./settings-model";
@@ -171,6 +171,12 @@ function renderCatalogSearch(installed: InstalledPluginInfo[]): HTMLElement {
   return panel;
 }
 
+/// Che cos'è una voce del catalogo, come si legge.
+const CATALOG_KINDS: Record<CatalogEntry["kind"], Key> = {
+  plugin: "settings.catalog.kind.plugin",
+  theme: "settings.catalog.kind.theme",
+};
+
 function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[]): HTMLElement {
   const item = document.createElement("section");
   item.className = "setting-row";
@@ -178,12 +184,12 @@ function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[
   const details = document.createElement("div");
   details.className = "setting-text";
   details.append(
-    row("setting-label", `${entry.name} · ${entry.version} · ${entry.kind}`),
+    row("setting-label", `${entry.name} · ${entry.version} · ${t(CATALOG_KINDS[entry.kind])}`),
     row("setting-source", t("settings.catalog.provenance", { publisher: entry.provenance, license: entry.license, compatible: String(entry.compatible) })),
     row("setting-source", t("settings.catalog.digest", { digest: entry.digest, size: String(entry.size), abi: String(entry.abi) })),
     row("setting-source", entry.revoked
       ? t("settings.catalog.revoked")
-      : t("settings.catalog.permissions", { permissions: entry.permissions.join(", ") || t("settings.catalog.no_permissions") })),
+      : t("settings.catalog.permissions", { permissions: declaredPhrases(entry.permissions).join(" ") || t("settings.catalog.no_permissions") })),
   );
   item.append(details);
   const buttons = document.createElement("div");

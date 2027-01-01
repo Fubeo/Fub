@@ -320,6 +320,8 @@ export const IT_TELEFONO = {
 "settings.catalog.digest": "Impronta: {digest} · Dimensione: {size} byte · Versione del contratto: {abi}",
 "settings.catalog.revoked": "Revoca firmata: questa release non si può montare.",
 "settings.catalog.permissions": "Permessi: {permissions}",
+"settings.catalog.kind.plugin": "Componente",
+"settings.catalog.kind.theme": "Tema",
 "settings.catalog.no_permissions": "nessuno",
 "settings.catalog.confirm": "{action} {name} ({version})? Editore firmato: {publisher}. Licenza: {license}. Impronta: {digest}.",
 "settings.catalog.confirm_revoked": "{action} {name} ({version})? Editore firmato: {publisher}. Licenza: {license}. Impronta: {digest}. Questa release è revocata.",

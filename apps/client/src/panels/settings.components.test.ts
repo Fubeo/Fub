@@ -351,6 +351,25 @@ describe("inventario dei componenti installati", () => {
     });
   });
 
+  it("una voce del catalogo dice a parole che cos'è e che cosa può fare", async () => {
+    box.host = createFakeHost({ installedPlugins: [] });
+    const entry = {
+      id: "acme.x", name: "Voce", version: "1.0.0", kind: "plugin", provenance: "Acme", license: "MIT",
+      compatible: ">=1", digest: "d", size: "1", abi: "1", permissions: ["acme:nuovo", "fub:camera"], revoked: false,
+    };
+    vi.spyOn(box.host.module.api, "catalogSearch").mockResolvedValue(
+      [entry, { ...entry, id: "acme.y", kind: "theme", permissions: [] }] as never);
+    await openComponents();
+    document.querySelector<HTMLButtonElement>(".settings-catalog .settings-actions button")!.click();
+    await vi.waitFor(() => expect(document.querySelectorAll("[data-catalog-entry]")).toHaveLength(2));
+    const [plugin, theme] = [...document.querySelectorAll("[data-catalog-entry]")];
+    expect(plugin!.querySelector(".setting-label")!.textContent).toBe("Voce · 1.0.0 · Componente");
+    expect(theme!.querySelector(".setting-label")!.textContent).toBe("Voce · 1.0.0 · Tema");
+    expect(plugin!.textContent).toContain(
+      "Permessi: Può usare la fotocamera. acme:nuovo: Questa versione di Fub non conosce questo permesso");
+    expect(plugin!.textContent).not.toContain("fub:camera");
+  });
+
   it("una voce del catalogo fa una cosa per volta, e una rinuncia la libera", async () => {
     box.host = createFakeHost({ installedPlugins: [installed()] });
     const api = box.host.module.api;

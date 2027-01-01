@@ -666,18 +666,34 @@ pub(crate) fn failure(error: wasmtime::Error) -> PluginError {
     if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
         return memory_budget(budget);
     }
-    PluginError::Internal(crash_text(&error).into())
+    if timed_out(&error) {
+        return PluginError::Internal(Text::key("host.wasm.timeout"));
+    }
+    PluginError::Internal(Text::message(
+        "host.wasm.crashed",
+        vec![Arg::text("error", format!("{error:#}"))],
+    ))
+}
+
+/// Se a fermare la chiamata è stata la scadenza dell'host; in quel caso la
+/// conta fra quelle fermate.
+fn timed_out(error: &wasmtime::Error) -> bool {
+    let expired = error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt);
+    if expired {
+        crate::budgets::note_call_timed_out();
+    }
+    expired
 }
 
 /// La causa di una chiamata caduta, in parole: la memoria finita e la scadenza
-/// si dicono per ciò che sono, il resto porta il testo di wasmtime. Serve anche
-/// agli errori di formato e di montaggio, che trasportano una stringa.
+/// si dicono per ciò che sono, il resto porta il testo di wasmtime. Serve agli
+/// errori di formato e di montaggio, che trasportano una stringa: dove c'è un
+/// [`PluginError`] la frase è una chiave del catalogo ([`failure`]).
 pub(crate) fn crash_text(error: &wasmtime::Error) -> String {
     if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
         return budget.to_string();
     }
-    if error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
-        crate::budgets::note_call_timed_out();
+    if timed_out(error) {
         return "il componente non ha risposto entro il tempo concesso ed è stato fermato".into();
     }
     format!("il componente è caduto: {error:#}")

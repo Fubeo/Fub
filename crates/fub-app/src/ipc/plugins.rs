@@ -1,6 +1,17 @@
 //! Comandi IPC dei plugin installati, del catalogo firmato e della modalità limitata.
 
 use super::*;
+use fub_abi::text::{Arg, Text};
+
+/// Una frase del catalogo del core (`host.wasm.*`) con un argomento solo.
+fn phrase(key: &str, name: &str, value: impl std::fmt::Display) -> Text {
+    Text::message(key, vec![Arg::text(name, value.to_string())])
+}
+
+/// Il lavoro non è arrivato in fondo: il suo thread è caduto.
+fn unfinished(error: impl std::fmt::Display) -> PluginError {
+    PluginError::Internal(phrase("host.wasm.unfinished", "error", error))
+}
 
 pub(crate) enum InstalledAvailability {
     Ready(Arc<InstalledPluginManager>),
@@ -20,10 +31,9 @@ impl InstalledPlugins {
     pub(crate) fn manager(&self) -> Result<Arc<InstalledPluginManager>, PluginError> {
         match &self.availability {
             InstalledAvailability::Ready(manager) => Ok(manager.clone()),
-            InstalledAvailability::NotConfigured => Err(PluginError::Unserved(
-                "installed plugin storage is unavailable without a machine configuration path"
-                    .into(),
-            )),
+            InstalledAvailability::NotConfigured => {
+                Err(PluginError::Unserved(Text::key("host.wasm.no_config_dir")))
+            }
             InstalledAvailability::Failed(error) => Err(error.clone()),
         }
     }
@@ -48,20 +58,20 @@ where
     T: Send + 'static,
     F: FnOnce(&InstalledOperation, &Host) -> Result<T, PluginError> + Send + 'static,
 {
-    let installed = app.state::<InstalledPlugins>();
-    let manager = installed.manager()?;
-    let operation = manager.begin_operation()?;
-
-    tauri::async_runtime::spawn_blocking(move || {
+    // L'operazione si prende prima di passare al thread: la chiusura, che
+    // aspetta quelle cominciate, la vede da subito.
+    let operation = app
+        .state::<InstalledPlugins>()
+        .manager()
+        .and_then(|manager| manager.begin_operation());
+    let shell = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
         let host = app.state::<Host>();
-        for_the_shell(&host, None, action(&operation, &host))
+        action(&operation?, &host)
     })
     .await
-    .map_err(|error| {
-        PluginError::Internal(
-            format!("installed plugin operation did not complete: {error}").into(),
-        )
-    })?
+    .unwrap_or_else(|error| Err(unfinished(error)));
+    for_the_shell(&shell.state::<Host>(), None, result)
 }
 
 /// Catalog trust is selected only by the machine's configuration directory.
@@ -100,19 +110,27 @@ pub(crate) fn spoken(
 }
 
 pub(crate) fn bounded_config(path: &Utf8Path, limit: u64) -> Result<Vec<u8>, PluginError> {
-    let file = std::fs::File::open(path).map_err(|error| {
-        PluginError::Io(format!("catalog machine configuration unreadable: {error}").into())
-    })?;
+    let name = path.file_name().unwrap_or_default();
+    let unreadable = |error: std::io::Error| {
+        PluginError::Io(Text::message(
+            "host.wasm.config_unreadable",
+            vec![
+                Arg::text("file", name),
+                Arg::text("error", error.to_string()),
+            ],
+        ))
+    };
+    let file = std::fs::File::open(path).map_err(unreadable)?;
     let mut bytes = Vec::new();
     file.take(limit + 1)
         .read_to_end(&mut bytes)
-        .map_err(|error| {
-            PluginError::Io(format!("catalog machine configuration unreadable: {error}").into())
-        })?;
+        .map_err(unreadable)?;
     if bytes.len() as u64 > limit {
-        return Err(PluginError::BadArgs(
-            "catalog configuration exceeds its size limit".into(),
-        ));
+        return Err(PluginError::BadArgs(phrase(
+            "host.wasm.config_size",
+            "file",
+            name,
+        )));
     }
     Ok(bytes)
 }
@@ -120,26 +138,27 @@ pub(crate) fn bounded_config(path: &Utf8Path, limit: u64) -> Result<Vec<u8>, Plu
 pub(crate) fn machine_catalog(
     config: Option<&Utf8Path>,
 ) -> Result<(CatalogTrust, SignedFeed), PluginError> {
-    let dir =
-        config.ok_or_else(|| PluginError::Unserved("catalog trust is not configured".into()))?;
+    let off = || PluginError::Unserved(Text::key("host.wasm.catalog_off"));
+    let dir = config.ok_or_else(off)?;
     let trust_path = dir.join("catalog-trust.json");
     let bytes = match bounded_config(&trust_path, 64 * 1024) {
         Err(PluginError::Io(_)) if matches!(trust_path.try_exists(), Ok(false)) => {
-            return Err(PluginError::Unserved(
-                "catalog trust is not configured".into(),
-            ));
+            return Err(off());
         }
         other => other?,
     };
-    let configured: MachineCatalogTrust = serde_json::from_slice(&bytes).map_err(|error| {
-        PluginError::BadArgs(format!("invalid machine catalog trust: {error}").into())
-    })?;
+    let configured: MachineCatalogTrust = serde_json::from_slice(&bytes)
+        .map_err(|error| PluginError::BadArgs(phrase("host.wasm.catalog_trust", "error", error)))?;
     if configured.keys.is_empty() {
-        return Err(PluginError::Unserved(
-            "catalog trust has no configured keys".into(),
-        ));
+        return Err(PluginError::Unserved(Text::key("host.wasm.catalog_keys")));
     }
-    let min_generation = parse_installation(&configured.min_generation)?;
+    let min_generation = decimal(&configured.min_generation).ok_or_else(|| {
+        PluginError::BadArgs(phrase(
+            "host.wasm.catalog_generation",
+            "value",
+            &configured.min_generation,
+        ))
+    })?;
     let mut trust = CatalogTrust {
         min_generation,
         ..CatalogTrust::default()
@@ -151,9 +170,7 @@ pub(crate) fn machine_catalog(
     // and a catalog_* command reads it. Never fetch a feed on startup.
     let feed_path = dir.join("catalog-feed.json");
     let feed: SignedFeed = serde_json::from_slice(&bounded_config(&feed_path, 4 * 1024 * 1024)?)
-        .map_err(|error| {
-            PluginError::BadArgs(format!("invalid signed catalog feed: {error}").into())
-        })?;
+        .map_err(|error| PluginError::BadArgs(phrase("host.wasm.catalog_feed", "error", error)))?;
     Ok((trust, feed))
 }
 
@@ -168,10 +185,21 @@ pub(crate) fn catalog_error(error: CatalogError) -> PluginError {
         CatalogError::Invalid(message) | CatalogError::Unreadable(message) => {
             PluginError::BadArgs(message.into())
         }
-        CatalogError::Io(error) => PluginError::Io(error.to_string().into()),
-        CatalogError::Store(error) => PluginError::Io(error.to_string().into()),
-        CatalogError::Theme(error) => PluginError::Io(error.to_string().into()),
+        CatalogError::Io(error) => fub_wasm_host::installed::files_error(&error),
+        CatalogError::Store(error) => error.into(),
+        CatalogError::Theme(error) => error.into(),
     }
+}
+
+/// L'istante di adesso come lo confronta il catalogo, in millisecondi.
+fn catalog_now() -> Result<u64, PluginError> {
+    let wrong = || PluginError::Internal(Text::key("host.wasm.clock"));
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| wrong())?
+        .as_millis()
+        .try_into()
+        .map_err(|_| wrong())
 }
 
 pub(crate) async fn run_catalog<T, F>(app: AppHandle, action: F) -> Result<T, PluginError>
@@ -187,38 +215,32 @@ where
         + Send
         + 'static,
 {
-    let manager = app.state::<InstalledPlugins>().manager()?;
+    let manager = app.state::<InstalledPlugins>().manager();
     let dir = app.state::<CatalogConfig>().0.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let shell = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let manager = manager?;
         let (trust, feed) = machine_catalog(dir.as_deref())?;
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|error| {
-                PluginError::Internal(format!("invalid system clock: {error}").into())
-            })?
-            .as_millis()
-            .try_into()
-            .map_err(|_| {
-                PluginError::Internal("system clock exceeds catalog timestamp range".into())
-            })?;
+        let now = catalog_now()?;
         let host = app.state::<Host>();
-        let result = action(&manager, &host, &trust, &feed, now).map_err(catalog_error);
-        for_the_shell(&host, None, result)
+        action(&manager, &host, &trust, &feed, now).map_err(catalog_error)
     })
     .await
-    .map_err(|error| {
-        PluginError::Internal(format!("catalog operation did not complete: {error}").into())
-    })?
+    .unwrap_or_else(|error| Err(unfinished(error)));
+    for_the_shell(&shell.state::<Host>(), None, result)
+}
+
+/// Un `u64` scritto in sole cifre decimali.
+fn decimal(value: &str) -> Option<u64> {
+    if !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    value.parse().ok()
 }
 
 pub(crate) fn parse_installation(installation: &str) -> Result<u64, PluginError> {
-    if installation.is_empty() || !installation.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(PluginError::BadArgs(
-            format!("invalid installation id: `{installation}`").into(),
-        ));
-    }
-    installation.parse::<u64>().map_err(|_| {
-        PluginError::BadArgs(format!("invalid installation id: `{installation}`").into())
+    decimal(installation).ok_or_else(|| {
+        PluginError::BadArgs(phrase("host.wasm.installation_id", "id", installation))
     })
 }
 
@@ -250,8 +272,8 @@ pub(crate) async fn set_installed_plugin_enabled(
     installation: String,
     enabled: bool,
 ) -> Result<Vec<PluginError>, PluginError> {
-    let installation = parse_installation(&installation)?;
     run_installed(app, move |manager, host| {
+        let installation = parse_installation(&installation)?;
         let diagnostics = manager.set_enabled(host, installation, enabled)?;
         Ok(spoken(host, None, diagnostics))
     })
@@ -264,8 +286,8 @@ pub(crate) async fn set_installed_plugin_consent(
     installation: String,
     consent: Consent,
 ) -> Result<Vec<PluginError>, PluginError> {
-    let installation = parse_installation(&installation)?;
     run_installed(app, move |manager, host| {
+        let installation = parse_installation(&installation)?;
         let diagnostics = manager.set_consent(host, installation, consent)?;
         Ok(spoken(host, None, diagnostics))
     })
@@ -277,8 +299,8 @@ pub(crate) async fn remove_installed_plugin(
     app: AppHandle,
     installation: String,
 ) -> Result<Vec<PluginError>, PluginError> {
-    let installation = parse_installation(&installation)?;
     run_installed(app, move |manager, host| {
+        let installation = parse_installation(&installation)?;
         let diagnostics = manager.remove(host, installation)?;
         Ok(spoken(host, None, diagnostics))
     })
@@ -331,8 +353,8 @@ pub(crate) async fn catalog_update(
     version: String,
     source: String,
 ) -> Result<CatalogChange, PluginError> {
-    let installation = parse_installation(&installation)?;
     run_catalog(app, move |manager, host, trust, feed, now| {
+        let installation = parse_installation(&installation)?;
         let bytes = catalog_artifact(&source)?;
         let (plugin, diagnostics) =
             manager.catalog_update(host, trust, feed, now, installation, &version, &bytes)?;
@@ -351,8 +373,8 @@ pub(crate) async fn catalog_rollback(
     prior_version: String,
     source: String,
 ) -> Result<CatalogChange, PluginError> {
-    let installation = parse_installation(&installation)?;
     run_catalog(app, move |manager, host, trust, feed, now| {
+        let installation = parse_installation(&installation)?;
         let bytes = catalog_artifact(&source)?;
         let (plugin, diagnostics) = manager.catalog_rollback(
             host,
@@ -376,8 +398,8 @@ pub(crate) async fn catalog_revoke(
     app: AppHandle,
     installation: String,
 ) -> Result<Vec<PluginError>, PluginError> {
-    let installation = parse_installation(&installation)?;
     run_catalog(app, move |manager, host, trust, feed, now| {
+        let installation = parse_installation(&installation)?;
         let diagnostics = manager.catalog_revoke(host, trust, feed, now, installation)?;
         Ok(spoken(host, None, diagnostics))
     })
@@ -447,14 +469,34 @@ pub(crate) async fn catalog_revoke_theme(app: AppHandle, id: String) -> Result<(
 #[tauri::command]
 pub(crate) fn plugin_budget_snapshot(
     installed: State<InstalledPlugins>,
+    host: State<Host>,
 ) -> Result<fub_wasm_host::budgets::BudgetSnapshot, PluginError> {
-    installed.manager()?.process_budgets()
+    let result = installed
+        .manager()
+        .and_then(|manager| manager.process_budgets());
+    for_the_shell(&host, None, result)
 }
 
 #[derive(Clone, serde::Serialize)]
 pub(crate) struct LimitedMode {
     pub(crate) enabled: bool,
-    pub(crate) reason: Option<String>,
+    /// Una frase di Fub, da dire nella lingua della persona ([`Self::spoken`]),
+    /// o quella scritta nella configurazione di questa macchina, com'è.
+    pub(crate) reason: Option<Text>,
+}
+
+impl LimitedMode {
+    /// La stessa scelta, con la ragione già nella lingua di chi la legge.
+    pub(crate) fn spoken(&self, host: &Host) -> Self {
+        let said = |reason: &Text| {
+            let carried = PluginError::Unserved(reason.clone());
+            host.localized_error(None, carried).message().clone()
+        };
+        Self {
+            enabled: self.enabled,
+            reason: self.reason.as_ref().map(said),
+        }
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -486,13 +528,13 @@ pub(crate) fn limited_startup(config: Option<&Utf8Path>) -> LimitedMode {
         Err(error) => {
             return LimitedMode {
                 enabled: true,
-                reason: Some(format!("invalid limited startup configuration: {error}")),
+                reason: Some(phrase("host.wasm.limited_unreadable", "error", error)),
             }
         }
     }
     match bounded_config(&path, 4096).and_then(|bytes| {
         serde_json::from_slice::<LimitedStartupChoice>(&bytes).map_err(|error| {
-            PluginError::BadArgs(format!("invalid limited startup configuration: {error}").into())
+            PluginError::BadArgs(phrase("host.wasm.limited_unreadable", "error", error))
         })
     }) {
         Ok(choice) if choice.enabled => LimitedMode {
@@ -501,7 +543,7 @@ pub(crate) fn limited_startup(config: Option<&Utf8Path>) -> LimitedMode {
                 choice
                     .reason
                     .filter(|reason| !reason.trim().is_empty())
-                    .unwrap_or_else(|| "limited startup selected in machine configuration".into()),
+                    .map_or_else(|| Text::key("host.wasm.limited_chosen"), Text::from),
             ),
         },
         Ok(_) => LimitedMode {
@@ -510,14 +552,14 @@ pub(crate) fn limited_startup(config: Option<&Utf8Path>) -> LimitedMode {
         },
         Err(error) => LimitedMode {
             enabled: true,
-            reason: Some(format!("invalid limited startup configuration: {error}")),
+            reason: Some(error.message().clone()),
         },
     }
 }
 
 #[tauri::command]
-pub(crate) fn plugin_limited_mode(mode: State<LimitedMode>) -> LimitedMode {
-    mode.inner().clone()
+pub(crate) fn plugin_limited_mode(mode: State<LimitedMode>, host: State<Host>) -> LimitedMode {
+    mode.spoken(&host)
 }
 
 /// Conserva il comando storico per i bundle ufficiali e nativi. Il manager
@@ -530,17 +572,17 @@ pub(crate) async fn set_plugin_enabled(
     enabled: bool,
     vault: Option<String>,
 ) -> Result<Vec<PluginError>, PluginError> {
-    let installed = app.state::<InstalledPlugins>();
-    let operation = installed
+    let operation = app
+        .state::<InstalledPlugins>()
         .manager_for_legacy()
         .map(|manager| manager.begin_operation())
-        .transpose()?;
-
+        .transpose();
+    let shell = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let host = app.state::<Host>();
         let vault = vault.as_deref();
         let toggled = || {
-            if let Some(operation) = operation {
+            if let Some(operation) = operation? {
                 if let Some(errors) = operation.set_enabled_by_id(&host, vault, &id, enabled)? {
                     return Ok(errors);
                 }
@@ -551,7 +593,5 @@ pub(crate) async fn set_plugin_enabled(
         Ok(spoken(&host, vault, errors))
     })
     .await
-    .map_err(|error| {
-        PluginError::Internal(format!("plugin toggle did not complete: {error}").into())
-    })?
+    .unwrap_or_else(|error| for_the_shell(&shell.state::<Host>(), None, Err(unfinished(error))))
 }

@@ -169,9 +169,12 @@ const T_DEFAULT_NOTE_DESC: &str = "pdf.profile_default.note.desc";
 const PLAN_EXPORT: &str = "plan_pdf_export_note";
 const PLAN_PROFILE: &str = "plan_pdf_profile";
 const D_REQUESTED: &str = "done_pdf_export_requested";
+const D_REQUESTED_SKIPPED: &str = "done_pdf_export_requested_skipped";
 const D_SAVED: &str = "done_pdf_profile_saved";
 const D_DEFAULT: &str = "done_pdf_profile_default";
 const D_DEFAULT_OFF: &str = "done_pdf_profile_default_off";
+const D_DEFAULT_REPLACED: &str = "done_pdf_profile_default_replaced";
+const D_DEFAULT_OFF_REPLACED: &str = "done_pdf_profile_default_off_replaced";
 const E_NEEDS_APP: &str = "e_pdf_export_needs_app";
 const E_NOTE: &str = "e_pdf_export_note";
 const E_PROFILE_MISSING: &str = "e_pdf_profile_missing";
@@ -277,9 +280,23 @@ pub(crate) fn in_italian(catalog: StringCatalog) -> StringCatalog {
             D_REQUESTED,
             "L'app impagina «{doc}»: il PDF arriverà in «{target}».",
         )
+        .with(
+            D_REQUESTED_SKIPPED,
+            "L'app impagina «{doc}» con «{profile}», perché il profilo predefinito non si \
+             legge: il PDF arriverà in «{target}». Scegli di nuovo il predefinito dal menu \
+             dei profili.",
+        )
         .with(D_SAVED, "Profilo «{name}» salvato.")
         .with(D_DEFAULT, "«{name}» è il profilo predefinito.")
         .with(D_DEFAULT_OFF, "Il profilo predefinito torna «Di serie».")
+        .with(
+            D_DEFAULT_REPLACED,
+            "«{name}» è il profilo predefinito. Quello di prima non si leggeva più.",
+        )
+        .with(
+            D_DEFAULT_OFF_REPLACED,
+            "Il profilo predefinito torna «Di serie». Quello di prima non si leggeva più.",
+        )
         .with(
             E_NEEDS_APP,
             "Per esportare in PDF serve l'app di Fub aperta su questo vault: è lei che \
@@ -426,11 +443,26 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
             D_REQUESTED,
             "The app is laying out «{doc}»: the PDF will arrive in «{target}».",
         )
+        .with(
+            D_REQUESTED_SKIPPED,
+            "The app is laying out «{doc}» with «{profile}», because the default profile \
+             cannot be read: the PDF will arrive in «{target}». Choose the default again \
+             from the profiles menu.",
+        )
         .with(D_SAVED, "Profile «{name}» saved.")
         .with(D_DEFAULT, "«{name}» is the default profile.")
         .with(
             D_DEFAULT_OFF,
             "The default profile is back to the built-in «Di serie».",
+        )
+        .with(
+            D_DEFAULT_REPLACED,
+            "«{name}» is the default profile. The previous one could no longer be read.",
+        )
+        .with(
+            D_DEFAULT_OFF_REPLACED,
+            "The default profile is back to the built-in «Di serie». The previous one could \
+             no longer be read.",
         )
         .with(
             E_NEEDS_APP,
@@ -642,11 +674,17 @@ impl<P> ConIlComando<P> {
                 "profile": profilo_json,
             }),
         });
+        let avviso = if scelto.saltato {
+            D_REQUESTED_SKIPPED
+        } else {
+            D_REQUESTED
+        };
         Ok(CommandOutcome::notify(Text::message(
-            D_REQUESTED,
+            avviso,
             vec![
                 Arg::text("doc", nota.as_str()),
                 Arg::text("target", target.as_str()),
+                Arg::text("profile", nome.as_str()),
             ],
         ))
         .with_effect(CommandEffect::Custom {
@@ -764,6 +802,9 @@ pub struct ProfiloScelto {
     pub id: Option<IdProfilo>,
     pub profilo: Profilo,
     pub origine: Origine,
+    /// Un predefinito che c'era è stato saltato perché non si legge, lui o il
+    /// suo profilo: chi esporta lo viene a sapere.
+    pub saltato: bool,
 }
 
 impl ProfiloScelto {
@@ -772,6 +813,7 @@ impl ProfiloScelto {
             id: None,
             profilo: Profilo::di_serie(),
             origine: Origine::DiSerie,
+            saltato: false,
         }
     }
 }
@@ -798,17 +840,26 @@ pub fn profilo_per(
             id: Some(id),
             profilo,
             origine: Origine::Scelto,
+            saltato: false,
         });
     }
+    let mut livelli = Vec::with_capacity(2);
     if let Some(tipo) = tipo_della_nota(host, nota) {
-        if let Some(scelto) = dal_predefinito(host, &percorso_tipo(&tipo), Origine::Tipo) {
-            return Ok(scelto);
+        livelli.push((percorso_tipo(&tipo), Origine::Tipo));
+    }
+    livelli.push((FILE_PREDEFINITO.to_owned(), Origine::Vault));
+    let mut saltato = false;
+    for (percorso, origine) in livelli {
+        match dal_predefinito(host, &percorso, origine) {
+            Ok(Some(scelto)) => return Ok(ProfiloScelto { saltato, ..scelto }),
+            Ok(None) => {}
+            Err(_) => saltato = true,
         }
     }
-    if let Some(scelto) = dal_predefinito(host, FILE_PREDEFINITO, Origine::Vault) {
-        return Ok(scelto);
-    }
-    Ok(ProfiloScelto::di_serie())
+    Ok(ProfiloScelto {
+        saltato,
+        ..ProfiloScelto::di_serie()
+    })
 }
 
 /// L'id di un profilo dato per id o, se nessun file ha quell'id, per nome.
@@ -833,17 +884,28 @@ fn trova_profilo(host: &dyn DataRead, richiesto: &str) -> Result<IdProfilo, Plug
         })
 }
 
-/// Il profilo a cui punta un predefinito, se il file c'è, si legge e il
-/// profilo pure: un predefinito rotto o un profilo sparito lasciano decidere
-/// al livello dopo.
-fn dal_predefinito(host: &dyn DataRead, percorso: &str, origine: Origine) -> Option<ProfiloScelto> {
-    let id = leggi_predefinito(host, percorso).ok()??.profilo;
-    let profilo = profile::leggi(host, &id).ok()?;
-    Some(ProfiloScelto {
-        id: Some(id),
-        profilo,
-        origine,
-    })
+/// Il profilo a cui punta un predefinito: `None` se il predefinito non c'è o
+/// il suo profilo è sparito, un errore se uno dei due c'è ma non si legge. In
+/// tutti e due i casi decide il livello dopo.
+fn dal_predefinito(
+    host: &dyn DataRead,
+    percorso: &str,
+    origine: Origine,
+) -> Result<Option<ProfiloScelto>, PluginError> {
+    let Some(predefinito) = leggi_predefinito(host, percorso)? else {
+        return Ok(None);
+    };
+    let id = predefinito.profilo;
+    match profile::leggi(host, &id) {
+        Ok(profilo) => Ok(Some(ProfiloScelto {
+            id: Some(id),
+            profilo,
+            origine,
+            saltato: false,
+        })),
+        Err(ErroreProfilo::NonTrovato { .. }) => Ok(None),
+        Err(errore) => Err(errore_profilo(errore)),
+    }
 }
 
 /// La nota del tipo di `nota`, se la nota ne ha uno che Fub trova.
@@ -883,7 +945,7 @@ pub fn percorso_tipo(tipo: &DocId) -> String {
 }
 
 /// Il predefinito scritto in `percorso`, se c'è. Un file illeggibile è un
-/// errore di chi lo legge; chi esporta lo salta.
+/// errore di chi lo legge; chi esporta lo salta e lo dice.
 pub fn leggi_predefinito(
     host: &dyn DataRead,
     percorso: &str,
@@ -899,21 +961,32 @@ pub fn leggi_predefinito(
         .map_err(|_| PluginError::BadArgs(Text::key(E_PROFILE_JSON)))
 }
 
-/// Scrive (o toglie, con `None`) il predefinito in `percorso`. Non riscrive un
-/// predefinito di una versione più nuova; una scrittura che non riesce lascia
-/// quello di prima.
+/// Scrive (o toglie, con `None`) il predefinito in `percorso`, e dice se al suo
+/// posto ce n'era uno che non si leggeva. Non riscrive un predefinito di una
+/// versione più nuova, qualunque forma abbia; una lettura o una scrittura che
+/// non riesce lascia quello di prima.
 pub fn scrivi_predefinito(
     host: &mut dyn DataWrite,
     percorso: &str,
     profilo: Option<&IdProfilo>,
-) -> Result<(), PluginError> {
-    if let Ok(Some(attuale)) = leggi_predefinito(host, percorso) {
-        if attuale.versione > VERSIONE_PREDEFINITO {
-            return Err(PluginError::BadArgs(Text::key(E_DEFAULT_FUTURE)));
+) -> Result<bool, PluginError> {
+    let rotto = match host.data_read(percorso)? {
+        None => false,
+        Some(byte) => {
+            // La versione si legge da sola: una forma che questa versione di
+            // Fub non conosce non è un file rotto.
+            let versione = serde_json::from_slice::<Value>(&byte)
+                .ok()
+                .and_then(|file| file.get("versione")?.as_u64());
+            if versione.is_some_and(|v| v > u64::from(VERSIONE_PREDEFINITO)) {
+                return Err(PluginError::BadArgs(Text::key(E_DEFAULT_FUTURE)));
+            }
+            leggi_predefinito(host, percorso).is_err()
         }
-    }
+    };
     let Some(id) = profilo else {
-        return host.data_remove(percorso);
+        host.data_remove(percorso)?;
+        return Ok(rotto);
     };
     let file = Predefinito {
         versione: VERSIONE_PREDEFINITO,
@@ -923,7 +996,8 @@ pub fn scrivi_predefinito(
     let mut byte = serde_json::to_vec_pretty(&file)
         .map_err(|_| PluginError::Internal(Text::key(E_PROFILE_JSON)))?;
     byte.push(b'\n');
-    host.data_write(percorso, &byte)
+    host.data_write(percorso, &byte)?;
+    Ok(rotto)
 }
 
 // --- i comandi dei profili ------------------------------------------------------
@@ -1122,10 +1196,13 @@ fn imposta_predefinito(
     if mode.is_dry_run() {
         return Ok(piano_profilo(&nome));
     }
-    scrivi_predefinito(host, &percorso, id.as_ref())?;
-    let testo = match &id {
-        Some(_) => Text::message(D_DEFAULT, vec![Arg::text("name", nome.as_str())]),
-        None => Text::key(D_DEFAULT_OFF),
+    let rotto = scrivi_predefinito(host, &percorso, id.as_ref())?;
+    let con_nome = |chiave| Text::message(chiave, vec![Arg::text("name", nome.as_str())]);
+    let testo = match (&id, rotto) {
+        (Some(_), false) => con_nome(D_DEFAULT),
+        (Some(_), true) => con_nome(D_DEFAULT_REPLACED),
+        (None, false) => Text::key(D_DEFAULT_OFF),
+        (None, true) => Text::key(D_DEFAULT_OFF_REPLACED),
     };
     Ok(CommandOutcome::notify(testo).with_effect(CommandEffect::Custom {
         ns: NS_PROFILO.into(),
