@@ -1323,6 +1323,7 @@ impl Workspace {
         }
         self.as_actor(Actor::Kernel, |ws| {
             for RejoinPair { from, to, .. } in pairs {
+                ws.follow_view_state(&from, &to);
                 ws.dispatch.emit(Event::DocumentRenamed { from, to });
             }
         });

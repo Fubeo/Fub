@@ -131,6 +131,7 @@ impl Workspace {
     pub(crate) fn emit_event(&mut self, event: Event) {
         if let Event::DocumentRenamed { from, to } | Event::EntryRenamed { from, to, .. } = &event {
             self.follow_rejoin_names(from, to);
+            self.follow_view_state(from, to);
             self.record_rename(from, to);
         }
         self.dispatch.emit(event);
@@ -143,8 +144,19 @@ impl Workspace {
     pub(super) fn emit_rename_before_data(&mut self, event: Event) {
         if let Event::DocumentRenamed { from, to } | Event::EntryRenamed { from, to, .. } = &event {
             self.follow_rejoin_names(from, to);
+            self.follow_view_state(from, to);
         }
         self.dispatch.emit(event);
+    }
+
+    /// Porta col nome nuovo ciò che la shell ricordava del documento: la vista
+    /// scelta, lo zoom. Prima dell'evento, così chi lo sente e si ridisegna lo
+    /// trova già. Un guasto non ferma la rinomina: si perde come si guardava il
+    /// file, non il file, e lo stesso guasto lo dice la prima scrittura.
+    pub(super) fn follow_view_state(&self, from: &DocId, to: &DocId) {
+        let _ = self
+            .view_states
+            .follow_rename(self.root().as_str(), from.as_str(), to.as_str());
     }
 
     /// **Qualcosa è andato storto, e adesso c'è dove dirlo** (§20.2, decisione

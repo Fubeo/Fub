@@ -56,6 +56,11 @@ use fub_abi::schema::SchemaVersion;
 /// La versione di schema del file (§15.3).
 pub const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
 
+/// Il proprietario sotto cui va lo stato di vista della shell. Un id come quello
+/// di un plugin, e col prefisso del progetto: divide il recinto della shell da
+/// quello di chiunque altro, senza fare di lei un caso speciale nel formato.
+pub const SHELL_OWNER: &str = "fub.shell";
+
 /// chiave → valore, per un esemplare.
 type Keys = BTreeMap<String, serde_json::Value>;
 /// esemplare → le sue chiavi.
@@ -179,6 +184,51 @@ impl ViewStates {
         })
     }
 
+    /// Un documento ha cambiato nome: ciò che la **shell** ricordava di lui lo
+    /// segue.
+    ///
+    /// Le chiavi della shell che valgono per un documento sono
+    /// `<che cosa>:<documento>`, con in più `:<parte>` se ne ricordano un pezzo
+    /// (la vista di una Base). Quelle degli altri proprietari sono opache e non
+    /// si toccano: un plugin sente `DocumentRenamed` e decide da sé.
+    ///
+    /// Se il nome nuovo ricordava già qualcosa, era di un file che non c'è più:
+    /// lascia il posto. Chi non ricordava niente non costa una scrittura, perché
+    /// una rinomina di cartella passa di qui una volta per file.
+    pub fn follow_rename(&self, vault: &str, from: &str, to: &str) -> Result<(), String> {
+        let remembered = |keys: &Keys| keys.keys().any(|key| part_about(key, from).is_some());
+        if from == to
+            || !self
+                .vaults
+                .read()
+                .expect("stato di vista")
+                .get(vault)
+                .and_then(|owners| owners.get(SHELL_OWNER))
+                .is_some_and(|instances| instances.values().any(remembered))
+        {
+            return Ok(());
+        }
+        self.mutate(|next| {
+            let Some(instances) = next
+                .get_mut(vault)
+                .and_then(|owners| owners.get_mut(SHELL_OWNER))
+            else {
+                return;
+            };
+            for keys in instances.values_mut().filter(|keys| remembered(keys)) {
+                let (moved, mut kept): (Keys, Keys) = std::mem::take(keys)
+                    .into_iter()
+                    .partition(|(key, _)| part_about(key, from).is_some());
+                kept.retain(|key, _| part_about(key, to).is_none());
+                for (key, value) in moved {
+                    let (what, part) = part_about(&key, from).expect("appena scelta");
+                    kept.insert(format!("{what}:{to}{part}"), value);
+                }
+                *keys = kept;
+            }
+        })
+    }
+
     /// Dimentica tutto di un vault: lo chiama chi lo toglie dal registro.
     ///
     /// È la potatura di cui questo file ha bisogno per non crescere e basta, ed
@@ -255,6 +305,14 @@ impl ViewStates {
         )?;
         Ok(())
     }
+}
+
+/// Se `key` parla di `doc`, che cosa ricorda e di quale parte (`:<parte>`, o
+/// niente se vale per tutto il documento).
+fn part_about<'a>(key: &'a str, doc: &str) -> Option<(&'a str, &'a str)> {
+    let (what, rest) = key.split_once(':')?;
+    let part = rest.strip_prefix(doc)?;
+    (part.is_empty() || part.starts_with(':')).then_some((what, part))
 }
 
 fn encode(vaults: &BTreeMap<String, Owners>) -> Result<Vec<u8>, String> {

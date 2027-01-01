@@ -501,5 +501,7 @@ Lo stato sta nella chiave `canvas.view:<documentId>`:
 - Una scrittura che non riesce lascia una riga nel registro e la lavagna va
   avanti. Una lettura che non riesce fa partire la lavagna come prima, e
   quella lavagna non scrive (non si sa che cosa coprirebbe).
-- La shell non porta gli stati di vista con il nome: una lavagna rinominata
-  riparte dalla vista intera.
+- Gli stati di vista di un file lo seguono quando cambia nome o cartella, da
+  Fub o da fuori: la lavagna rinominata riparte da dove eri
+  (`ViewStates::follow_rename` in `viewstate.rs`, che li riconosce dalla chiave
+  `<che cosa>:<documento>` o `<che cosa>:<documento>:<parte>`).
