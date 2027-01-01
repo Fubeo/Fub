@@ -198,6 +198,21 @@ const hub = createLinkTargetHub({
   now: () => Date.now(),
 });
 
+/// Lo stesso per i link scritti come percorso (`[x](cartella/nota.md#titolo)`),
+/// con la risoluzione che li apre. Li chiede il puntatore che ci arriva sopra,
+/// per il menu del link: nessuna resa li aspetta, quindi nessuno li ascolta.
+const paths = createLinkTargetHub({
+  resolve: async (path, from) => (await resolvedReference({ kind: "path", value: path }, from))?.doc ?? null,
+  vault: () => openVaultRoot() ?? null,
+  now: () => Date.now(),
+});
+
+/// Il documento a cui porta il percorso `path` scritto nella nota `from`:
+/// `null` se manca, `undefined` finché l'indice non l'ha detto.
+export function linkPathDoc(path: string, from?: string): string | null | undefined {
+  return paths.target(path, from);
+}
+
 /// La pagina `page` scritta nella nota `from` non c'è ancora.
 export function linkTargetMissing(page: string, from?: string): boolean {
   return hub.missing(page, from);
@@ -216,9 +231,10 @@ export function watchLinkTargets(listener: () => void): () => void {
 
 /// Tiene le risposte allineate all'indice finché `lifetime` è vivo.
 export function mountLinkTargets(lifetime: Lifetime): void {
-  const refresh = (): void => hub.refresh();
-  const moved = (): void => hub.moved();
-  const forget = (): void => hub.forget();
+  const both = [hub, paths];
+  const refresh = (): void => both.forEach((each) => each.refresh());
+  const moved = (): void => both.forEach((each) => each.moved());
+  const forget = (): void => both.forEach((each) => each.forget());
   for (const event of ["index_updated", "batch_ended"] as const) lifetime.add(onEvent(event, refresh));
   for (const event of ["document_renamed", "document_removed"] as const) lifetime.add(onEvent(event, moved));
   for (const event of ["vault_opened", "vault_closed"] as const) lifetime.add(onEvent(event, forget));
