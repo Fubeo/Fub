@@ -403,7 +403,8 @@ impl Lavoro<'_> {
     /// immagini sbiadite) si rifiuta. Un livello che ritaglia (Duplica di un
     /// livello che ritaglia) ha il suo `clip-path` e un `clipPath` privato
     /// nuovo ([`Lavoro::ritaglio_del_livello_nuovo`]), nelle coordinate del
-    /// `genitore`. Il colore del motore non si scrive: il formato non lo ha,
+    /// `genitore`; l'opacità, il modo di fusione e l'isolamento sono quelli
+    /// dell'originale. Il colore del motore non si scrive: il formato non lo ha,
     /// e il motore ne dà uno a ogni livello nuovo.
     pub(super) fn attributi_del_livello(
         &mut self,
@@ -451,6 +452,12 @@ impl Lavoro<'_> {
         if !l.visible {
             attrs.insert("display".into(), json!("none"));
         }
+        if l.opacity < 1.0 {
+            attrs.insert("opacity".into(), json!(numero(f64::from(l.opacity), 3)));
+        }
+        if let Some(stile) = stile_della_fusione(l) {
+            attrs.insert("style".into(), json!(stile));
+        }
         Ok(attrs)
     }
 
@@ -469,6 +476,18 @@ impl Lavoro<'_> {
             .or_else(|| vero(nome).map(str::to_string))
             .unwrap_or_else(|| nome.to_string())
     }
+}
+
+/// Lo `style` di un livello che si fonde o isola la fusione, come lo scrive
+/// FubDraw (formato della scena, effetti §5); `None` se non fa né l'uno né
+/// l'altro.
+fn stile_della_fusione(l: &Node) -> Option<String> {
+    use vectorcraft_color::BlendMode;
+    let modo = (l.blend != BlendMode::Normal)
+        .then(|| format!("mix-blend-mode: {}", crate::trasparenza::nome_css(l.blend)));
+    let isola = l.isolate.then(|| "isolation: isolate".to_string());
+    let parti: Vec<String> = modo.into_iter().chain(isola).collect();
+    (!parti.is_empty()).then(|| parti.join("; "))
 }
 
 /// Vero se `n` ha dentro un'immagine, a qualunque profondità: la sua ricetta

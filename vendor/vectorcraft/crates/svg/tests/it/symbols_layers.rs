@@ -326,6 +326,21 @@ fn clipped_layers_come_in_as_clipping_layers() {
     assert_eq!(d.layers.iter().map(|l| (l.name.as_deref().unwrap(), l.clips())).collect::<Vec<_>>(), [("Cut lines", true), ("HATCH", true)]);
 }
 
+/// A layer that only isolates is still a layer, and stays isolated, like a sublayer or a group.
+#[test]
+fn isolated_layers_stay_isolated() {
+    let art = r#"<rect width="20" height="20" fill="red"/>"#;
+    for (style, isolated) in [(" style=\"isolation:isolate\"", true), ("", false)] {
+        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="one">{art}</g><g id="two"{style}>{art}</g></svg>"#);
+        let d = import(&svg).unwrap();
+        let flags: Vec<_> = d.layers.iter().map(|l| (l.is_layer(), l.isolate)).collect();
+        assert_eq!(flags, [(true, false), (true, isolated)], "{svg}");
+        let again = import(&export(&d, &ExportOptions::default())).unwrap();
+        let flags: Vec<_> = again.layers.iter().map(|l| (l.is_layer(), l.isolate)).collect();
+        assert_eq!(flags, [(true, false), (true, isolated)]);
+    }
+}
+
 #[test]
 fn clipping_layers_round_trip() {
     let mut d = import(CLIPPED_LAYERS).unwrap();
