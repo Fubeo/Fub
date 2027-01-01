@@ -78,8 +78,8 @@ pub(super) fn insert_datetime(
     // conflitto, non un inserimento nel punto di un testo che non c'è più.
     let revision = host.document_revision(&doc)?;
     let source = host.read_document(&doc)?;
-    let at = snap_to_boundary(&source, at);
-    let request = EditRequest::new(revision, vec![TextEdit::insert(at, &value)]);
+    let (at, written) = placed(host, &doc, &source, at, &value, true);
+    let request = EditRequest::new(revision, vec![TextEdit::insert(at, &written)]);
     if mode.is_dry_run() {
         return Ok(
             CommandOutcome::done().with_effect(CommandEffect::Plan(CommandPlan::of_edits(
@@ -157,6 +157,36 @@ pub(super) fn snap_to_boundary(source: &str, at: usize) -> usize {
     at
 }
 
+/// Dove va `text` chiesto ad `at`, e come si scrive. Le proprietà restano in
+/// testa alla nota: davanti al blocco `---`, o sulle sue righe di confine, si
+/// inserisce all'inizio del corpo. Dentro il blocco ci sta solo un valore
+/// (`is_value`), mai il testo di un modello.
+fn placed(
+    host: &dyn HostApi,
+    doc: &DocId,
+    source: &str,
+    at: usize,
+    text: &str,
+    is_value: bool,
+) -> (usize, String) {
+    let at = snap_to_boundary(source, at).max(text_policy::bom_len(source));
+    let block =
+        bounds(source).filter(|_| crate::formats::understands(host, doc, syntax::FRONTMATTER));
+    let Some((yaml, body)) = block else {
+        return (at, text.to_string());
+    };
+    let in_value = is_value && !yaml.is_empty() && (yaml.start..=yaml.end).contains(&at);
+    if at >= body && source[..body].ends_with('\n') || in_value {
+        return (at, text.to_string());
+    }
+    // Il blocco che finisce col file non ha un a capo dopo la sua riga.
+    if source[..body].ends_with('\n') {
+        (body, text.to_string())
+    } else {
+        (body, format!("{}{text}", text_policy::line_break(source)))
+    }
+}
+
 /// Inserisce un template al cursore e fonde le proprietà assenti (P05.2):
 /// il corpo va nel testo via edit chirurgico CAS; ogni chiave del frontmatter
 /// del template assente nel target si scrive via `run_command`
@@ -177,8 +207,10 @@ pub(super) fn insert_template(
     let (doc, at) = insert_target(args, host)?;
     let merge_props = args.flag(MERGE, true);
     let grezzo = read_template(host, &tpl)?;
+    // Il segno d'ordine dei byte apre il file del modello, non il suo testo.
+    let grezzo = &grezzo[text_policy::bom_len(&grezzo)..];
     let ctx = context(host)?;
-    let expanded = expand_full(&grezzo, &file_name(&doc), &ctx, host)?;
+    let expanded = expand_full(grezzo, &file_name(&doc), &ctx, host)?;
     // Il frontmatter si separa solo se il formato del template lo legge:
     // altrove le righe `---` in testa sono testo come le altre.
     let (props, body) = if crate::formats::understands(host, &tpl, syntax::FRONTMATTER) {
@@ -198,7 +230,7 @@ pub(super) fn insert_template(
         Vec::new()
     };
     let source = host.read_document(&doc)?;
-    let at = snap_to_boundary(&source, at);
+    let (at, body) = placed(host, &doc, &source, at, &body, false);
     let request = EditRequest::new(revision, vec![TextEdit::insert(at, &body)]);
     let summary = Text::message(
         P_INSERT_TPL,

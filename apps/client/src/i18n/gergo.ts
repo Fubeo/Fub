@@ -65,6 +65,8 @@ export const GERGO_AMMESSO: Readonly<Record<string, string>> = {
   // L'ispettore grezzo della lavagna si scrive in JSON: `null` è il valore che
   // si digita lì, non una parola dell'interfaccia.
   "canvas.inspector.raw.problem.text": "il valore JSON che si scrive nell'ispettore grezzo",
+  // `heading:` è l'operatore che si digita nella riga di ricerca.
+  "search.syntax.heading.example": "l'operatore che si scrive nella ricerca",
 };
 
 /// Le parole di gergo in un testo, nell'ordine del glossario.

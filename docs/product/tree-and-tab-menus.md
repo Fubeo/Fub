@@ -12,14 +12,14 @@ voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
 
 | Dove | Voci |
 |---|---|
-| Nota | Apri a lato, Apri in una nuova finestra, Rinomina, Sposta in…, Duplica, Copia ▸ (il link, il percorso, il file), Appuntata, Organizza ▸ (icona, segnalibri, converti in cartella, ordine, mostra nella cartella del sistema, apri con un'altra app), Sposta nel cestino |
+| Nota | Apri a lato, Apri in una nuova finestra, Rinomina, Sposta in…, Duplica, Copia ▸ (il link, il percorso, il file), Appuntata, Organizza ▸ (icona, segnalibri, converti in cartella, usa come pagina della cartella, ordine, mostra nella cartella del sistema, apri con un'altra app), Sposta nel cestino |
 | Altro file | Apri, Apri a lato, Apri con un'altra app, Rinomina, Sposta in…, Copia ▸, Mostra le note che lo usano, Sposta nel cestino |
 | Cartella | Nuova nota qui, Nuovo ▸ (l'elenco del «+», sotto), Importa ▸, Rinomina, Sposta in…, Cerca nella cartella, Esporta in PDF…, Organizza ▸ (icona, usa come spazio, segnalibri, ordine, copia il percorso, esporta la cartella, mostra nella cartella del sistema), Sposta nel cestino |
 | Titolo e spazio vuoto | Nuova nota, Nuovo ▸ (l'elenco del «+»), Ordina ▸, Comprimi tutto, Importa ▸ |
 | Scelta multipla | Sposta in…, In una cartella nuova…, Copia i link, Esporta in PDF…, Sposta nel cestino |
 | Scheda | Chiudi, Chiudi le altre, Chiudi anche ▸ (a destra, non appuntate, tutte), Appuntata, Dividi a destra, Apri in una nuova finestra, Pila ▸, Copia il percorso, Mostra nell'esploratore |
-| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸, Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Questa pagina: Rinomina (apre il campo del nome nel titolo del foglio, lo stesso del doppio clic e di F2), Sposta in… (il selettore delle cartelle dell'albero), Copia il link alla nota, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio, Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
-| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
+| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸. Questa pagina: Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Poi, senza titolo: Rinomina (apre il campo del nome nel titolo del foglio, lo stesso del doppio clic e di F2), Sposta in… (il selettore delle cartelle dell'albero), Copia il link alla nota, Cronologia delle versioni, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio. In fondo: Pagina ▸ (zoom), Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
+| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Affianca la Lettura, Collega il riquadro, Pagina ▸ (zoom e adatta), Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
 
 Il menu di una scheda agisce sempre su quella scheda: se mentre è aperto una
 sincronizzazione ne chiude o ne sposta un'altra, ogni voce ritrova la sua, e se

@@ -29,6 +29,7 @@ use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::model::{canonical_anchor, custom_kind, Block, DocId, DocumentModel, Inline, Span};
 use fub_abi::options::source::PROSE;
+use fub_abi::rules::composition::is_accent;
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
 
@@ -118,8 +119,9 @@ impl Prose {
     }
 
     /// `source[start..end]` è una menzione: sta tutta nella prosa ed è una
-    /// parola intera (prima e dopo, niente lettere né cifre). Dopo una `[`, una
-    /// barra rovescia o un `!` non lo è: il link nuovo si leggerebbe con quel
+    /// parola intera (prima e dopo, niente lettere né cifre, e dopo niente
+    /// accento scritto come segno a parte: «Caffe» non è «Caffè»). Dopo una
+    /// `[`, una barra rovescia o un `!` non lo è: il link si leggerebbe con quel
     /// segno (`[[[riunione]]]`, `\[[riunione]]`, `![[riunione]]`) e non sarebbe
     /// più un link, o mostrerebbe la nota intera.
     pub(super) fn is_mention(&self, source: &str, start: usize, end: usize) -> bool {
@@ -132,10 +134,12 @@ impl Prose {
         };
         let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
         let before = source[..start].chars().next_back();
+        let after = source[end..].chars().next();
         inside
             && !word(before)
             && !matches!(before, Some('[' | '\\' | '!'))
-            && !word(source[end..].chars().next())
+            && !word(after)
+            && !after.is_some_and(is_accent)
     }
 
     /// Le menzioni di `name` in `source`, come span in byte.
@@ -732,6 +736,27 @@ mod tests {
             found("[^1]: la riunione ^riunione\n", "riunione"),
             ["9:riunione"]
         );
+    }
+
+    /// Un accento scritto come segno a parte è della parola che segna.
+    #[test]
+    fn a_combining_accent_belongs_to_the_word() {
+        assert!(found("il Caffe\u{301} qui\n", "Caffe").is_empty());
+        assert_eq!(found("il Caffe qui\n", "Caffe"), ["3:Caffe"]);
+    }
+
+    /// Il nome dentro un tag HTML o un commento HTML non si legge nella nota.
+    #[test]
+    fn the_text_inside_an_html_tag_is_not_a_mention() {
+        for hidden in [
+            "un <span title=\"Alpha\">nome</span> qui\n",
+            "un <!-- Alpha --> qui\n",
+            "<div class=\"Alpha\">\nx\n</div>\n",
+            "vedi[^Alpha]\n\n[^Alpha]: nota\n",
+        ] {
+            assert!(found(hidden, "Alpha").is_empty(), "{hidden}");
+        }
+        assert_eq!(found("un <b>Alpha</b>\n", "Alpha"), ["6:Alpha"]);
     }
 
     /// Le liste, le citazioni e le tabelle sono prosa.
