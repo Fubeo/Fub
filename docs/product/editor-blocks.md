@@ -48,6 +48,8 @@ Vale per ogni tasto che cancella e per il menu del tasto destro.
 I blocchi che il gesto non tocca restano della loro specie: dove due vicini
 nuovi si leggerebbero come uno solo (un `2.` sotto un paragrafo, del testo
 sotto un punto) si aggiunge una riga vuota, soltanto lì (`blocks/seams.ts`).
+Un codice, un commento HTML o un `<pre>` lasciati aperti in fondo alla nota si
+chiudono quando un blocco, o la loro copia, va dopo di loro.
 
 Che cosa scrivono nel file colori, ripiegabili, colonne, indice, persone e
 date lo dice [Colori, colonne, persone e date](editor-note-extras.md); la
