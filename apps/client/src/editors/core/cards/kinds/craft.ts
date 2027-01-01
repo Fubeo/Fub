@@ -366,7 +366,13 @@ function mountCraftCard(port: CraftCardPort, host: HTMLElement, initial: CardMod
       closeSnapshot(snapshot);
       return;
     }
-    if (!still.keep(key, snapshot)) unreadable(t("canvas.card.unreadable", { name }));
+    if (!still.keep(key, snapshot)) {
+      unreadable(t("canvas.card.unreadable", { name }));
+      return;
+    }
+    // La scheda ha cambiato misura durante la prima richiesta: `resize` non
+    // aveva ancora un'immagine da rifare.
+    if (still.painted !== still.part()) void load();
   };
 
   const enterMode = (next: CardMode): void => {
