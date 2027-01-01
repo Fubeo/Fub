@@ -407,6 +407,33 @@ describe("la scatola accanto al cursore", () => {
   });
 });
 
+describe("un comando scelto dal menu del tasto destro", () => {
+  it("dà il fuoco al primo campo del modulo quando la scatola si vede", async () => {
+    const asks: CommandSpec = {
+      ...command("cmd.asks", "Asks"),
+      surfaces: ["slash" as const],
+      params: [{ name: "name", title: "Nome", description: "", kind: { type: "text" }, required: false }],
+    } as unknown as CommandSpec;
+    fake.listCommands.mockResolvedValue([asks]);
+    fake.settings.mockResolvedValue([]);
+    const owner = document.createElement("div");
+    document.body.append(owner);
+    // Un browser non dà il fuoco a ciò che è nascosto; jsdom sì.
+    const real = HTMLElement.prototype.focus;
+    const spy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (!this.closest("[hidden]")) real.call(this, options);
+    });
+    try {
+      await openSlashPalette(owner, "", () => true, { ...host, publishContext: async () => {} }, undefined, null, "cmd.asks");
+      const field = document.querySelector("#command-palette .palette-form input");
+      expect(field).not.toBeNull();
+      expect(document.activeElement).toBe(field);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe("il modulo proprio di un comando", () => {
   /// La voce di `drawing.create` come la vede la tastiera.
   function creation(): CommandEntry {
