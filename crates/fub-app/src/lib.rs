@@ -486,6 +486,7 @@ pub fn run() {
                 let events = app.handle().clone();
                 let host = app.state::<Host>();
                 host.set_theme_link_sink(std::sync::Arc::new(move |link| {
+                    let link = events.state::<Host>().localized_theme_link(link.clone());
                     if let Err(error) = events.emit_to("main", THEME_CHANGED, link) {
                         tracing::warn!(target: "fub.app", %error, "the linked theme event did not cross the IPC");
                     }

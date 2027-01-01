@@ -141,7 +141,8 @@ export function refusalRow(refusal: ThemeFolderRefusal): DiagnosisRow {
     case "catalog_state":
       return row(refusal.file, t("settings.themes.refusal.catalog_state"));
     case "malformed":
-      return row(null, t("settings.themes.refusal.malformed", { detail: refusal.detail }));
+      // La frase intera è dell'host, già nella lingua dell'app.
+      return row(null, refusal.detail);
   }
 }
 

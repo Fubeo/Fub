@@ -126,6 +126,7 @@ mod aside;
 mod assets;
 mod bundle;
 mod discover;
+mod fault;
 mod files;
 mod folder;
 mod install;
@@ -139,6 +140,8 @@ use assets::{asset_inventory, asset_listing, validate_asset_limits, MAX_THEME_AS
 pub use bundle::{series_manifest, DiskCause, ThemeBundle, ThemeError, ThemeInfo, ThemePayload};
 use discover::selected_theme_dir;
 pub use discover::{discover_themes, list_themes, read_theme};
+pub use fault::ThemeFault;
+use fault::{fault, fault_logged, readable_size};
 use files::{
     canonical_theme_root, check_id, create_nofollow, open_regular, open_themes_root,
     read_theme_bytes, read_theme_text, verify_themes_root,
@@ -203,44 +206,46 @@ const WOFF2_SIGNATURE: &[u8; 4] = b"wOF2";
 /// restare spento per un rifiuto del registro che nessuno collegherebbe al
 /// manifest.
 fn check_settings(manifest: &ThemeManifest) -> Result<(), ThemeError> {
-    let bad = |why: String| ThemeError::Malformed(why);
     if manifest.settings.is_empty() {
         return Ok(());
     }
     if manifest.engine == ThemeEngine::Theme1 {
-        return Err(bad(format!(
-            "settings need `{}`: `{THEME_ENGINE}` has none",
-            ThemeEngine::Theme2.as_str()
-        )));
+        return Err(fault(
+            "engine_needed",
+            &[
+                ("field", &"settings"),
+                ("engine", &ThemeEngine::Theme2.as_str()),
+            ],
+        ));
     }
     if manifest.settings.len() > MAX_THEME_SETTINGS {
-        return Err(bad(format!(
-            "{} settings declared, at most {MAX_THEME_SETTINGS} are allowed",
-            manifest.settings.len()
-        )));
+        return Err(fault(
+            "settings_many",
+            &[
+                ("count", &manifest.settings.len()),
+                ("max", &MAX_THEME_SETTINGS),
+            ],
+        ));
     }
     // La chiave è `<id>:<nome>`: un id che contiene già il separatore darebbe
     // una chiave che il registro legge come di qualcun altro.
     if manifest.id.contains(':') {
-        return Err(bad(format!(
-            "a theme whose id contains `:` cannot declare settings: `{}`",
-            manifest.id
-        )));
+        return Err(fault("settings_id", &[("id", &manifest.id)]));
     }
     let mut seen = std::collections::BTreeSet::new();
     for setting in &manifest.settings {
         let name = setting.name.as_str();
         if !is_setting_token(name) {
-            return Err(bad(format!(
-                "setting name `{name}` must be 1 to {MAX_THEME_SETTING_NAME} characters \
-                 of a-z, 0-9 or `-`, starting with a letter"
-            )));
+            return Err(fault(
+                "setting_name",
+                &[("name", &name), ("max", &MAX_THEME_SETTING_NAME)],
+            ));
         }
         if !seen.insert(name) {
-            return Err(bad(format!("setting `{name}` is declared twice")));
+            return Err(fault("setting_twice", &[("name", &name)]));
         }
         if setting.label.trim().is_empty() {
-            return Err(bad(format!("setting `{name}` has no label")));
+            return Err(fault("setting_label", &[("name", &name)]));
         }
         match &setting.kind {
             SettingKind::Toggle { .. } => {}
@@ -248,54 +253,59 @@ fn check_settings(manifest: &ThemeManifest) -> Result<(), ThemeError> {
                 // I due estremi sono d'obbligo: chi usa il tema regola un
                 // numero con un cursore, e un cursore ha un inizio e una fine.
                 let (Some(min), Some(max)) = (min, max) else {
-                    return Err(bad(format!("setting `{name}` needs both `min` and `max`")));
+                    return Err(fault("setting_bounds", &[("name", &name)]));
                 };
                 if !(default.is_finite() && min.is_finite() && max.is_finite() && min <= max) {
-                    return Err(bad(format!("setting `{name}` has an invalid range")));
+                    return Err(fault("setting_range", &[("name", &name)]));
                 }
             }
             SettingKind::Choice { options, .. } => {
                 if options.is_empty() || options.len() > MAX_THEME_SETTING_OPTIONS {
-                    return Err(bad(format!(
-                        "setting `{name}` must offer 1 to {MAX_THEME_SETTING_OPTIONS} options"
-                    )));
+                    return Err(fault(
+                        "setting_options",
+                        &[("name", &name), ("max", &MAX_THEME_SETTING_OPTIONS)],
+                    ));
                 }
                 let mut values = std::collections::BTreeSet::new();
                 for option in options {
                     if !is_setting_token(&option.value) {
-                        return Err(bad(format!(
-                            "setting `{name}` has an option `{}` that is not a-z, 0-9 or `-`",
-                            option.value
-                        )));
+                        return Err(fault(
+                            "option_value",
+                            &[
+                                ("name", &name),
+                                ("value", &option.value),
+                                ("max", &MAX_THEME_SETTING_NAME),
+                            ],
+                        ));
                     }
                     if !values.insert(option.value.as_str()) {
-                        return Err(bad(format!(
-                            "setting `{name}` offers `{}` twice",
-                            option.value
-                        )));
+                        return Err(fault(
+                            "option_twice",
+                            &[("name", &name), ("value", &option.value)],
+                        ));
                     }
                     // Prosa, come l'etichetta dell'impostazione: un tema non
                     // ha un catalogo da cui risolvere una chiave.
                     if !matches!(&option.label, Text::Literal(label) if !label.trim().is_empty()) {
-                        return Err(bad(format!(
-                            "setting `{name}` has an option `{}` without a plain label",
-                            option.value
-                        )));
+                        return Err(fault(
+                            "option_label",
+                            &[("name", &name), ("value", &option.value)],
+                        ));
                     }
                 }
             }
             SettingKind::Text { .. } | SettingKind::List { .. } => {
-                return Err(bad(format!(
-                    "setting `{name}` must be a toggle, a number or a choice"
-                )));
+                return Err(fault("setting_kind", &[("name", &name)]));
             }
         }
         // Il default deve reggere il proprio schema: è il valore che vale
         // finché nessuno sceglie, e il registro non lo ricontrolla.
-        if let Some(why) = setting.kind.rejects(&setting.kind.default_value()) {
-            return Err(bad(format!(
-                "setting `{name}` has an invalid default: {why}"
-            )));
+        if setting
+            .kind
+            .rejects(&setting.kind.default_value())
+            .is_some()
+        {
+            return Err(fault("setting_default", &[("name", &name)]));
         }
     }
     Ok(())
@@ -311,15 +321,19 @@ fn check_extends(manifest: &ThemeManifest) -> Result<(), ThemeError> {
         return Ok(());
     };
     if base != SERIES_ID {
-        return Err(ThemeError::Malformed(format!(
-            "`extends` must be `{SERIES_ID}`, the only theme a theme can start from, not `{base}`"
-        )));
+        return Err(fault(
+            "extends_base",
+            &[("base", &SERIES_ID), ("found", &base)],
+        ));
     }
     if manifest.engine == ThemeEngine::Theme1 {
-        return Err(ThemeError::Malformed(format!(
-            "`extends` needs `{}`: `{THEME_ENGINE}` cannot inherit",
-            ThemeEngine::Theme2.as_str()
-        )));
+        return Err(fault(
+            "engine_needed",
+            &[
+                ("field", &"extends"),
+                ("engine", &ThemeEngine::Theme2.as_str()),
+            ],
+        ));
     }
     Ok(())
 }
@@ -330,21 +344,23 @@ fn check_extends(manifest: &ThemeManifest) -> Result<(), ThemeError> {
 /// la stessa faccia non sia dichiarata due volte. I file li guarda
 /// [`check_font_files`].
 fn check_fonts(manifest: &ThemeManifest) -> Result<(), ThemeError> {
-    let bad = |why: String| ThemeError::Malformed(why);
     if manifest.fonts.is_empty() {
         return Ok(());
     }
     if manifest.engine == ThemeEngine::Theme1 {
-        return Err(bad(format!(
-            "fonts need `{}`: `{THEME_ENGINE}` has none",
-            ThemeEngine::Theme2.as_str()
-        )));
+        return Err(fault(
+            "engine_needed",
+            &[
+                ("field", &"fonts"),
+                ("engine", &ThemeEngine::Theme2.as_str()),
+            ],
+        ));
     }
     if manifest.fonts.len() > MAX_THEME_FONTS {
-        return Err(bad(format!(
-            "{} fonts declared, at most {MAX_THEME_FONTS} are allowed",
-            manifest.fonts.len()
-        )));
+        return Err(fault(
+            "fonts_many",
+            &[("count", &manifest.fonts.len()), ("max", &MAX_THEME_FONTS)],
+        ));
     }
     let mut faces = std::collections::BTreeSet::new();
     for font in &manifest.fonts {
@@ -353,53 +369,52 @@ fn check_fonts(manifest: &ThemeManifest) -> Result<(), ThemeError> {
             ThemeFontStyle::Normal => "normal",
             ThemeFontStyle::Italic => "italic",
         };
-        if let Some(fault) = theme_font_fault(family, &font.file, f64::from(font.weight), style) {
-            return Err(bad(font_fault_message(
-                fault,
-                family,
-                &font.file,
-                font.weight,
-            )));
+        if let Some(found) = theme_font_fault(family, &font.file, f64::from(font.weight), style) {
+            return Err(font_fault_error(found, family, &font.file, font.weight));
         }
         // La famiglia ha già l'alfabeto ASCII della regola, e il motore
         // confronta i nomi di `font-family` senza maiuscole: `Carta` e `carta`
         // sono la stessa faccia.
         if !faces.insert((family.to_ascii_lowercase(), font.weight, font.style)) {
-            return Err(bad(format!(
-                "font `{family}` declares weight {} and style {style} twice",
-                font.weight
-            )));
+            return Err(fault(
+                "font_twice",
+                &[
+                    ("family", &family),
+                    ("weight", &font.weight),
+                    ("style", &style),
+                ],
+            ));
         }
     }
     Ok(())
 }
 
-/// La frase per l'autore di un guasto della regola dei caratteri.
-fn font_fault_message(fault: ThemeFontFault, family: &str, file: &str, weight: u16) -> String {
+/// Il rifiuto di un guasto della regola dei caratteri.
+fn font_fault_error(found: ThemeFontFault, family: &str, file: &str, weight: u16) -> ThemeError {
     let (lightest, heaviest) = THEME_FONT_WEIGHTS;
-    match fault {
-        ThemeFontFault::Family => format!(
-            "font family `{family}` must be 1 to {MAX_THEME_FONT_FAMILY} characters \
-             of letters, digits, `-` and single spaces between words"
+    match found {
+        ThemeFontFault::Family => fault(
+            "font_family",
+            &[("family", &family), ("max", &MAX_THEME_FONT_FAMILY)],
         ),
-        ThemeFontFault::SeriesFamily => {
-            format!("font family `{family}` is a series family: a theme names its own")
-        }
-        ThemeFontFault::ReservedFamily => {
-            format!("font family `{family}` is a CSS keyword, not a family name")
-        }
-        ThemeFontFault::File => format!(
-            "font file `{file}` is not a theme asset: it must be `fonts/<name>.woff2`, \
-             with a name of 1 to {MAX_THEME_FONT_FILE_NAME} characters of \
-             a-z, A-Z, 0-9, `-` or `_`"
+        ThemeFontFault::SeriesFamily => fault("font_series", &[("family", &family)]),
+        ThemeFontFault::ReservedFamily => fault("font_reserved", &[("family", &family)]),
+        ThemeFontFault::File => fault(
+            "font_file",
+            &[("file", &file), ("max", &MAX_THEME_FONT_FILE_NAME)],
         ),
-        ThemeFontFault::Weight => format!(
-            "font `{family}` declares weight {weight}, which is not between \
-             {lightest} and {heaviest}"
+        ThemeFontFault::Weight => fault(
+            "font_weight",
+            &[
+                ("family", &family),
+                ("weight", &weight),
+                ("min", &lightest),
+                ("max", &heaviest),
+            ],
         ),
         // Lo stile arriva già tipato da serde: un valore sconosciuto non
         // diventa mai un `ThemeFont`.
-        ThemeFontFault::Style => format!("font `{family}` declares an unknown style"),
+        ThemeFontFault::Style => fault("font_style", &[("family", &family)]),
     }
 }
 
@@ -418,18 +433,20 @@ fn check_font_files(root: &Utf8Path, manifest: &ThemeManifest) -> Result<(), The
         // l'autore legge che è il carattere a pesare troppo.
         let Some(handle) = open_regular(&path, root, &manifest.id, MAX_THEME_ASSET_BYTES, false)?
         else {
-            return Err(ThemeError::Malformed(format!(
-                "font file `{file}` is not among the theme assets"
-            )));
+            return Err(fault("file_missing", &[("file", &file)]));
         };
         let size = handle
             .metadata()
             .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?
             .len();
         if size > MAX_THEME_FONT_BYTES {
-            return Err(ThemeError::Malformed(format!(
-                "font file `{file}` exceeds {MAX_THEME_FONT_BYTES} bytes"
-            )));
+            return Err(fault(
+                "file_size",
+                &[
+                    ("file", &file),
+                    ("max", &readable_size(MAX_THEME_FONT_BYTES)),
+                ],
+            ));
         }
         let mut signature = Vec::with_capacity(WOFF2_SIGNATURE.len());
         handle
@@ -437,15 +454,14 @@ fn check_font_files(root: &Utf8Path, manifest: &ThemeManifest) -> Result<(), The
             .read_to_end(&mut signature)
             .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?;
         if signature.as_slice() != WOFF2_SIGNATURE {
-            return Err(ThemeError::Malformed(format!(
-                "font file `{file}` is not WOFF2: it does not start with `wOF2`"
-            )));
+            return Err(fault("font_format", &[("file", &file)]));
         }
         total = total.saturating_add(size);
         if total > MAX_THEME_FONT_TOTAL_BYTES {
-            return Err(ThemeError::Malformed(format!(
-                "the theme fonts exceed {MAX_THEME_FONT_TOTAL_BYTES} bytes together"
-            )));
+            return Err(fault(
+                "fonts_total",
+                &[("max", &readable_size(MAX_THEME_FONT_TOTAL_BYTES))],
+            ));
         }
     }
     Ok(())
@@ -456,31 +472,30 @@ fn check_font_files(root: &Utf8Path, manifest: &ThemeManifest) -> Result<(), The
 /// [`MAX_THEME_ICONS`] nomi, e ogni voce secondo la regola del contratto
 /// ([`theme_icon_fault`], la stessa che la shell rispecchia).
 fn check_icons(root: &Utf8Path, manifest: &ThemeManifest) -> Result<(), ThemeError> {
-    let bad = |why: String| ThemeError::Malformed(why);
     let Some(file) = manifest.icons.as_deref() else {
         return Ok(());
     };
     if manifest.engine == ThemeEngine::Theme1 {
-        return Err(bad(format!(
-            "icons need `{}`: `{THEME_ENGINE}` has none",
-            ThemeEngine::Theme2.as_str()
-        )));
+        return Err(fault(
+            "engine_needed",
+            &[
+                ("field", &"icons"),
+                ("engine", &ThemeEngine::Theme2.as_str()),
+            ],
+        ));
     }
     if !theme_icons_file_holds(file) {
-        return Err(bad(format!(
-            "icon set `{file}` is not a theme asset: it must be `<name>.json` beside the \
-             manifest, with a name of 1 to {MAX_THEME_ICONS_FILE_NAME} characters of \
-             lowercase ASCII letters, digits, `-` or `_`, and not `manifest`"
-        )));
+        return Err(fault(
+            "icons_file",
+            &[("file", &file), ("max", &MAX_THEME_ICONS_FILE_NAME)],
+        ));
     }
     let path = root.join(file);
     // Il limite degli asset qui, quello del set subito sotto: così l'autore
     // legge che è il set a pesare troppo.
     let Some(handle) = open_regular(&path, root, &manifest.id, MAX_THEME_ASSET_BYTES, false)?
     else {
-        return Err(bad(format!(
-            "icon set `{file}` is not among the theme assets"
-        )));
+        return Err(fault("file_missing", &[("file", &file)]));
     };
     let mut raw = Vec::new();
     handle
@@ -488,50 +503,65 @@ fn check_icons(root: &Utf8Path, manifest: &ThemeManifest) -> Result<(), ThemeErr
         .read_to_end(&mut raw)
         .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?;
     if raw.len() as u64 > MAX_THEME_ICONS_BYTES {
-        return Err(bad(format!(
-            "icon set `{file}` exceeds {MAX_THEME_ICONS_BYTES} bytes"
-        )));
+        return Err(fault(
+            "file_size",
+            &[
+                ("file", &file),
+                ("max", &readable_size(MAX_THEME_ICONS_BYTES)),
+            ],
+        ));
     }
     let set: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&raw)
-        .map_err(|error| bad(format!("icon set `{file}` is not a JSON object: {error}")))?;
+        .map_err(|error| fault("icons_json", &[("file", &file), ("error", &error)]))?;
     if set.len() > MAX_THEME_ICONS {
-        return Err(bad(format!(
-            "icon set `{file}` redraws {} icons, at most {MAX_THEME_ICONS} are allowed",
-            set.len()
-        )));
+        return Err(fault(
+            "icons_many",
+            &[
+                ("file", &file),
+                ("count", &set.len()),
+                ("max", &MAX_THEME_ICONS),
+            ],
+        ));
     }
     for (name, value) in &set {
         let paths: Vec<&str> = value
             .as_array()
             .and_then(|items| items.iter().map(serde_json::Value::as_str).collect())
-            .ok_or_else(|| {
-                bad(format!(
-                    "icon `{name}` in `{file}` is not a list of path data"
-                ))
-            })?;
-        if let Some(fault) = theme_icon_fault(name, &paths) {
-            return Err(bad(icon_fault_message(fault, name, file)));
+            .ok_or_else(|| fault("icon_list", &[("name", &name), ("file", &file)]))?;
+        if let Some(found) = theme_icon_fault(name, &paths) {
+            return Err(icon_fault_error(found, name, file));
         }
     }
     Ok(())
 }
 
-fn icon_fault_message(fault: ThemeIconFault, name: &str, file: &str) -> String {
-    match fault {
-        ThemeIconFault::Name => format!(
-            "icon name `{name}` in `{file}` must be 1 to {MAX_THEME_ICON_NAME} characters of \
-             lowercase ASCII letters, digits and `-`, not starting with `-`"
+fn icon_fault_error(found: ThemeIconFault, name: &str, file: &str) -> ThemeError {
+    match found {
+        ThemeIconFault::Name => fault(
+            "icon_name",
+            &[
+                ("name", &name),
+                ("file", &file),
+                ("max", &MAX_THEME_ICON_NAME),
+            ],
         ),
-        ThemeIconFault::Paths => {
-            format!("icon `{name}` in `{file}` must have 1 to {MAX_THEME_ICON_PATHS} paths")
-        }
-        ThemeIconFault::PathData => format!(
-            "icon `{name}` in `{file}` accepts only SVG path data: \
-             commands, numbers, `.`, `,`, signs and spaces"
+        ThemeIconFault::Paths => fault(
+            "icon_paths",
+            &[
+                ("name", &name),
+                ("file", &file),
+                ("max", &MAX_THEME_ICON_PATHS),
+            ],
         ),
-        ThemeIconFault::Bytes => {
-            format!("icon `{name}` in `{file}` exceeds {MAX_THEME_ICON_BYTES} bytes of path data")
-        }
+        ThemeIconFault::PathData => fault("icon_data", &[("name", &name), ("file", &file)]),
+        ThemeIconFault::Bytes => fault(
+            "icon_size",
+            &[
+                ("name", &name),
+                ("file", &file),
+                ("max", &readable_size(MAX_THEME_ICON_BYTES as u64)),
+            ],
+        ),
     }
 }
 

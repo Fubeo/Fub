@@ -3,7 +3,7 @@
 use super::imports::{cap_the_rest, wasi_random_bytes, wasi_random_interface, WASI_RANDOM_LIMIT};
 use super::{
     enter_instance, is_supported_format_export, resolve_format_indices, select_supported_export,
-    unsupported_versioned_export, Component, LoadError, FORMAT_EXPORT, FORMAT_INTERFACE,
+    unsupported_versioned_export, Component, FORMAT_EXPORT, FORMAT_INTERFACE,
 };
 use crate::borrow::State;
 use crate::limits::RANDOM_BUDGET;
@@ -348,8 +348,51 @@ fn a_component_file_beyond_the_limit_is_refused_while_reading() {
         .unwrap()
         .set_len(crate::installed::SOURCE_LIMIT + 1)
         .unwrap();
-    let Err(LoadError::Read(refused)) = Component::from_file(&path) else {
-        panic!("un file oltre il limite si rifiuta alla lettura");
-    };
-    assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData);
+    let refused = Component::from_file(&path)
+        .err()
+        .expect("un file oltre il limite si rifiuta alla lettura");
+    let refused = crate::managed::load_error(refused);
+    assert_eq!(
+        in_both(&refused),
+        [
+            "Il file del componente supera il limite di 64 MiB.",
+            "The component file is over the 64 MiB limit."
+        ]
+    );
+}
+
+/// Un errore come si legge in italiano e in inglese, per intero.
+fn in_both(error: &fub_abi::PluginError) -> [String; 2] {
+    use fub_host::settings::{core_catalog_assembled, CORE_DEFAULT_LOCALE};
+    let catalogs = core_catalog_assembled();
+    ["it", "en"].map(|language| {
+        let locale = fub_abi::Locale {
+            language: language.into(),
+            ..Default::default()
+        };
+        fub_abi::text::Strings::new(&catalogs, CORE_DEFAULT_LOCALE, &locale).render(error.message())
+    })
+}
+
+/// Un componente fermato mentre nasce, o col manifest scritto male, si rifiuta
+/// con una frase tutta nella lingua della persona.
+#[test]
+fn a_component_that_does_not_load_speaks_both_languages() {
+    let stopped = super::instantiation_error(wasmtime::Trap::Interrupt.into());
+    assert_eq!(
+        in_both(&crate::managed::load_error(stopped)),
+        [
+            "Il componente non ha risposto entro il tempo concesso ed è stato fermato.",
+            "The component did not answer in time and was stopped."
+        ]
+    );
+    let [it, en] = in_both(&crate::translate::from_json("{ no").unwrap_err());
+    assert!(
+        it.starts_with("Il componente manda dati JSON non validi: key must"),
+        "{it}"
+    );
+    assert!(
+        en.starts_with("The component sends invalid JSON data: key must"),
+        "{en}"
+    );
 }

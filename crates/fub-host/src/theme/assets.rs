@@ -66,10 +66,10 @@ fn walk_assets(
             });
         }
         if !file_type.is_dir() && !file_type.is_file() {
-            return Err(ThemeError::Malformed(format!(
-                "theme asset `{}` is not a regular file",
-                entry.path().to_string_lossy()
-            )));
+            return Err(fault(
+                "file_kind",
+                &[("file", &plain_text(&entry.path().to_string_lossy()))],
+            ));
         }
         let path = Utf8PathBuf::from_path_buf(entry.path())
             .map_err(|path| ThemeError::Io(format!("non-UTF-8 path: {}", path.display())))?;
@@ -129,10 +129,10 @@ fn validate_asset_limits_in(
             });
         }
         if !metadata.is_dir() && !metadata.is_file() {
-            return Err(ThemeError::Malformed(format!(
-                "theme asset `{}` is not a regular file",
-                entry.path().to_string_lossy()
-            )));
+            return Err(fault(
+                "file_kind",
+                &[("file", &plain_text(&entry.path().to_string_lossy()))],
+            ));
         }
         let path = Utf8PathBuf::from_path_buf(entry.path())
             .map_err(|path| ThemeError::Io(format!("non-UTF-8 path: {}", path.display())))?;
@@ -156,21 +156,24 @@ fn validate_asset_limits_in(
         }
         *count += 1;
         if *count > MAX_THEME_ASSETS {
-            return Err(ThemeError::Malformed(format!(
-                "theme `{id}` declares more than {MAX_THEME_ASSETS} assets"
-            )));
+            return Err(fault("assets_many", &[("max", &MAX_THEME_ASSETS)]));
         }
         let size = metadata.len();
         if size > MAX_THEME_ASSET_BYTES {
-            return Err(ThemeError::Malformed(format!(
-                "asset `{relative}` exceeds {MAX_THEME_ASSET_BYTES} bytes"
-            )));
+            return Err(fault(
+                "file_size",
+                &[
+                    ("file", &relative),
+                    ("max", &readable_size(MAX_THEME_ASSET_BYTES)),
+                ],
+            ));
         }
         *total = total.saturating_add(size);
         if *total > MAX_THEME_ASSET_TOTAL_BYTES {
-            return Err(ThemeError::Malformed(format!(
-                "theme assets exceed {MAX_THEME_ASSET_TOTAL_BYTES} bytes"
-            )));
+            return Err(fault(
+                "assets_total",
+                &[("max", &readable_size(MAX_THEME_ASSET_TOTAL_BYTES))],
+            ));
         }
     }
     Ok(())

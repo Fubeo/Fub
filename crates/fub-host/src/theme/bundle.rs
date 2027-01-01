@@ -2,7 +2,7 @@
 //! con il suo `Bundle`, e ciò che arriva alla shell (`ThemeInfo`, `ThemePayload`).
 
 use super::*;
-use fub_abi::text::{Arg, Text};
+use fub_abi::text::Arg;
 
 /// Il manifest del tema di serie: la costante che il §29.4 chiede, identica al
 /// campione pinato dal banco di `fub_abi::theme` (id, nome, versione, motore,
@@ -47,7 +47,7 @@ pub enum ThemeError {
     /// altro passo.
     Engine { id: String, declared: String },
     /// Il manifest è illeggibile o non è un [`ThemeManifest`] valido.
-    Malformed(String),
+    Malformed(ThemeFault),
     /// Il manifest dichiara dei permessi: la forma di un tema non li prevede.
     Permissions { id: String },
     /// L'id non è un componente di path sicuro (vuoto, `.`/`..`, slash,
@@ -177,10 +177,7 @@ impl From<ThemeError> for PluginError {
                 "host.theme.permissions",
                 vec![Arg::text("id", id)],
             )),
-            ThemeError::Malformed(error) => PluginError::BadArgs(said(
-                "host.theme.malformed",
-                vec![Arg::text("error", error)],
-            )),
+            ThemeError::Malformed(fault) => PluginError::BadArgs(fault.into_text()),
             ThemeError::InvalidId(id) => {
                 PluginError::BadArgs(said("host.theme.invalid_id", vec![Arg::text("id", id)]))
             }
@@ -251,12 +248,12 @@ impl ThemeBundle {
             true,
         )?
         .expect("required manifest was checked by read_theme_text");
-        let value: serde_json::Value = serde_json::from_str(&raw)
-            .map_err(|and| ThemeError::Malformed(format!("not JSON: {and}")))?;
+        let value: serde_json::Value =
+            serde_json::from_str(&raw).map_err(|and| fault("not_json", &[("error", &and)]))?;
         let id = value
             .get("id")
             .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| ThemeError::Malformed("missing `id`".into()))?
+            .ok_or_else(|| fault("no_id", &[]))?
             .to_string();
         let declared = value
             .get("engine")
@@ -272,9 +269,9 @@ impl ThemeBundle {
             return Err(ThemeError::Permissions { id });
         }
         let manifest: ThemeManifest =
-            serde_json::from_value(value).map_err(|and| ThemeError::Malformed(format!("{and}")))?;
+            serde_json::from_value(value).map_err(|and| fault("shape", &[("error", &and)]))?;
         if manifest.lights.is_empty() {
-            return Err(ThemeError::Malformed("no lights declared".into()));
+            return Err(fault("no_lights", &[]));
         }
         let motion: std::collections::BTreeSet<_> = manifest.motion.iter().collect();
         if manifest.motion.len() != 2
@@ -286,16 +283,17 @@ impl ThemeBundle {
                 .motion
                 .contains(&fub_abi::theme::ThemeMotion::Transform)
         {
-            return Err(ThemeError::Malformed(
-                "motion must declare exactly opacity and transform".into(),
-            ));
+            return Err(fault("motion", &[]));
         }
         let expected_namespace = format!("theme://{}/", manifest.id);
         if manifest.asset_namespace != expected_namespace {
-            return Err(ThemeError::Malformed(format!(
-                "asset namespace `{}` does not equal `{expected_namespace}`",
-                manifest.asset_namespace
-            )));
+            return Err(fault(
+                "namespace",
+                &[
+                    ("found", &manifest.asset_namespace),
+                    ("expected", &expected_namespace),
+                ],
+            ));
         }
         check_id(&manifest.id)?;
         check_settings(&manifest)?;
@@ -325,11 +323,7 @@ impl ThemeBundle {
         // asset (caratteri, icone) — è la serie con un altro nome: si dice
         // all'autore, invece di installare un doppione.
         if manifest.extends.is_some() && brings == 0 {
-            return Err(ThemeError::Malformed(format!(
-                "theme `{}` extends `{SERIES_ID}` but changes nothing: \
-                 it brings no sheet, no skin and no asset",
-                manifest.id
-            )));
+            return Err(fault("changes_nothing", &[("base", &SERIES_ID)]));
         }
         Ok(ThemeBundle {
             manifest,

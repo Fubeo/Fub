@@ -65,8 +65,12 @@ use crate::contract::fub::abi::{
 /// lui — dirgli «errore interno dell'host» lo manderebbe a cercare il guasto
 /// dalla parte sbagliata.
 pub(crate) fn from_json(s: &str) -> Result<serde_json::Value, PluginError> {
-    serde_json::from_str(s)
-        .map_err(|and| PluginError::BadArgs(format!("json non valido: {and}").into()))
+    serde_json::from_str(s).map_err(|and| {
+        PluginError::BadArgs(fub_abi::Text::message(
+            "host.wasm.json",
+            vec![fub_abi::text::Arg::text("error", and.to_string())],
+        ))
+    })
 }
 
 /// Il verso opposto. Non può fallire: `serde_json::Value` è per costruzione

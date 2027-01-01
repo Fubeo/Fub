@@ -32,9 +32,10 @@ pub(super) fn open_themes_root(
         });
     }
     if !metadata.is_dir() {
-        return Err(ThemeError::Malformed(format!(
-            "themes root `{themes}` is not a directory"
-        )));
+        return Err(fault(
+            "not_folder",
+            &[("path", &plain_text(themes.as_str()))],
+        ));
     }
 
     let parent = themes.parent().unwrap_or(&themes);
@@ -161,9 +162,7 @@ pub(super) fn canonical_theme_root(dir: &Utf8Path, id: &str) -> Result<Utf8PathB
         });
     }
     if !before.is_dir() {
-        return Err(ThemeError::Malformed(format!(
-            "theme root `{dir}` is not a directory"
-        )));
+        return Err(fault("not_folder", &[("path", &plain_text(dir.as_str()))]));
     }
 
     let parent = dir.parent().unwrap_or(dir);
@@ -277,14 +276,16 @@ pub(super) fn open_regular(
         });
     }
     if !before.is_file() {
-        return Err(ThemeError::Malformed(format!(
-            "theme file `{path}` is not a regular file"
-        )));
+        return Err(fault("file_kind", &[("file", &plain_text(path.as_str()))]));
     }
     if before.len() > limit {
-        return Err(ThemeError::Malformed(format!(
-            "theme file `{path}` exceeds {limit} bytes"
-        )));
+        return Err(fault(
+            "file_size",
+            &[
+                ("file", &plain_text(path.as_str())),
+                ("max", &readable_size(limit)),
+            ],
+        ));
     }
 
     let file = match open_nofollow(path) {
@@ -305,14 +306,16 @@ pub(super) fn open_regular(
         .metadata()
         .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?;
     if !descriptor_metadata.is_file() {
-        return Err(ThemeError::Malformed(format!(
-            "theme file `{path}` is not a regular file"
-        )));
+        return Err(fault("file_kind", &[("file", &plain_text(path.as_str()))]));
     }
     if descriptor_metadata.len() > limit {
-        return Err(ThemeError::Malformed(format!(
-            "theme file `{path}` exceeds {limit} bytes"
-        )));
+        return Err(fault(
+            "file_size",
+            &[
+                ("file", &plain_text(path.as_str())),
+                ("max", &readable_size(limit)),
+            ],
+        ));
     }
     let canonical = Utf8PathBuf::from_path_buf(
         path.canonicalize()
@@ -336,9 +339,7 @@ pub(super) fn open_regular(
         });
     }
     if !after.is_file() {
-        return Err(ThemeError::Malformed(format!(
-            "theme file `{path}` is not a regular file"
-        )));
+        return Err(fault("file_kind", &[("file", &plain_text(path.as_str()))]));
     }
     if !same_file(&descriptor_metadata, &canonical_metadata)
         || !same_file(&descriptor_metadata, &after)
@@ -366,9 +367,13 @@ pub(super) fn read_theme_bytes(
         .read_to_end(&mut bytes)
         .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?;
     if bytes.len() as u64 > limit {
-        return Err(ThemeError::Malformed(format!(
-            "theme file `{path}` exceeds {limit} bytes"
-        )));
+        return Err(fault(
+            "file_size",
+            &[
+                ("file", &plain_text(path.as_str())),
+                ("max", &readable_size(limit)),
+            ],
+        ));
     }
     Ok(Some(bytes))
 }
@@ -385,7 +390,7 @@ pub(super) fn read_theme_text(
     };
     String::from_utf8(bytes)
         .map(Some)
-        .map_err(|error| ThemeError::Malformed(format!("{path}: invalid UTF-8: {error}")))
+        .map_err(|_| fault("file_text", &[("file", &plain_text(path.as_str()))]))
 }
 
 #[cfg(unix)]

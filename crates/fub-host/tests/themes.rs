@@ -39,6 +39,8 @@ mod extends;
 mod icone;
 #[path = "themes/installare.rs"]
 mod installare;
+#[path = "themes/lingua.rs"]
+mod lingua;
 #[path = "themes/serie.rs"]
 mod serie;
 #[cfg(feature = "notify-watcher")]
