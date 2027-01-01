@@ -188,7 +188,7 @@ si cerca per nome. I byte arrivano dal protocollo `fub-asset`
 un lease chiuso quando la resa si smonta; un riferimento che non si risolve
 resta marcato come non risolto. In `![[file|120]]` e `![[file|200x100]]` il
 suffisso è una dimensione. Audio e video diventano un player, un PDF un link
-al visualizzatore; un media incorporato non ha la cornice delle trasclusioni.
+al visualizzatore, con la figura della prima pagina se ce n'è già l'anteprima; un media incorporato non ha la cornice delle trasclusioni.
 
 Un clic su un'immagine del vault in Lettura apre la lightbox, una finestra
 modale su fondo scuro: rotella, pizzico, `+` e `−` ingrandiscono, `0` adatta,

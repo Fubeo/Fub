@@ -139,7 +139,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Link a una nota che non c'è ancora | testata «Nota che non c'è ancora»; Crea la nota (Alt Invio), Cerca nel vault; Copia il link, Modifica il link…, Togli il link |
 | Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: non c'è niente da aprire, e il clic non crea una nota col nome del file |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Modifica il link…, Togli il link. Un indirizzo scritto da solo non ha un link da togliere |
-| Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
+| Immagine | Apri nel visore, Copia l'immagine, Copia il link, Larghezza ▸, Sostituisci l'immagine…, Apri con un'altra app, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
 | Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
 | Commento | Apri la discussione, Risolvi (con l'avviso e «Annulla»), Copia il testo commentato |
@@ -151,7 +151,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Elenco e attività | sull'attività Segna come fatta e Scadenza… (il calendario); Aumenta o Riduci il rientro, solo quando si può; Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸ (il titolo e le righe segnate restano), «Togli il blocco, tieni il testo» in fondo. In una citazione o in un elenco il codice si copia senza i `>` e i rientri |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
-| Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |
+| Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota, Incolla |
 
 La testata nomina la cosa: la persona, il testo commentato, la data per esteso,
 il file con la cella o la pagina. Le schede hanno le voci del gruppo «Scheda»
@@ -372,31 +372,31 @@ nel cestino) come quella della palette.
 
 | Editor | Sotto il puntatore |
 |---|---|
-| Documenti di Word | link, revisione tracciata, tabella; la mini-barra di Word ([Documenti di Word](word-documents.md)) |
+| Documenti di Word | link, parola sbagliata, revisione tracciata, tabella; sul testo gli stili, allineamento, rientro e ciò che si inserisce; sull'immagine e sugli altri oggetti disposizione del testo, rotazione, testo alternativo, avanti e indietro; la mini-barra di Word ([Documenti di Word](word-documents.md)) |
 | Fogli di Excel | cella, intestazione di riga o di colonna, angolo, scheda del foglio, oggetto; la mini-barra di Excel sopra il menu delle celle (su un'intestazione resta aperto solo il menu) |
-| Tela (`.canvas`) | sulla carta: modifica, apri, colore, duplica, ordine, allinea e distribuisci, inquadra, elimina; sull'arco: colore, inverti, elimina; sul vuoto: aggiungi qui (testo, file, link, gruppo) nel punto cliccato, inquadra, zoom |
-| Base (`.base`) | sulla riga o la scheda: apri la nota, sbircia (la nota nella sbirciata, solo nel riquadro della Base), copia il link `[[ ]]`, copia la riga; sulla cella: copia il valore, cerca questo valore, svuota la cella; sull'intestazione: raggruppa per la colonna, copia la colonna; in fondo la vista, la nota nuova e il CSV |
+| Tela (`.canvas`) | sulla carta: prima le voci della sua specie (modifica, parti, apri e apri a lato, ritaglia, sostituisci il file, collega), poi colore, disponi (ordine, allinea, distribuisci), duplica, copia e incolla codice, elimina; sul gruppo anche inquadra; sull'arco: colore, inverti, elimina; sul vuoto: aggiungi qui (testo, file, link, gruppo) nel punto cliccato, disponi, codice, inquadra, zoom, navigatore, menu radiale ([Lavagna](lavagna.md)) |
+| Base (`.base`) | sulla riga o la scheda: apri la nota, sbircia (la nota nella sbirciata, solo nel riquadro della Base), copia il link `[[ ]]`, copia la riga; sulla cella: copia il valore, cerca questo valore, svuota la cella; sull'intestazione: ordina, raggruppa, riepilogo, copia, nascondi e, per una proprietà, nome e tipo ([le colonne](bases.md)); in fondo la vista, la nota nuova e il CSV |
 | Immagini | copia l'immagine, zoom, il link `![[ ]]`, apri con un'altra app, mostra nell'esploratore |
 | PDF | copia e copia con la citazione `[[file.pdf#page=N]]` del testo scelto, copia il link alla pagina, mostra le annotazioni, annota, apri nella lavagna (se ha già annotazioni), il link `![[ ]]`, apri esterno |
 | Audio e video | sul lettore il menu del sistema; attorno, il link `![[ ]]` e apri esterno |
 
-In Scrittura la maniglia di un blocco apre il suo menu col clic e col
-tasto destro. In cima, al posto della testata, il campo «Cerca un'azione…»
-col fuoco; sotto, quieto, il nome del blocco («Testo», «Riquadro», «3
-blocchi»); poi le [voci del blocco](editor-blocks.md), da Trasforma in ▸ a Elimina (Canc), per
-ultimo; in fondo il piede «↵ sceglie · → apre · Esc chiude». La prima voce è
-accesa, e scrivendo nel campo l'elenco si filtra e si accende la prima
-trovata: Invio sceglie l'accesa, ↓ va alla voce dopo, ↑ dalla prima torna al
-campo, Esc svuota il campo prima di chiudere. Aperto col puntatore, il campo
-ha il fuoco senza anello, come nel prototipo (lo dicono il cursore e la voce
-accesa); il fuoco che ci torna dalla tastiera, o il Tab, gli dà l'anello di
-casa. Per chi ascolta la superficie è un piccolo dialogo modale col nome del
-blocco, che tiene il campo e, sotto, il menu delle voci: un menu ha soltanto
-voci, e il campo non ci può stare dentro. Sposta su e giù (che hanno Ctrl Maiusc ↑ ↓ e il trascinamento) e
-Affianca in colonne (che è anche il trascinamento accanto a un blocco) non
-rubano un posto: si trovano scrivendo, sotto «Altri comandi». La griglia delle tabelle in Scrittura ha la testata «Tabella», la barra
-degli appunti, Inserisci ▸, Sposta ▸, Ordina la colonna ▸, Allinea la colonna
-▸, Svuota la cella, e in fondo Elimina la riga e Elimina la colonna.
+In Scrittura la maniglia di un blocco apre il suo menu col clic e col tasto destro. In
+cima, al posto della testata, il campo «Cerca un'azione…» col fuoco; sotto, quieto, il
+nome del blocco («Testo», «Riquadro», «3 blocchi»); poi le [voci del
+blocco](editor-blocks.md), da Trasforma in ▸ a Elimina (Canc), per ultimo; in fondo il
+piede «↵ sceglie · → apre · Esc chiude». La prima voce è accesa, e scrivendo nel campo
+l'elenco si filtra e si accende la prima trovata: Invio sceglie l'accesa, ↓ va alla voce
+dopo, ↑ dalla prima torna al campo, Esc svuota il campo prima di chiudere. Aperto col
+puntatore, il campo ha il fuoco senza anello, come nel prototipo (lo dicono il cursore e
+la voce accesa); il fuoco che ci torna dalla tastiera, o il Tab, gli dà l'anello di
+casa. Per chi ascolta la superficie è un piccolo dialogo modale col nome del blocco, che
+tiene il campo e, sotto, il menu delle voci: un menu ha soltanto voci, e il campo non ci
+può stare dentro. Sposta su e giù (che hanno Ctrl Maiusc ↑ ↓ e il trascinamento) e
+Affianca in colonne (che è anche il trascinamento accanto a un blocco) non rubano un
+posto: si trovano scrivendo, sotto «Altri comandi». La griglia delle tabelle in
+Scrittura ha la testata «Tabella», la barra degli appunti, Inserisci ▸, Sposta ▸, Ordina
+e Allinea la colonna ▸, «Scrivi qui la somma», «Grafico da questa tabella», «Trasforma
+in foglio», Svuota la cella, e in fondo Elimina la riga e Elimina la colonna.
 
 ## L'albero, le schede e il riquadro
 
