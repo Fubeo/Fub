@@ -113,6 +113,10 @@ celle il puntatore resta la freccia.
   l'intestazione esclusa, o le colonne intere scelte.
 - Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato, anche
   nella cella aperta.
+- Le scorciatoie delle tabelle che menu e lanciatore mostrano accanto ai
+  comandi (Mod+Alt+freccia sposta la riga o la colonna, con Maiusc ne
+  inserisce una) valgono sia nel testo sia con una cella scelta. Dopo un
+  comando il fuoco resta sulla cella, anche se è partito dal lanciatore.
 - Il menu contestuale (tasto destro, tasto menu, Maiusc+F10 o, al tocco, il
   tocco lungo) inserisce, sposta ed elimina righe e colonne, ordina secondo la
   colonna attiva (i numeri, letti come nella somma, prima del testo; le celle
