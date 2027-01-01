@@ -18,6 +18,7 @@
 import type { CardEditor, CardEditorPort } from "../editors/core/cards/contract";
 import type { EditorSurface } from "../editors/core/registry";
 import type { PeekLink } from "../editors/text/profiles/markdown/link-gesture";
+import { linkTargetKind, linkTargetWords, namesNote } from "../editors/text/profiles/markdown/link-target";
 import type { Span } from "../host/contract";
 import { t } from "../i18n/strings";
 import { errorText } from "../host/errors";
@@ -311,11 +312,17 @@ export function createNotePeek(deps: NotePeekDeps): NotePeek {
     title.textContent = open.page;
     const text = document.createElement("p");
     text.className = "note-peek-message-text";
-    text.textContent = t(state === "missing" ? "peek.missing" : "peek.gone", { name: open.page });
+    // Un file che manca non è «una nota che non c'è ancora»: lo dicono le
+    // parole del menu del link.
+    const { link } = open.target;
+    const kind = linkTargetKind(link.kind === "wiki" ? link.page : link.path);
+    text.textContent = state === "missing" && kind !== "note"
+      ? linkTargetWords(kind, { embed: false, missing: true }).head
+      : t(state === "missing" ? "peek.missing" : "peek.gone", { name: open.page });
     box.append(title, text);
     // Si crea soltanto la nota di un wikilink: un percorso che non porta a
     // niente non dice che nota volesse.
-    if (state === "missing" && open.target.link.kind === "wiki" && open.target.link.page !== "") {
+    if (state === "missing" && link.kind === "wiki" && namesNote(link.page)) {
       const create = document.createElement("button");
       create.type = "button";
       create.className = "note-peek-create";

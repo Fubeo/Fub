@@ -142,6 +142,42 @@ describe("la scheda", () => {
     expect(world.opened).toEqual([["Diario/Nuova idea.md", "here"]]);
   });
 
+  it("se il collegamento dice una cartella la nota nasce in quella, non nello spazio attivo", async () => {
+    const card = (await hover(wikilink("Progetti/Nuova.md")))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("Nuova");
+    expect(card.querySelector(".link-card-where")?.textContent).toBe("Progetti");
+    card.querySelector<HTMLButtonElement>(".link-card-action")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.created).toEqual([["Progetti/Nuova", undefined]]);
+  });
+
+  it("il nome di una nota può avere un punto", async () => {
+    const card = (await hover(wikilink("Sig. Rossi")))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("Sig. Rossi");
+    card.querySelector<HTMLButtonElement>(".link-card-action")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.created).toEqual([["Sig. Rossi", "Diario"]]);
+  });
+
+  it("un file che manca si dice, e non diventa una nota", async () => {
+    const card = (await hover(wikilink("foto.png")))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("foto.png");
+    expect(card.querySelector(".link-card-note")?.textContent).toBe("Immagine che manca");
+    expect(card.querySelector(".link-card-action")).toBeNull();
+  });
+
+  it("un percorso che manca non offre di creare, e si legge senza codifica", async () => {
+    const link = document.createElement("a");
+    link.className = "internal-path";
+    link.dataset.path = "Carte/La%20mia%20nota.md#Uno";
+    document.getElementById("panes")!.append(link);
+    const card = (await hover(link))!;
+    expect(card.querySelector(".link-card-title")?.textContent).toBe("La mia nota");
+    expect(card.querySelector(".link-card-where")?.textContent).toBe("Carte");
+    expect(card.querySelector(".link-card-note")?.textContent).toContain("non esiste");
+    expect(card.querySelector(".link-card-action")).toBeNull();
+  });
+
   it("passare su ciò che non è un collegamento non apre niente", async () => {
     const plain = document.createElement("span");
     document.getElementById("panes")!.append(plain);

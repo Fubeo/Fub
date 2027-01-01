@@ -107,7 +107,11 @@ Apri, Apri a lato, Sbircia, poi Copia il link e Togli il link; Anteprima e
 In Scrittura un wikilink a una nota che non c'è ancora ha il filo a tratti,
 nello stesso inchiostro; al passaggio la scheda del collegamento dice «Questa
 nota non esiste ancora.» con **Crea la nota**, e Ctrl col clic (Cmd sul Mac)
-lo segue: la nota nasce e si apre. Lo dice
+lo segue: la nota nasce e si apre. Se il link dice una cartella
+(`[[Progetti/Nuova]]`) la nota nasce in quella. Un file che manca
+(`[[foto.png]]`) non diventa mai una nota: la scheda e la sbirciata dicono che
+cosa manca («Immagine che manca»), e il clic dice che il documento non esiste.
+Che la nota manchi lo dice
 l'indice, con una risoluzione per link nuovo raccolta in un giro solo
 (`state/link-targets.ts`): finché non ha risposto, o se non risponde, il link
 si mostra come gli altri. Il link che si sta scrivendo, con la sorgente in

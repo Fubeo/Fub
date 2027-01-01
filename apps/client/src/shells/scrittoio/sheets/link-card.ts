@@ -13,7 +13,9 @@
 //
 // Aprire, aprire di fianco, aprire in una linguetta: gli stessi tre gesti del
 // lanciatore (`openNote`). Un collegamento che non trova la nota offre invece
-// «Crea», e la nota nasce nello spazio attivo.
+// «Crea», e la nota nasce nello spazio attivo; se il collegamento dice una
+// cartella nasce in quella, o non la troverebbe. Per un percorso o un file di
+// un'altra specie non c'è niente da creare: si dice soltanto che manca.
 //
 // # In Scrittura, con Ctrl
 //
@@ -33,7 +35,9 @@ import { errorText } from "../../../host/errors";
 import { renderEmbed, resolvedReference } from "../../../host/query";
 import type { LinkTarget } from "../../../host/contract";
 import { t } from "../../../i18n/strings";
-import { pageName } from "../../../rules/mirrored";
+import { decodeHref } from "../../../editors/text/profiles/markdown/link-syntax";
+import { linkTargetKind, linkTargetWords, namesNote } from "../../../editors/text/profiles/markdown/link-target";
+import { childName, pageName } from "../../../rules/mirrored";
 import { attachHoverCard } from "../../../kit/hover-card";
 import { activeDoc } from "../../../state/layout";
 import { leavesFor } from "../../../state/leave-pane";
@@ -135,7 +139,13 @@ export function linkAtCaret(root: HTMLElement): HTMLElement | null {
 
 /// Il nome con cui un collegamento nomina la sua nota, per l'etichetta della scheda.
 function nameOf(el: HTMLElement): string {
-  return pageName(el.dataset.wikilinkPage ?? el.dataset.path ?? el.textContent ?? "");
+  return pageName(el.dataset.wikilinkPage ?? readable(el.dataset.path ?? el.textContent ?? ""));
+}
+
+/// Un percorso da leggere: senza `#…` e senza la codifica di un `href`. A
+/// risolverlo com'è scritto pensa il kernel.
+function readable(path: string): string {
+  return decodeHref(path.replace(/#.*$/u, ""));
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -201,17 +211,23 @@ function found(doc: string, html: string): HTMLElement {
 }
 
 function missing(link: LinkRef): HTMLElement {
-  const name = link.target.kind === "wiki" ? link.target.value.page : link.target.kind === "path" ? link.target.value : "";
+  const wiki = link.target.kind === "wiki";
+  const written = link.target.kind === "wiki" ? link.target.value.page : link.target.kind === "path" ? readable(link.target.value) : "";
   const card = el("div", "link-card");
+  const kind = linkTargetKind(written);
+  const name = kind === "note" ? written.replace(/\.(?:md|markdown)$/iu, "") : written;
   card.append(
-    head(pageName(name), ""),
-    el("p", "link-card-note", t("link_card.missing")),
-    actionsOf(action(t("link_card.create"), async () => {
-      if (!await leavesFor(null)) return;
-      const doc = await createNote(pageName(name), state.activeSpace ?? undefined);
-      if (doc) await openNote(doc, "here");
-    }, true)),
+    head(childName(name), folderOf(name)),
+    el("p", "link-card-note", kind === "note" ? t("link_card.missing") : linkTargetWords(kind, { embed: false, missing: true }).head),
   );
+  // Un percorso non crea niente, come nel menu del link e nella sbirciata: si
+  // cerca o si corregge.
+  if (!wiki || !namesNote(name)) return card;
+  card.append(actionsOf(action(t("link_card.create"), async () => {
+    if (!await leavesFor(null)) return;
+    const doc = await createNote(name, name.includes("/") ? undefined : state.activeSpace ?? undefined);
+    if (doc) await openNote(doc, "here");
+  }, true)));
   return card;
 }
 

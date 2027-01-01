@@ -267,6 +267,14 @@ describe("la sbirciata", () => {
     expect(s.root()?.querySelector(".note-peek-message-title")?.textContent).toBe("Manca");
   });
 
+  it("un file che manca non offre di creare una nota, e dice che cosa manca", async () => {
+    const s = setup({ kind: "missing" });
+    await s.peek.open(wiki("foto.png"));
+    expect(s.root()?.dataset.state).toBe("missing");
+    expect(s.root()?.querySelector(".note-peek-create")).toBeNull();
+    expect(s.root()?.querySelector(".note-peek-message-text")?.textContent).toBe("Immagine che manca");
+  });
+
   it("un link a un PDF o a un foglio si apre a lato, senza che un pannello compaia", async () => {
     const s = setup({ kind: "other", doc: "Carte/Pianta.pdf" });
     const added: Node[] = [];
