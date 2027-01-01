@@ -8,7 +8,7 @@ import { pathOf, type ContainerNode } from "../scene/model";
 import { doc } from "../scene/test-support";
 import { boundsOf, duplicateOps, nodeOf } from "./arrange";
 import { copySvg, planPaste, readPaste } from "./clipboard";
-import { cropOps, cropState, croppedImages, dragCrop, slideImage, uncropOps, type Crop, type CropHandle, type CropState } from "./crop";
+import { cropOps, cropState, dragCrop, type Crop, type CropHandle, type CropState } from "./crop";
 import { destinationIn, NewIds } from "./edit";
 import { LAYER, open, type Opened } from "./test-support";
 import { applied } from "./tip-support";
@@ -291,34 +291,6 @@ describe("dragCrop", () => {
   });
 });
 
-describe("slideImage", () => {
-  const cropped = crop(20, 10, 220, 130);
-
-  it("sposta l'immagine e lascia fermo il ritaglio", () => {
-    const out = slideImage(cropped, [-10, 5]);
-    expect(out.rect).toEqual(cropped.rect);
-    expect(out.box).toEqual(box(-10, 5, 290, 205));
-  });
-
-  it("si ferma dove il ritaglio toccherebbe il bordo dell'immagine", () => {
-    // Il lato sinistro dell'immagine non supera il 20 del ritaglio, il destro
-    // non scende sotto il 220; in alto 10, in basso 130.
-    expect(slideImage(cropped, [500, 500]).box).toEqual(box(20, 10, 320, 210));
-    expect(slideImage(cropped, [-500, -500]).box).toEqual(box(-80, -70, 220, 130));
-    expect(slideImage(cropped, [50, -100]).box).toEqual(box(20, -70, 320, 130));
-  });
-
-  it("un ritaglio che tocca già un bordo non lascia andare l'immagine da quella parte", () => {
-    const touching = crop(0, 0, 100, 100);
-    expect(slideImage(touching, [10, 10]).box).toEqual(box(0, 0, 300, 200));
-    expect(slideImage(touching, [-30, -30]).box).toEqual(box(-30, -30, 270, 170));
-  });
-
-  it("un ritaglio intero non lascia muovere l'immagine", () => {
-    expect(slideImage(FULL, [30, -30]).box).toEqual(FULL.box);
-  });
-});
-
 describe("cropOps", () => {
   it("da un'immagine libera crea un ritaglio privato con un rettangolo solo", () => {
     const opened = sheet("", IMG());
@@ -460,7 +432,7 @@ describe("cropOps", () => {
 
   it("l'immagine scivola sotto il ritaglio: cambiano x e y, il rettangolo resta", () => {
     const opened = sheet(DEFS(CLIP("c1")), IMG("img", ' clip-path="url(#c1)"'));
-    const slid = slideImage(crop(20, 10, 220, 130), [-30, -20]);
+    const slid: Crop = { box: box(-30, -20, 270, 180), rect: box(20, 10, 220, 130) };
     const ops = cropOps(opened.engine.model!, opened.engine.holder("img")!, slid, ids(opened));
     expect(ops).toEqual([{ op: "set", id: "img", attrs: { x: "-30", y: "-20" } }]);
     run(opened, ops);
@@ -570,7 +542,7 @@ describe("cropOps", () => {
   it("un giro: ritaglia, sposta, allarga e toglie, e annulla riporta ogni testo", () => {
     const opened = sheet("", IMG());
     const texts = [opened.engine.text];
-    const steps: Crop[] = [crop(20, 10, 220, 130), slideImage(crop(20, 10, 220, 130), [-10, -10]), { box: box(-10, -10, 290, 190), rect: box(0, 0, 230, 140) }, { box: box(-10, -10, 290, 190), rect: box(-10, -10, 290, 190) }];
+    const steps: Crop[] = [crop(20, 10, 220, 130), { box: box(-10, -10, 290, 190), rect: box(20, 10, 220, 130) }, { box: box(-10, -10, 290, 190), rect: box(0, 0, 230, 140) }, { box: box(-10, -10, 290, 190), rect: box(-10, -10, 290, 190) }];
     for (const next of steps) {
       const ops = cropOps(opened.engine.model!, opened.engine.holder("img")!, next, ids(opened));
       run(opened, ops);
@@ -580,59 +552,6 @@ describe("cropOps", () => {
     expect(texts[3]).toContain('<rect x="0" y="0" width="230" height="140"/>');
     expect(texts[4]).not.toContain("clipPath");
     expect(texts[4]).toContain('<image id="img" x="-10" y="-10"');
-  });
-});
-
-describe("croppedImages e uncropOps", () => {
-  const defs = DEFS(CLIP("c1"), CLIP("c2", '<rect x="20" y="10" width="200" height="120" rx="8"/>'));
-  const doc3 = (): Opened =>
-    sheet(
-      defs,
-      [IMG("a", ' clip-path="url(#c1)"'), IMG("b", ' clip-path="url(#c2)"'), IMG("c"), '<rect id="r" x="0" y="0" width="10" height="10"/>'].join(""),
-    );
-
-  it("sceglie le immagini che hanno un clip-path, ritaglio o no", () => {
-    const opened = doc3();
-    expect(croppedImages(opened.engine.model!, opened.index.units).map((unit) => unit.key)).toEqual(["a", "b"]);
-    expect(croppedImages(opened.engine.model!, [opened.index.get("c")!, opened.index.get("r")!])).toEqual([]);
-  });
-
-  it("toglie il clip-path a tutte, e la selezione resta la stessa", () => {
-    const opened = doc3();
-    const units = opened.index.units;
-    const change = uncropOps(opened.engine.model!, units, ids(opened));
-    expect(change.keys).toEqual(units.map((unit) => unit.key));
-    expect(change.ops).toEqual([
-      { op: "set", id: "a", attrs: { "clip-path": null } },
-      { op: "set", id: "b", attrs: { "clip-path": null } },
-    ]);
-    run(opened, [...change.ops]);
-    expect(body(opened)).toBe(`${LAYER}${IMG("a")}${IMG("b")}${IMG("c")}<rect id="r" x="0" y="0" width="10" height="10"/></g>`);
-  });
-
-  it("un ritaglio condiviso resta alle altre immagini", () => {
-    const opened = sheet(DEFS(CLIP("c1")), `${IMG("a", ' clip-path="url(#c1)"')}${IMG("b", ' clip-path="url(#c1)"')}`);
-    const change = uncropOps(opened.engine.model!, [opened.index.get("a")!], ids(opened));
-    run(opened, [...change.ops]);
-    expect(body(opened)).toContain('<clipPath id="c1"');
-    expect(body(opened)).toContain(IMG("b", ' clip-path="url(#c1)"').replace("img", "b"));
-  });
-
-  it("senza niente da togliere non scrive niente", () => {
-    const opened = doc3();
-    const change = uncropOps(opened.engine.model!, [opened.index.get("c")!, opened.index.get("r")!], ids(opened));
-    expect(change).toEqual({ ops: [], keys: ["c", "r"] });
-  });
-
-  it("un'immagine senza id che si scopre riceve un id, e la selezione la segue", () => {
-    const opened = sheet(DEFS(CLIP("c1")), `<image x="0" y="0" width="300" height="200" href="${HREF}" clip-path="url(#c1)"/>`);
-    const unit = opened.index.units[0]!;
-    const change = uncropOps(opened.engine.model!, [unit], ids(opened));
-    expect(change.keys).toHaveLength(1);
-    expect(change.keys[0]).toMatch(/^o[0-9a-z]{8}$/);
-    run(opened, [...change.ops]);
-    expect(opened.engine.holder(change.keys[0]!)).not.toBeNull();
-    expect(opened.engine.text).not.toContain("clipPath");
   });
 });
 

@@ -8,7 +8,7 @@
 > l'interlinea in `scene/values.ts` e `crates/fub-scene/src/values.rs`; le
 > operazioni in `scene/engine/`, coi vettori di prova da 81 a 83
 > ([operazioni sulla scena](scene-operations.md), §9); l'SVG pulito in
-> `crates/fub-scene/src/export/clean.rs`; ciò che l'editor ne fa in
+> `crates/fub-scene/src/export/clean.rs`; le regole dei nomi in
 > `tools/styles.ts`.
 
 Gli stili non si creano e non si scelgono più: se ne sono andati col

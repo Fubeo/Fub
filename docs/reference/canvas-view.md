@@ -10,7 +10,7 @@
 > (`_jumpCamera` in `engine-camera.ts`, `_paintGrid` in `engine-drag.ts`, `_refreshDetail` in `engine-cards.ts`, `_keydown` in `engine-keys.ts`), `jumps.ts`, `guides.ts`,
 > `chrome/navigator.ts`, `chrome/radial.ts`, `view-state.ts`, `lod.ts`, `find.ts`,
 > `chrome/find-bar.ts`, `chrome/workspace.ts` e `a11y.ts`, con le loro prove;
-> i conti della camera in `apps/client/src/editors/spatial/camera.ts`.
+> i conti della camera in `apps/client/src/spatial/camera.ts`.
 
 Questa pagina viene da [I tasti e i gesti della lavagna](canvas-input.md),
 che tiene i tasti, i comandi e i gesti sulle schede, e da

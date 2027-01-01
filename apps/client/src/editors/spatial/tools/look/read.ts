@@ -248,12 +248,6 @@ export function partsFrom(nodes: readonly ElementPart[]): Parts {
   return out;
 }
 
-/// I testi di `units` che la sezione «Testo» cambia: quelli scelti, e
-/// quelli dentro i gruppi scelti, etichette comprese, tranne i bloccati.
-export function textNodesOf(model: DocumentModel, units: readonly Unit[]): ElementPart[] {
-  return partsOf(model, units).texts.map((part) => part.node);
-}
-
 /// Il valore comune di `values`, se c'è.
 export function shared<T>(values: readonly (T | null)[]): Shared<T> {
   const first = values[0] ?? null;
