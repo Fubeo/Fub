@@ -474,8 +474,6 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
   return root;
 }
 
-/// I posti della testata dove si ferma ↑ ↓: il titolo, i valori delle
-/// proprietà, «Altre N» e «Aggiungi una proprietà».
 /// La scelta del menu «Aggiungi una proprietà»: la voce vuota del tipo entra
 /// nella nota (un passo d'annullamento), il tipo nuovo va nel registro del
 /// vault, poi l'editor del valore si apre, come `addP` nel prototipo (2819).
@@ -513,6 +511,8 @@ function revealProperty(root: HTMLElement, key: string): void {
   else value.click();
 }
 
+/// I posti della testata dove si ferma ↑ ↓: il titolo, i valori delle
+/// proprietà, «Altre N» e «Aggiungi una proprietà».
 export function pageStops(root: Element): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("[data-page-nav]")];
 }

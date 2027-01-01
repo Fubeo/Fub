@@ -32,6 +32,8 @@ import { fitPageTitle, pageData as pageDataOf, pageStops, pageTitleTyped, render
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
 import { TITLE_KEY } from "../page/title-source";
 import { freshTitle } from "./fresh-title";
+import { buildBlocks } from "./model";
+import { closerOf, isListItem, wholeTree } from "./pieces";
 import { FEATURED_LIMIT, featuredProperties } from "../page/featured";
 import { entryStamp, type WriteOutcome } from "../page/properties/row";
 import { liveStrings } from "../strings";
@@ -280,16 +282,39 @@ export function addPropertyKey(view: EditorView, key: string): void {
   view.focus();
 }
 
-/// Dove va il link alla sottopagina: in una riga vuota, se il cursore ci sta,
-/// altrimenti in un paragrafo suo dopo il blocco del cursore.
+/// Dove va il link alla sottopagina: in una riga vuota fra due blocchi, se il
+/// cursore ci sta, altrimenti in un paragrafo suo dopo il blocco del cursore
+/// (dopo tutto l'elenco, da una sua voce). Una riga vuota dentro un codice o un
+/// riquadro è del blocco: il link non ci entra. Dai vicini lo stacca sempre una
+/// riga vuota, se no li attaccherebbe in un paragrafo solo.
 export function subpageLink(state: EditorState, name: string): { from: number; insert: string; cursor: number } {
   const link = `[[${name}]]`;
-  const line = state.doc.lineAt(Math.max(state.selection.main.head, bodyStart(state)));
-  if (line.text.trim() === "") return { from: line.from, insert: link, cursor: line.from + link.length };
-  let end = line;
-  while (end.number < state.doc.lines && state.doc.line(end.number + 1).text.trim() !== "") end = state.doc.line(end.number + 1);
-  const insert = `\n\n${link}`;
-  return { from: end.to, insert: withLineBreaks(state, insert), cursor: end.to + insert.length };
+  const { doc } = state;
+  const filled = (number: number) => number >= 1 && number <= doc.lines && doc.line(number).text.trim() !== "";
+  const line = doc.lineAt(Math.max(state.selection.main.head, bodyStart(state)));
+  const tree = wholeTree(state);
+  const tops = buildBlocks(state, tree).blocks.filter((block) => block.parent === -1);
+  let at = tops.findIndex((block) => block.from <= line.to && line.from <= block.to);
+  let from: number;
+  let lead: string;
+  if (at >= 0) {
+    while (isListItem(tops[at]) && isListItem(tops[at + 1])) at++;
+    const closer = closerOf(state, tops[at]!, tree);
+    from = tops[at]!.to;
+    lead = closer ? `\n${closer}\n\n` : "\n\n";
+  } else if (line.text.trim() === "") {
+    from = line.from;
+    lead = filled(line.number - 1) ? "\n" : "";
+  } else {
+    // Righe che il modello non legge come blocchi: fin dove non c'è un vuoto.
+    let end = line;
+    while (filled(end.number + 1)) end = doc.line(end.number + 1);
+    from = end.to;
+    lead = "\n\n";
+  }
+  const insert = `${lead}${link}`;
+  const after = filled(doc.lineAt(from).number + 1) ? "\n" : "";
+  return { from, insert: withLineBreaks(state, insert + after), cursor: from + insert.length };
 }
 
 /// Rilegge la testata: dopo una rinomina il titolo è cambiato fuori dal testo.

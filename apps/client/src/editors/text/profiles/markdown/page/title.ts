@@ -143,7 +143,10 @@ export function foldedHeading(doc: TitleLines, bodyFrom: number, name: string | 
 /// leggerebbe come formattazione vanno sotto barra, così l'H1 riscritto si
 /// legge come il nome (e la barra, punteggiatura, non cambia il confronto).
 export function headingText(name: string): string {
-  return name.trim().replace(/[\\`*_[\]<>~=|]/g, (char) => `\\${char}`);
+  return name.trim()
+    .replace(/[\\`*_[\]<>~=|]/g, (char) => `\\${char}`)
+    // Un `#` in fondo dopo uno spazio sarebbe la chiusura del titolo.
+    .replace(/(^|\s)(#+)$/, "$1\\$2");
 }
 
 /// La modifica che porta l'H1 ripiegato col nome `before` al nome `after`, o

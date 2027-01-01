@@ -123,6 +123,12 @@ describe("la rinomina riscrive l'H1 ripiegato", () => {
     expect(retitled(doc("Testo\n# Mostra"), 0, "Mostra", "Nuovo")).toBeNull();
   });
 
+  it("un `#` in fondo al nome non diventa la chiusura del titolo", () => {
+    expect(headingText("C #")).toBe("C \\#");
+    expect(headingText("C#")).toBe("C#");
+    expect(sameTitle(headingText("C #"), "C #")).toBe(true);
+  });
+
   it("i segni della formattazione nel nome vanno sotto barra, e il titolo resta ripiegato", () => {
     expect(headingText("a*b_c")).toBe("a\\*b\\_c");
     const text = "# Mostra\n";
