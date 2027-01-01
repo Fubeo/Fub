@@ -18,7 +18,7 @@
 import type { SettingEntry } from "../host/contract";
 import { api } from "../host/ipc";
 import { errorText, isErrorKind } from "../host/errors";
-import { resolvedLanguage, t } from "../i18n/strings";
+import { catalogLanguage, resolvedLanguage, t } from "../i18n/strings";
 import type { ColorPickerText } from "../kit/color/picker";
 import { colorWell } from "../kit/color/well";
 import { textField } from "../kit/field";
@@ -80,7 +80,7 @@ const scelte: Readonly<Record<string, readonly (readonly string[])[]>> = parole.
 export function parola(inglese: string): string {
   const voce = testi[inglese];
   if (!voce) return inglese;
-  return resolvedLanguage() === "en" ? voce.en : voce.it;
+  return catalogLanguage(resolvedLanguage()) === "en" ? voce.en : voce.it;
 }
 
 /// L'etichetta di un valore di una scelta.

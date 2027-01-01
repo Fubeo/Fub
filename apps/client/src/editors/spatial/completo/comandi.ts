@@ -12,7 +12,7 @@
 // e ogni posto, col percorso intero, nella ricerca.
 
 import type { DrawingCommandInfo, DrawingDisabledReason } from "../../../host/contract";
-import { resolvedLanguage } from "../../../i18n/strings";
+import { catalogLanguage, resolvedLanguage } from "../../../i18n/strings";
 import { displayBinding, keyboardPlatform } from "../../../ui/commands";
 import { scrittaDelTasto } from "./tastiera";
 import type { MenuItem } from "../../../ui/menu";
@@ -147,7 +147,7 @@ export function statoVoce(voce: VoceIndice, stato: StatoComandi): { readonly dis
 
 /// Il nome di una voce nella lingua della shell.
 export function nomeVoce(voce: VoceIndice): string {
-  return resolvedLanguage() === "en" ? voce.etichetta.en : voce.etichetta.it;
+  return catalogLanguage(resolvedLanguage()) === "en" ? voce.etichetta.en : voce.etichetta.it;
 }
 
 /// Il nome di ogni pezzo di un posto: la scheda (`colonna`) o il gruppo

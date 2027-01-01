@@ -25,7 +25,7 @@ import type { SettingEntry } from "../host/contract";
 import { api } from "../host/ipc";
 import { settings } from "../host/query";
 import { errorText } from "../host/errors";
-import { resolvedLanguage, t, type Key } from "../i18n/strings";
+import { catalogLanguage, resolvedLanguage, t, type Key } from "../i18n/strings";
 import { confirm } from "../platform/confirm";
 import { displayBinding, keyboardPlatform } from "../ui/commands";
 import { notify } from "../ui/notify";
@@ -176,7 +176,7 @@ function disegna(
   const scrivibile = lettura.stato === "vuoto" || lettura.stato === "ok";
   const chiamate = voci.map((voce) => ({ id: voce.id, tasto: voce.tasto }));
   const regola = completo.risolviTasti(chiamate, valore.tasti, piattaformaTasti());
-  const lingua = resolvedLanguage() === "en" ? "en" : "it";
+  const lingua = catalogLanguage(resolvedLanguage()) === "en" ? "en" : "it";
   const nomeDi = new Map(voci.map((voce) => [voce.id, voce.etichetta[lingua]]));
   const noti = new Set(voci.map((voce) => voce.id));
 
@@ -350,7 +350,7 @@ export async function importaFile(
   const tu = completo.tastiUtente;
   const nomi = new Map<string, string>();
   try {
-    const lingua = resolvedLanguage() === "en" ? "en" : "it";
+    const lingua = catalogLanguage(resolvedLanguage()) === "en" ? "en" : "it";
     for (const voce of (await completo.indiceDeiComandi()).voci) nomi.set(voce.id, voce.etichetta[lingua]);
   } catch {
     // Senza i nomi, l'errore dice l'id del comando.
@@ -418,7 +418,7 @@ function rigaComando(
   salva: Salva,
 ): HTMLElement {
   const tu = completo.tastiUtente;
-  const lingua = resolvedLanguage() === "en" ? "en" : "it";
+  const lingua = catalogLanguage(resolvedLanguage()) === "en" ? "en" : "it";
   const nome = voce.etichetta[lingua];
   const diSerie = completo.tastoFub(voce.tasto);
   const scritto = cambiato ? (valore.tasti[voce.id] ?? null) : diSerie;
