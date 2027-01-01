@@ -13,12 +13,14 @@
 // Le voci si leggono di nuovo quando si usano: la barra tiene il disegno e
 // chiede il gruppo fresco al clic, così un gesto agisce sempre sul blocco dove
 // sta il cursore adesso, anche dopo che il testo sopra è cambiato.
+import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
 import type { SurfaceBlockGroup } from "../../../core/registry";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
 import { t } from "../../../../i18n/strings";
-import { calloutHead, type CalloutHead } from "./callout-head";
+import { calloutHead, opensQuoted, type CalloutHead } from "./callout-head";
 import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
 import { codeBlockAt, linkAt, tableRowAt, taskAt } from "./menu";
@@ -64,7 +66,7 @@ const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|svg|bmp|avif|ico|tiff?)$/i;
 const MEDIA_FILE = /\.(?:pdf|mp3|mp4|m4a|mov|webm|ogg|ogv|wav|flac|canvas|excalidraw|drawio|xlsx|xls|ods|csv|docx|odt|pptx)$/i;
 /// Una riga che è soltanto un `![[…]]`.
 const EMBED_LINE = /^\s*!\[\[[^\]\n]+\]\]\s*$/;
-/// Una riga citata: un riquadro continua finché le righe cominciano con `>`.
+/// Una riga citata: il riquadro che la contiene lo dice l'albero (`calloutAt`).
 const QUOTED = /^\s*>/;
 
 /// Il blocco sotto il cursore che ha un gruppo nella barra, con ciò che i suoi
@@ -92,15 +94,7 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
   // si scrive solo da lì, mentre il tipo del riquadro si cambia da ogni altra
   // sua riga, testata compresa.
   if (QUOTED.test(line.text) && !taskAt(state, pos)) {
-    // Si sale fino alla testata: un riquadro è la citazione che comincia con
-    // `[!tipo]`, e una riga vuota o non citata lo chiude.
-    for (let number = line.number; number >= 1; number--) {
-      const above = state.doc.line(number);
-      if (!QUOTED.test(above.text)) break;
-      const head = calloutHead(above.text);
-      if (head) return { kind: "callout", start: above.from, head };
-    }
-    return null;
+    return calloutAt(state, line.to);
   }
   if (tableRowAt(state, pos)) {
     let first = line.number;
@@ -128,6 +122,22 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
     return null;
   }
   if (taskAt(state, pos)) return { kind: "task", start: line.from, end: line.to };
+  return null;
+}
+
+/// Il riquadro più interno che contiene `pos`: la citazione che comincia con
+/// `[!tipo]`. Una riga del riquadro di fuori, dopo uno annidato, è di quello di
+/// fuori. Le colonne sono un'impaginazione, non un riquadro: cambiarne il tipo
+/// le disferebbe, e il loro testo non ha un gruppo.
+function calloutAt(state: EditorState, pos: number): MarkdownBlock | null {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
+  for (; node; node = node.parent) {
+    if (node.name !== "Blockquote" || opensQuoted(node)) continue;
+    const line = state.doc.lineAt(node.from);
+    const head = calloutHead(line.text);
+    if (!head) continue;
+    return head.type === "columns" || head.type === "column" ? null : { kind: "callout", start: line.from, head };
+  }
   return null;
 }
 
