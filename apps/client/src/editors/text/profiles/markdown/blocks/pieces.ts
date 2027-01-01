@@ -94,10 +94,14 @@ export function closerOf(state: EditorState, block: Block | null, tree: Tree = s
 /// Quanto aspettare il parser per leggere la nota fino in fondo (ms).
 const END_PARSE_MS = 500;
 
+/// L'albero della nota letto fino in fondo, o fin dove si arriva in tempo.
+export const wholeTree = (state: EditorState): Tree =>
+  ensureSyntaxTree(state, state.doc.length, END_PARSE_MS) ?? syntaxTree(state);
+
 /// La riga che chiude il blocco con cui la nota finisce, se è rimasto aperto:
 /// per chi scrive in fondo alla nota.
 export function closerAtEnd(state: EditorState): string {
-  const tree = ensureSyntaxTree(state, state.doc.length, END_PARSE_MS) ?? syntaxTree(state);
+  const tree = wholeTree(state);
   const tops = buildBlocks(state, tree).blocks.filter((block) => block.parent === -1);
   return closerOf(state, tops[tops.length - 1] ?? null, tree);
 }

@@ -13,7 +13,7 @@ import "../../../../../i18n/strings";
 import { pageClassesWith, pageData, subpageLink } from "./page";
 import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 import { renamedNotice } from "../page/header";
-import { parsedView } from "../test-support";
+import { parsed, parsedView } from "../test-support";
 
 // La testata della pagina in Blocchi (H12) e il suo menu «…» (H13).
 
@@ -255,6 +255,13 @@ describe("la testata della pagina", () => {
     expect(document.activeElement).toBe(view.dom.querySelector(".cm-fub-page-icon"));
   });
 
+  it("«Togli» leva anche un'icona che la testata non sa mostrare", () => {
+    const view = mount("---\nicon: cartella/foto.png\ntags: a\n---\nTesto");
+    [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-tool")].find((button) => button.textContent === "Aggiungi un'icona")!.click();
+    document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!.click();
+    expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
+  });
+
   it("una figura scelta dice che segue il tema; «Togli» toglie `icon:` dal frontmatter", () => {
     const notify = vi.fn();
     const view = mount("---\nicon: 🌱\ntags: a\n---\nTesto", { notify });
@@ -405,14 +412,27 @@ describe("la testata della pagina", () => {
 
 describe("dove va il link della sottopagina", () => {
   const at = (doc: string, head: number) => {
-    const state = EditorState.create({ doc, selection: { anchor: head } });
+    const state = parsed(EditorState.create({ doc, selection: { anchor: head }, extensions: [markdown({ base: markdownGrammar })] }));
     const place = subpageLink(state, "Tappe");
     return state.update({ changes: { from: place.from, insert: place.insert } }).state.doc.toString();
   };
 
   it("in una riga vuota, o in un paragrafo dopo il blocco del cursore", () => {
-    expect(at("Uno\n\nDue", 4)).toBe("Uno\n[[Tappe]]\nDue");
+    expect(at("Uno\n\nDue", 4)).toBe("Uno\n\n[[Tappe]]\n\nDue");
     expect(at("Uno\nancora\n\nDue", 1)).toBe("Uno\nancora\n\n[[Tappe]]\n\nDue");
+  });
+
+  it("mai dentro un blocco che ha righe vuote, né in mezzo a un elenco", () => {
+    expect(at("```\nuno\n\ndue\n```\n\nDopo", 8)).toBe("```\nuno\n\ndue\n```\n\n[[Tappe]]\n\nDopo");
+    expect(at("```\nuno\n\ndue\n```", 5)).toBe("```\nuno\n\ndue\n```\n\n[[Tappe]]");
+    expect(at("```\nuno\n\ndue", 5)).toBe("```\nuno\n\ndue\n```\n\n[[Tappe]]");
+    expect(at("- a\n- b\n\nDopo", 1)).toBe("- a\n- b\n\n[[Tappe]]\n\nDopo");
+    expect(at("# Uno\nTesto", 3)).toBe("# Uno\n\n[[Tappe]]\n\nTesto");
+  });
+
+  it("in una riga già staccata non aggiunge altro vuoto", () => {
+    expect(at("Uno\n\n\n\nDue", 5)).toBe("Uno\n\n[[Tappe]]\n\nDue");
+    expect(at("", 0)).toBe("[[Tappe]]");
   });
 
   it("mai dentro il frontmatter", () => {

@@ -105,7 +105,9 @@ export function openIconPicker(
   remove.textContent = liveStrings.t("page.icon.remove_short");
   remove.setAttribute("aria-label", liveStrings.t("page.icon.remove"));
   own.listen(remove, "click", () => {
-    if (data.icon) {
+    // Anche un valore che la testata non mostra (un path scritto da un'altra
+    // app) è un'icona della nota, e «Togli» lo toglie.
+    if (data.icon || host.currentProperty("icon")?.value.trim()) {
       choose(null);
       return;
     }
