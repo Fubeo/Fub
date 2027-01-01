@@ -38,6 +38,8 @@ pub mod famiglie;
 mod forma_letta;
 /// `fub:geom` di una forma portato dove la forma è andata.
 mod forma_mossa;
+/// Le frasi del motore nella lingua dell'app.
+pub mod frasi;
 /// I gesti delle forme, della selezione e del testo.
 pub mod gesti;
 /// Le guide del righello di `fub:guides` nel motore.

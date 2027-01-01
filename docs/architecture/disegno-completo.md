@@ -86,9 +86,9 @@ Un gesto o un comando con argomenti che il motore non prende (`bad_args`)
 non è un motore che manca: il motore rifiuta prima di toccare la copia, la
 revisione e la cronologia (`crates/fub-disegno/tests/argomenti_rifiutati.rs`),
 la sessione resta aperta, la fila va avanti e chi ha chiesto riceve la
-risposta tipizzata `{ kind: "argomenti", message }` con la frase del motore.
-La frase si annuncia, o nella finestra del comando si mostra sotto i campi
-senza «Riprova», e la finestra resta aperta. Le finestre che controllano da sé
+risposta tipizzata `{ kind: "argomenti", message }` con la frase del motore nella
+lingua dell'app (`src/frasi.rs`, l'inglese in `frasi.tsv`). La frase si annuncia,
+o sta sotto i campi della finestra, che resta aperta. Le finestre che controllano da sé
 i valori (per esempio «Nuovo gruppo colori…») lo fanno prima di mandare il
 comando. Restano un guasto
 ([Quando il motore manca](disegno.md#quando-il-motore-manca)) il `bad_args`
@@ -180,9 +180,9 @@ senza gruppo e resta com'è nel file, come un campione che il motore non tiene
 Nuovo gruppo colori, Modifica gruppo colori, Separa gruppo colori e Aggiungi ai
 campioni di un tema scrivono o tolgono l'attributo; una libreria aggiunta porta
 campioni senza gruppo e lascia i gruppi del disegno; un comando che farebbe un
-gruppo vuoto è un `BadArgs` in italiano, e il file resta com'era. Campioni
+gruppo vuoto è un `BadArgs`, e il file resta com'era. Campioni
 predefiniti (`swatch.resetDefaults`) rimette quelli di serie del motore coi nomi
-in italiano (`campioni_predefiniti.rs`: il motore non sa la lingua dell'app); un
+nella lingua dell'app (`campioni_predefiniti.rs`, `Disegno::parla`); un
 nome già nel disegno non torna, e con `replace` chi usava un campione tolto
 tiene il colore. Ciò che il formato non sa dire, le sfumature di serie e i
 colori non RGB scritti come `#rrggbb`, va nelle `losses` dell'esito
