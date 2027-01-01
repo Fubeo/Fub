@@ -128,6 +128,8 @@ pub(crate) const T_JOURNAL_CLEARED: &str = "cmd.vault.clear-journal.done";
 /// hanno niente da mostrare perché non perdono niente, e chi approva questo deve
 /// poter vedere il conto di ciò che sta per sparire.
 pub(crate) const T_JOURNAL_PLAN: &str = "cmd.vault.clear-journal.plan";
+/// Il registro era già vuoto: non c'è niente da approvare.
+pub(crate) const T_JOURNAL_EMPTY: &str = "cmd.vault.clear-journal.empty";
 
 pub(crate) const A_DOCS: &str = "docs";
 pub(crate) const A_ENTRIES: &str = "entries";
@@ -294,8 +296,15 @@ pub fn catalog() -> Vec<fub_abi::text::StringCatalog> {
                  (`.fub/journal.jsonl`). Le note non si toccano. Non si può \
                  annullare.",
             )
-            .with(T_JOURNAL_PLAN, "{lines} righe del registro, tutte.")
-            .with(T_JOURNAL_CLEARED, "Registro svuotato: {lines} righe."),
+            .with(
+                T_JOURNAL_PLAN,
+                "Toglie tutte le righe del registro: {lines}.",
+            )
+            .with(T_JOURNAL_EMPTY, "Il registro delle modifiche è già vuoto.")
+            .with(
+                T_JOURNAL_CLEARED,
+                "Registro svuotato. Righe tolte: {lines}.",
+            ),
         StringCatalog::new("en")
             .with(T_REBUILD_TITLE, "Rebuild the vault index")
             .with(
@@ -341,7 +350,8 @@ pub fn catalog() -> Vec<fub_abi::text::StringCatalog> {
                  (`.fub/journal.jsonl`). Your notes are not touched. This cannot be \
                  undone.",
             )
-            .with(T_JOURNAL_PLAN, "{lines} log lines, all of them.")
-            .with(T_JOURNAL_CLEARED, "Log emptied: {lines} lines."),
+            .with(T_JOURNAL_PLAN, "Removes every line of the log: {lines}.")
+            .with(T_JOURNAL_EMPTY, "The change log is already empty.")
+            .with(T_JOURNAL_CLEARED, "Log emptied. Lines removed: {lines}."),
     ]
 }

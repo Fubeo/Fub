@@ -257,12 +257,11 @@ fn catalog_it() -> StringCatalog {
         .with("settings.set.title", "Cambia un'impostazione")
         .with(
             "settings.set.desc",
-            "Scrive il valore di una chiave dichiarata, nel livello che la \
-             chiave dichiara (il vault o la macchina). Solo le chiavi che si \
-             sono dichiarate scrivibili da un programma: le altre le cambia chi \
-             le sta guardando, dal pannello.",
+            "Dà un valore nuovo a un'impostazione, per questo vault o per questo \
+             computer, secondo l'impostazione. Alcune si cambiano solo dalla \
+             pagina delle impostazioni.",
         )
-        .with("settings.set.key.title", "Chiave")
+        .with("settings.set.key.title", "Impostazione")
         .with(
             "settings.set.key.desc",
             "Il nome dell'impostazione, per esempio versioning.enabled.",
@@ -277,11 +276,12 @@ fn catalog_it() -> StringCatalog {
         .with("settings.reset.title", "Azzera un'impostazione")
         .with(
             "settings.reset.desc",
-            "Dimentica ciò che era stato deciso per una chiave: torna a valere \
-             il livello sotto, che è il default solo se non c'era niente in mezzo.",
+            "Toglie il valore scelto per un'impostazione: torna a valere \
+             quello del computer, se il vault ne aveva uno suo, oppure quello di \
+             serie.",
         )
-        .with("settings.reset.key.title", "Chiave")
-        .with("settings.reset.key.desc", "La chiave da azzerare.")
+        .with("settings.reset.key.title", "Impostazione")
+        .with("settings.reset.key.desc", "Il nome dell'impostazione da azzerare, per esempio versioning.enabled.")
         .with("settings.export.title", "Esporta le impostazioni")
         .with(
             "settings.export.desc",
@@ -1004,12 +1004,11 @@ fn catalog_en() -> StringCatalog {
         .with("settings.set.title", "Change a setting")
         .with(
             "settings.set.desc",
-            "Writes the value of a declared key, at the level the key declares \
-             (the vault or the machine). Only the keys that declared themselves \
-             writable by a program: the others are changed by whoever is \
-             looking at them, from the panel.",
+            "Gives a setting a new value, for this vault or for this computer, \
+             depending on the setting. Some can only be changed from the \
+             settings page.",
         )
-        .with("settings.set.key.title", "Key")
+        .with("settings.set.key.title", "Setting")
         .with(
             "settings.set.key.desc",
             "The name of the setting, for example versioning.enabled.",
@@ -1024,11 +1023,11 @@ fn catalog_en() -> StringCatalog {
         .with("settings.reset.title", "Reset a setting")
         .with(
             "settings.reset.desc",
-            "Forgets what had been decided for a key: the level below applies \
-             again, which is the default only if there was nothing in between.",
+            "Removes the value chosen for a setting: the computer's \
+             applies again, if the vault had its own, or else the built-in one.",
         )
-        .with("settings.reset.key.title", "Key")
-        .with("settings.reset.key.desc", "The key to reset.")
+        .with("settings.reset.key.title", "Setting")
+        .with("settings.reset.key.desc", "The name of the setting to reset, for example versioning.enabled.")
         .with("settings.export.title", "Export the settings")
         .with(
             "settings.export.desc",

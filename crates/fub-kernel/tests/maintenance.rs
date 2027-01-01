@@ -488,3 +488,25 @@ fn no_plugin_empties_the_journal_on_its_own() {
         "il registro non ha perso niente"
     );
 }
+
+/// Un registro già vuoto non si fa svuotare: lo si dice, senza un piano da
+/// approvare.
+#[test]
+fn an_empty_log_is_said_instead_of_offered() {
+    let (_dir, _root, mut ws) = vault();
+    for mode in [InvokeMode::Apply, InvokeMode::DryRun] {
+        let outcome = ws
+            .invoke_command(
+                VAULT_CLEAR_JOURNAL,
+                serde_json::json!({}),
+                mode,
+                Actor::User,
+            )
+            .expect("il comando gira");
+        assert!(
+            !matches!(outcome.effect, fub_abi::command::CommandEffect::Plan(_)),
+            "{mode:?}"
+        );
+        assert!(outcome.notify.is_some(), "{mode:?}");
+    }
+}
