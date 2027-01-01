@@ -393,6 +393,8 @@ export function pointer(target: Element, type: string, buttons = 1): void {
 
 export function wheel(target: Element, deltaY: number, extra: WheelEventInit = {}): WheelEvent {
   const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY, ...extra });
+  // Il DOM di prova non porta i tasti dall'inizializzatore della rotella.
+  for (const key of ["ctrlKey", "metaKey", "shiftKey"] as const) Object.defineProperty(event, key, { value: extra[key] ?? false });
   target.dispatchEvent(event);
   return event;
 }

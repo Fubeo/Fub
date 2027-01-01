@@ -87,7 +87,7 @@ import { columnLabel, type GridPosition } from "./model";
 import { drawObject, GridMediaCache, objectLabel } from "./objects";
 import { hasBorders, paintBorders, paintCell } from "./paint";
 import { cellKey, validateBytesSession, validateBytesWindow } from "./workbook";
-import { axisSize, axisSlots, axisSpan, clamp, lastSlot, place, type AxisMetric, type AxisSlot } from "./card-axis";
+import { axisSize, axisSlots, axisSpan, clamp, lastSlot, place, WheelSteps, type AxisMetric, type AxisSlot } from "./card-axis";
 
 /// Ciò che la scheda di foglio chiede a chi la monta.
 export interface SheetCardPort {
@@ -205,6 +205,8 @@ class SheetCard implements CardView {
   #left = 0;
   #selection: Selection | null = null;
   #dragging = false;
+  readonly #wheelRows = new WheelSteps();
+  readonly #wheelColumns = new WheelSteps();
   /// Le celle disegnate: restano, ferme, quando la scheda si ferma.
   #grid: HTMLElement | null = null;
   #rows: AxisSlot[] = [];
@@ -1308,20 +1310,18 @@ class SheetCard implements CardView {
   // ── Scorrimento, selezione e copia ─────────────────────────────────────
 
   #wheel(event: WheelEvent): void {
-    // Fuori da una scheda attiva la rotella è della lavagna (A-11).
-    if (!this.#entered || this.#mode !== "live" || !this.#open) return;
+    // Fuori da una scheda attiva la rotella è della lavagna (A-11), e con Ctrl
+    // (o il pizzico) lo è sempre: ingrandisce lei.
+    if (!this.#entered || this.#mode !== "live" || !this.#open || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     event.stopPropagation();
     const size = this.#sheetSize();
     if (!size) return;
-    const steps = (delta: number, unit: number) =>
-      delta === 0 ? 0 : Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / unit));
-    const unit = event.deltaMode === 0 /* DOM_DELTA_PIXEL */ ? this.#metrics().rowHeight : 1;
     const vertical = event.shiftKey ? 0 : event.deltaY;
     const horizontal = event.shiftKey ? event.deltaY || event.deltaX : event.deltaX;
     const bounds = this.#bounds(size.rows, size.columns);
-    const top = clamp(this.#top + steps(vertical, unit), bounds.rowStart, Math.max(bounds.rowStart, bounds.rowEnd));
-    const left = clamp(this.#left + steps(horizontal, unit === 1 ? 1 : SHEET_CARD_COLUMN_WIDTH), bounds.columnStart, Math.max(bounds.columnStart, bounds.columnEnd));
+    const top = clamp(this.#top + this.#wheelRows.take(vertical, event.deltaMode, this.#metrics().rowHeight), bounds.rowStart, Math.max(bounds.rowStart, bounds.rowEnd));
+    const left = clamp(this.#left + this.#wheelColumns.take(horizontal, event.deltaMode, SHEET_CARD_COLUMN_WIDTH), bounds.columnStart, Math.max(bounds.columnStart, bounds.columnEnd));
     if (top === this.#top && left === this.#left) return;
     this.#top = top;
     this.#left = left;

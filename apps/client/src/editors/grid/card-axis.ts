@@ -105,3 +105,28 @@ export function place(element: HTMLElement, left: number, top: number, width: nu
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
+
+/// Sotto questi pixel uno scatto è un pezzetto di gesto (il touchpad, la
+/// rotella fine) e non una tacca del mouse; la stessa soglia dello zoom del
+/// foglio aperto (`engine-zoom.ts`).
+const WHEEL_NOTCH = 40;
+
+/// Di quante righe (o colonne) si scorre: una tacca ne muove almeno una; i
+/// pezzetti si sommano finché ne fanno una intera, e cambiando verso si
+/// ricomincia.
+export class WheelSteps {
+  #rest = 0;
+
+  take(delta: number, deltaMode: number, unit: number): number {
+    if (delta === 0) return 0;
+    if (deltaMode !== 0 || Math.abs(delta) >= WHEEL_NOTCH) {
+      this.#rest = 0;
+      return Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / (deltaMode === 0 ? unit : 1)));
+    }
+    if (Math.sign(this.#rest) !== Math.sign(delta)) this.#rest = 0;
+    this.#rest += delta;
+    const steps = Math.trunc(this.#rest / unit);
+    this.#rest -= steps * unit;
+    return steps;
+  }
+}
