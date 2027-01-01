@@ -16,7 +16,7 @@ use super::cache::{LayoutCache, Totals, env_hash};
 use super::ctx::{Ctx, Pass};
 use super::fields::NoteNum;
 use super::floats::EarlyFloats;
-use super::headers::{Fill, begins_section, headers_footers_refer_to_pages};
+use super::headers::{Fill, Unturned, begins_section, header_footer_slot, headers_footers_refer_to_pages};
 use super::index::{LineIndex, PageIndex};
 use super::notes::{NoteBox, NoteSeps, SepBox};
 use super::page::PageBuilder;
@@ -103,6 +103,8 @@ pub(crate) struct Kept {
     totals: Totals,
     /// Che cosa mostra ogni pagina dei titoli cercati da testa e piede ([`shown_styles`]).
     titles: Vec<u64>,
+    /// Com'erano le pagine girate dai margini a specchio; niente senza.
+    unturned: Vec<Unturned>,
     points: Points,
     /// L'ultimo blocco di ogni sezione.
     ends: Vec<usize>,
@@ -386,6 +388,21 @@ fn same_page(a: &Page, b: &Page) -> bool {
         && *sect_frames == b.sect_frames
 }
 
+/// Se testa e piede di `was`, con lo stesso titolo e lo stesso posto fra le pagine della sezione,
+/// vanno bene anche a `page`: di una pagina guardano il numero, la sezione e dove sta il testo.
+fn same_margins(page: &Page, was: &Page) -> bool {
+    (page.number, page.section) == (was.number, was.section)
+        && (page.w, page.h) == (was.w, was.h)
+        && (page.body.y, page.body.w, page.body.h) == (was.body.y, was.body.w, was.body.h)
+}
+
+/// Mette a `page` testa e piede di `was`, già girati.
+fn take_margins(page: &mut Page, was: &Page) {
+    page.header.clone_from(&was.header);
+    page.footer.clone_from(&was.footer);
+    (page.header_story, page.footer_story, page.hf_slot) = (was.header_story, was.footer_story, was.hf_slot);
+}
+
 impl Point {
     fn take(ctx: &Ctx, pb: &PageBuilder, (block, spot): (usize, Spot), before: Option<&Point>) -> Option<Point> {
         let partial = pb.pages.last()?;
@@ -483,6 +500,8 @@ pub(crate) struct Trail {
     notes: Option<Arc<HashMap<u32, NoteNum>>>,
     totals: Option<Totals>,
     titles: Vec<u64>,
+    /// Una voce per pagina coi margini a specchio ([`super::headers::mirror_even_pages`]).
+    pub(crate) unturned: Vec<Unturned>,
     /// Numeri d'elenco, equazioni e righe ripetute prima di intestazioni e piè di pagina.
     before_headers: Option<(Counters, u32, usize)>,
     /// Qualcosa conta su tutto il documento: da questa passata non si riprende.
@@ -530,6 +549,7 @@ impl Trail {
             notes: None,
             totals: None,
             titles: Vec::new(),
+            unturned: Vec::new(),
             before_headers: None,
             spoiled: false,
             old,
@@ -636,12 +656,21 @@ impl Trail {
         // Se la passata non riesce, quella intera non usa niente di quanto si consuma qui.
         let mut index = std::mem::take(&mut kept.index.pages);
         let after = self.met.map_or(Vec::new(), |m| index.split_off(m.old.min(index.len())));
-        index.truncate(start.as_ref().map_or(0, |p| p.page));
+        let first = start.as_ref().map_or(0, |p| p.page);
+        index.truncate(first);
+        if !kept.unturned.is_empty() {
+            let after = self.met.map_or(Vec::new(), |m| kept.unturned.split_off(m.old.min(kept.unturned.len())));
+            self.unturned = std::mem::take(&mut kept.unturned);
+            self.unturned.truncate(first);
+            self.unturned.resize(first + fresh.len(), None);
+            self.unturned.extend(after);
+        }
         index.extend(fresh);
         index.extend(after);
         if let Some(Met { old, shift, .. }) = self.met {
             let at = pages.len();
-            pages.extend(kept.pages.drain(old.min(kept.pages.len())..));
+            // Le altre restano da parte: [`Trail::to_fill`] ne riprende testa e piede.
+            pages.extend(kept.pages.iter().skip(old).cloned());
             if !shift.nothing() {
                 pages.iter_mut().skip(at).for_each(|p| shift.page(Arc::make_mut(p)));
             }
@@ -654,7 +683,7 @@ impl Trail {
 
     /// Le pagine a cui mettere intestazioni e piè di pagina: le nuove (`fill`), e quelle tenute che
     /// mostrerebbero un numero o un titolo vecchio. `None` se va rifatto tutto.
-    pub(crate) fn to_fill(&mut self, ctx: &mut Ctx, found: &Totals, pages: &[Arc<Page>], mut fill: Fill) -> Option<Fill> {
+    pub(crate) fn to_fill(&mut self, ctx: &mut Ctx, found: &Totals, pages: &mut [Arc<Page>], mut fill: Fill) -> Option<Fill> {
         self.totals = Some(found.clone());
         self.before_headers = Some((ctx.counters.clone(), ctx.eq_count, ctx.header_repeats));
         self.titles = shown_styles(ctx, pages);
@@ -670,13 +699,34 @@ impl Trail {
             }
         }
         let moved = self.met.map_or(0, |m| m.shift.pages);
-        let renumbered = moved != 0 && shift::margins_show_numbers(ctx.doc);
+        let other_side = moved % 2 != 0 && shift::margins_know_sides(ctx.doc);
+        let renumbered = other_side || moved != 0 && shift::margins_show_numbers(ctx.doc);
+        if other_side {
+            fill.turned = fill.fresh.end..pages.len();
+        }
         let stale = |i: usize| {
             let after = i >= fill.fresh.end;
             let was = if after { i.checked_add_signed(-moved) } else { Some(i) };
             all || after && renumbered || self.titles.get(i) != was.and_then(|i| old.kept.titles.get(i))
         };
         fill.stale = (0..fill.fresh.start).chain(fill.fresh.end..pages.len()).filter(|&i| stale(i)).collect();
+        if renumbered && !all {
+            let (before, titles, even_odd) = (&old.kept, &self.titles, ctx.doc.settings.even_odd_headers);
+            let sections = &ctx.hf.sections;
+            fill.stale.retain(|&i| {
+                let title = titles.get(i) == before.titles.get(i);
+                let slot = |p: &Page| {
+                    let first = begins_section(sections, i.checked_sub(1).and_then(|k| pages.get(k)).map(|p| &**p), p);
+                    sections.get(p.section).map(|(_, s)| header_footer_slot(s, first, even_odd, p.number))
+                };
+                let Some((page, was)) = pages.get(i).zip(before.pages.get(i)) else { return true };
+                let same = i >= fill.fresh.end && title && same_margins(page, was) && slot(page) == Some(was.hf_slot);
+                if same && let Some(page) = pages.get_mut(i) {
+                    take_margins(Arc::make_mut(page), was);
+                }
+                !same
+            });
+        }
         Some(fill)
     }
 
@@ -707,6 +757,7 @@ impl Trail {
             index: l.index.clone(),
             totals: self.totals?,
             titles: self.titles,
+            unturned: self.unturned,
             points: self.points,
             ends: section_ends(doc),
             starts: self.starts,
@@ -722,7 +773,7 @@ impl Trail {
         kept.pages.clone_from(&l.pages);
         kept.index.clone_from(&l.index);
         kept.totals = self.totals?;
-        kept.titles = self.titles;
+        (kept.titles, kept.unturned) = (self.titles, self.unturned);
         kept.ends = section_ends(doc);
         let (mut points, mut starts) = (self.points, self.starts);
         if let Some(Met { old, si, shift }) = self.met {
@@ -808,10 +859,16 @@ pub(crate) fn may_resume(doc: &Document, opts: &LayoutOptions) -> bool {
 
 /// L'impaginazione di `doc` partendo dall'ultima, o `None` se va fatta intera.
 pub(crate) fn resumed(doc: &Document, cache: &mut LayoutCache, opts: &LayoutOptions) -> Option<DocLayout> {
-    let kept = cache.kept.take()?;
-    // Solo una passata intera sa quali paragrafi in memoria non servono più.
-    if cache.paras.len() + cache.measures.len() > kept.used + kept.used.clamp(512, 1024) || env_hash(doc, cache, opts) != cache.env {
+    let mut kept = cache.kept.take()?;
+    if env_hash(doc, cache, opts) != cache.env {
         return None;
+    }
+    // Una passata ripresa non guarda tutti i paragrafi in memoria: servono ancora quelli che stanno
+    // su una pagina, e gli altri si rifanno se li chiede.
+    if cache.paras.len() + cache.measures.len() > kept.used + kept.used.clamp(512, 1024) {
+        cache.paras.retain(|_, p| Arc::strong_count(p) > 1);
+        cache.measures.clear();
+        kept.used = cache.paras.len();
     }
     let (before, now) = (kept.opts.typing_word, opts.typing_word);
     if (LayoutOptions { typing_word: before, ..opts.clone() }) != kept.opts || !kept.globals.same(doc) {
