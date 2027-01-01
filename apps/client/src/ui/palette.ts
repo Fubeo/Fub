@@ -1485,14 +1485,15 @@ export async function deliverOutcome(
   await host.afterOutcome?.(outcome, id);
 }
 
-/// Un comando che fallisce lo dice **dentro la palette**, che è dove l'utente
-/// sta guardando: un errore in console sarebbe un comando che non ha fatto
-/// niente in silenzio.
+/// Un comando che fallisce lo dice **dentro la palette**, dove l'utente guarda,
+/// e una volta sola; chiusa la palette prima della risposta, resta l'avviso.
 function failed(e: unknown, box: HTMLElement, host: PaletteHost) {
-  const message = errorText(e);
-  const error = box.querySelector(".palette-error") ?? document.createElement("div");
+  if (!box.isConnected) return host.notify(errorText(e), "guasto");
+  box.querySelector(".palette-error")?.remove();
+  const error = document.createElement("div");
   error.className = "palette-error";
-  error.textContent = message;
+  error.setAttribute("role", "alert");
+  error.textContent = errorText(e);
   box.appendChild(error);
-  host.notify(message);
+  error.scrollIntoView?.({ block: "nearest" });
 }
