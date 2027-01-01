@@ -47,8 +47,10 @@ vi.mock("../../../ui/commands", () => ({
 vi.mock("../../../ui/notify", () => ({
   notify: (text: string, tone: string) => world.log.push(`notify ${tone} ${text}`),
 }));
-vi.mock("../../../ui/palette", () => ({
+vi.mock("../../../state/command-memory", () => ({
   rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
+}));
+vi.mock("../../../ui/palette", () => ({
   startCommand: (entry: { id: string }, _host: unknown, prefill?: { doc?: string }) =>
     world.log.push(`start ${entry.id}${prefill?.doc ? ` ${prefill.doc}` : ""}`),
 }));

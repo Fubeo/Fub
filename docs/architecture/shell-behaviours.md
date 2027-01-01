@@ -208,7 +208,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   riprova; a memoria spenta si cancella anche ciò che non si è potuto leggere.
   Una cancellazione che il disco rifiuta si dice come tale, mai «cancellate».
   Finché non si è letto l'interruttore di **quel** vault non si scrive e non si
-  cancella niente.
+  cancella niente. I comandi recenti e preferiti (`state/command-memory.ts`) sono anch'essi di un vault.
 - **Lasciare un vault, chiudere la finestra.** `flushViewState`
   (`state/flush-view.ts`) scrive punti di lettura, pagine lette, margine e
   l'ultimo pezzo di una registrazione, che ferma; `settleStateWrites` aspetta le

@@ -31,6 +31,7 @@ import { preferredPaneMode } from "./pane-mode";
 import { enterVault, leaveVault } from "./kernel";
 import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, settleStateWrites, state, vaultOpened, vaultOpens, waitingWrites } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
+import { loadCommandMemory } from "./command-memory";
 import { flushViewState } from "./flush-view";
 import { loadSpots } from "./resume";
 import { flushMarginLayouts, waitingMarginLayouts } from "../ui/margin/vault-layout";
@@ -366,7 +367,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // loro: `Promise.all` lo tiene fermo. Nessuna delle quattro può rifiutare —
     // tutte e quattro hanno il proprio `catch` dentro — quindi qui non c'è la
     // domanda «cosa resta a metà se una va storta».
-    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots(), loadReadProgress()]);
+    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots(), loadReadProgress(), loadCommandMemory()]);
     if (!alive()) return "stayed";
     // Un passo dopo l'ingresso che fallisce si dice ma non lascia la finestra a metà.
     async function tryStep(step: () => Promise<unknown>): Promise<void> {

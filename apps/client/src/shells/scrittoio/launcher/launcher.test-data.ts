@@ -157,9 +157,11 @@ export const factories: Record<string, () => unknown> = {
     return world.created;
   },
 }),
+  "../../../state/command-memory": () => ({
+  rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
+}),
   "../../../ui/palette": () => ({
   startCommand: (entry: { id: string }) => world.log.push(`start ${entry.id}`),
-  rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
   scopeLabel: () => "legge · una nota",
 }),
 };

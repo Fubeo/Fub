@@ -35,7 +35,8 @@ import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
 export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
 import { placeActions } from "../kit/dialog-order";
-import { readState, setCommandSpecs, vaultVisit, writeState } from "../state/store";
+import { commandMemory, type PaletteHistory, rememberCommand, toggleFavorite } from "../state/command-memory";
+import { setCommandSpecs, vaultVisit } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
 import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
@@ -256,33 +257,10 @@ function readParameter(
 //
 // La palette ricorda ciò che si è lanciato — non ciò che si è digitato — e
 // propone in cima i recenti, poi i preferiti che esistono ancora. Le due
-// liste vivono nello stato di vista della shell (chiave `palette`), con lo
+// liste le tiene `state/command-memory.ts`, con lo
 // stesso tetto di lettura della cronologia note/ricerche: dieci voci che si
 // guardano in un colpo d'occhio. I preferiti li sceglie la persona, i recenti
 // li sceglie l'uso: mescolarli darebbe una lista che non si sa leggere.
-
-/// Quanti comandi si ricordano, per elenco. Dieci come le recenti note/ricerche.
-export const PALETTE_HISTORY_LIMIT = 10;
-
-/// La forma persistita: due elenchi di id di comando, dalla più recente.
-export interface PaletteHistory {
-  recent: string[];
-  favorites: string[];
-}
-
-/// Da JSON alle due liste, scartando ciò che non regge la forma. Severa come
-/// `parseLayout` e `readLists`: il file lo si apre con un editor di testo, e
-/// una voce non-stringa non deve arrivare fino al registro come se fosse un id.
-export function parsePaletteHistory(v: unknown): PaletteHistory {
-  const empty: PaletteHistory = { recent: [], favorites: [] };
-  if (!v || typeof v !== "object") return empty;
-  const o = v as Record<string, unknown>;
-  const list = (x: unknown): string[] =>
-    Array.isArray(x)
-      ? x.filter((e): e is string => typeof e === "string" && e !== "").slice(0, PALETTE_HISTORY_LIMIT)
-      : [];
-  return { recent: list(o.recent), favorites: list(o.favorites) };
-}
 
 /// I comandi in ordine di proposta: prima i preferiti che esistono ancora
 /// (nell'ordine scelto dalla persona), poi i recenti che esistono ancora e
@@ -330,77 +308,6 @@ export const DOCUMENT_ASK_DELAY_MS = 120;
 /// Spegne la domanda per nome in attesa del modulo aperto: la chiamano la
 /// chiusura della palette e il modulo che ne prende il posto.
 let stopDocumentAsk: (() => void) | null = null;
-/// I recenti e i preferiti di questa macchina, come letti l'ultima volta.
-/// Partono vuoti: `loadPaletteHistory` li rilegge all'apertura del vault.
-let paletteHistory: PaletteHistory = { recent: [], favorites: [] };
-
-/// Rilegge recenti e preferiti dal disco. Assente non è un errore: è il primo
-/// avvio. Un valore che non regge la forma vale come nessun valore.
-export async function loadPaletteHistory(): Promise<void> {
-  paletteHistory = parsePaletteHistory(await readState<unknown>(PALETTE_KEY));
-}
-
-/// La memoria com'era all'ultimo lancio riuscito, per i banchi.
-export function paletteHistoryForTest(): PaletteHistory {
-  return paletteHistory;
-}
-
-/// I comandi lanciati di recente, dal più recente: il menu «/» nel testo li
-/// mette in cima.
-export function recentCommands(): readonly string[] {
-  return paletteHistory.recent;
-}
-
-/// I comandi preferiti, nell'ordine scelto.
-export function favoriteCommands(): readonly string[] {
-  return paletteHistory.favorites;
-}
-
-/// Ricorda un lancio riuscito: la cosa in cima, senza doppioni, al tetto.
-/// Pura la regola, impura la scrittura — come `rememberSearch`.
-export function rememberCommand(id: string): void {
-  paletteHistory = {
-    recent: [id, ...paletteHistory.recent.filter((c) => c !== id)].slice(0, PALETTE_HISTORY_LIMIT),
-    favorites: paletteHistory.favorites,
-  };
-  persistPaletteHistory();
-}
-
-/// Preferito o non più: la scelta della persona, non dell'uso. Torna il nuovo stato.
-export function toggleFavorite(id: string): boolean {
-  const favored = !paletteHistory.favorites.includes(id);
-  paletteHistory = {
-    recent: paletteHistory.recent,
-    favorites: favored
-      ? [...paletteHistory.favorites, id].slice(-PALETTE_HISTORY_LIMIT)
-      : paletteHistory.favorites.filter((c) => c !== id),
-  };
-  persistPaletteHistory();
-  return favored;
-}
-
-/// Solo per i banchi: rilegge la memoria senza toccare il disco.
-export function setPaletteHistoryForTest(history: PaletteHistory): void {
-  paletteHistory = parsePaletteHistory(history);
-}
-
-/// Mette via le due liste. Best effort come `writeState`: una memoria di
-/// comandi non deve fermare un lancio.
-function persistPaletteHistory(): void {
-  writeState(
-    PALETTE_KEY,
-    paletteHistory.recent.length === 0 && paletteHistory.favorites.length === 0
-      ? null
-      : paletteHistory,
-  );
-}
-
-/// La chiave dello stato di vista in cui la palette ricorda recenti e
-/// preferiti. Il vault non entra nella chiave: lo mette lo store da sé.
-/// Macchina e non vault: i comandi di shell esistono prima di ogni vault, e
-/// la memoria è di chi guarda, non di ciò che si guarda.
-export const PALETTE_KEY = "palette";
-
 /// Il conto di ciò che si è scritto nel modulo di un comando (`kit/typed.ts`):
 /// vale anche davanti al piano, finché la palette è aperta.
 let stopTyped: Teardown | null = null;
@@ -481,7 +388,7 @@ export async function openCommandPalette(host: PaletteHost) {
   window.clearTimeout(waitTimer);
   if (generation !== paletteGeneration) return;
   const entries = (): CommandEntry[] => listedCommands([...paletteCommands(), ...viewEntries(host)]);
-  const refresh = chooseSpecs(orderCommands(entries(), paletteHistory), openOverlay(), host);
+  const refresh = chooseSpecs(orderCommands(entries(), commandMemory()), openOverlay(), host);
   // `openOverlay` chiude la palette di prima, e chiudere fa avanzare la
   // generazione: quella che vale adesso è quella di questa palette aperta.
   const opened = paletteGeneration;
@@ -492,7 +399,7 @@ export async function openCommandPalette(host: PaletteHost) {
     host.notify(t("palette.unavailable", { reason: errorText(failure) }), "guasto");
     return;
   }
-  if (first === "late") refresh(orderCommands(entries(), paletteHistory));
+  if (first === "late") refresh(orderCommands(entries(), commandMemory()));
 }
 
 /// Slash shares the command registry, ordering, save queue and outcome delivery
@@ -543,7 +450,7 @@ export async function openSlashPalette(
   setCommandSpecs(specs);
   const doc = slashContextDoc();
   const allowed = new Set(slashCandidates(specs, selection).map((spec) => spec.id));
-  const entries = orderCommands(allCommands(), paletteHistory).filter((entry) => allowed.has(entry.id));
+  const entries = orderCommands(allCommands(), commandMemory()).filter((entry) => allowed.has(entry.id));
   const box = openOverlay(false);
   box.innerHTML = "";
   // Il menu «/» sta **dove si scrive**: sotto il cursore, o sopra se sotto non
@@ -957,7 +864,7 @@ function chooseSpecs(
       }
       // Il preferito si vede e si toglie da qui: una stella che resta
       // dov'è, senza una seconda superficie che deve restare d'accordo.
-      const favored = paletteHistory.favorites.includes(spec.id);
+      const favored = commandMemory().favorites.includes(spec.id);
       if (favored) {
         const star = document.createElement("span");
         star.className = "palette-favorite";

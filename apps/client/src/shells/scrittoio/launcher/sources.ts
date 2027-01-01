@@ -36,7 +36,8 @@ import { searchPeople, peopleFolder } from "../../../state/people";
 import { existingRecentNotes } from "../../../state/recent";
 import { openVaultRoot, state, vaultArg } from "../../../state/store";
 import { allCommands, listedCommands, NOTE_FROM_TEMPLATE, paletteCommands, type CommandEntry } from "../../../ui/commands";
-import { filterCommands, orderCommands, paletteHistoryForTest, viewEntries } from "../../../ui/palette";
+import { commandMemory } from "../../../state/command-memory";
+import { filterCommands, orderCommands, viewEntries } from "../../../ui/palette";
 import { filterByText, linePlace, lineTarget, type Mode } from "./model";
 import { homonymPlaces, matchedAlias, rankedNames } from "./names";
 import {
@@ -406,7 +407,7 @@ async function everything(text: string): Promise<Listing> {
 }
 
 function commands(text: string): Listing {
-  const entries = orderCommands(listedCommands([...paletteCommands(), ...viewEntries(paletteHost)]), paletteHistoryForTest());
+  const entries = orderCommands(listedCommands([...paletteCommands(), ...viewEntries(paletteHost)]), commandMemory());
   const kept = filterCommands(entries, text);
   if (kept.length === 0) return nothing(t("launcher.note.commands.none", { query: text.trim() }));
   return listed(kept.map((entry) => ({ kind: "command", key: `c:${entry.id}`, entry })));

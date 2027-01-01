@@ -128,8 +128,8 @@ vi.mock("../../../ui/palette", () => ({
     [...entries].sort((a, b) => Number(history.includes(b.id)) - Number(history.includes(a.id))),
   filterCommands: (entries: { title: string }[], text: string) =>
     entries.filter((entry) => entry.title.toLowerCase().includes(text.trim().toLowerCase())),
-  paletteHistoryForTest: () => ["shell.palette"],
 }));
+vi.mock("../../../state/command-memory", () => ({ commandMemory: () => ["shell.palette"] }));
 
 import {
   FILE_LIMIT,

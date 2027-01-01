@@ -21,7 +21,6 @@ import { world } from "./launcher.test-data";
 type Answer = Listing | Promise<Listing>;
 
 // Il mondo e i moduli finti stanno in `launcher.test-data.ts`.
-
 vi.mock("./sources", async () => (await import("./launcher.test-data")).factories["./sources"]!());
 vi.mock("../../../i18n/strings", async () => (await import("./launcher.test-data")).factories["../../../i18n/strings"]!());
 vi.mock("../../../ui/icons", async () => (await import("./launcher.test-data")).factories["../../../ui/icons"]!());
@@ -40,6 +39,7 @@ vi.mock("../../../state/leave-pane", async () => (await import("./launcher.test-
 vi.mock("../../../state/palette-host", async () => (await import("./launcher.test-data")).factories["../../../state/palette-host"]!());
 vi.mock("../../../state/recent", async () => (await import("./launcher.test-data")).factories["../../../state/recent"]!());
 vi.mock("../../../state/vault", async () => (await import("./launcher.test-data")).factories["../../../state/vault"]!());
+vi.mock("../../../state/command-memory", async () => (await import("./launcher.test-data")).factories["../../../state/command-memory"]!());
 vi.mock("../../../ui/palette", async () => (await import("./launcher.test-data")).factories["../../../ui/palette"]!());
 
 import { ASK_DELAY_MS, SLOW_AFTER_MS, mountLauncher, type Launcher } from "./launcher";
