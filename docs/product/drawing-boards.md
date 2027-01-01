@@ -31,7 +31,7 @@ carte non vanno con le loro tavole (la regola S015) non cambia le tavole.
 Il **menu ≡ › Oggetto › Tavole da disegno** ha i comandi di VectorCraft:
 
 - **Converti in tavole** fa una tavola per ogni oggetto scelto, grande quanto
-  lui;
+  lui, e non parte se uno è un [collegamento](drawing-shapes.md#fusioni-e-collegamenti);
 - **Ridisponi tutte le tavole…** le mette in fila (griglia per righe o per
   colonne, una riga, una colonna), da sinistra o da destra, con la distanza
   scelta e, se la casella lo dice, col disegno che va con loro;

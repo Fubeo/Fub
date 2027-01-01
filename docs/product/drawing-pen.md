@@ -394,6 +394,8 @@ avrebbe niente di sicuro da fare:
   testo senza i suoi caratteri: se ne andrebbero senza entrare nel
   risultato;
 - un tratto dell'Inchiostro di Fub;
+- un collegamento che perderebbe il suo indirizzo
+  ([Fusioni e collegamenti](drawing-shapes.md#fusioni-e-collegamenti));
 - un risultato vuoto (Intersezione di due forme che non si toccano): niente
   sparisce, e lo dice.
 

@@ -14,6 +14,7 @@ mod campioni_ordine;
 #[cfg(feature = "completo")]
 #[allow(unused_imports)]
 mod casi;
+mod collegamenti_consumati;
 mod colore;
 mod colore_campioni_legati;
 mod comandi;
