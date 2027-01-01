@@ -20,7 +20,7 @@ use fub_kernel::{FormatRegistry, Workspace};
 use serde_json::{json, Value};
 
 /// Un vault con questi file, e i comandi che servono.
-fn vault(files: &[(&str, &str)]) -> (tempfile::TempDir, Workspace) {
+pub(crate) fn vault(files: &[(&str, &str)]) -> (tempfile::TempDir, Workspace) {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
     for (path, text) in files {
@@ -50,28 +50,34 @@ fn vault(files: &[(&str, &str)]) -> (tempfile::TempDir, Workspace) {
     (dir, ws)
 }
 
-fn invoke(ws: &mut Workspace, command: &str, args: Value) -> CommandOutcome {
+pub(crate) fn invoke(ws: &mut Workspace, command: &str, args: Value) -> CommandOutcome {
     ws.invoke_command(command, args, InvokeMode::Apply, Actor::User)
         .expect("va")
 }
 
-fn source(ws: &Workspace, id: &str) -> String {
+pub(crate) fn source(ws: &Workspace, id: &str) -> String {
     ws.read_source(&DocId::new(id)).expect("legge")
 }
 
-fn opened(outcome: &CommandOutcome) -> String {
+pub(crate) fn opened(outcome: &CommandOutcome) -> String {
     match &outcome.effect {
         CommandEffect::Navigate { doc } => doc.as_str().to_string(),
         other => panic!("il file nuovo si apre, non {other:?}"),
     }
 }
 
-fn said(outcome: &CommandOutcome) -> String {
+pub(crate) fn said(outcome: &CommandOutcome) -> String {
     outcome.notify.as_ref().expect("si racconta").to_string()
 }
 
 /// Porta su una lavagna i byte di `doc` da `first` a `last` compresi.
-fn to_board(ws: &mut Workspace, doc: &str, first: &str, last: &str, more: Value) -> CommandOutcome {
+pub(crate) fn to_board(
+    ws: &mut Workspace,
+    doc: &str,
+    first: &str,
+    last: &str,
+    more: Value,
+) -> CommandOutcome {
     let text = source(ws, doc);
     let start = text.find(first).expect("l'inizio c'è");
     let end = text.rfind(last).expect("la fine c'è") + last.len();
@@ -82,7 +88,7 @@ fn to_board(ws: &mut Workspace, doc: &str, first: &str, last: &str, more: Value)
     invoke(ws, CANVAS_FROM_NOTE, args)
 }
 
-fn texts(ws: &Workspace, board: &str) -> Vec<String> {
+pub(crate) fn texts(ws: &Workspace, board: &str) -> Vec<String> {
     let canvas: Value = serde_json::from_str(&source(ws, board)).expect("JSON");
     canvas["nodes"]
         .as_array()
@@ -93,7 +99,7 @@ fn texts(ws: &Workspace, board: &str) -> Vec<String> {
 }
 
 /// Una lavagna di schede di testo in colonna.
-fn board(cards: &[(&str, &str)]) -> String {
+pub(crate) fn board(cards: &[(&str, &str)]) -> String {
     let nodes: Vec<Value> = cards
         .iter()
         .enumerate()
@@ -107,7 +113,7 @@ fn board(cards: &[(&str, &str)]) -> String {
 
 /// Dove porta `[[page#heading]]` scritto in `from`: il file, e se il punto
 /// si trova.
-fn lands(ws: &Workspace, from: &str, page: &str, heading: &str) -> (String, bool) {
+pub(crate) fn lands(ws: &Workspace, from: &str, page: &str, heading: &str) -> (String, bool) {
     let target = LinkTarget::Wiki {
         page: page.into(),
         heading: Some(heading.into()),

@@ -6,7 +6,8 @@ use fub_abi::command::{AppliedStep, Reversal, WritePlan};
 use fub_abi::model::Span;
 
 use crate::carried::{
-    backlinkers, carried_links, read, request_of, retarget, Arrival, Names, Read,
+    boards::relinked, carried_links, read, references::left_behind, request_of, retarget, Arrival,
+    Names, Read,
 };
 use crate::footnotes::{joined, Carried, Taken};
 use crate::source_lines::{closed_with, closer_of};
@@ -288,10 +289,6 @@ impl Leaving {
                 .into_iter()
                 .map(|(from, to)| TextEdit::delete(Span::new(from, to))),
         );
-        if self.names.is_empty() {
-            let request = request_of(self.read.revision.clone(), edits);
-            return Ok(vec![PlannedEdit::new(from.clone(), request)]);
-        }
         let arrival = Arrival {
             doc: id,
             page: reference,
@@ -299,6 +296,14 @@ impl Leaving {
         };
         let mut moved = self.notes.leaving.clone();
         moved.push(self.span);
+        edits.extend(left_behind(
+            host,
+            from,
+            &self.read,
+            &moved,
+            &self.names,
+            &arrival,
+        )?);
         edits.extend(retarget(
             host,
             from,
@@ -310,18 +315,8 @@ impl Leaving {
         )?);
         let request = request_of(self.read.revision.clone(), edits);
         let mut out = vec![PlannedEdit::new(from.clone(), request)];
-        for linking in backlinkers(host, from)? {
-            if linking == *from
-                || linking == *id
-                || !crate::formats::understands(host, &linking, fub_abi::options::source::PROSE)
-            {
-                continue;
-            }
-            let other = read(host, &linking)?;
-            let edits = retarget(host, &linking, &other, from, &self.names, &arrival, &[])?;
-            if !edits.is_empty() {
-                out.push(PlannedEdit::new(linking, request_of(other.revision, edits)));
-            }
+        for (other, revision, edits) in relinked(host, from, &self.names, &arrival, &[id])? {
+            out.push(PlannedEdit::new(other, request_of(revision, edits)));
         }
         Ok(out)
     }
