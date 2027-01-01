@@ -28,6 +28,7 @@ import { keepTitle, retitleIn, retitleWaiting } from "./page/title";
 import { selectBlockThenAll, selectBody } from "./blocks/keys";
 import { TRANSFORM_CHORDS } from "./blocks/transform";
 import { openBlockMenu } from "./blocks/menu-from";
+import { BLOCK_GESTURES, runBlockGesture } from "./blocks/cursor-gestures";
 import type { MoveBlockPort } from "./blocks/move-to";
 import { detachedTable, type TableSheetPort } from "./table-sheet";
 import type { BoardPort } from "./blocks/to-board";
@@ -1540,13 +1541,14 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       // Queste tre creano o cercano file del vault: in una scheda della
       // lavagna (`hosted`) non ci sono. La lavagna dal «/» (T47) dove la nota
       // ha le schede vive, che la mostrano.
-      (!hosted && (id === BASE_ACTION || (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) || (id === CANVAS_ACTION && liveCards !== null))),
+      (!hosted && (id === BASE_ACTION || BLOCK_GESTURES.has(id) || (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) || (id === CANVAS_ACTION && liveCards !== null))),
     editable,
     state(id): EditorActionState {
       if (!editable()) return ACTION_UNAVAILABLE;
       if (FOLDS.has(id)) return { enabled: true, active: null };
       if (id === BASE_ACTION) return { enabled: !tableGrid && !creatingBase, active: null };
       if (id === CANVAS_ACTION) return { enabled: !tableGrid && !creatingBase && liveCards !== null, active: null };
+      if (BLOCK_GESTURES.has(id)) return { enabled: true, active: null };
       if (id === SYNC_BLOCK_ACTION) return { enabled: !tableGrid && !syncing && opts.syncBlock !== undefined, active: null };
       if (id === REMINDER_ACTION || id === DUE_ACTION) return { enabled: !tableGrid, active: null };
       if (id === "text.undo" || id === "text.redo") {
@@ -1568,31 +1570,19 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       const fold = FOLDS.get(id);
       if (fold) return engine.runViewCommand(fold);
       if (id === COMMENT_ACTION) return comments.comment();
-      if (id === BASE_ACTION) {
-        // Da un menu, al cursore: senza «/» da togliere.
-        if (tableGrid || creatingBase) return false;
-        return engine.runViewCommand((view) => {
-          const at = view.state.selection.main.head;
-          startBase(view, at, at);
-          return true;
-        });
-      }
-      if (id === CANVAS_ACTION) {
-        if (tableGrid || creatingBase || !liveCards) return false;
-        return engine.runViewCommand((view) => {
-          const at = view.state.selection.main.head;
-          startCanvas(view, at, at);
-          return true;
-        });
-      }
-      if (id === SYNC_BLOCK_ACTION) {
-        // Da un menu, al cursore: senza «/» da togliere.
-        if (tableGrid || syncing || !opts.syncBlock) return false;
-        return engine.runViewCommand((view) => {
-          const at = view.state.selection.main.head;
-          startSync(view, at, at);
-          return true;
-        });
+      // Da un menu, al cursore: senza «/» da togliere.
+      const atCursor = (start: (view: EditorView, from: number, to: number) => void): boolean => engine.runViewCommand((view) => {
+        const at = view.state.selection.main.head;
+        start(view, at, at);
+        return true;
+      });
+      if (id === BASE_ACTION) return !tableGrid && !creatingBase && atCursor(startBase);
+      if (id === CANVAS_ACTION) return !tableGrid && !creatingBase && liveCards !== null && atCursor(startCanvas);
+      if (id === SYNC_BLOCK_ACTION) return !tableGrid && !syncing && opts.syncBlock !== undefined && atCursor(startSync);
+      if (BLOCK_GESTURES.has(id)) {
+        return engine.runViewCommand((view) => runBlockGesture(view, id, {
+          doc: docId(), move: opts.moveBlock, sync: opts.syncBlock, inTable: tableGrid !== null, say: notify,
+        }));
       }
       if (id === REMINDER_ACTION || id === DUE_ACTION) {
         // Da un menu, al cursore, senza «/»; la scadenza solo su un compito.

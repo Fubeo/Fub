@@ -68,7 +68,8 @@ Lo stesso blocco in più note: nel file è l'embed del blocco col suo id,
 `![[Nota#^id]]`, che Obsidian legge uguale. Non c'è un formato in più.
 
 - **Blocco sincronizzato…** nel menu del blocco (un blocco solo, non le
-  proprietà): si sceglie la nota («Sincronizza in un'altra nota»), e il comando `note.block.sync` dà al
+  proprietà), o «Sincronizza in un'altra nota» nello spazio comandi, sul
+  blocco del cursore: si sceglie la nota («Sincronizza in un'altra nota»), e il comando `note.block.sync` dà al
   blocco un id se non ce l'ha (`^a1b2c3`, a fine riga; su una riga sua dopo
   un recinto o una tabella) e scrive l'embed in fondo all'altra nota. In una
   voce d'elenco l'id va in coda al suo testo, prima di codice, tabelle,

@@ -9,7 +9,8 @@
 Il foglio, una volta nella nota, è una [scheda viva](live-cards.md#il-foglio-nella-nota).
 
 **Trasforma in foglio.** Nel menu di una tabella Markdown, accanto al grafico,
-e nel menu del blocco della tabella, **Trasforma in foglio** scrive la
+nel menu del blocco della tabella e nello spazio comandi (con una cella
+attiva), **Trasforma in foglio** scrive la
 tabella in una cartella di Excel accanto alla nota e mette al suo posto la
 scheda dell'intervallo, `![[Conti.xlsx#Foglio1!A1:C3]]`.
 

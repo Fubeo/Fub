@@ -18,6 +18,7 @@ import { fieldHistoryStep, runFieldHistory } from "../../../../ui/field-history"
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
 import { notify } from "../../../../ui/notify";
 import { t, type Key } from "../../../../i18n/strings";
+import { TABLE_SHEET_ACTION } from "./cursor-actions";
 import { liveStrings } from "./strings";
 import { setSanitizedHtml } from "../../../../ui/sanitize";
 import { readClipboard, writeClipboardText } from "../../../../platform/clipboard";
@@ -91,7 +92,7 @@ export interface TableGridHost {
 }
 
 /// L'azione «Trasforma in foglio» (T52), per il menu del blocco della tabella.
-export const TABLE_SHEET_ACTION = "markdown.table.sheet";
+export { TABLE_SHEET_ACTION };
 
 /// La voce del grafico nel menu della griglia (T54).
 export interface TableChartAction {
