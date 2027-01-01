@@ -659,7 +659,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         .filter((x): x is MarginTab => Boolean(x))
         .map((tab) => ({
           label: marginTabLabel(tab),
-          icon: tab.icon,
+          icon: marginIconName(tab.icon),
           run: () => {
             pickTab(tab.id);
             // Da tastiera il fuoco va alla scheda rientrata in fila.

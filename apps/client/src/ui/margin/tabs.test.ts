@@ -6,7 +6,7 @@ import { icon } from "../icons";
 import { marginIconName } from "./icons";
 import { notify } from "../notify";
 import { asksBeforeLeaving, commitFields, fieldsHold } from "../../state/open-fields";
-import { currentTab, defaultLayout, movedBox, picked, renamedTab, TAB_ICONS, withoutBox, withTab, type MarginLayout } from "./model";
+import { currentTab, defaultLayout, movedBox, picked, renamedTab, TAB_ICONS, withIcon, withoutBox, withTab, type MarginLayout } from "./model";
 import { mountMarginTabs } from "./tabs";
 
 vi.mock("../notify", async (original) => ({ ...(await original<typeof import("../notify")>()), notify: vi.fn() }));
@@ -393,7 +393,7 @@ describe("ui/margin/tabs (T10)", () => {
   it("quando non ci stanno cede il gruppo che ne mostra di più, a parità il Vault, e il «⋯N» dice quante sono", async () => {
     const { closeContextMenu } = await import("../menu");
     const flush = narrow(178);
-    const m = mountNote();
+    const m = mountNote(withIcon(defaultLayout(), "n3", "branch"));
     flush();
     expect(over()).toEqual(["n3", "v2"]);
     const more = container.querySelector<HTMLElement>('.mmore[data-more="ctx"]')!;
@@ -401,6 +401,8 @@ describe("ui/margin/tabs (T10)", () => {
     expect(more.querySelector("b")?.textContent).toBe("1");
     more.click();
     expect(more.getAttribute("aria-expanded")).toBe("true");
+    // La figura della scheda c'è anche nell'elenco, non solo sulla linguetta.
+    expect(document.querySelectorAll(".context-menu [role^=menuitem] svg")).toHaveLength(1);
     closeContextMenu();
     expect(more.getAttribute("aria-expanded")).toBe("false");
     m.life.close();
