@@ -506,7 +506,6 @@ pub(crate) fn selezione_di_fub(
         };
         let id = differenza.ids.get(n).cloned().or_else(|| {
             let suo = copia.mappa.del_nodo(*n);
-            let suo = suo.map(|i| copia.mappa.da_scegliere(i));
             suo.and_then(|i| copia.mappa.elemento(i))
                 .filter(|e| e.ruolo != fub_scene::Role::Paper)
                 .and_then(|e| e.id.clone())

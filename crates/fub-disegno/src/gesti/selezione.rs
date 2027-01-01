@@ -367,10 +367,9 @@ fn ids_di(cx: &Contesto<'_>, indici: &[usize], ops: Option<&str>) -> Vec<String>
     if let Some(v) = ops.and_then(|t| serde_json::from_str::<Value>(t).ok()) {
         raccogli(&v, &mut nuovi);
     }
-    let scelti = cx.copia.mappa.da_scegliere_fra(indici);
-    scelti
-        .into_iter()
-        .filter_map(|i| {
+    indici
+        .iter()
+        .filter_map(|&i| {
             let e = elemento(cx, i)?;
             e.id_del_file().map(str::to_string).or_else(|| {
                 nuovi

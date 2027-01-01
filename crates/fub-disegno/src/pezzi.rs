@@ -15,8 +15,18 @@ use fub_scene::Role;
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 use vectorcraft_geom::Affine;
 
-use crate::espansa::{tratti, Pezzo, Riscritti, Stampo, Tratto};
+use crate::espansa::{ritagli_di, tratti, Pezzo, Riscritti, Stampo, Tratto};
+use crate::id::{e_nuovo, Specie};
 use crate::mappa::{Elemento, Mappa};
+
+/// Di chi sono gli elementi di un corpo.
+#[derive(Default)]
+pub(crate) struct DiChi {
+    /// Ogni pezzo col suo elemento.
+    pub pezzi: Vec<(NodeId, Tratto)>,
+    /// Ogni gruppo che ritaglia, anche quello intero, col suo `clipPath`.
+    pub ritagli: Vec<(NodeId, Tratto)>,
+}
 
 /// Gli elementi di `corpo` che sono pezzi di `n`, ognuno col suo; `corpo` è l'elemento di `n` com'è
 /// nel file e `locale` porta dal documento del motore allo spazio del suo genitore. Vuoto se il
@@ -24,14 +34,9 @@ use crate::mappa::{Elemento, Mappa};
 ///
 /// Prima si cerca un corpo uguale in tutto, scritto come ora o come lo scriveva Fub prima. Se non
 /// c'è, si riconoscono i figli dei soli contenitori che ne hanno tanti quanti il corpo di ora.
-pub(crate) fn di_chi_sono(
-    n: &Node,
-    locale: Affine,
-    corpo: &str,
-    stampo: &mut Stampo,
-) -> Vec<(NodeId, Tratto)> {
+pub(crate) fn di_chi_sono(n: &Node, locale: Affine, corpo: &str, stampo: &mut Stampo) -> DiChi {
     let Some(del_file) = tratti(corpo) else {
-        return Vec::new();
+        return DiChi::default();
     };
     let mut numerati = Vec::new();
     numera(n, &mut numerati);
@@ -48,12 +53,13 @@ pub(crate) fn di_chi_sono(
                 .all(|(a, b)| a.percorso == b.percorso && stesso_oggetto(a, b))
     };
     let Some(ora) = con_i_segni(false) else {
-        return Vec::new();
+        return DiChi::default();
     };
     let coppie: Vec<(usize, usize)> = if uguale(&ora) {
         (0..ora.len()).map(|i| (i, i)).collect()
     } else if let Some(prima) = con_i_segni(true).filter(|p| uguale(p)) {
         return raccolti(
+            n.id,
             &numerati,
             &prima,
             &del_file,
@@ -62,7 +68,7 @@ pub(crate) fn di_chi_sono(
     } else {
         a_livelli(&ora, &del_file)
     };
-    raccolti(&numerati, &ora, &del_file, coppie)
+    raccolti(n.id, &numerati, &ora, &del_file, coppie)
 }
 
 /// Gli oggetti dentro `n`, dal primo all'ultimo.
@@ -105,16 +111,39 @@ pub(crate) fn segnato(n: &Node, locale: Affine, stampo: &mut Stampo) -> Option<S
 }
 
 fn raccolti(
+    intero: NodeId,
     numerati: &[NodeId],
     segnati: &[Tratto],
     del_file: &[Tratto],
     coppie: impl IntoIterator<Item = (usize, usize)>,
-) -> Vec<(NodeId, Tratto)> {
-    let coppie = coppie.into_iter().filter_map(|(a, b)| {
-        let k: usize = segnati[a].id.as_deref()?.strip_prefix('k')?.parse().ok()?;
-        Some((*numerati.get(k)?, del_file[b].clone()))
-    });
-    coppie.collect()
+) -> DiChi {
+    let mut di_chi: Vec<Option<NodeId>> = vec![None; del_file.len()];
+    let mut pezzi = Vec::new();
+    for (a, b) in coppie {
+        let segno = segnati[a].id.as_deref().and_then(|s| s.strip_prefix('k'));
+        let k = segno.and_then(|k| k.parse::<usize>().ok());
+        if let Some(nodo) = k.and_then(|k| numerati.get(k)) {
+            di_chi[b] = Some(*nodo);
+            pezzi.push((*nodo, del_file[b].clone()));
+        }
+    }
+    if let Some(primo) = di_chi.first_mut() {
+        *primo = Some(intero);
+    }
+    let coi_ritagli = di_chi.into_iter().zip(del_file);
+    let ritagli = ritagli_di(coi_ritagli.map(|(n, t)| (n, t.ritaglio.as_deref())))
+        .into_iter()
+        .filter_map(|(nodo, r)| {
+            // Con un nome non di Fub, o usato da più oggetti, non direbbe quale forma è.
+            let usi = del_file.iter().filter(|t| t.ritaglio.as_deref() == Some(r));
+            if !e_nuovo(r, Specie::Risorsa) || usi.count() != 1 {
+                return None;
+            }
+            let suo = |t: &&Tratto| t.tag == "clipPath" && t.id.as_deref() == Some(r);
+            Some((nodo, del_file.iter().find(suo)?.clone()))
+        })
+        .collect();
+    DiChi { pezzi, ritagli }
 }
 
 /// Gli elementi di `a` e di `b` che si riconoscono scendendo dai due corpi interi: i figli di due
@@ -176,25 +205,12 @@ impl Elemento {
 }
 
 impl Mappa {
-    /// L'elemento che la scena del client può tenere scelto per `i`: lui, o il gruppo di un pezzo
-    /// che lei non legge.
-    pub(crate) fn da_scegliere(&self, i: usize) -> usize {
-        let mut i = i;
-        while let Some(e) = self.elemento(i).filter(|e| e.solo_nel_corpo()) {
-            let Some(sopra) = e.genitore else { break };
-            i = sopra;
-        }
-        i
-    }
-
-    /// [`Mappa::da_scegliere`] di ognuno, nel loro ordine e una volta sola.
-    pub(crate) fn da_scegliere_fra(&self, indici: &[usize]) -> Vec<usize> {
-        let mut visti = std::collections::HashSet::new();
-        indici
-            .iter()
-            .map(|i| self.da_scegliere(*i))
-            .filter(|i| visti.insert(*i))
-            .collect()
+    /// L'id del `clipPath` che il gruppo `n` ha nel corpo di una ricetta, se la sua forma è legata
+    /// ([`Mappa::lega_i_pezzi`]).
+    pub(crate) fn ritaglio_nel_corpo(&self, n: &Node) -> Option<String> {
+        let forma = n.children().filter(|_| n.clips())?.first()?;
+        let e = self.elemento(self.del_nodo(forma.id)?)?;
+        e.id.clone().filter(|_| e.ritaglia && e.solo_nel_corpo())
     }
 
     /// Lega i pezzi di ogni gruppo con la ricetta ai loro elementi del corpo espanso, come
@@ -205,12 +221,13 @@ impl Mappa {
     /// pezzi non sono elementi della mappa: nascono qui, dal corpo.
     ///
     /// Un pezzo si lega se è di un gruppo semplice, a ogni livello: quelli di una forma composta o
-    /// di una fusione li tiene il loro oggetto. La forma che ritaglia sta nel `clipPath`, senza un
-    /// elemento suo.
+    /// di una fusione li tiene il loro oggetto. La forma che ritaglia si lega al `clipPath`
+    /// del suo gruppo: lì dentro non ha un id suo.
     pub(crate) fn lega_i_pezzi(&mut self, doc: &Document, radice: Affine) {
         let mut stampo = None;
         // Il gruppo, e di ogni pezzo l'oggetto, il blocco e l'elemento del corpo.
         let mut legami: Vec<(usize, Vec<Legame>)> = Vec::new();
+        let mut ritagli: Vec<(usize, NodeId, NodeId, Tratto)> = Vec::new();
         for i in 0..self.elementi.len() {
             let Some((n, locale, corpo)) = self.del_gruppo(i, doc) else {
                 continue;
@@ -218,8 +235,15 @@ impl Mappa {
             let mut ammessi = HashMap::new();
             pezzi_di_un_gruppo(n, n.id, &mut ammessi);
             let stampo = stampo.get_or_insert_with(|| Stampo::di(doc, radice));
-            let suoi = di_chi_sono(n, locale, corpo, stampo).into_iter();
-            let suoi = suoi.filter_map(|(nodo, tratto)| {
+            let suoi = di_chi_sono(n, locale, corpo, stampo);
+            for (g, tratto) in suoi.ritagli {
+                let gruppo = ammessi.get(&g).map(|(g, _)| *g);
+                let gruppo = gruppo.or((g == n.id).then_some(n)).filter(|g| g.clips());
+                if let Some(forma) = gruppo.and_then(|g| g.children()?.first()) {
+                    ritagli.push((i, g, forma.id, tratto));
+                }
+            }
+            let suoi = suoi.pezzi.into_iter().filter_map(|(nodo, tratto)| {
                 let (pezzo, sopra) = *ammessi.get(&nodo)?;
                 Some(Legame {
                     nodo,
@@ -236,13 +260,81 @@ impl Mappa {
                 self.lega(i, legame);
             }
         }
+        for (i, gruppo, forma, tratto) in ritagli {
+            self.lega_il_ritaglio(i, gruppo, forma, tratto);
+        }
+    }
+
+    /// Lega la `forma` che ritaglia `gruppo`, che è l'elemento `i` o un suo pezzo, al suo
+    /// `clipPath`. Cambiata, fa riscrivere il gruppo con la ricetta, come un pezzo.
+    fn lega_il_ritaglio(&mut self, i: usize, gruppo: NodeId, forma: NodeId, tratto: Tratto) {
+        let (Some(&sopra), Some(id)) = (self.per_nodo.get(&gruppo), tratto.id.clone()) else {
+            return;
+        };
+        if self.per_nodo.contains_key(&forma) || self.dell_id(&id).is_some() {
+            return;
+        }
+        let nuovo = Elemento {
+            tag: "clipPath",
+            genitore: Some(sopra),
+            nodo: Some(forma),
+            ritaglia: true,
+            ..self.nel_corpo(i, id, &tratto)
+        };
+        let j = self.aggiungi(nuovo);
+        self.per_nodo.insert(forma, j);
+    }
+
+    /// L'elemento `tratto` del corpo di `i`, che la scena non legge: figlio del gruppo intero,
+    /// senza ancora un oggetto.
+    fn nel_corpo(&self, i: usize, id: String, tratto: &Tratto) -> Elemento {
+        let intero = &self.elementi[i];
+        let mut percorso = intero.percorso.clone();
+        percorso.extend(tratto.percorso.iter().skip(1));
+        Elemento {
+            percorso,
+            tag: "g",
+            ruolo: Role::Path,
+            nome: id.clone(),
+            id: Some(id),
+            livello: None,
+            genitore: Some(i),
+            propria: Some(Affine::IDENTITY),
+            ctm_genitore: intero.ctm(),
+            bloccato: false,
+            nascosto: tratto.nascosto,
+            guida: false,
+            nodo: None,
+            motivo: Some(NEL_CORPO),
+            testo: None,
+            clip_path: false,
+            ritaglio: None,
+            privato: false,
+            ritaglia: false,
+            evenodd: false,
+            velati: [false; 2],
+            pittura: Default::default(),
+            scritti: Vec::new(),
+            misure: None,
+        }
+    }
+
+    fn aggiungi(&mut self, e: Elemento) -> usize {
+        let j = self.elementi.len();
+        self.per_id.extend(e.id.clone().map(|id| (id, j)));
+        self.elementi.push(e);
+        j
     }
 
     /// Lega un pezzo del gruppo `i`. I pezzi arrivano dal gruppo in giù: chi contiene questo è già
     /// legato.
     fn lega(&mut self, i: usize, legame: Legame) {
         let Legame { nodo, tratto, .. } = legame;
-        let Some(id) = tratto.id.filter(|_| !self.per_nodo.contains_key(&nodo)) else {
+        let Some(id) = tratto
+            .id
+            .clone()
+            .filter(|_| !self.per_nodo.contains_key(&nodo))
+        else {
             return;
         };
         let intero = &self.elementi[i];
@@ -255,39 +347,12 @@ impl Mappa {
                 j
             }
             None => {
-                let mut percorso = intero.percorso.clone();
-                percorso.extend(tratto.percorso.iter().skip(1));
                 let nuovo = Elemento {
-                    percorso,
-                    tag: "g",
-                    ruolo: Role::Path,
-                    nome: id.clone(),
-                    id: Some(id.clone()),
-                    livello: None,
                     genitore: Some(self.per_nodo.get(&legame.sopra).copied().unwrap_or(i)),
-                    propria: Some(Affine::IDENTITY),
-                    ctm_genitore: intero.ctm(),
-                    bloccato: false,
-                    nascosto: tratto.nascosto,
-                    guida: false,
-                    nodo: None,
-                    motivo: Some(NEL_CORPO),
-                    testo: None,
-                    clip_path: false,
-                    ritaglio: None,
-                    privato: false,
-                    ritaglia: false,
-                    evenodd: false,
-                    velati: [false; 2],
-                    pittura: Default::default(),
-                    scritti: Vec::new(),
-                    misure: None,
+                    ..self.nel_corpo(i, id, &tratto)
                 };
                 self.tieni_del_pezzo(&nuovo.percorso, &tratto.titoli, &tratto.resto);
-                self.elementi.push(nuovo);
-                let j = self.elementi.len() - 1;
-                self.per_id.insert(id, j);
-                j
+                self.aggiungi(nuovo)
             }
         };
         let e = &mut self.elementi[j];

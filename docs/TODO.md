@@ -68,7 +68,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
 - lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice
-- lieve · Disegno, gruppo ritagliato che Fub ha riscritto: un suo pezzo non si può tenere scelto per cambiarlo dal pannello, né si può scegliere la forma che ritaglia; se un altro programma cambia l'opacità o la visibilità del gruppo intero con uno `style`, il gruppo si apre come grafica semplice
+- lieve · Disegno, gruppo ritagliato che Fub ha riscritto: se un altro programma cambia l'opacità o la visibilità del gruppo intero con uno `style`, il gruppo si apre come grafica semplice (va allargato il formato della scena: scegliere quali proprietà di `style` legge)
 
 ## Più avanti
 

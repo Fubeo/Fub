@@ -42,6 +42,9 @@ pub(crate) struct Pezzo {
     pub resto: Resto,
     /// Se è una forma coi parametri, le sue misure nel file.
     pub forma: Option<Forma>,
+    /// Se è un gruppo che ritaglia, l'id che il suo `clipPath` ha nel corpo: la forma che ritaglia
+    /// si sceglie con quello, e riscritta resta la stessa.
+    pub ritaglio: Option<String>,
 }
 
 /// Le misure di una forma coi parametri e dove valgono.
@@ -480,6 +483,25 @@ impl Pezzi {
         Ok(pezzi)
     }
 
+    /// Di ogni `clipPath` dell'esportazione che il file aveva già, l'id che aveva lì.
+    fn ritagli_tenuti(&self, nomi: &Nomi<'_>) -> HashMap<String, String> {
+        let mut pezzi: Vec<&Pezzo> = nomi.pezzi.iter().map(AsRef::as_ref).collect();
+        let intero = pezzi.len();
+        pezzi.extend(nomi.proprio.as_deref());
+        if pezzi.iter().all(|p| p.ritaglio.is_none()) {
+            return HashMap::new();
+        }
+        let scritti = tratti(&format!("<g>{}</g>", self.elementi.concat())).unwrap_or_default();
+        let di_chi = scritti.iter().enumerate().map(|(i, t)| {
+            let suo = t.id.as_deref().and_then(|id| nomi.numero(id));
+            (suo.or((i == 0).then_some(intero)), t.ritaglio.as_deref())
+        });
+        ritagli_di(di_chi)
+            .into_iter()
+            .filter_map(|(k, risorsa)| Some((risorsa.to_string(), pezzi.get(k)?.ritaglio.clone()?)))
+            .collect()
+    }
+
     /// Il frammento come un elemento solo con l'id `id`.
     fn elemento(
         mut self,
@@ -490,8 +512,13 @@ impl Pezzi {
         // Gli id dell'esportazione diventano id nuovi di Fub: le risorse
         // `r…`, il resto `o…`. Il primo elemento di un pezzo prende il suo.
         let mut rinomina: HashMap<String, String> = HashMap::new();
+        let mut tenuti = self.ritagli_tenuti(nomi);
         for vecchio in ids(&self.risorse) {
-            rinomina.insert(vecchio, nuovo_id(Specie::Risorsa)?);
+            let nuovo = match tenuti.remove(&vecchio) {
+                Some(suo) => suo,
+                None => nuovo_id(Specie::Risorsa)?,
+            };
+            rinomina.insert(vecchio, nuovo);
         }
         for vecchio in self.elementi.iter().flat_map(|e| ids(e)) {
             if nomi.numero(&vecchio).is_none() && !rinomina.contains_key(&vecchio) {
@@ -803,6 +830,27 @@ pub(crate) struct Tratto {
     pub geom: Option<String>,
     /// `display="none"`.
     pub nascosto: bool,
+    /// L'id del `clipPath` che lo ritaglia.
+    pub ritaglio: Option<String>,
+}
+
+/// Il `clipPath` di ogni oggetto di un corpo: `elementi` dà, nell'ordine del documento, di chi
+/// è ogni elemento (se è il primo di un oggetto) e l'id del ritaglio che porta. L'oggetto può
+/// portarlo su un `<g>` dentro di lui (il gruppo intero, o uno con un effetto), sempre prima dei
+/// suoi pezzi. Uno scritto più volte vale la prima.
+pub(crate) fn ritagli_di<'a, K: Copy + Eq + std::hash::Hash>(
+    elementi: impl IntoIterator<Item = (Option<K>, Option<&'a str>)>,
+) -> Vec<(K, &'a str)> {
+    let mut visti = HashSet::new();
+    let mut aperto = None;
+    let mut fuori = Vec::new();
+    for (di_chi, ritaglio) in elementi {
+        aperto = di_chi.or(aperto);
+        if let Some(r) = ritaglio {
+            fuori.extend(aperto.take().filter(|k| visti.insert(*k)).map(|k| (k, r)));
+        }
+    }
+    fuori
 }
 
 /// Gli elementi di `corpo`, dal primo all'ultimo, coi suoi estranei; `None`
@@ -893,6 +941,11 @@ pub(crate) fn tratti_e_commenti(corpo: &str) -> Option<(Vec<Tratto>, String)> {
                 .iter()
                 .find(|a| a.nome == "fub:geom")
                 .map(|a| a.valore.clone()),
+            ritaglio: attr
+                .iter()
+                .find(|a| a.nome == "clip-path")
+                .and_then(|a| a.valore.strip_prefix("url(#")?.strip_suffix(')'))
+                .map(str::to_string),
             id: attr.into_iter().find(|a| a.nome == "id").map(|a| a.valore),
             titoli: String::new(),
             resto,
