@@ -98,6 +98,49 @@ describe("il resto", () => {
     expect(after.sliceDoc(after.selection.main.head)).toBe("qui");
   });
 
+  /// Il testo dopo il gesto, col cursore segnato da `|` prima e dopo.
+  const moved = (marked: string, target: TransformTarget) => {
+    const at = marked.indexOf("|");
+    const after = run(stateOf(marked.slice(0, at) + marked.slice(at + 1), at), target);
+    const { head } = after.selection.main;
+    return `${after.doc.sliceString(0, head)}|${after.doc.sliceString(head)}`;
+  };
+
+  it.each([
+    ["te|sto", "code", "```\nte|sto\n```"],
+    ["te|sto", "callout", "> [!note]\n> te|sto"],
+    ["te|sto", "details", "<details>\n<summary>te|sto</summary>\n\n</details>"],
+    ["d|", "details", "<details>\n<summary>d|</summary>\n\n</details>"],
+    ["- |", "task", "- [ ] |"],
+    ["```js\nuno\nd|ue\ntre\n```", "paragraph", "uno\nd|ue\ntre"],
+    ["> uno\n> d|ue\n> tre", "bullet", "- uno\n  d|ue\n  tre"],
+    ["<details>\n<summary>Ti|tolo</summary>\n\nCorpo\n\n</details>", "paragraph", "Ti|tolo\n\nCorpo"],
+    ["> [!tip] Ti|tolo\n> corpo", "quote", "> Ti|tolo\n> corpo"],
+  ] as [string, TransformTarget, string][])("il cursore resta nel contenuto anche fra righe aggiunte o tolte: %j → %s", (from, target, to) => {
+    expect(moved(from, target)).toBe(to);
+  });
+
+  it("il titolo di un ripiegabile sulla riga di `<details>` non va perso", () => {
+    expect(run(stateOf("<details><summary>Titolo</summary>\n\nCorpo\n\n</details>"), "paragraph").doc.toString()).toBe("Titolo\n\nCorpo");
+  });
+
+  it("un testo con un `<` non rompe il ripiegabile: resta nel contenuto", () => {
+    const after = run(stateOf("se a < b"), "details");
+    expect(after.doc.toString()).toBe("<details>\n<summary></summary>\n\nse a < b\n\n</details>");
+    expect(after.field(blockModel).blocks[0]!.kind).toBe("details");
+  });
+
+  it("un titolo prende il primo paragrafo, e il resto sta sotto", () => {
+    expect(run(stateOf("> uno\n>\n> - due\n> - tre"), "heading2").doc.toString()).toBe("## uno\n\n- due\n- tre");
+    expect(run(stateOf("> uno\n>\n> due\n\n^abc123"), "heading2").doc.toString()).toBe("## uno ^abc123\n\ndue");
+    expect(run(stateOf("uno\\\ndue\\\\\ntre"), "heading1").doc.toString()).toBe("# uno due\\\\ tre");
+  });
+
+  it("in un codice rimasto aperto una recinzione più corta è contenuto", () => {
+    expect(run(stateOf("````md\n```\na\n```"), "code").doc.toString()).toBe("````md\n```\na\n```");
+    expect(run(stateOf("````md\na\n```"), "quote").doc.toString()).toBe("> a\n> ```");
+  });
+
   it("due cursori nello stesso blocco lo trasformano una volta", () => {
     const state = parsed(EditorState.create({
       doc: "Una frase lunga",

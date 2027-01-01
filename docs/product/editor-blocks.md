@@ -80,9 +80,11 @@ Trasforma, Colore, Duplica, Sposta ed Elimina lavorano sui blocchi scelti, il
 link e il blocco sincronizzato sul blocco della maniglia. Ha:
 
 - **Trasforma in…**: paragrafo, titoli, elenchi, elenco di attività, citazione,
-  riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni; un titolo che
-  prende più righe le unisce con uno spazio, e le sottovoci restano blocchi
-  sotto. Una tabella non si trasforma, e un blocco che è già di quel genere
+  riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni, e il
+  cursore resta sulla stessa lettera; un titolo unisce con uno spazio le righe
+  del primo paragrafo, e ciò che viene dopo, sottovoci comprese, resta a blocchi
+  sotto. Un testo con un `<` non può stare nel titolo di un ripiegabile: va nel
+  suo contenuto. Una tabella non si trasforma, e un blocco che è già di quel genere
   resta com'è, con la sua spunta o il suo linguaggio;
 - **Colore ▸**, il testo e il fondo coi nove [colori](editor-note-extras.md#i-colori);
 - **Commenta** (Ctrl Alt M), sui blocchi di testo: apre il campo del commento
@@ -218,7 +220,9 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   elenchi, citazioni e codice hanno il loro Invio.
 - Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra, anche
   quando comincia con un formato dai segni nascosti: in un elenco, una
-  citazione o un titolo chiuso da `#` va in fondo al testo, prima dei segni.
+  citazione o un titolo chiuso da `#` va in fondo al testo, prima dei segni, e
+  prima del `^id` del blocco sopra (se ne ha uno anche quello sotto, è un
+  Backspace qualunque).
   Sotto un blocco di codice, una tabella, una linea, un titolo sottolineato con
   `===` o le proprietà non c'è testo a cui unirsi: il cursore va in fondo al
   blocco (sotto le proprietà resta dov'è) e la nota non cambia; sulla

@@ -309,6 +309,21 @@ describe("Backspace all'inizio di un testo", () => {
     expect(mergeUpChange(state("riga"), blocksOf(state("riga")))).toBeNull();
   });
 
+  it.each([
+    ["uno ^abc\n\n|due", "unodue ^abc"],
+    ["uno ^abc\n\n|due\ntre", "unodue\ntre ^abc"],
+    ["- uno ^abc\n\n|due", "- unodue ^abc"],
+    ["## T ^abc\n\n|due\ntre", "## Tdue ^abc\ntre"],
+    ["uno\n\n^abc\n\n|due", "unodue\n\n^abc"],
+    // Due indirizzi: uno andrebbe perso.
+    ["uno ^abc\n\n|due ^def", null],
+    ["uno ^abc\n\n|due\n\n^def", null],
+  ])("l'indirizzo del blocco sopra resta in fondo: %j", (marked, wanted) => {
+    const state = stateOf(marked.replace("|", ""), marked.indexOf("|"));
+    const changes = mergeUpChange(state, blocksOf(state));
+    expect(changes && state.update({ changes }).state.doc.toString()).toBe(wanted);
+  });
+
   it("sotto un blocco di codice resta il Backspace di sempre", () => {
     const doc = "```\nx\n```\n\nDue";
     const state = stateOf(doc, doc.indexOf("Due"));
