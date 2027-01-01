@@ -69,6 +69,45 @@ const type = (selector: string, value: string, event: "input" | "change" = "chan
 };
 
 describe("la sezione Pagina", () => {
+  it("il clic subito dopo aver scritto vale, e non annulla ciò che si è scritto", () => {
+    const mirror = $("#export-page-mirror");
+    type("#export-page-watermark", "BOZZA", "input");
+    // Il puntatore scende sull'interruttore: il campo perde il fuoco e
+    // consegna la filigrana, ma il pannello resta quello.
+    mirror.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    type("#export-page-watermark", "BOZZA");
+    expect(mirror.isConnected).toBe(true);
+    window.dispatchEvent(new Event("pointerup"));
+    mirror.click();
+    expect(space.profile.pagina.specchio).toBe(true);
+    expect(space.profile.pagina.filigrana).toBe("BOZZA");
+    expect(mirror.isConnected).toBe(false);
+    expect($("#export-page-mirror").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("col tasto Tab il fuoco passa al controllo dopo, che non sparisce", async () => {
+    const field = $<HTMLInputElement>("#export-page-margin-alto, [id^=export-page-margin-][type=number]");
+    field.focus();
+    field.value = "31";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    field.dispatchEvent(new Event("change"));
+    const next = $("#export-page-mirror");
+    next.focus();
+    await vi.waitFor(() => expect(next.isConnected).toBe(false));
+    expect(document.activeElement?.id).toBe("export-page-mirror");
+  });
+
+  it("alzato altrove, il puntatore lascia rifare il pannello poco dopo", async () => {
+    const mirror = $("#export-page-mirror");
+    mirror.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    type("#export-page-margin-dentro, [id^=export-page-margin-][type=number]", "900");
+    expect(mirror.isConnected).toBe(true);
+    window.dispatchEvent(new Event("pointerup"));
+    await vi.waitFor(() => expect(mirror.isConnected).toBe(false));
+    expect($("#export-page-note").hidden).toBe(false);
+    expect(space.profile.pagina.specchio).toBe(false);
+  });
+
   it("il formato, il verso e le colonne si scelgono, e la testa lo dice", async () => {
     $("#export-page-format-A5").click();
     $("#export-page-orientation-true").click();

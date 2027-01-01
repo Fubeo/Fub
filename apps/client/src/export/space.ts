@@ -58,6 +58,7 @@ import { ExportContent } from "./content/index";
 import { renderPdfPages, type PdfPagesPorts } from "./content/pdf-pages";
 import { attachGuides } from "./guides";
 import { ExportPages, steppedZoom, type PageDecor } from "./pages";
+import { pressGate } from "./press";
 import { decorOf as sheetsDecorOf, tocMeasurer } from "./decor";
 import { PrintMeasure } from "./paginate/measure";
 import { PrintPaginator, type PrintSettings, type Scheduler, type SlicedResult } from "./paginate/slices";
@@ -277,6 +278,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   side.className = "export-side";
   side.setAttribute("aria-label", t("pdf_export.side"));
   main.append(stage, side);
+  const press = pressGate(side, lifetime, () => renderSide());
   const band: Band = createBand();
   band.status(t("pdf_export.band.loading"));
   band.setHint(t("pdf_export.band.hint"));
@@ -410,8 +412,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   /// Rifà il pannello, col fuoco sul controllo che l'aveva (per `id`, se ce
   /// l'ha, se no la testa della sua sezione).
   function renderSide(): void {
+    if (press.hold()) return;
     const active = document.activeElement instanceof HTMLElement && side.contains(document.activeElement) ? document.activeElement : null;
     const activeId = active?.id ?? "";
+    const typed = active instanceof HTMLInputElement && active.type === "text" ? { value: active.value, from: active.selectionStart, to: active.selectionEnd } : null;
     const activeSection = active?.closest<HTMLElement>(".export-section")?.dataset["section"] ?? "";
     const scroll = side.scrollTop;
     heads.clear();
@@ -423,6 +427,8 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     if (!active) return;
     const again = (activeId ? side.querySelector<HTMLElement>(`#${CSS.escape(activeId)}`) : null) ?? heads.get(activeSection)?.head ?? null;
     again?.focus({ preventScroll: true });
+    // Il cursore resta dove il clic l'aveva messo.
+    if (typed && again instanceof HTMLInputElement && again.value === typed.value) again.setSelectionRange(typed.from, typed.to);
   }
 
   function sectionNode(id: string): HTMLElement | null {
