@@ -347,9 +347,10 @@ parole.
 ## Invio in una formula a blocco
 
 In un blocco, Invio va a capo e allinea gli uguali: la prima volta la formula
-entra in un `\begin{aligned}…\end{aligned}`, col primo `=` fuori dalle graffe
-che diventa `&=`, e sotto una riga nuova che comincia con `&=`; poi ogni Invio
-aggiunge una riga dopo quella del cursore, senza spezzare un pezzo a metà. La
+entra in un `\begin{aligned}…\end{aligned}`, col primo `=` fuori da ogni pezzo
+(graffe, parentesi alte, matrici) che diventa `&=`, e sotto una riga nuova che
+comincia con `&=`; poi ogni Invio spezza la riga dov'è il cursore, o ne
+aggiunge una dopo se il cursore sta dentro un pezzo, che resta intero. La
 prima volta un avviso lo spiega. Ctrl Invio o Esc finiscono. In una formula in
 riga Invio finisce, come prima; dentro una matrice passa alla riga dopo (vedi
 «Le matrici»). La regola sta in `math/align.ts`.

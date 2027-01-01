@@ -10,50 +10,56 @@ const END = "\\end{aligned}";
 /// Ciò che chiude una riga e apre la prossima, allineata sull'uguale.
 export const NEW_ROW = " \\\\\n&= ";
 
-/// La profondità delle graffe da `from` a `to`, saltando ciò che una `\`
-/// protegge.
-function depth(tex: string, from: number, to: number): number {
+/// Cammina in `tex` da `from` a `to` e chiama `visit` su ogni segno, con quanti
+/// pezzi gli stanno attorno: graffe, `\left…\right` e ambienti. Ciò che una
+/// `\` protegge e i commenti (`%`) non contano. `visit` ferma con `true`.
+/// Ritorna la profondità dove si è fermato.
+function walk(tex: string, from: number, to: number, visit: (at: number, token: string, level: number) => boolean): number {
+  const TOKEN = /\\(?:begin|end)\{[^{}]*\}|\\[a-zA-Z]+|\\[\s\S]|%[^\n]*|[\s\S]/g;
+  TOKEN.lastIndex = from;
   let level = 0;
-  for (let at = from; at < to; at++) {
-    const ch = tex[at];
-    if (ch === "\\") at++;
-    else if (ch === "{") level++;
-    else if (ch === "}") level--;
+  for (let match = TOKEN.exec(tex); match && match.index < to; match = TOKEN.exec(tex)) {
+    const token = match[0];
+    if (token === "}" || token === "\\right" || token.startsWith("\\end{")) level = Math.max(0, level - 1);
+    if (visit(match.index, token, level)) break;
+    if (token === "{" || token === "\\left" || token.startsWith("\\begin{")) level++;
   }
   return level;
 }
 
-/// Il primo `=` fuori dalle graffe, o -1.
+/// Il primo `=` fuori da ogni pezzo, o -1: un `&` dentro una matrice o fra
+/// `\left` e `\right` romperebbe la formula.
 function firstEquals(tex: string): number {
-  let level = 0;
-  for (let at = 0; at < tex.length; at++) {
-    const ch = tex[at];
-    if (ch === "\\") {
-      at++;
-      continue;
-    }
-    if (ch === "{") level++;
-    else if (ch === "}") level--;
-    else if (ch === "=" && level === 0) return at;
-  }
-  return -1;
+  let found = -1;
+  walk(tex, 0, tex.length, (at, token, level) => {
+    if (token === "=" && level === 0) found = at;
+    return found >= 0;
+  });
+  return found;
 }
 
-/// Dove finisce la riga dell'`aligned` che contiene `from`: il prossimo `\\`
-/// fuori dalle graffe, o la fine del corpo senza gli spazi in coda.
-function rowEnd(tex: string, from: number, bodyTo: number): number {
-  let level = 0;
-  for (let at = from; at < bodyTo; at++) {
-    const ch = tex[at];
-    if (ch === "\\") {
-      if (tex[at + 1] === "\\" && level === 0) return trimEnd(tex, from, at);
-      at++;
-      continue;
-    }
-    if (ch === "{") level++;
-    else if (ch === "}") level = Math.max(0, level - 1);
-  }
-  return trimEnd(tex, from, bodyTo);
+/// Dove sta l'`\end{aligned}` che chiude l'ambiente aperto prima di `from`.
+function alignedEnd(tex: string, from: number): number {
+  let found = -1;
+  let inner = 0;
+  walk(tex, from, tex.length, (at, token) => {
+    if (token === BEGIN) inner++;
+    else if (token === END && inner-- === 0) found = at;
+    return found >= 0;
+  });
+  return found;
+}
+
+/// Dove finisce la riga dell'`aligned` che contiene `caret`: il prossimo `\\`
+/// fuori da ogni pezzo, o la fine del corpo senza gli spazi in coda.
+function rowEnd(tex: string, bodyFrom: number, caret: number, bodyTo: number): number {
+  let end = bodyTo;
+  walk(tex, bodyFrom, bodyTo, (at, token, level) => {
+    if (at < caret || token !== "\\\\" || level > 0) return false;
+    end = at;
+    return true;
+  });
+  return trimEnd(tex, caret, end);
 }
 
 function trimEnd(tex: string, from: number, to: number): number {
@@ -67,16 +73,16 @@ function trimEnd(tex: string, from: number, to: number): number {
 export function alignEnter(state: MathState): MathState {
   const { tex, caret } = state;
   const begin = tex.indexOf(BEGIN);
-  const end = begin < 0 ? -1 : tex.indexOf(END, begin + BEGIN.length);
+  const end = begin < 0 ? -1 : alignedEnd(tex, begin + BEGIN.length);
   if (begin >= 0 && end >= 0) {
     const bodyFrom = begin + BEGIN.length;
-    // Nel corpo, fuori dalle graffe, la riga si spezza dove sta il cursore;
-    // dentro un pezzo (una frazione, un testo) o fuori dall'`aligned` la riga
-    // nuova va dopo quella del cursore, che resta intera.
+    // Nel corpo, fuori da ogni pezzo, la riga si spezza dove sta il cursore;
+    // dentro un pezzo (una frazione, una matrice, una parentesi alta) o fuori
+    // dall'`aligned` la riga nuova va dopo quella del cursore, che resta intera.
     const inside = caret >= bodyFrom && caret <= end;
-    const at = inside && depth(tex, bodyFrom, caret) === 0
+    const at = inside && walk(tex, bodyFrom, caret, () => false) === 0
       ? trimEnd(tex, bodyFrom, caret)
-      : rowEnd(tex, inside ? caret : bodyFrom, end);
+      : rowEnd(tex, bodyFrom, inside ? caret : bodyFrom, end);
     // Il resto della riga spezzata va dopo `&= `, senza gli spazi di prima.
     let rest = at;
     while (rest < end && (tex[rest] === " " || tex[rest] === "\t")) rest++;
