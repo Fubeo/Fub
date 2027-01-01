@@ -38,6 +38,10 @@ describe("i tasti della Tabella", () => {
     expect(structureKey(press("=", { ctrlKey: true, shiftKey: true, code: "Equal" }))).toBe("insert");
     expect(structureKey(press("", { ctrlKey: true, code: "NumpadSubtract" }))).toBe("delete");
     expect(sheetIntent(press("-", { ctrlKey: true }))).toEqual({ kind: "structure", change: "delete" });
+    // Sulla tastiera italiana il posto di «-» scrive «'» e quello di «=» scrive «ì».
+    expect(structureKey(press("'", { ctrlKey: true, code: "Minus" }))).toBeNull();
+    expect(structureKey(press("^", { ctrlKey: true, shiftKey: true, code: "Equal" }))).toBeNull();
+    expect(structureKey(press("-", { ctrlKey: true, code: "Slash" }))).toBe("delete");
     // Ctrl+Maiusc+«-» non toglie niente: nei fogli è togliere i bordi.
     expect(structureKey(press("_", { ctrlKey: true, shiftKey: true, code: "Minus" }))).toBeNull();
     expect(sheetIntent(press("F8", { shiftKey: true }))).toEqual({ kind: "add-ranges" });

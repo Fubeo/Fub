@@ -59,6 +59,7 @@ describe("il riempimento di serie", () => {
   it("tiene le maiuscole e ignora gli accenti scritti male", () => {
     expect(fillSeries(["Lun"], 2)).toEqual(["Mar", "Mer"]);
     expect(fillSeries(["GEN"], 1)).toEqual(["FEB"]);
+    expect(fillSeries(["Lun", "mar"], 2)).toEqual(["Mer", "Gio"]);
     expect(fillSeries(["Lunedi"], 1)).toEqual(["Martedì"]);
   });
 

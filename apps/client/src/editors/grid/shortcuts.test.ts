@@ -58,6 +58,11 @@ describe("scorciatoie di Excel", () => {
     // Ctrl+Maiusc+«-» è togliere i bordi, non le righe.
     expect(shortcutCommand(key("Minus", { ctrlKey: true, shiftKey: true }), { ...CELL, wholeRows: true }))
       .toEqual({ id: "home.borders", params: JSON.stringify({ preset: "none" }) });
+    // Sulla tastiera italiana quel posto scrive «'» e «?»; «_» è accanto a Maiusc.
+    expect(shortcutCommand(key("Minus", { key: "'", ctrlKey: true }), { ...CELL, wholeRows: true })).toBeNull();
+    expect(shortcutDialog(key("Minus", { key: "'", ctrlKey: true }), CELL)).toBeNull();
+    expect(shortcutCommand(key("Minus", { key: "?", ctrlKey: true, shiftKey: true }), CELL)).toBeNull();
+    expect(shortcutCommand(key("Slash", { key: "_", ctrlKey: true, shiftKey: true }), CELL)?.id).toBe("home.borders");
     // Sulla tastiera italiana «+» ha un tasto suo: vale come nelle tabelle.
     expect(shortcutCommand(key("BracketRight", { key: "+", ctrlKey: true }), { ...CELL, wholeRows: true })?.id).toBe("home.insertRows");
   });
