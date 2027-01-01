@@ -1,12 +1,11 @@
-//! Ponte `fub:abi@0.1.2`: adattatori presenti, caricatore non cablato.
+//! Un plugin di `fub:abi@0.1.2` non si carica: nessun ponte verso la `0.2.0`.
 //!
-//! Il guest dedicato (`esempi/legacy-format-0_1`) resta il caso di prova, ma
-//! `Component::load` cerca solo gli export `fub:abi/<famiglia>@0.2.0`: il
+//! Il guest dedicato (`esempi/legacy-format-0_1`) è il caso di prova:
+//! `Component::load` cerca solo gli export `fub:abi/<famiglia>@0.2.0`, il
 //! caricamento cade con `NotAPlugin("no exported instance named
 //! `fub:abi/plugin@0.2.0`")` e l'installazione non parte. Questi test lo
-//! fissano come comportamento osservato, finché il ponte non verrà cablato
-//! nel caricatore. Il manifest futuro (`99.0.0`, via feature
-//! `abi-incompatibile` esistente) resta rifiutato `Abi`.
+//! fissano come comportamento osservato. Il manifest futuro (`99.0.0`, via
+//! feature `abi-incompatibile` esistente) resta rifiutato `Abi`.
 
 use crate::common;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorsOf, emphasisIn, emphasisOf, emphasizeKeeping, emphasizeWhole, leadingOf, lineRuns, restyleKeeping, restyleWhole, seenValues, spacingsOf, richLine, setInRange, tidyRich, toggleEmphasis, valuesIn, withLeading, withSpacing, type Rich } from "./rich";
+import { anchorsOf, emphasisOf, emphasizeKeeping, emphasizeWhole, leadingOf, lineRuns, restyleKeeping, restyleWhole, seenValues, spacingsOf, richLine, tidyRich, withLeading, withSpacing, type Rich } from "./rich";
 
 const BOLD = { "font-weight": "bold" };
 const BLUE = { fill: "#0072b2" };
@@ -15,40 +15,7 @@ const TWO: Rich = {
   ],
 };
 
-const at = (line: number, offset: number): { line: number; offset: number } => ({ line, offset });
 describe("formattare", () => {
-  it("il grassetto si accende se manca a qualcuno, e si spegne se ce l'hanno tutti", () => {
-    expect(emphasisIn(TWO, at(1, 0), at(1, 10), "bold")).toBe(false);
-    const bold = toggleEmphasis(TWO, at(1, 0), at(1, 10), "bold");
-    expect(lineRuns(bold.lines[1]!)).toEqual([{ text: "in ", attrs: BOLD }, { text: "pioggia", attrs: { ...BLUE, ...BOLD } }]);
-    const plain = toggleEmphasis(bold, at(1, 0), at(1, 10), "bold");
-    // Il peso uguale a quello della riga si toglie dal pezzo.
-    expect(lineRuns(plain.lines[1]!)).toEqual(["in ", { text: "pioggia", attrs: BLUE }]);
-  });
-
-  it("dentro un testo in grassetto, una parola si spegne scrivendo il peso normale", () => {
-    const heavy: Rich = { ...TWO, attrs: { ...TWO.attrs, ...BOLD } };
-    const one = toggleEmphasis(heavy, at(0, 0), at(0, 4), "bold");
-    expect(lineRuns(one.lines[0]!)).toEqual([{ text: "Evap", attrs: { "font-weight": "normal" } }, "orazione"]);
-    expect(emphasisIn(one, at(0, 2), at(0, 2), "bold")).toBe(false);
-    expect(emphasisIn(one, at(0, 6), at(0, 6), "bold")).toBe(true);
-  });
-
-  it("la sottolineatura del testo scende ai pezzi che la tengono, quando una parola la perde", () => {
-    const under: Rich = { ...TWO, attrs: { ...TWO.attrs, "text-decoration": "underline" } };
-    expect(emphasisIn(under, at(1, 3), at(1, 10), "underline")).toBe(true);
-    const off = toggleEmphasis(under, at(1, 3), at(1, 10), "underline");
-    expect(off.attrs).toEqual({ id: "o1", x: "10", y: "40", "font-size": "20" });
-    expect(off.lines[0]!.attrs).toEqual({ x: "10", dy: "0", "text-decoration": "underline" });
-    expect(off.lines[1]!.attrs).toEqual({ x: "10", dy: "25" });
-    expect(lineRuns(off.lines[1]!)).toEqual([{ text: "in ", attrs: { "text-decoration": "underline" } }, { text: "pioggia", attrs: { ...BLUE, ...BOLD } }]);
-    expect(emphasisIn(off, at(1, 0), at(1, 3), "underline")).toBe(true);
-    expect(emphasisIn(off, at(1, 3), at(1, 10), "underline")).toBe(false);
-    // Barrato e sottolineato stanno insieme, nell'ordine del file.
-    const both = toggleEmphasis(off, at(1, 0), at(1, 3), "strike");
-    expect(lineRuns(both.lines[1]!)[0]).toEqual({ text: "in ", attrs: { "text-decoration": "underline line-through" } });
-  });
-
   it("sul testo intero, righe e pezzi lasciano il loro valore; un corpo nuovo porta interlinee e spaziature, ciascuna sul suo corpo", () => {
     const spaced: Rich = { ...TWO, attrs: { ...TWO.attrs, "letter-spacing": "1" } };
     const blue = restyleWhole(spaced, "fill", "#009e73");
@@ -93,13 +60,6 @@ describe("formattare", () => {
     expect(lineRuns(all.lines[1]!)).toBe("in pioggia");
     expect(emphasisOf(all, "underline")).toBe(true);
     expect(emphasisOf(emphasizeWhole(all, "strike", false), "strike")).toBe(false);
-  });
-
-  it("un colore uguale a quello della riga non si scrive nel pezzo", () => {
-    const black = setInRange(TWO, at(1, 0), at(1, 10), "fill", "#000000");
-    expect(lineRuns(black.lines[1]!)).toEqual(["in ", { text: "pioggia", attrs: BOLD }]);
-    expect(valuesIn(black, at(1, 0), at(1, 10), "fill")).toEqual(["#000000", "#000000"]);
-    expect(valuesIn(TWO, at(1, 5), at(1, 5), "fill")).toEqual(["#0072b2"]);
   });
 });
 

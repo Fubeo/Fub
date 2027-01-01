@@ -20,7 +20,7 @@
 //   testo, e una parola in grassetto o in un altro colore resta com'è, se il
 //   resto del testo non lo è.
 // - **Le differenze** non si scrivono nel file: sono i campi che dare di
-//   nuovo lo stile cambierebbe (`styleDifferences`).
+//   nuovo lo stile cambierebbe.
 // - **Aggiornare uno stile** dalla selezione dà a chi lo segue soltanto i
 //   campi cambiati, e soltanto a chi non ne aveva una differenza.
 // - **Chi non si riscrive** resta com'è e si conta: un oggetto bloccato, o
