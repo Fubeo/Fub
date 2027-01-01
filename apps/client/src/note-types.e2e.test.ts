@@ -223,6 +223,21 @@ describe("la sezione «Tipi» del cassetto", () => {
     await waitFor("si apre il tipo", () => state.currentDoc === "Tipi/Libro.md");
   });
 
+  it("quando il cassetto si ridisegna il tipo aperto resta segnato, col fuoco", async () => {
+    await start({ "Tipi/Libro.md": LIBRO, "Biblioteca/Dune.md": DUNE });
+    const row = () => document.querySelector<HTMLElement>("#types-list .type-row")!;
+    await waitFor("la sezione c'è", () => document.querySelector<HTMLElement>("#types-list")?.hidden === false);
+    row().click();
+    await waitFor("il tipo aperto è segnato", () => row().getAttribute("aria-current") === "true");
+    row().focus();
+    const before = row();
+    const { renderPinned } = await import("./panels/explorer-spaces");
+    renderPinned();
+    expect(row()).not.toBe(before);
+    expect(row().getAttribute("aria-current")).toBe("true");
+    expect(document.activeElement).toBe(row());
+  });
+
   it("senza tipi la sezione non c'è", async () => {
     await start({ "Leggere.md": "Da leggere.\n" });
     await settle();
