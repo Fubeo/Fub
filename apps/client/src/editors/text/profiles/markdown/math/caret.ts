@@ -34,13 +34,19 @@ export function editOptions(display: boolean, tex?: string): KatexOptions {
   };
 }
 
+/// I segni che dentro `\text{…}` si scrivono per nome; gli altri che TeX legge
+/// per sé vogliono solo una `\` davanti.
+const TEXT_SIGNS: Readonly<Record<string, string>> = { "\\": "\\textbackslash ", "^": "\\textasciicircum ", "~": "\\textasciitilde " };
+
 /// Il TeX col segno in ogni punto buono. `pending`, se c'è, è il comando che
 /// si sta scrivendo (dalla `\` al cursore): si disegna come testo, perché a
 /// metà non si legge. `chosen`, se c'è, è il pezzo scelto (T66): sta in un
 /// segno suo, `data-fubsel`, che la pelle colora. Le celle vuote di una
 /// matrice sono spazi vuoti, col loro quadretto.
 export function instrument(tex: string, pending: { from: number; to: number } | null = null, chosen: Span | null = null): string {
-  const map = mapFormula(tex);
+  // Un comando a metà (`\begin{ca`) si legge come un nome solo, lungo uguale:
+  // la sua graffa aperta non prende il resto della formula.
+  const map = mapFormula(pending ? tex.slice(0, pending.from + 1) + tex.slice(pending.from + 1, pending.to).replace(/[^a-zA-Z]/g, "x") + tex.slice(pending.to) : tex);
   const holes = new Set([...holesOf(map), ...emptyCells(map)]);
   // A pari posto, chi va applicato prima finisce più a destra: il segno del
   // punto all'inizio del pezzo scelto ne resta fuori, come quello alla fine.
@@ -65,7 +71,7 @@ export function instrument(tex: string, pending: { from: number; to: number } | 
     marks.push({ at: point.at, remove: 0, insert: `\\htmlData{fubp=${point.at}${hole ? ",fubhole=1" : ""}}{${body}}`, order: 1 });
   }
   if (pending) {
-    const name = tex.slice(pending.from + 1, pending.to);
+    const name = tex.slice(pending.from + 1, pending.to).replace(/[\\{}$%&#_^~]/g, (sign) => TEXT_SIGNS[sign] ?? `\\${sign}`);
     marks.push({ at: pending.from, remove: pending.to - pending.from, insert: `\\htmlData{fubcmd=1}{\\text{\\textbackslash ${name}}}`, order: 2 });
   }
   // Dalla fine, così gli offset dei segni prima restano buoni; in uno stesso

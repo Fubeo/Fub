@@ -78,6 +78,19 @@ describe("personCompletions", () => {
   });
 });
 
+describe("la frase che va avanti dopo un nome", () => {
+  const offered = (query: string) => personCompletions([], query, people()).length > 0;
+
+  it("«@Mario ieri» non offre più di creare una persona; «@Mario Rossi» sì", () => {
+    expect(offered("Mario")).toBe(true);
+    expect(offered("Mario ieri")).toBe(false);
+    expect(offered("Mario Rossi")).toBe(true);
+    expect(offered("Mario Rossi domani")).toBe(false);
+    expect(offered("Maria de Luca")).toBe(true);
+    expect(offered("Élodie Èvre")).toBe(true);
+  });
+});
+
 describe("mentionSource", () => {
   it("cerca ciò che segue la @ e sostituisce dalla @", async () => {
     const source = people(["Persone/Anna.md"]);

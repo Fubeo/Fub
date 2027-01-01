@@ -17,7 +17,7 @@ import type { CellReading, CellValuePort } from "./cell-value";
 import type { CellsOrigin } from "./cells-clipboard";
 import { liveStrings } from "./strings";
 import { shownCellText } from "./table-grid";
-import { parseTsv, serializeTable, type TableAlign } from "./table-model";
+import { columnName, parseTsv, serializeTable, type TableAlign } from "./table-model";
 
 /// Oltre queste righe (senza l'intestazione) o colonne la tabella si legge
 /// meglio in un foglio, e la nota lo propone.
@@ -167,11 +167,6 @@ export function rangeCells(range: string): string[][] | null {
   const match = /^\$?([A-Z]{1,3})\$?(\d{1,7})(?::\$?([A-Z]{1,3})\$?(\d{1,7}))?$/u.exec(range.trim().toUpperCase());
   if (!match) return null;
   const column = (letters: string) => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-  const letters = (index: number): string => {
-    let out = "";
-    for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
-    return out;
-  };
   const c1 = column(match[1]!);
   const r1 = Number(match[2]) - 1;
   const c2 = match[3] ? column(match[3]) : c1;
@@ -182,7 +177,7 @@ export function rangeCells(range: string): string[][] | null {
   const rows: string[][] = [];
   for (let row = top; row <= bottom; row++) {
     const cells: string[] = [];
-    for (let col = left; col <= right; col++) cells.push(`${letters(col)}${row + 1}`);
+    for (let col = left; col <= right; col++) cells.push(`${columnName(col)}${row + 1}`);
     rows.push(cells);
   }
   return rows;

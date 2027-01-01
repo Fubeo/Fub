@@ -121,8 +121,9 @@ describe("i gesti della sbirciata (E11)", () => {
     const openWikilink = vi.fn();
     const peekLink = vi.fn();
     const openPath = vi.fn();
+    const searchTag = vi.fn();
     const profile = createMarkdownProfile({
-      callbacks: { openWikilink, peekLink, linkClick: () => linkClick, searchTag: () => {}, openPath },
+      callbacks: { openWikilink, peekLink, linkClick: () => linkClick, searchTag, openPath },
       completions: { searchNotes: async () => [], listTags: async () => [] },
     });
     const engine = createTextEngine(host, {
@@ -135,7 +136,7 @@ describe("i gesti della sbirciata (E11)", () => {
     view.dispatch({ selection: { anchor: cursor } });
     const press = () =>
       runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Enter", altKey: true }), "editor");
-    return { view, openWikilink, peekLink, openPath, press, dispose: () => { engine.destroy(); host.remove(); } };
+    return { view, openWikilink, peekLink, openPath, searchTag, press, dispose: () => { engine.destroy(); host.remove(); } };
   }
 
   it("Alt-Invio su un wikilink sbircia, col punto che nomina, e non scrive niente", () => {
@@ -187,6 +188,26 @@ describe("i gesti della sbirciata (E11)", () => {
       else expect(e.peekLink).toHaveBeenCalledWith({ kind: "path", path: "../capitoli/Uno.md" });
       e.dispose();
     }
+  });
+
+  it("Ctrl col clic segue anche un tag, un indirizzo web e un titolo della nota; Alt resta del cursore", () => {
+    const e = editor("Altro\n\nUn #viaggio, [il sito](https://example.org/) e [sotto](#la-fine)\n\n# La fine\n", 2);
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const press = (selector: string, init: MouseEventInit) => {
+      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init });
+      e.view.contentDOM.querySelector(selector)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(".cm-fub-tag", { ctrlKey: true })).toBe(true);
+    expect(e.searchTag).toHaveBeenCalledWith("viaggio");
+    expect(press('.cm-fub-link[data-fub-href^="https"]', { ctrlKey: true })).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(e.view.state.selection.main.head).toBe(2);
+    expect(press('.cm-fub-link[data-fub-href^="#"]', { ctrlKey: true })).toBe(true);
+    expect(e.view.state.doc.lineAt(e.view.state.selection.main.head).text).toBe("# La fine");
+    expect(e.openPath).not.toHaveBeenCalled();
+    open.mockRestore();
+    e.dispose();
   });
 
   it("sul Mac il clic che apre è Cmd: Ctrl col clic è il tasto destro", () => {

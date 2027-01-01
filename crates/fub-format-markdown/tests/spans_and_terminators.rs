@@ -546,3 +546,60 @@ fn the_links_of_an_uncalled_footnote_are_in_the_model() {
     );
     assert!(links("```\n[^mai]: [[Codice]]\n```\n").is_empty());
 }
+
+/// Le colonne di comrak contano i byte della riga, tabulazioni comprese: dopo un
+/// tab gli span restano al loro posto, e del testo non si perde niente.
+#[test]
+fn after_a_tab_the_spans_name_the_same_text() {
+    for source in [
+        "T\t[[Nota]] e #tag fine\n",
+        "a\tb\t\tc [[Nota]] #tag\n",
+        "- voce\t[[Nota]] #tag\n",
+        "-\tvoce [[Nota]] #tag\n",
+        "> è\t[[Nota]] #tag\n",
+        "| a\tb | c |\n| - | - |\n| x\ty [[Nota]] | #tag |\n",
+    ] {
+        let doc = parse(source);
+        assert_eq!(slice(source, doc.links[0].span), "[[Nota]]", "{source:?}");
+        let tag = doc
+            .tags
+            .first()
+            .unwrap_or_else(|| panic!("il tag di {source:?}"));
+        assert_eq!(slice(source, tag.span), "#tag", "{source:?}");
+    }
+    let source = "T\t![[Nota]] parola finale\n";
+    let doc = parse(source);
+    assert_eq!(slice(source, doc.links[0].span), "![[Nota]]");
+    let Block::Paragraph { inlines, span, .. } = &doc.body[0] else {
+        panic!("un paragrafo: {:?}", doc.body);
+    };
+    assert_eq!(slice(source, *span), source.trim_end());
+    assert_eq!(inlines.last(), Some(&Inline::Text(" parola finale".into())));
+}
+
+/// Due note in riga con dentro della formattazione, nello stesso paragrafo: la
+/// seconda comincia nel testo che chiude la prima.
+#[test]
+fn a_rich_inline_note_after_another_is_read_too() {
+    for (source, labels) in [
+        ("Testo ^[*uno*] e ^[*due*] fine\n", vec!["*uno*", "*due*"]),
+        ("^[*a*] ^[b] ^[*c* d] fine\n", vec!["*a*", "b", "*c* d"]),
+        ("^[fuori *a* ^[*b*] c] fine\n", vec!["fuori *a* ^[*b*] c"]),
+        ("^[**a** &amp; b]\n", vec!["**a** & b"]),
+    ] {
+        let doc = parse(source);
+        let Block::Paragraph { inlines, .. } = &doc.body[0] else {
+            panic!("un paragrafo: {:?}", doc.body);
+        };
+        let found: Vec<&str> = inlines
+            .iter()
+            .filter_map(|inline| match inline {
+                Inline::Custom { attrs, .. } => attrs["label"].as_str(),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(found, labels, "{source:?}: {inlines:?}");
+        let raw = |inline: &Inline| matches!(inline, Inline::Text(text) if text.contains("^["));
+        assert!(!inlines.iter().any(raw), "{source:?}: {inlines:?}");
+    }
+}

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { history } from "@codemirror/commands";
+import { history, undo } from "@codemirror/commands";
 import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
@@ -304,6 +304,30 @@ describe("la testata in Scrittura", () => {
     expect(view.state.doc.toString()).toContain("cover-y: 45");
     // La testata si è rifatta con la posizione nuova: il fuoco è sul pulsante nuovo.
     expect(document.activeElement).toBe(reposition());
+  });
+
+  it("la copertina cambiata o tolta non lascia la posizione di quella di prima, in un passo d'annullamento", () => {
+    const doc = "---\ncover: foto.jpg\nstato: aperto\ncover-y: 80\n---\nTesto";
+    const dialog = (view: EditorView, name: string, value?: string) => {
+      [...header(view).querySelectorAll<HTMLElement>(".cm-fub-page-cover-tool")].find((b) => b.textContent === "Cambia copertina")!.click();
+      const field = document.querySelector<HTMLInputElement>(".cm-fub-page-popover input")!;
+      if (value !== undefined) {
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      [...document.querySelectorAll<HTMLElement>(".cm-fub-page-popover .cm-fub-page-tool")].find((b) => b.textContent === name)!.click();
+    };
+    const view = mount(doc);
+    dialog(view, "Usa");
+    expect(view.state.doc.toString()).toBe(doc);
+    dialog(view, "Usa", "altra.jpg");
+    expect(view.state.doc.toString()).toBe("---\ncover: altra.jpg\nstato: aperto\n---\nTesto");
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
+    dialog(view, "Togli la copertina");
+    expect(view.state.doc.toString()).toBe("---\nstato: aperto\n---\nTesto");
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 
   it("«Usa» con la copertina che c'era non riscrive niente, nemmeno col commento in coda", () => {
@@ -676,6 +700,23 @@ describe("la riga degli strumenti della testata", () => {
       expect(items[0]!.hasAttribute("aria-checked")).toBe(false);
       items[0]!.click();
       expect(view.state.doc.toString()).toContain("description: \n---\nTesto");
+    } finally {
+      observer.restore();
+      restore();
+    }
+  });
+
+  it("se la testata si è rifatta sotto il menu «⋯», la voce scelta si fa sulla testata nuova", () => {
+    const restore = fakeWidths(300);
+    const observer = fakeObserver();
+    try {
+      const view = mount("---\nstato: aperto\n---\nTesto");
+      observer.layout();
+      header(view).querySelector<HTMLButtonElement>(".cm-fub-page-more")!.click();
+      // Arriva un frontmatter diverso (un altro riquadro, la sincronia).
+      view.dispatch({ changes: { from: view.state.doc.toString().indexOf("aperto"), to: view.state.doc.toString().indexOf("aperto") + 6, insert: "chiuso" } });
+      document.querySelector<HTMLElement>("[role=menuitem]")!.click();
+      expect(view.state.doc.toString()).toContain("stato: chiuso\ndescription: \n---\nTesto");
     } finally {
       observer.restore();
       restore();

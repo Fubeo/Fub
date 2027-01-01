@@ -13,14 +13,15 @@
 import { indentUnit, syntaxTree } from "@codemirror/language";
 import { indentLess, indentMore } from "@codemirror/commands";
 import { selectNextOccurrence } from "@codemirror/search";
-import { EditorSelection, type EditorState, type Extension, Prec } from "@codemirror/state";
+import { EditorSelection, type EditorState, type Extension, type Line, Prec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { moveLinesDown, moveLinesUp } from "../../../commands";
 import { atTextStart } from "../block-prefix";
 import { calloutHead } from "../callout-head";
 import { keepingHeader, movesHeader } from "../commands";
 import { frontmatterRange } from "../render";
-import { headerHiddenUntil } from "./header-guard";
+import { fixedLine } from "../text-parts";
+import { headerHiddenUntil, isHiddenHeaderBlock } from "./header-guard";
 import { type Block, type BlockKind, bodyEnd, innermostAt, subtreeEnd } from "./model";
 import { cursorRun, moveRun, siblingsOf } from "./move";
 import { blockSelection, copyRun, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, vimNormal } from "./selection";
@@ -57,9 +58,10 @@ const TEXTUAL: ReadonlySet<BlockKind> = new Set(["paragraph", "heading", "bullet
 
 /// Backspace all'inizio di un paragrafo di primo livello: le righe vuote
 /// sopra vanno via e il testo si attacca in fondo al blocco di testo sopra,
-/// come in Notion. Sopra un blocco che non è testo resta il Backspace di
-/// sempre.
-export function mergeUpChange(state: EditorState, blocks: readonly Block[]): { from: number; to: number } | null {
+/// come in Notion. Sotto un blocco che non è testo, o che non finisce con del
+/// testo (il recinto dentro una voce, la riga `===` di un titolo), resta il
+/// Backspace di sempre. I `##` che chiudono un titolo restano in fondo.
+export function mergeUpChange(state: EditorState, blocks: readonly Block[]): readonly [{ from: number; to: number }, ...{ from: number; insert: string }[]] | null {
   const { main } = state.selection;
   if (!main.empty || state.selection.ranges.length > 1) return null;
   const index = blocks.findIndex((block) => block.depth === 0 && atTextStart(state, block.from));
@@ -72,15 +74,59 @@ export function mergeUpChange(state: EditorState, blocks: readonly Block[]): { f
   // Fra i due c'è del testo che non è di un blocco: non se ne va con le righe vuote.
   if (state.doc.sliceString(above.to, blocks[index]!.from).trim() !== "") return null;
   // Il blocco sopra finisce nel suo ultimo discendente: il testo va lì.
-  return { from: above.to, to: blocks[index]!.from };
+  const start = blocks[index]!.from;
+  const last = state.doc.lineAt(above.to);
+  if (fixedLine(state.doc, last, syntaxTree(state))) return null;
+  const closing = above.kind === "heading" ? closingSigns(state, last) : last.to;
+  if (closing === last.to) return [{ from: above.to, to: start }];
+  return [{ from: closing, to: start }, { from: state.doc.lineAt(start).to, insert: state.doc.sliceString(closing, above.to) }];
+}
+
+/// Backspace all'inizio di un testo attaccato sotto un recinto, una tabella, un
+/// separatore, la riga `===` di un titolo o le proprietà: la riga sopra, col
+/// testo in coda, non sarebbe più la stessa. Il testo resta dov'è e il cursore
+/// va in fondo a quello del blocco sopra. `null` se le righe si uniscono.
+function besideClosing(state: EditorState): number | null {
+  const { main } = state.selection;
+  if (!main.empty || state.selection.ranges.length > 1) return null;
+  const line = state.doc.lineAt(main.head);
+  if (main.head !== line.from || line.number === 1 || !line.text.trim()) return null;
+  const tree = syntaxTree(state);
+  const above = state.doc.line(line.number - 1);
+  const yaml = frontmatterRange(state.doc);
+  if (yaml && main.head >= yaml.to && above.from < yaml.to) return main.head;
+  if (yaml && main.head < yaml.to) return null;
+  const closed = fixedLine(state.doc, above, tree);
+  // Dentro lo stesso blocco (due righe di codice) sono righe come le altre.
+  if (!closed || closed.last.to >= line.to) return null;
+  const node = tree.resolveInner(above.to, -1);
+  if (node.name === "HeaderMark") return state.doc.line(above.number - 1).to;
+  for (let each: typeof node | null = node; each; each = each.parent) {
+    if (each.name === "FencedCode") return each.getChild("CodeText")?.to ?? above.to;
+  }
+  return above.to;
+}
+
+/// Dove cominciano i `##` che chiudono il titolo della riga, con lo spazio
+/// prima: la fine della riga se non ne ha.
+function closingSigns(state: EditorState, line: Line): number {
+  const mark = syntaxTree(state).resolveInner(line.from + line.text.trimEnd().length, -1);
+  if (mark.name !== "HeaderMark" || state.doc.sliceString(line.from, mark.from).trim() === "") return line.to;
+  return line.from + line.text.slice(0, mark.from - line.from).trimEnd().length;
 }
 
 const mergeUp: Command = (view) => {
   if (view.state.readOnly) return false;
   const blocks = modelNear(view.state, view.state.selection.main.head);
-  const range = mergeUpChange(view.state, blocks) ?? emptyParagraphChange(view.state, blocks);
-  if (!range) return false;
-  view.dispatch({ changes: range, selection: EditorSelection.cursor(range.from), userEvent: "delete.backward", scrollIntoView: true });
+  const empty = emptyParagraphChange(view.state, blocks);
+  const changes = mergeUpChange(view.state, blocks) ?? (empty && [empty]);
+  if (!changes) {
+    const beside = besideClosing(view.state);
+    if (beside === null) return false;
+    view.dispatch({ selection: EditorSelection.cursor(beside), scrollIntoView: true });
+    return true;
+  }
+  view.dispatch({ changes, selection: EditorSelection.cursor(changes[0]!.from), userEvent: "delete.backward", scrollIntoView: true });
   return true;
 };
 
@@ -219,14 +265,14 @@ export function blockTextSpan(state: EditorState, blocks: readonly Block[], inde
   }
 }
 
-/// I blocchi di primo livello del corpo: tutti, tranne il frontmatter, che è
-/// la testata della pagina e non un blocco da scegliere.
-function bodyRun(blocks: readonly Block[]): { first: number; last: number } | null {
+/// I blocchi di primo livello del corpo: tutti, tranne il frontmatter e il
+/// titolo ripiegato, che sono la testata della pagina e non blocchi da scegliere.
+function bodyRun(state: EditorState, blocks: readonly Block[]): { first: number; last: number } | null {
   let first = -1;
   let last = -1;
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i]!;
-    if (block.depth !== 0 || block.kind === "frontmatter") continue;
+    if (block.depth !== 0 || block.kind === "frontmatter" || isHiddenHeaderBlock(state, block)) continue;
     if (first < 0) first = i;
     last = i;
   }
@@ -235,7 +281,7 @@ function bodyRun(blocks: readonly Block[]): { first: number; last: number } | nu
 
 /// Mod-a coi blocchi: la prima volta il testo del blocco del cursore, la
 /// seconda tutti i blocchi del corpo, come selezione di blocchi. Oltre non
-/// fa altro. Una nota col solo frontmatter non ha blocchi da prendere: il
+/// fa altro. Una nota con la sola testata non ha blocchi da prendere: il
 /// tasto si ferma lì e la selezione resta com'era.
 export const selectBlockThenAll: Command = (view) => {
   const state = view.state;
@@ -250,7 +296,7 @@ export const selectBlockThenAll: Command = (view) => {
       return true;
     }
   }
-  const body = bodyRun(blocks);
+  const body = bodyRun(state, blocks);
   if (!body) return true;
   const current = selected ? runOfSelection(blocks, selected) : null;
   if (current && current.first === body.first && current.last === body.last) return true;

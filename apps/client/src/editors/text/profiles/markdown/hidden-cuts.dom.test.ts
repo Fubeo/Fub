@@ -27,6 +27,20 @@ describe("la parola cancellata si ferma ai segni che non si vedono", () => {
     expect(after("ora| **poi** z", "wordCanc")).toBe("ora|**poi** z");
   });
 
+  it("a capo riga, saltati i segni di un formato, unisce le due righe come una lettera sola", () => {
+    for (const [doc, word, letter] of [
+      ["prima\n**|b**", "wordBack", "back"],
+      ["prima\n***|b***", "wordBack", "back"],
+      ["**ciao|**\nmondo", "wordCanc", "canc"],
+      ["**ciao|**\n- mondo", "wordCanc", "canc"],
+      ["**|b** in cima", "wordBack", "back"],
+    ] as const) {
+      expect(after(doc, word, "mai"), doc).toBe(after(doc, letter, "mai"));
+    }
+    expect(after("prima\n**|b**", "wordBack", "mai")).toBe("prima|**b**");
+    expect(after("**ciao|**\nmondo", "wordCanc", "mai").replace("|", "")).toBe("**ciao**mondo");
+  });
+
   it("un commento mai visto resta", () => {
     expect(after("a %%segreto%% |ora", "wordBack")).toBe("a %%segreto%%|ora");
     expect(after("ora| %%segreto%% z", "wordCanc")).toBe("ora|%%segreto%% z");

@@ -361,22 +361,54 @@ export function moveRun(state: EditorState, blocks: readonly Block[], run: Block
 /// Il rientro di una riga: gli spazi e le tabulazioni in testa.
 const leading = (line: string): string => /^[ \t]*/.exec(line)![0];
 
-/// Il rientro dei figli di una voce: quello del primo figlio se ne ha, se no
-/// quanto il segno della voce e il suo spazio («- », «1. »).
+/// Le colonne di un rientro: una tabulazione arriva al multiplo di 4 dopo.
+function columns(indent: string, start = 0): number {
+  let column = start;
+  for (const char of indent) column = char === "\t" ? column + 4 - (column % 4) : column + 1;
+  return column;
+}
+
+/// Il rientro dei figli di una voce: quello del primo figlio che ha una riga
+/// sua, se no fin dove comincia il testo della voce, oltre il suo segno («- »,
+/// «1. ») e quelli delle voci che la contengono sulla stessa riga (`- - a`).
 function childIndent(state: EditorState, blocks: readonly Block[], item: number): string | null {
-  const child = blocks.findIndex((block) => block.parent === item);
+  const line = state.doc.lineAt(blocks[item]!.from);
+  const child = blocks.findIndex((block) => block.parent === item && block.from > line.to);
   if (child >= 0) return leading(state.doc.lineAt(blocks[child]!.from).text);
-  const head = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+)/.exec(state.doc.lineAt(blocks[item]!.from).text);
-  return head ? head[1]! + " ".repeat(head[2]!.length + Math.min(4, head[3]!.length)) : null;
+  let signs = 0;
+  for (let at = item; at >= 0 && blocks[at]!.from >= line.from; at = blocks[at]!.parent) if (isListItem(blocks[at])) signs++;
+  const own = leading(line.text);
+  let rest = line.text.slice(own.length);
+  const start = columns(own);
+  let column = start;
+  for (; signs > 0; signs--) {
+    const head = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/.exec(rest);
+    if (!head) return null;
+    const mark = column + head[1]!.length;
+    const text = columns(head[2]!, mark);
+    // Con più di quattro spazi (o nessun testo) il testo comincia dopo uno.
+    column = text > mark && text - mark <= 4 ? text : mark + 1;
+    rest = rest.slice(head[0].length);
+  }
+  return own + " ".repeat(column - start);
 }
 
 /// Il testo con il rientro `from` di ogni riga sostituito da `to`. Le righe
 /// vuote restano vuote; una riga meno rientrata (una continuazione pigra)
-/// prende comunque il rientro nuovo.
+/// prende comunque il rientro nuovo. Conta le colonne, non i caratteri: una
+/// riga rientrata con una tabulazione dove `from` ha spazi (o il contrario)
+/// resta rientrata di altrettanto.
 export function reindent(text: string, from: string, to: string): string {
+  const base = columns(from);
+  const shifted = (columns(to) - base) % 4 !== 0;
   return text.split("\n").map((line) => {
     if (line.trim() === "") return line;
-    return to + (line.startsWith(from) ? line.slice(from.length) : line.trimStart());
+    const indent = leading(line);
+    const same = indent.startsWith(from);
+    // Le tabulazioni che restano valgono lo stesso soltanto se il testo si
+    // sposta di un multiplo di 4 colonne.
+    if (same && !(shifted && indent.includes("\t", from.length))) return to + line.slice(from.length);
+    return to + " ".repeat(Math.max(0, columns(indent) - base)) + line.slice(indent.length);
   }).join("\n");
 }
 

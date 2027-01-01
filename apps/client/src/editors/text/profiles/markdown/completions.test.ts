@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { EditorState } from "@codemirror/state";
-import { CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { CompletionContext, insertCompletionText, type CompletionResult } from "@codemirror/autocomplete";
 import {
   blockContext,
   blockIds,
@@ -25,7 +26,6 @@ import {
   vaultHeadingContext,
   vaultHeadingSource,
   wikilinkContext,
-  wikilinkInsertText,
   wikilinkSource,
 } from "./completions";
 import type { VaultBlockNote, VaultBlockPort } from "./blocks/vault-blocks";
@@ -99,16 +99,6 @@ describe("tagContext", () => {
   });
 });
 
-describe("wikilinkInsertText", () => {
-  it("aggiunge ]] quando dopo il cursore non c'è", () => {
-    expect(wikilinkInsertText("Alpha", " e poi")).toBe("Alpha]]");
-  });
-
-  it("NON raddoppia ]] se è già subito dopo il cursore", () => {
-    expect(wikilinkInsertText("Alpha", "]] e poi")).toBe("Alpha");
-  });
-});
-
 describe("noteCompletions", () => {
   const docs = ["Alpha.md", "Progetti/Beta.md", "Progetti/Alpha.md", "Note.backup"];
 
@@ -124,8 +114,8 @@ describe("noteCompletions", () => {
   });
 
   it("con ]] già presente l'inserimento non chiude di nuovo", () => {
-    const beta = noteCompletions(docs, true).find((c) => c.label === "Beta");
-    expect(beta?.apply).toBe("Beta");
+    const beta = noteCompletions(docs, true).find((c) => c.label === "Beta")!;
+    expect(afterChoice("[[B]]", { from: 2, options: [beta] }, 3)).toBe("[[Beta]]¦");
   });
 
   it("il nome pagina segue la regola di pageName anche sui nomi ostili", () => {
@@ -143,6 +133,21 @@ describe("tagCompletions", () => {
   });
 });
 
+/// Il testo dopo la scelta della prima voce, col cursore al posto di `¦`.
+function afterChoice(doc: string, res: CompletionResult, pos: number): string {
+  const option = res.options[0]!;
+  const to = res.to ?? pos;
+  let state = EditorState.create({ doc, selection: { anchor: pos } });
+  if (typeof option.apply === "function") {
+    const view = { get state() { return state; }, dispatch(spec: TransactionSpec) { state = state.update(spec).state; } };
+    option.apply(view as unknown as EditorView, option, res.from, to);
+  } else {
+    state = state.update(insertCompletionText(state, option.apply ?? option.label, res.from, to)).state;
+  }
+  const text = state.doc.toString();
+  return `${text.slice(0, state.selection.main.head)}¦${text.slice(state.selection.main.head)}`;
+}
+
 describe("wikilinkSource (headless)", () => {
   const searchNotes = async () => ["Alpha.md", "Progetti/Beta.md"];
 
@@ -156,10 +161,26 @@ describe("wikilinkSource (headless)", () => {
     expect(res.options[0].apply).toBe("Alpha]]");
   });
 
-  it("con ]] subito dopo il cursore l'inserimento non chiude di nuovo", async () => {
+  it("con ]] subito dopo il cursore non chiude di nuovo, e il cursore esce dal link", async () => {
     const doc = "vedi [[Al]] fine";
     const res = (await wikilinkSource(searchNotes)(ctxAt(doc, 9))) as CompletionResult;
-    expect(res.options[0].apply).toBe("Alpha");
+    expect(afterChoice(doc, res, 9)).toBe("vedi [[Alpha]]¦ fine");
+    const alias = "vedi [[Al|lei]] fine";
+    const named = (await wikilinkSource(searchNotes)(ctxAt(alias, 9))) as CompletionResult;
+    expect(afterChoice(alias, named, 9)).toBe("vedi [[Alpha|lei]]¦ fine");
+  });
+
+  it("con più cursori la scelta vale per tutti, come prima", async () => {
+    const doc = "[[Al]]\n[[Al]]";
+    const res = (await wikilinkSource(searchNotes)(ctxAt(doc, 4))) as CompletionResult;
+    let state = EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.cursor(4), EditorSelection.cursor(11)]),
+      extensions: EditorState.allowMultipleSelections.of(true),
+    });
+    const view = { get state() { return state; }, dispatch(spec: TransactionSpec) { state = state.update(spec).state; } };
+    (res.options[0]!.apply as (...args: unknown[]) => void)(view, res.options[0], res.from, res.to);
+    expect(state.doc.toString()).toBe("[[Alpha]]\n[[Alpha]]");
   });
 
   it("fuori dalla prima riga il range resta sulla riga del cursore", async () => {
@@ -170,7 +191,7 @@ describe("wikilinkSource (headless)", () => {
     const res = (await wikilinkSource(searchNotes)(ctxAt(closed, atClose))) as CompletionResult;
     expect(res.from).toBe(closed.indexOf("[[") + 2);
     expect(res.to).toBe(atClose);
-    expect(res.options[0].apply).toBe("Alpha");
+    expect(afterChoice(closed, res, atClose)).toBe("prima riga\nvedi [[Alpha]]¦ fine");
 
     const open = "prima riga\nvedi [[Al";
     const tail = (await wikilinkSource(searchNotes)(ctxAt(open, open.length))) as CompletionResult;
@@ -182,7 +203,7 @@ describe("wikilinkSource (headless)", () => {
     const at = spec.indexOf("¦");
     const doc = spec.slice(0, at) + spec.slice(at + 1);
     const res = (await source(ctxAt(doc, at))) as CompletionResult | null;
-    return res && doc.slice(0, res.from) + String(res.options[0]!.apply) + doc.slice(res.to ?? at);
+    return res && afterChoice(doc, res, at).replace("¦", "");
   }
 
   it("dopo l'alias o dopo un titolo già scritto non propone note, che li cancellerebbero", async () => {
@@ -451,7 +472,7 @@ describe("titoli nei wikilink", () => {
     expect(result.options).toEqual([{ label: "Piano bozza", detail: "H2", apply: "Piano bozza]]", type: "text" }]);
     const closed = (await source(ctxAt("[[#]]", 3))) as CompletionResult;
     expect(asked[1]).toBe("");
-    expect(closed.options[0]!.apply).toBe("Piano bozza");
+    expect(afterChoice("[[#]]", closed, 3)).toBe("[[#Piano bozza]]¦");
   });
 
   it("dopo # la sorgente delle note tace", async () => {
