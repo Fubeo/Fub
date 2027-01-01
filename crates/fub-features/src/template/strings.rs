@@ -142,6 +142,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.unique.name.title", "Nome")
         .with("note.unique.name.desc", "Nome della nota, anche dentro una cartella (Progetti/Idea). Se lo lasci vuoto: «Senza titolo».")
         .with(N_UNTITLED, "Senza titolo")
+        .with(N_RANDOM, "Nota")
         .with("note.unique.random.title", "Nome casuale")
         .with(
             "note.unique.random.desc",
@@ -445,6 +446,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.unique.name.title", "Name")
         .with("note.unique.name.desc", "Name of the note, also inside a folder (Projects/Idea). If you leave it empty: “Untitled”.")
         .with(N_UNTITLED, "Untitled")
+        .with(N_RANDOM, "Note")
         .with("note.unique.random.title", "Random name")
         .with(
             "note.unique.random.desc",

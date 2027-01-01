@@ -67,6 +67,7 @@ vi.mock("../host/query", async (original) => ({
 import { emit } from "../state/store";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { t } from "../i18n/strings";
+import { searchExpression } from "../host/query";
 import { mountSearch } from "./search";
 
 const input = () => document.getElementById("search-input") as HTMLInputElement;
@@ -226,4 +227,48 @@ it("«Mostra altri» sparisce se le note che mancavano non ci sono più", async 
   rows()[50]!.click();
   await settle();
   expect(rows()).toHaveLength(55);
+});
+
+/// Il motivo detto per la virgoletta lasciata aperta.
+function syntaxReason(): string {
+  try {
+    searchExpression('poche "aperta', [], []);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return "";
+}
+
+/// Sceglie una voce dal menu «⋯» dei risultati.
+async function choose(label: string): Promise<void> {
+  button(t("search.more_actions"))!.click();
+  [...document.querySelectorAll<HTMLButtonElement>("#context-menu button")]
+    .find((each) => each.querySelector(".menu-label")?.textContent === label)!.click();
+  await settle();
+}
+
+it("la sintassi aperta resta aperta quando la lista si rifà, e si chiude dal suo menu", async () => {
+  await choose(t("search.syntax_help"));
+  expect(list().querySelectorAll(".search-syntax")).toHaveLength(1);
+  await write("prova nuova");
+  expect(list().querySelectorAll(".search-syntax")).toHaveLength(1);
+  await choose(t("search.syntax_help"));
+  expect(list().querySelector(".search-syntax")).toBeNull();
+  await write("prova");
+  expect(list().querySelector(".search-syntax")).toBeNull();
+});
+
+it("«Mostra altri» con una sintassi a metà lascia i risultati dove sono e lo dice", async () => {
+  vault.docs = Array.from({ length: 60 }, (_, n) => `n${n}.md`);
+  await write("poche");
+  // Ancora nel debounce: la domanda a metà non è stata fatta.
+  input().value = 'poche "aperta';
+  input().dispatchEvent(new Event("input"));
+  rows()[50]!.click();
+  await settle();
+  expect(rows()).toHaveLength(51);
+  expect(document.getElementById("search-summary")!.textContent).not.toBe(t("search.unavailable"));
+  await settle(400);
+  expect(rows()).toHaveLength(51);
+  expect(document.getElementById("search-summary")!.textContent).toBe(t("search.syntax_incomplete", { reason: syntaxReason() }));
 });

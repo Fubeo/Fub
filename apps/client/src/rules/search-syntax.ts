@@ -357,6 +357,13 @@ class Parser {
   }
 }
 
+/// Un valore scritto fra virgolette come lo rilegge `quoted`: le virgolette e
+/// le barre rovesce che contiene si proteggono, non si tolgono (una cartella
+/// può chiamarsi `Casa "al mare"`).
+export function quotedValue(value: string): string {
+  return `"${value.replace(/["\\]/g, "\\$&")}"`;
+}
+
 const hasWs = (value: string) => Array.from(value).some((c) => isWs(c));
 
 const SCOPES: Record<string, TextScope> = { line: "line", block: "block", section: "section" };

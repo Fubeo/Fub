@@ -394,12 +394,14 @@ fn markdown_edit(
     let Some(text) = source.get(link.span.start..link.span.end) else {
         return Ok(None);
     };
-    // La destinazione com'è scritta, dopo `](`: se non la si ritrova tale e
-    // quale (escape, link per riferimento) non si indovina dove sia.
-    let Some(open) = text.find("](") else {
-        return Ok(None);
-    };
-    let Some(at) = text[open..].find(raw).map(|found| open + found) else {
+    // La destinazione com'è scritta, dopo l'ultimo `](` che la porta: anche il
+    // testo del link può contenerne uno (un'immagine, del codice). Se non la si
+    // ritrova tale e quale (escape, link per riferimento) non si indovina dove sia.
+    let Some(at) = text.rmatch_indices("](").find_map(|(open, sign)| {
+        let after = text[open + sign.len()..].trim_start();
+        let written = after.strip_prefix('<').unwrap_or(after);
+        written.starts_with(raw).then(|| text.len() - written.len())
+    }) else {
         return Ok(None);
     };
     let next = if written == outline[index].slug {

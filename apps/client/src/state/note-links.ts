@@ -63,3 +63,10 @@ export function wikiPathCandidates(doc: string): string[] {
   const withoutExtension = doc.replace(/\.[^./]+$/, "");
   return withoutExtension === doc ? [doc] : [withoutExtension, doc];
 }
+
+/// Un wikilink sa nominare `target`: `Appunti C#` no, perché il `#` aprirebbe
+/// un titolo, e così `^`, `|` e le quadre. Quelle note si collegano con un link
+/// Markdown, che i segni li codifica.
+export function writableInWikilink(target: string): boolean {
+  return !/[[\]|#^]/.test(target);
+}

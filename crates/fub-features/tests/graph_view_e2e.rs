@@ -387,6 +387,23 @@ fn missing_notes_become_nodes_only_when_asked() {
     assert!(nodes(&with_attachments).contains(&"manca.png".to_string()));
 }
 
+/// Un punto nel nome non fa un allegato: `Versione 1.2` è una nota che manca, e
+/// un link Markdown a un titolo nomina la sua nota, non un file a parte.
+#[test]
+fn a_missing_note_with_a_dot_in_its_name_is_not_an_attachment() {
+    let vault = Vault::new();
+    vault.put(
+        "A.md",
+        "[[Versione 1.2]] ![[manca.png]] [x](persa.md#Uno) [y](persa.md#Due)\n",
+    );
+    let mut ws = vault.open();
+    let on = toggle(&mut ws, "show_missing");
+    assert_eq!(
+        on["missing"],
+        serde_json::json!(["Versione 1.2", "persa.md"])
+    );
+}
+
 /// Un'azione della view, e il payload del grafo ridisegnato.
 fn act(ws: &mut Workspace, action: &str, args: serde_json::Value) -> serde_json::Value {
     let update = ws

@@ -458,6 +458,13 @@ fn unique_names_never_overwrite_and_random_comes_from_the_host() {
     let a = random_name(&host).unwrap();
     let b = random_name(&host).unwrap();
     assert_ne!(a, b, "due chiamate non danno mai lo stesso blocco");
+    assert!(a.as_str().starts_with("Nota-"), "{a}");
+    let english = MemoryHost::new().with_locale(fub_abi::locale::Locale {
+        language: "en-US".into(),
+        ..Default::default()
+    });
+    let name = random_name(&english).unwrap();
+    assert!(name.as_str().starts_with("Note-"), "{name}");
     let denied = MemoryHost::new().without_entropy();
     assert!(matches!(
         random_name(&denied),

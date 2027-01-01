@@ -83,7 +83,8 @@ export function relativeUrl(from: string, to: string): string {
   return `${"../".repeat(ups)}${rest}`;
 }
 
-function encodeSegment(segment: string): string {
+/** Un pezzo di indirizzo, o il titolo dopo il `#`, dentro un link Markdown: anche le parentesi, che lo chiuderebbero. */
+export function encodeSegment(segment: string): string {
   return encodeURIComponent(segment).replace(/[!'()*]/g, (ch) =>
     `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 }

@@ -32,6 +32,7 @@ import {
 import { keptExtension, placedTitle, renamedPath as renamedPagePath } from "../state/page-rename";
 import { errorText } from "../host/errors";
 import { FOLDER_PAGE_STEM, isFolderPage, nameFault, normalizedName } from "../rules/mirrored";
+import { quotedValue } from "../rules/search-syntax";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { setTooltip } from "../ui/tooltip";
@@ -145,7 +146,7 @@ export async function copyPath(path: string): Promise<void> {
 export function searchInFolder(path: string): void {
   revealSidePanel("sidebar");
   showPanel("search");
-  searchFor(`folder:"${path.replace(/"/g, "")}" `);
+  searchFor(`folder:${quotedValue(path)} `);
 }
 
 export async function newNote(folder: string | null = state.activeSpace): Promise<void> {

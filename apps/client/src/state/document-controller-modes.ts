@@ -11,6 +11,7 @@ import {
   type SurfaceReference,
 } from "../editors/core/registry";
 import { modeById, modeForContext, modeToggleTarget, opensInReading } from "../editors/core/surface-modes";
+import { encodeSegment } from "../editors/media/attachment-target";
 import { pageName } from "../rules/organizer";
 import { declaredFences } from "../rules/syntax";
 import { lazyPart } from "../ui/lazy-part";
@@ -20,7 +21,7 @@ import { contentLookPreference, markLook, resolveLook, type Look } from "../them
 import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { type PaneMode, type ViewContext } from "../host/contract";
-import { linkPreference, markdownDestination, wikiPathCandidates, type LinkFormat, type LinkPreference } from "./note-links";
+import { linkPreference, markdownDestination, wikiPathCandidates, writableInWikilink, type LinkFormat, type LinkPreference } from "./note-links";
 import { emit, openVaultRoot, trackStateWrite } from "./store";
 import { recorderOpened } from "./open-recorders";
 import { syntaxForms } from "../host/query";
@@ -137,16 +138,19 @@ export async function copyAnchorLink(): Promise<void> {
     return;
   }
   const preference = await linkPreference();
+  const target = await wikilinkTarget(focused.doc, preference);
   let link: string;
-  if (preference.style === "markdown") {
-    const point = anchor.kind === "block" ? `^${anchor.id}` : encodeURIComponent(anchor.text);
+  if (target === null) {
+    const point = anchor.kind === "block" ? `^${anchor.id}` : encodeSegment(anchor.text);
     const title = anchor.kind === "heading" ? anchor.text : pageName(focused.doc);
     link = `[${title.replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", focused.doc, "absolute")}#${point})`;
   } else {
     // I caratteri che un wikilink usa per sé non possono stare in un titolo
-    // citato: chiuderebbero il link o ne aprirebbero un altro campo.
-    const fragment = anchor.kind === "block" ? `^${anchor.id}` : anchor.text.replace(/[[\]|#^]/g, " ").replace(/\s+/g, " ").trim();
-    link = `[[${await wikiTarget(focused.doc, preference.format)}#${fragment}]]`;
+    // citato: chiuderebbero il link o ne aprirebbero un altro campo. Si
+    // tolgono, senza uno spazio al loro posto: l'indirizzo di un titolo non li
+    // conta (`heading_slug`), uno spazio in più sì.
+    const fragment = anchor.kind === "block" ? `^${anchor.id}` : anchor.text.replace(/[[\]|#^]/g, "").replace(/\s+/g, " ").trim();
+    link = `[[${target}#${fragment}]]`;
   }
   await writeClipboardText(link).then(
     () => notify(t("document.anchor_copied", { link }), "info"),
@@ -160,9 +164,12 @@ export async function copyAnchorLink(): Promise<void> {
 export async function copyNoteLinks(docs: readonly string[]): Promise<void> {
   if (docs.length === 0) return;
   const preference = await linkPreference();
-  const links = await Promise.all(docs.map(async (doc) => preference.style === "markdown"
-    ? `[${pageName(doc).replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", doc, "absolute")})`
-    : `[[${await wikiTarget(doc, preference.format)}]]`));
+  const links = await Promise.all(docs.map(async (doc) => {
+    const target = await wikilinkTarget(doc, preference);
+    return target === null
+      ? `[${pageName(doc).replace(/[[\]\\]/g, "\\$&")}](${markdownDestination("", doc, "absolute")})`
+      : `[[${target}]]`;
+  }));
   const text = links.join("\n");
   await writeClipboardText(text).then(
     () => notify(links.length === 1 ? t("document.anchor_copied", { link: text }) : t("explorer.links_copied", { count: String(links.length) }), "info"),
@@ -197,12 +204,20 @@ function wikiTarget(doc: string, format: LinkFormat): Promise<string> {
   return format === "shortest" ? wikiReference(doc) : firstResolving(doc, wikiPathCandidates(doc));
 }
 
+/// Il bersaglio del wikilink a `doc`, o `null` se il link va scritto in
+/// Markdown: lo vuole il vault, o il nome ha segni che un wikilink usa per sé.
+async function wikilinkTarget(doc: string, preference: LinkPreference): Promise<string | null> {
+  if (preference.style === "markdown") return null;
+  const target = await wikiTarget(doc, preference.format);
+  return writableInWikilink(target) ? target : null;
+}
+
 /// Il rimando a una nota scritto da dentro `from` come vuole il vault.
 export async function noteReference(from: string, doc: string, preference: LinkPreference): Promise<SurfaceReference> {
-  if (preference.style === "markdown") {
-    return { kind: "note", name: pageName(doc), link: markdownDestination(from, doc, preference.format) };
-  }
-  return { kind: "note", name: await wikiTarget(doc, preference.format) };
+  const target = await wikilinkTarget(doc, preference);
+  return target === null
+    ? { kind: "note", name: pageName(doc), link: markdownDestination(from, doc, preference.format) }
+    : { kind: "note", name: target };
 }
 
 /// Il modo effettivo è quello che il riquadro ricorda per la famiglia della

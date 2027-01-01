@@ -487,6 +487,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       label: t("tabmenu.split_right"),
       hint: chord("shell.pane.split.right"),
       run: () => {
+        if (now() < 0) return;
         const added = split(r.id, "row");
         if (added) {
           openIn(added, doc);
@@ -495,7 +496,9 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       },
     }, ...(platformSupports("multipleWindows") ? [{
       label: t("tabmenu.new_window"),
-      run: () => void import("../state/document-windows").then((windows) => windows.openCurrentInNewWindow(doc)),
+      run: () => {
+        if (now() >= 0) void import("../state/document-windows").then((windows) => windows.openCurrentInNewWindow(doc));
+      },
     }] : [])] : []),
     // Le pile compaiono soltanto quando ce n'è una.
     ...(stacks.length > 0 ? [{ label: t("tabmenu.stacks"), items: stackItems }] : []),
@@ -503,6 +506,7 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       separator: true,
       label: t("tabmenu.copy_path"),
       run: () => {
+        if (now() < 0) return;
         void writeClipboardText(doc).then(
           () => notify(t("tabmenu.path_copied", { path: doc }), "info"),
           () => notify(t("tabmenu.copy_failed"), "guasto"),

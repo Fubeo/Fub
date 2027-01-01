@@ -216,7 +216,7 @@ fn markdown_links_keep_the_way_their_fragment_was_written() {
         "## Piano iniziale\n\n[qui](#piano-iniziale) e [[Nota#Piano iniziale]].\n\n## Altro\n";
     let c = "[uno](Nota.md#piano-iniziale) [due](Nota.md#Piano%20iniziale) \
              [tre](<Nota.md#Piano iniziale>) [quattro](Altra.md#piano-iniziale) \
-             [cinque](Nota.md#altro) [sei](Nota.md#^blocco)\n";
+             [cinque](Nota.md#altro) [sei](Nota.md#^blocco)\n[sette ![x](Nota.md#piano-iniziale.png)](Nota.md#piano-iniziale)\n";
     vault.put("Nota.md", nota);
     vault.put("c.md", c);
     vault.put("Altra.md", ALTRA);
@@ -235,7 +235,7 @@ fn markdown_links_keep_the_way_their_fragment_was_written() {
         vault.read("c.md"),
         "[uno](Nota.md#piano-finale) [due](Nota.md#Piano%20finale) \
          [tre](<Nota.md#Piano%20finale>) [quattro](Altra.md#piano-iniziale) \
-         [cinque](Nota.md#altro) [sei](Nota.md#^blocco)\n"
+         [cinque](Nota.md#altro) [sei](Nota.md#^blocco)\n[sette ![x](Nota.md#piano-iniziale.png)](Nota.md#piano-finale)\n"
     );
     assert_eq!(vault.read("Altra.md"), ALTRA);
 }
