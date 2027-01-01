@@ -260,7 +260,7 @@ function cacheKey(scope: ProofScope, text: string, listItem: boolean): string {
 /// I dizionari della macchina non danno avvisi: una risposta che dice che il
 /// dizionario della lingua manca (`missingDictionary`) non entra nella cache,
 /// né i suoi rilievi né la sua lingua. Chi installa il dizionario con Fub
-/// aperto lo vede appena la superficie si rimonta.
+/// aperto lo vede al controllo dopo: il motore lo cerca di nuovo.
 ///
 /// È una LRU con tre tetti, segmenti, testo e configurazioni, perché vive
 /// quanto l'app.
@@ -541,7 +541,8 @@ export class ProofClient {
   }
 
   private loadConfig(): Promise<Config | null> {
-    this.config ??= this.ports.settings().then(
+    if (this.config) return this.config;
+    const asked: Promise<Config | null> = this.ports.settings().then(
       (entries) => {
         const value = (key: string) => entries.find((entry) => entry.spec.key === key)?.value;
         // Senza impostazioni il correttore non è montato: si tace.
@@ -563,9 +564,14 @@ export class ProofClient {
           words: Array.isArray(words) ? words.filter((w): w is string => typeof w === "string") : [],
         };
       },
-      () => null,
+      () => {
+        // Una lettura fallita vale per questa domanda: quella dopo ci riprova.
+        if (this.config === asked) this.config = null;
+        return null;
+      },
     );
-    return this.config;
+    this.config = asked;
+    return asked;
   }
 
   /// I segmenti da chiedere, in richieste entro i limiti della route.
