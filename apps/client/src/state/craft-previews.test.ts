@@ -65,10 +65,12 @@ function rendered(preview: CraftPreview, image: CraftPreviewImage): CraftPreview
 
 const LOGO = "Disegni/logo.vectorcraft";
 const SCHIZZO = "Disegni/schizzo.vectorcraft";
+/// I due nomi che LightCraft dà all'XMP di `Foto/IMG_0001.CR3`.
+const XMPS = ["Foto/IMG_0001.xmp", "Foto/IMG_0001.CR3.xmp"];
 const BYTES = { bytes: new Uint8Array([0x7b, 0x7d, 0xff]), mime: "application/octet-stream" };
 
 async function boot(craft: FakeCraft, craftRender?: (doc: string, size: CraftPreviewSize) => Promise<CraftPreview>) {
-  const host = createFakeHost({ resources: { [LOGO]: BYTES, [SCHIZZO]: BYTES }, craft, ...(craftRender ? { craftRender } : {}) });
+  const host = createFakeHost({ resources: { [LOGO]: BYTES, [SCHIZZO]: BYTES, ...Object.fromEntries(XMPS.map((doc) => [doc, BYTES])) }, craft, ...(craftRender ? { craftRender } : {}) });
   box.host = host;
   vi.resetModules();
   const store = await import("./store");
@@ -188,6 +190,33 @@ describe("le anteprime dei file Craft", () => {
     expect(after?.preview.revision).not.toBe(before?.preview.revision);
   });
 
+  it("la foto o la copia accanto a un XMP che compare, sparisce o cambia nome fa rileggere l'XMP", async () => {
+    for (const xmp of XMPS) {
+      const { host, previews, heard } = await boot({ docs: { [xmp]: {} } });
+      const beside = [
+        { type: "entry_removed", id: "Foto/IMG_0001.CR3" },
+        { type: "entry_changed", id: "Foto/IMG_0001-Edit.psd" },
+        { type: "entry_renamed", from: "Foto/altra.CR3", to: "Foto/IMG_0001.CR3" },
+        { type: "entry_renamed", from: "Foto/IMG_0001.CR3", to: "Foto/altra.CR3" },
+      ];
+      for (const event of beside) {
+        await previews.previewOf(xmp, "large");
+        heard.length = 0;
+        host.emit(event as never);
+        await settle();
+        expect(heard, `${xmp} ${event.type}`).toEqual([xmp]);
+        expect(previews.peekPreview(xmp, "large")).toBeNull();
+      }
+      // Un'altra foto, o lo stesso nome in un'altra cartella, non c'entra.
+      const held = await previews.previewOf(xmp, "large");
+      for (const id of ["Foto/IMG_0002.CR3", "Altre/IMG_0001.CR3", "Foto/Sotto/IMG_0001.CR3", "IMG_0001.CR3"]) {
+        host.emit({ type: "entry_changed", id } as never);
+      }
+      await settle();
+      expect(previews.peekPreview(xmp, "large")).toBe(held);
+    }
+  });
+
   it("una revisione diversa da quella chiesta non basta", async () => {
     const { host, previews } = await boot({});
     const first = await previews.previewOf(LOGO, "large");
@@ -215,6 +244,43 @@ describe("le anteprime dei file Craft", () => {
     const { previews } = await boot({ component: false });
     await expect(previews.previewOf(LOGO, "large")).rejects.toMatchObject({ kind: "unknown_command" });
     expect(previews.peekPreview(LOGO, "large")).toBeNull();
+  });
+
+  it("dopo un guasto il file che cambia avvisa chi guarda, che lo rilegge", async () => {
+    const { host, previews, heard } = await boot({});
+    box.preview = () => { throw { kind: "not_found", message: "il file non c'è" }; };
+    try {
+      await expect(previews.previewOf(LOGO, "large")).rejects.toMatchObject({ kind: "not_found" });
+    } finally {
+      box.preview = null;
+    }
+    host.writeFromOutside(SCHIZZO, "{}");
+    await settle();
+    expect(heard).toEqual([]);
+    host.writeFromOutside(LOGO, "{}");
+    await settle();
+    expect(heard).toContain(LOGO);
+    expect((await previews.previewOf(LOGO, "large"))?.preview.doc).toBe(LOGO);
+    // Letto: il guasto non conta più, e un cambio si annuncia una volta.
+    heard.length = 0;
+    host.writeFromOutside(LOGO, "{\"x\":1}");
+    await settle();
+    expect(heard.filter((doc) => doc === LOGO)).toHaveLength(1);
+  });
+
+  it("un guasto di byte che intanto sono cambiati non si dice: si richiede", async () => {
+    const { host, previews } = await boot({});
+    let refuse: (error: unknown) => void = () => {};
+    const gate = new Promise<never>((_resolve, reject) => { refuse = reject; });
+    const api = host.module.api as unknown as Record<string, unknown>;
+    const invoke = api.invokeCommand;
+    api.invokeCommand = () => gate;
+    const asking = previews.previewOf(LOGO, "large");
+    api.invokeCommand = invoke;
+    host.writeFromOutside(LOGO, "{}");
+    await settle();
+    refuse({ kind: "not_found", message: "il file non c'è" });
+    expect((await asking)?.preview.doc).toBe(LOGO);
   });
 
   it("legge l'esito del job e l'effetto del comando solo nella forma del contratto", async () => {
@@ -333,6 +399,50 @@ describe("renderPreview", () => {
     await settle();
     expect(heard).toEqual([]);
     expect(previews.peekPreview(SCHIZZO, "large")).not.toBeNull();
+  });
+
+  /// Ciò che il job consegna quando l'app è partita e non ha dato l'immagine:
+  /// un'anteprima riuscita (`Ok`) che dice `failed`, non un errore.
+  const failed = (preview: CraftPreview): CraftPreview => ({ ...preview, queued: false, image: null, missing: "failed" });
+
+  it("l'app che non riesce toglie l'attesa: la scheda lo dice, e si può richiedere", async () => {
+    const { host, previews, heard } = await boot(ON, queuing(() => box.host!));
+    const queued = await previews.renderPreview(LOGO, "large");
+    heard.length = 0;
+    host.emit({ type: "job_done", id: "j1", job: "craft.render", result: { Ok: failed(queued!.preview) } });
+    await settle();
+    expect(heard).toEqual([LOGO]);
+    expect(previews.peekPreview(LOGO, "large")?.preview).toMatchObject({ queued: false, missing: "failed" });
+    await previews.renderPreview(LOGO, "large");
+    expect(renders(host)).toHaveLength(2);
+    expect(previews.peekPreview(LOGO, "large")?.preview.queued).toBe(true);
+  });
+
+  it("l'esito che arriva prima della risposta «in coda» vale: nessuna attesa che non finisce", async () => {
+    // `hashed`: la risposta in coda non dice la revisione (un file letto a
+    // pezzi), e l'esito dice quella della copia data all'app.
+    for (const outcome of ["failed", "hashed", "error"] as const) {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const queue = queuing(() => box.host!);
+      const { host, previews } = await boot(ON, async (doc, size) => {
+        await gate;
+        const queued = await queue(doc, size);
+        return outcome === "hashed" ? { ...queued, revision: null } : queued;
+      });
+      const plain = await previews.previewOf(LOGO, "large");
+      const asking = previews.renderPreview(LOGO, "large");
+      const error = { kind: "internal", message: "interrotta" };
+      const result = outcome === "error" ? { Err: error } : { Ok: failed(plain!.preview) };
+      host.emit({ type: "job_done", id: "j1", job: "craft.render", result } as never);
+      await settle();
+      release();
+      const answer = await asking;
+      expect(answer?.preview.queued, outcome).toBe(false);
+      expect(previews.peekPreview(LOGO, "large"), outcome).toBe(answer);
+      if (outcome === "error") expect(answer?.renderError).toEqual(error);
+      else expect(answer?.preview.missing).toBe("failed");
+    }
   });
 
   it("il vault che cambia mentre la richiesta è in volo: la risposta non entra", async () => {
