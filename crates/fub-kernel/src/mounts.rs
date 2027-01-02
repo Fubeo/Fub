@@ -6,9 +6,14 @@ use std::io;
 use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
 use fub_abi::rules::path_policy;
 
-use crate::error::{KernelError, Result};
+use crate::error::{KernelError, Result as KernelResult};
 use crate::storage::{EntryKind, FileIdentity, VaultStorage};
 use crate::vault::FUB_DIR;
+
+mod fault;
+pub use fault::MountFault;
+
+type Checked<T> = std::result::Result<T, MountFault>;
 
 pub const MOUNTS_SCHEMA_VERSION: u32 = 1;
 pub const MOUNTS_FILE: &str = "mounts.json";
@@ -32,7 +37,11 @@ pub struct MountRoute {
 pub struct MountDiagnostic {
     pub name: String,
     pub target: Utf8PathBuf,
+    /// La frase per chi legge: nasce dal `Display` del motivo, e l'host la
+    /// riscrive nella lingua dell'app.
     pub message: String,
+    #[serde(skip)]
+    pub fault: MountFault,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -62,22 +71,22 @@ pub struct MountRegistry {
     diagnostics: Vec<MountDiagnostic>,
 }
 
-fn bad_label(what: &str, value: &str) -> KernelError {
-    KernelError::BadName {
-        name: value.to_string(),
-        why: format!("{what}: vuoto, con slash o `.`/`..` non e un nome di mount"),
-    }
+/// Un'etichetta non vuota, senza spazi ai bordi, separatori, `.` o `..`.
+fn label_ok(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.trim() == value
+        && value != "."
+        && value != ".."
+        && !value.contains('/')
+        && !value.contains('\\')
 }
 
-fn check_label(what: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty()
-        || value.trim() != value
-        || value == "."
-        || value == ".."
-        || value.contains('/')
-        || value.contains('\\')
-    {
-        return Err(bad_label(what, value));
+fn check_labels(name: &str, namespace: &str) -> Checked<()> {
+    if !label_ok(name) {
+        return Err(MountFault::BadName(name.to_string()));
+    }
+    if !label_ok(namespace) {
+        return Err(MountFault::BadNamespace(namespace.to_string()));
     }
     Ok(())
 }
@@ -102,12 +111,9 @@ fn non_normalized(target: &Utf8Path) -> bool {
 /// Ispeziona ogni componente del nome assoluto attraverso lo stesso supporto
 /// che farà stat e I/O. Nessuna risposta del filesystem ambientale può quindi
 /// divergere dal backend montato. `NotFound` è lasciato alla validazione finale.
-fn reject_symlink_components(storage: &dyn VaultStorage, target: &Utf8Path) -> Result<()> {
+fn reject_symlink_components(storage: &dyn VaultStorage, target: &Utf8Path) -> Checked<()> {
     if non_normalized(target) {
-        return Err(KernelError::BadName {
-            name: target.to_string(),
-            why: "il target deve essere assoluto e normalizzato, senza `.` o `..`".into(),
-        });
+        return Err(MountFault::NotAbsolute(target.to_owned()));
     }
     let mut prefix = Utf8PathBuf::new();
     for component in target.components() {
@@ -118,49 +124,20 @@ fn reject_symlink_components(storage: &dyn VaultStorage, target: &Utf8Path) -> R
             continue;
         }
         match storage.stat_no_follow(&prefix) {
-            Ok(stat) if stat.kind == EntryKind::Other => {
-                return Err(KernelError::Io {
-                    path: prefix,
-                    source: io::Error::new(
-                        io::ErrorKind::PermissionDenied,
-                        "symlink o reparse point nel target o in un antenato",
-                    ),
-                });
-            }
+            Ok(stat) if stat.kind == EntryKind::Other => return Err(MountFault::Link(prefix)),
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(source) => {
-                return Err(KernelError::Io {
-                    path: prefix,
-                    source,
-                })
-            }
+            Err(error) => return Err(MountFault::of_io(&prefix, &error)),
         }
     }
     Ok(())
 }
 
-fn identity_of(storage: &dyn VaultStorage, path: &Utf8Path) -> Result<FileIdentity> {
+fn identity_of(storage: &dyn VaultStorage, path: &Utf8Path) -> Checked<FileIdentity> {
     storage
         .file_identity(path)
-        .map_err(|source| KernelError::Io {
-            path: path.to_owned(),
-            source,
-        })?
-        .ok_or_else(|| KernelError::Io {
-            path: path.to_owned(),
-            source: io::Error::new(
-                io::ErrorKind::Unsupported,
-                "backend senza FileIdentity: mount rifiutato",
-            ),
-        })
-}
-
-fn refused_link(path: &Utf8Path, why: &str) -> KernelError {
-    KernelError::Io {
-        path: path.to_owned(),
-        source: io::Error::new(io::ErrorKind::PermissionDenied, why.to_string()),
-    }
+        .map_err(|error| MountFault::of_io(path, &error))?
+        .ok_or_else(|| MountFault::NoIdentity(path.to_owned()))
 }
 
 /// Il nome reale della cartella scelta: gli antenati si risolvono, la cartella
@@ -174,55 +151,44 @@ fn refused_link(path: &Utf8Path, why: &str) -> KernelError {
 /// se penzola. Il nome reale della foglia porta comunque le maiuscole del
 /// disco, così il confronto con la radice non si inganna su un filesystem
 /// insensibile al caso.
-fn real_target(storage: &dyn VaultStorage, chosen: &Utf8Path) -> Result<Utf8PathBuf> {
+fn real_target(storage: &dyn VaultStorage, chosen: &Utf8Path) -> Checked<Utf8PathBuf> {
     if non_normalized(chosen) {
-        return Err(KernelError::BadName {
-            name: chosen.to_string(),
-            why: "il target deve essere assoluto e normalizzato, senza `.` o `..`".into(),
-        });
+        return Err(MountFault::NotAbsolute(chosen.to_owned()));
     }
-    let io_at = |path: &Utf8Path, source| KernelError::Io {
-        path: path.to_owned(),
-        source,
-    };
+    let io_at = |path: &Utf8Path, error: io::Error| MountFault::of_io(path, &error);
     let (Some(parent), Some(leaf)) = (chosen.parent(), chosen.file_name()) else {
         return storage
             .real_path(chosen)
-            .map_err(|source| io_at(chosen, source));
+            .map_err(|error| io_at(chosen, error));
     };
     let real_parent = storage
         .real_path(parent)
-        .map_err(|source| io_at(parent, source))?;
+        .map_err(|error| io_at(parent, error))?;
     let in_place = real_parent.join(leaf);
     match storage.stat_no_follow(&in_place) {
         Ok(stat) if stat.kind == EntryKind::Other => {
-            return Err(refused_link(
-                chosen,
-                "la cartella scelta è un symlink o un reparse point",
-            ))
+            return Err(MountFault::Link(chosen.to_owned()))
         }
         Ok(_) => {}
-        Err(source) => return Err(io_at(chosen, source)),
+        Err(error) => return Err(io_at(chosen, error)),
     }
     let real = storage
         .real_path(&in_place)
-        .map_err(|source| io_at(chosen, source))?;
+        .map_err(|error| io_at(chosen, error))?;
     // Fra lo stat e la risoluzione la cartella può essere stata sostituita da
     // un link: il nome reale non starebbe più sotto lo stesso genitore.
     if real.parent() != Some(real_parent.as_path()) {
-        return Err(refused_link(
-            chosen,
-            "la cartella scelta è cambiata durante la risoluzione",
-        ));
+        return Err(MountFault::Changed(chosen.to_owned()));
     }
     Ok(real)
 }
 
 fn invalid_doc(config: &Utf8Path, error: impl std::fmt::Display) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        format!("{config}: registro mount invalido, non sovrascritto: {error}"),
-    )
+    MountFault::BadRegistry {
+        path: config.to_owned(),
+        reason: error.to_string(),
+    }
+    .into()
 }
 
 fn decode(raw: &[u8], config: &Utf8Path) -> io::Result<Vec<StoredMount>> {
@@ -241,8 +207,7 @@ fn decode(raw: &[u8], config: &Utf8Path) -> io::Result<Vec<StoredMount>> {
     let mut namespaces = std::collections::BTreeSet::new();
     for entry in &doc.mounts {
         let mount = &entry.mount;
-        check_label("nome mount", &mount.name).map_err(|e| invalid_doc(config, e))?;
-        check_label("namespace", &mount.namespace).map_err(|e| invalid_doc(config, e))?;
+        check_labels(&mount.name, &mount.namespace).map_err(|e| invalid_doc(config, e))?;
         if non_normalized(&mount.target)
             || overlaps(&mount.target, root)
             || names.insert(&mount.name, ()).is_some()
@@ -319,9 +284,9 @@ impl MountRegistry {
         name: &str,
         chosen: &Utf8Path,
         namespace: &str,
-    ) -> Result<Utf8PathBuf> {
+    ) -> KernelResult<Utf8PathBuf> {
         let real = real_target(storage, chosen)?;
-        self.mount(storage, name, &real, namespace)?;
+        self.prepare(storage, name, &real, namespace)?;
         Ok(real)
     }
 
@@ -336,27 +301,32 @@ impl MountRegistry {
         name: &str,
         target: &Utf8Path,
         namespace: &str,
-    ) -> Result<()> {
-        check_label("nome mount", name)?;
-        check_label("namespace", namespace)?;
-        if self.mounts.contains_key(name) || self.inactive.contains_key(name) {
-            return Err(KernelError::AlreadyExists(name.to_string()));
+    ) -> KernelResult<()> {
+        self.prepare(storage, name, target, namespace)
+            .map_err(KernelError::from)
+    }
+
+    fn prepare(
+        &mut self,
+        storage: &dyn VaultStorage,
+        name: &str,
+        target: &Utf8Path,
+        namespace: &str,
+    ) -> Checked<()> {
+        check_labels(name, namespace)?;
+        if self.is_configured(name) {
+            return Err(MountFault::NameTaken(name.to_string()));
         }
-        if self
-            .mounts
-            .values()
-            .chain(self.inactive.values())
-            .any(|mount| mount.namespace == namespace)
-        {
-            return Err(KernelError::AlreadyExists(namespace.to_string()));
+        let configured = || self.mounts.values().chain(self.inactive.values());
+        if configured().any(|mount| mount.namespace == namespace) {
+            return Err(MountFault::NamespaceTaken(namespace.to_string()));
         }
-        if self
-            .mounts
-            .values()
-            .chain(self.inactive.values())
-            .any(|mount| overlaps(target, &mount.target))
-        {
-            return Err(KernelError::OutsideVault(target.to_owned()));
+        let overlaps_mount = |other: &str| MountFault::OverlapsMount {
+            target: target.to_owned(),
+            other: other.to_string(),
+        };
+        if let Some(other) = configured().find(|mount| overlaps(target, &mount.target)) {
+            return Err(overlaps_mount(&other.name));
         }
         reject_symlink_components(storage, target)?;
         // La radice può arrivare in una forma e il target nell'altra (`/var`
@@ -366,33 +336,22 @@ impl MountRegistry {
             .unwrap_or_else(|_| self.root.clone());
         if [&self.root, &real_root]
             .into_iter()
-            .any(|root| overlaps(target, root) || target.starts_with(root.join(FUB_DIR)))
+            .any(|root| overlaps(target, root))
         {
-            return Err(KernelError::OutsideVault(target.to_owned()));
+            return Err(MountFault::OverlapsVault(target.to_owned()));
         }
-        if self.mounts.values().any(|m| overlaps(target, &m.target)) {
-            return Err(KernelError::OutsideVault(target.to_owned()));
-        }
-        let stat = storage.stat(target).map_err(|source| KernelError::Io {
-            path: target.to_owned(),
-            source,
-        })?;
+        let stat = storage
+            .stat(target)
+            .map_err(|error| MountFault::of_io(target, &error))?;
         if stat.kind != EntryKind::Dir {
-            return Err(KernelError::Io {
-                path: target.to_owned(),
-                source: io::Error::new(
-                    io::ErrorKind::NotADirectory,
-                    "target mount non e una cartella",
-                ),
-            });
+            return Err(MountFault::NotAFolder(target.to_owned()));
         }
         let id = identity_of(storage, target)?;
-        if id == identity_of(storage, &self.root)?
-            || self.identities.values().any(|known| *known == id)
-        {
-            return Err(KernelError::AlreadyExists(format!(
-                "mount {name}: alias/ciclo"
-            )));
+        if id == identity_of(storage, &self.root)? {
+            return Err(MountFault::OverlapsVault(target.to_owned()));
+        }
+        if let Some((other, _)) = self.identities.iter().find(|(_, known)| **known == id) {
+            return Err(overlaps_mount(other));
         }
         self.mounts.insert(
             name.into(),
@@ -477,16 +436,10 @@ impl MountRegistry {
         let candidate = self
             .mounts
             .get(name)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "mount non preparato"))?;
-        reject_symlink_components(targets, &candidate.target)
-            .map_err(|e| invalid_doc(&config, e))?;
-        if identity_of(targets, &candidate.target).map_err(|e| invalid_doc(&config, e))?
-            != self.identities[name]
-        {
-            return Err(invalid_doc(
-                &config,
-                "identita del target cambiata prima del commit",
-            ));
+            .ok_or_else(|| MountFault::Absent(name.to_string()))?;
+        reject_symlink_components(targets, &candidate.target)?;
+        if identity_of(targets, &candidate.target)? != self.identities[name] {
+            return Err(MountFault::Changed(candidate.target.clone()).into());
         }
         let entry = self.stored(name);
         vault.update(&config, &mut |current| {
@@ -494,16 +447,22 @@ impl MountRegistry {
                 .map(|raw| decode(raw, &config))
                 .transpose()?
                 .unwrap_or_default();
-            if entries.iter().any(|old| {
-                old.mount.name == entry.mount.name
-                    || old.mount.namespace == entry.mount.namespace
-                    || overlaps(&old.mount.target, &entry.mount.target)
+            for old in &entries {
+                if old.mount.name == entry.mount.name {
+                    return Err(MountFault::NameTaken(entry.mount.name.clone()).into());
+                }
+                if old.mount.namespace == entry.mount.namespace {
+                    return Err(MountFault::NamespaceTaken(entry.mount.namespace.clone()).into());
+                }
+                if overlaps(&old.mount.target, &entry.mount.target)
                     || old.identity == entry.identity
-            }) {
-                return Err(io::Error::new(
-                    io::ErrorKind::AlreadyExists,
-                    "mount sovrapposto, alias o namespace occupato",
-                ));
+                {
+                    return Err(MountFault::OverlapsMount {
+                        target: entry.mount.target.clone(),
+                        other: old.mount.name.clone(),
+                    }
+                    .into());
+                }
             }
             entries.push(entry.clone());
             entries.sort_by(|a, b| a.mount.name.cmp(&b.mount.name));
@@ -514,18 +473,12 @@ impl MountRegistry {
         if still_same {
             return Ok(());
         }
-        let rollback = self.persist_remove(vault, name);
-        Err(invalid_doc(
-            &config,
-            match rollback {
-                Ok(()) => {
-                    "identita del target cambiata durante il commit; aggiunta annullata".to_string()
-                }
-                Err(error) => format!(
-                    "identita del target cambiata durante il commit; rollback fallito: {error}"
-                ),
-            },
-        ))
+        // La rotta appena scritta si toglie; se non si riesce, il prossimo
+        // caricamento la trova diversa e la lascia inattiva.
+        if let Err(error) = self.persist_remove(vault, name) {
+            tracing::warn!(target: "fub.kernel", %error, name, "rotta cambiata non tolta dal registro");
+        }
+        Err(MountFault::Changed(candidate.target.clone()).into())
     }
 
     /// Commit merge-aware della rimozione; non accede mai al target esterno.
@@ -539,10 +492,7 @@ impl MountRegistry {
             let before = entries.len();
             entries.retain(|m| m.mount.name != name);
             if entries.len() == before {
-                return Err(io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("mount {name} assente"),
-                ));
+                return Err(MountFault::Absent(name.to_string()).into());
             }
             Ok(Some(encode(entries, &config)?))
         })
@@ -560,7 +510,7 @@ impl MountRegistry {
         vault: &dyn VaultStorage,
         targets: &dyn VaultStorage,
         root: &Utf8Path,
-    ) -> Result<Self> {
+    ) -> KernelResult<Self> {
         let config = Self::config_path(root);
         let raw = match vault.read(&config) {
             Ok(raw) => raw,
@@ -580,26 +530,27 @@ impl MountRegistry {
         for entry in entries {
             let name = entry.mount.name.clone();
             let target = entry.mount.target.clone();
-            let outcome = registry.mount(
+            let outcome = registry.prepare(
                 targets,
                 &entry.mount.name,
                 &entry.mount.target,
                 &entry.mount.namespace,
             );
             let failure = match outcome {
-                Err(error) => Some(error.to_string()),
+                Err(fault) => Some(fault),
                 Ok(()) if registry.identities[&name] != entry.identity => {
                     registry.unmount(&name);
-                    Some("identita mount cambiata".to_string())
+                    Some(MountFault::Changed(target.clone()))
                 }
                 Ok(()) => None,
             };
-            if let Some(message) = failure {
+            if let Some(fault) = failure {
                 registry.inactive.insert(name.clone(), entry.mount);
                 registry.diagnostics.push(MountDiagnostic {
                     name,
                     target,
-                    message,
+                    message: fault.to_string(),
+                    fault,
                 });
             }
         }
@@ -625,7 +576,7 @@ mod tests {
     }
 
     fn denied(error: &KernelError) -> bool {
-        matches!(error, KernelError::Io { source, .. } if source.kind() == io::ErrorKind::PermissionDenied)
+        matches!(error, KernelError::Mount(MountFault::Link(_)))
     }
 
     /// MemStorage con identita dev+ino sintetica ma deterministica (FNV del
@@ -805,7 +756,7 @@ mod tests {
         let mut reg = MountRegistry::new(&root);
         let err = reg.mount(&mem, "x", &abs("/ext/manca"), "n").unwrap_err();
         assert!(
-            matches!(err, KernelError::Io { .. }),
+            matches!(err, KernelError::Mount(MountFault::Missing(_))),
             "target assente: {err:?}"
         );
 
@@ -816,7 +767,7 @@ mod tests {
             .mount(&mem, "x", &abs("/ext/file.txt"), "n")
             .unwrap_err();
         assert!(
-            matches!(err, KernelError::Io { .. }),
+            matches!(err, KernelError::Mount(MountFault::NotAFolder(_))),
             "target non cartella: {err:?}"
         );
 
@@ -827,7 +778,7 @@ mod tests {
         let mut reg2 = MountRegistry::new(&abs("/vault2"));
         let err = reg2.mount(&plain, "x", &abs("/ext2/d"), "n").unwrap_err();
         assert!(
-            matches!(err, KernelError::Io { .. }),
+            matches!(err, KernelError::Mount(MountFault::NoIdentity(_))),
             "senza identita: {err:?}"
         );
         assert!(reg2.is_empty());
@@ -840,17 +791,17 @@ mod tests {
 
         assert!(matches!(
             reg.mount(&mem, "self", &root, "n0").unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsVault(_))
         ));
         mem.mkdir(&abs("/vault/sub"));
         assert!(matches!(
             reg.mount(&mem, "in", &abs("/vault/sub"), "n1").unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsVault(_))
         ));
         // La root dentro il target: "/" esiste in memoria come antenato.
         assert!(matches!(
             reg.mount(&mem, "over", &abs("/"), "n2").unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsVault(_))
         ));
 
         reg.mount(&mem, "a", &abs("/ext/a"), "n3")
@@ -859,11 +810,11 @@ mod tests {
         assert!(matches!(
             reg.mount(&mem, "sub", &abs("/ext/a/sub"), "n4")
                 .unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsMount { .. })
         ));
         assert!(matches!(
             reg.mount(&mem, "over", &abs("/ext"), "n5").unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsMount { .. })
         ));
         // Il primo mount resta l'unico registrato.
         assert_eq!(reg.len(), 1);
@@ -876,11 +827,11 @@ mod tests {
         reg.mount(&mem, "a", &abs("/ext/a"), "n1").expect("primo");
         assert!(matches!(
             reg.mount(&mem, "a", &abs("/ext/b"), "n2").unwrap_err(),
-            KernelError::AlreadyExists(_)
+            KernelError::Mount(MountFault::NameTaken(_))
         ));
         assert!(matches!(
             reg.mount(&mem, "b", &abs("/ext/b"), "n1").unwrap_err(),
-            KernelError::AlreadyExists(_)
+            KernelError::Mount(MountFault::NamespaceTaken(_))
         ));
         for bad in ["", " ", "a/b", "..", "."] {
             assert!(
@@ -895,7 +846,7 @@ mod tests {
         assert!(matches!(
             reg.mount(&mem, "c", Utf8Path::new("ext/c"), "n3")
                 .unwrap_err(),
-            KernelError::BadName { .. }
+            KernelError::Mount(MountFault::NotAbsolute(_))
         ));
     }
 
@@ -905,12 +856,12 @@ mod tests {
         let mut reg = MountRegistry::new(&root);
         assert!(matches!(
             reg.mount(&mem, "f", &root.join(FUB_DIR), "n").unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsVault(_))
         ));
         assert!(matches!(
             reg.mount(&mem, "f", &root.join(FUB_DIR).join("data/x"), "n")
                 .unwrap_err(),
-            KernelError::OutsideVault(_)
+            KernelError::Mount(MountFault::OverlapsVault(_))
         ));
     }
 
@@ -926,13 +877,13 @@ mod tests {
         // Stesso dev+ino con altro nome: disgiunto per prefisso, ciclo per identita.
         let err = reg.mount(&mem, "b", &abs("/ext/alias"), "n2").unwrap_err();
         assert!(
-            matches!(err, KernelError::AlreadyExists(_)),
+            matches!(err, KernelError::Mount(MountFault::OverlapsMount { .. })),
             "alias non rilevato: {err:?}"
         );
         // Alias della root: ciclo immediato.
         let err = reg.mount(&mem, "c", &abs("/vault-link"), "n3").unwrap_err();
         assert!(
-            matches!(err, KernelError::AlreadyExists(_)),
+            matches!(err, KernelError::Mount(MountFault::OverlapsVault(_))),
             "ciclo su root non rilevato: {err:?}"
         );
         assert_eq!(reg.len(), 1);
@@ -992,7 +943,7 @@ mod tests {
             mem.mkdir(&mem.follow(&chosen));
             let err = reg.register(&mem, "in", &chosen, "n").unwrap_err();
             assert!(
-                matches!(err, KernelError::OutsideVault(_)),
+                matches!(err, KernelError::Mount(MountFault::OverlapsVault(_))),
                 "{chosen}: {err:?}"
             );
         }
