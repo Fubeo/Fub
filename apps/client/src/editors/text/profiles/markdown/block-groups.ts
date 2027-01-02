@@ -24,6 +24,7 @@ import { calloutHead, opensQuoted, type CalloutHead } from "./callout-head";
 import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
 import { codeFenceAt, setLanguage } from "./code-fence";
+import type { LiveCards } from "./live-cards";
 import { codeBlockAt, linkAt, tableAt, taskAt } from "./menu";
 import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { liveStrings } from "./strings";
@@ -204,6 +205,9 @@ export interface BlockGroupHost {
   /// Attiva la scheda viva del blocco che comincia in `start` (`live-cards.ts`):
   /// `false` se lì non c'è una scheda che si attiva. Senza, la voce non c'è.
   activateCard?(start: number): boolean;
+  /// La scheda che comincia in `start` si attiva adesso? Una mostrata come riga
+  /// o col file che manca no. Senza, si prova.
+  cardActivates?(start: number): boolean;
   /// «Stacca come tabella» (T52): la parte di foglio della scheda che
   /// comincia in `start` diventa una tabella coi valori mostrati. Senza, la
   /// voce non c'è.
@@ -245,6 +249,18 @@ function cardCell(block: Extract<MarkdownBlock, { kind: "card" }>): boolean {
 }
 
 /// La scheda è una cella mostrata come valore nel testo (`|value`, T53).
+/// Ciò che il menu «Scheda» chiede alle schede vive della nota.
+export function cardGroupHost(
+  cards: Pick<LiveCards, "activateAt" | "activatesAt" | "annotateAt">,
+  run: (gesture: (view: EditorView) => boolean) => boolean,
+): Pick<BlockGroupHost, "activateCard" | "cardActivates" | "annotateCard"> {
+  return {
+    activateCard: (start) => run((view) => cards.activateAt(view, start)),
+    cardActivates: (start) => run((view) => cards.activatesAt(view, start)),
+    annotateCard: (start) => run((view) => cards.annotateAt(view, start)),
+  };
+}
+
 function shownAsValue(block: Extract<MarkdownBlock, { kind: "card" }>): boolean {
   return cellShownAsValue(block.alias) && cardCell(block);
 }
@@ -427,7 +443,7 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       icon: "fmt-open",
       run: () => host.openLink(block.page, block.subpath === null ? null : block.subpath.slice(1), null),
     },
-    ...(host.activateCard && !shownAsValue(block) ? [{
+    ...(host.activateCard && !shownAsValue(block) && host.cardActivates?.(block.start) !== false ? [{
       id: "markdown.card.activate",
       label: liveStrings.t("blockgroup.card.activate"),
       run: () => void host.activateCard?.(block.start),

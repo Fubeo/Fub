@@ -135,7 +135,7 @@ import { openImageAt, parseImage, rewriteImage, widthWritable, type ImageSource 
 import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
 import { pngOf } from "../../../core/png";
-import { IMAGE_WIDTHS, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
+import { cardGroupHost, IMAGE_WIDTHS, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
 import { elementMenu, pointMenu, propertiesMenu, writtenPropertiesMenu, type PlaceMenuHost } from "./place-menus";
 import { dispatchTaskToggles } from "./task-toggle";
 import { closeMenuOnChange, closeTextMenus } from "./stale-menus";
@@ -2036,10 +2036,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     copy: (text) => copyText(text, t("editor_menu.copied")),
     openLink: (page, heading, block) => void openWikilink(page, heading, block),
     editHere: (start) => engine.runViewCommand((view) => transclusions.editAt(view, start)),
-    ...(liveCards ? {
-      activateCard: (start: number) => engine.runViewCommand((view) => liveCards.activateAt(view, start)),
-      annotateCard: (start: number) => engine.runViewCommand((view) => liveCards.annotateAt(view, start)),
-    } : {}),
+    ...(liveCards ? cardGroupHost(liveCards, (gesture) => engine.runViewCommand(gesture)) : {}),
     ...(opts.cellValues ? { detachCard: (card: DetachCard) => void detachCard(card) } : {}),
     docId,
     isPerson: (page) => opts.pageIcons?.isPerson?.(page) === true,
