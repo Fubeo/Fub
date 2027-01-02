@@ -87,8 +87,8 @@ use fub_kernel::workspace::{
     PreparedPluginDataIo,
 };
 use fub_kernel::{
-    authorize_query, filter_query_result, IndexBatchStep, PreparedReadOnlyCommand, ReadOnly,
-    RenameRecoveryPosition, Workspace,
+    authorize_query, filter_query_result, IndexBatchStep, KernelError, PreparedReadOnlyCommand,
+    ReadOnly, RenameRecoveryPosition, Workspace,
 };
 
 mod porte_host;
@@ -850,8 +850,15 @@ pub(crate) fn run_detached_rebuild_index(
             let prepared_scan = {
                 let ws = workspace.read()?;
                 ws.prepare_scan_vault().map_err(|error| {
+                    // Sparita la cartella intera, controllare un file non serve.
+                    let gone = matches!(&error, KernelError::Io { path, source }
+                        if path == ws.root() && source.kind() == std::io::ErrorKind::NotFound);
                     let mut error = PluginError::Internal(Text::message(
-                        "host.job.index_not_rebuilt",
+                        if gone {
+                            "host.job.vault_folder_gone"
+                        } else {
+                            "host.job.index_not_rebuilt"
+                        },
                         vec![Arg::text("reason", error.to_string())],
                     ));
                     crate::job_phrases::speak_core(&ws.locale(), &mut error);

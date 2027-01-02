@@ -1224,3 +1224,42 @@ fn a_rebuild_that_cannot_read_the_vault_says_so_in_the_language_of_the_app() {
         assert!(text.starts_with(expected), "{text}");
     }
 }
+
+/// Sparita la cartella intera, la frase non manda a cercare un file: dice di
+/// rimetterla, e l'indice resta quello di prima.
+#[cfg(unix)]
+#[test]
+fn a_rebuild_without_the_vault_folder_says_that_it_is_gone() {
+    for (language, expected) in [
+        (
+            "it",
+            "L'indice non è stato rifatto: la cartella del vault non c'è più, quindi Fub ha \
+             tenuto quello che aveva. Rimetti la cartella al suo posto, poi chiudi e riapri il \
+             vault.",
+        ),
+        (
+            "en",
+            "The index was not rebuilt: the vault folder is no longer there, so Fub kept what \
+             it had. Put the folder back in its place, then close and reopen the vault.",
+        ),
+    ] {
+        let vault = vault();
+        let (host, workspace) = open(&vault);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+        let before = workspace.read().unwrap().documents().len();
+        std::fs::remove_dir_all(&vault.root).unwrap();
+        let error = host
+            .invoke_user_command(
+                None,
+                fub_kernel::maintenance::VAULT_REBUILD_INDEX,
+                serde_json::Value::Null,
+                InvokeMode::Apply,
+            )
+            .unwrap_err();
+        assert_eq!(error.message().as_literal(), Some(expected));
+        assert_eq!(workspace.read().unwrap().documents().len(), before);
+    }
+}
