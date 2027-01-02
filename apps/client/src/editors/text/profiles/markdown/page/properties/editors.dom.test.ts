@@ -566,6 +566,9 @@ describe("elenco ed etichette", () => {
   });
 });
 
+/// Lascia arrivare le risposte già pronte.
+const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+
 describe("le persone", () => {
   const people = async (text: string) => ["Anna Rossi", "Bruno Neri", "Carla Bianchi"].filter((name) => name.toLowerCase().includes(text.toLowerCase()));
 
@@ -598,6 +601,43 @@ describe("le persone", () => {
     await Promise.resolve();
     option("Aggiungi «Dario Verdi»").click();
     expect(text(view)).toBe("---\npersone: [\"[[Bruno Neri]]\", \"[[Dario Verdi]]\"]\n---\n");
+  });
+
+  it("Invio mentre la ricerca è in volo aspetta la sua risposta: non prende chi si vedeva prima", async () => {
+    const answers: ((names: string[]) => void)[] = [];
+    const slow = (): Promise<string[]> => new Promise((done) => { answers.push(done); });
+    const source = "---\npersone: [\"[[Dario]]\"]\n---\n";
+    const { view } = mount(source, { searchPeople: slow });
+    byKeyboard(view, "persone");
+    answers[0]!(["Anna Rossi", "Bruno Neri"]);
+    await settle();
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
+    type(input, "bru");
+    key(input, "Enter");
+    expect(text(view)).toBe(source);
+    answers[1]!(["Bruno Neri"]);
+    await settle();
+    expect(text(view)).toBe("---\npersone: [\"[[Dario]]\", \"[[Bruno Neri]]\"]\n---\n");
+
+    // Un nome che non si trova si mostra, e non si aggiunge da sé.
+    type(input, "Zoe");
+    key(input, "Enter");
+    answers[2]!([]);
+    await settle();
+    expect(text(view)).not.toContain("Zoe");
+    key(input, "Enter");
+    expect(text(view)).toContain("[[Zoe]]");
+  });
+
+  it("una ricerca che non riesce non lascia le persone del testo di prima", async () => {
+    const { view } = mount("---\npersone: [\"[[Dario]]\"]\n---\n", {
+      searchPeople: async (wanted: string) => { if (wanted) throw new Error("rotto"); return ["Anna Rossi"]; },
+    });
+    byKeyboard(view, "persone");
+    await settle();
+    type(popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!, "bru");
+    await settle();
+    expect([...popover().querySelectorAll("[role=option]")].map((each) => each.textContent)).toEqual(["Aggiungi «bru»"]);
   });
 
   describe("dichiarata Persone nel registro", () => {
@@ -648,6 +688,21 @@ describe("le persone", () => {
 });
 
 describe("la Relazione (T35)", () => {
+  it("Invio mentre la ricerca è in volo aspetta: lega la nota scritta, non quella che si vedeva prima", async () => {
+    const answers: ((found: typeof notes) => void)[] = [];
+    const relations = { ...port(), search: () => new Promise<typeof notes>((done) => { answers.push(done); }) };
+    const { view } = mount("---\nlibri: []\n---\n", { propertyTypes: () => types, relations });
+    byKeyboard(view, "libri");
+    answers[0]!(notes);
+    await settle();
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
+    type(input, "ubik");
+    key(input, "Enter");
+    answers[1]!([notes[2]!]);
+    await settle();
+    expect(text(view)).toBe("---\nlibri: [\"[[Libri/Ubik]]\"]\n---\n");
+  });
+
   const notes = [
     { doc: "Libri/Dune.md", link: "[[Libri/Dune]]" },
     { doc: "Libri/Solaris.md", link: "[[Libri/Solaris]]" },
@@ -662,7 +717,6 @@ describe("la Relazione (T35)", () => {
     create: async (name: string) => ({ doc: `Libri/${name}.md`, link: `[[Libri/${name}]]` }),
     open: (link: string) => { opened.push(link); },
   });
-  const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
   const options = () => [...popover().querySelectorAll<HTMLElement>("[role=option]")];
 
   it("si legge come i nomi delle note, e il nome apre la nota", () => {
@@ -1268,7 +1322,6 @@ describe("i bordi", () => {
 });
 
 describe("gli avvisi dopo una scrittura nel frontmatter (prototipo, `propEditor`)", () => {
-  const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
   const choices = () => [...popover().querySelectorAll<HTMLElement>("[role=option]")];
 
   it("Stato: l'opzione scelta si scrive e l'avviso dice la riga del file", () => {

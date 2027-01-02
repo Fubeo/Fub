@@ -9,12 +9,13 @@
 // il recinto non è dichiarato e resta codice.
 //
 // Qui sta anche la pastiglia della scadenza dei compiti in Lettura.
-import { matchingDocuments, searchExpression } from "../../../../host/query";
+import { matchingDocuments, searchExpression, vaultStatus } from "../../../../host/query";
 import { errorText } from "../../../../host/errors";
 import { plural, t } from "../../../../i18n/strings";
+import { onEvent } from "../../../../state/kernel";
 import { embedView } from "../../../../ui/embedded-views";
 import type { Lifetime } from "../../../../ui/lifetime";
-import type { Expected } from "../../../../ui/race";
+import { Race, type Expected } from "../../../../ui/race";
 import { liveStrings } from "./strings";
 import { dueLook, localDay, projectedDue, readingProjection, taskDueClass } from "./task-due";
 
@@ -49,15 +50,74 @@ async function lookUp(query: string): Promise<Awaited<ReturnType<typeof matching
   return matchingDocuments(searchExpression(query), { offset: 0, limit: QUERY_BLOCK_LIMIT }, "omit");
 }
 
-/// Riempie un blocco con le note trovate, come link che la resa sa già
-/// aprire (`a.internal-path`). Un errore di sintassi o del kernel si dice
-/// nel blocco, non altrove.
+/// Il vault sta ancora indicizzando: una risposta data adesso non è intera. Se
+/// lo stato non si riesce a chiedere, i risultati restano quelli che sono.
+async function stillIndexing(): Promise<boolean> {
+  try {
+    return (await vaultStatus()).indexing === "running";
+  } catch {
+    return false;
+  }
+}
+
+/// Riempie un blocco con le note trovate e, se la risposta è arrivata mentre il
+/// vault indicizza, rifà la domanda quando l'indice avanza: una nota aperta
+/// subito all'avvio resterebbe altrimenti su «nessuna nota» finché qualcuno non
+/// la riapre.
 export async function fillQueryBlock(
   block: HTMLElement,
   query: string,
   expected: Expected,
   life: Lifetime,
 ): Promise<void> {
+  // L'indice può finire mentre la prima risposta è in volo: si ascolta da prima.
+  const follow = followIndex(block, query, life);
+  let partial = false;
+  try {
+    partial = await expected(drawQueryBlock(block, query, expected, life));
+  } finally {
+    follow(partial);
+  }
+}
+
+/// Ascolta l'indice per un blocco, fino a una risposta intera o alla chiusura
+/// della resa. Torna la funzione che dice se la prima risposta era a metà.
+function followIndex(block: HTMLElement, query: string, life: Lifetime): (partial: boolean) => void {
+  let following = false;
+  let heard = false;
+  const again = new Race();
+  const refill = async (): Promise<void> => {
+    const partial = await again.last((expected) => drawQueryBlock(block, query, expected, life));
+    if (partial === false) stop();
+  };
+  const stops = (["index_updated", "batch_ended"] as const).map((event) => onEvent(event, () => {
+    if (following) void refill();
+    else heard = true;
+  }));
+  const stop = (): void => {
+    again.cancel();
+    for (const each of stops) each();
+  };
+  life.add(stop);
+  return (partial) => {
+    if (!partial) {
+      stop();
+      return;
+    }
+    following = true;
+    if (heard) void refill();
+  };
+}
+
+/// Le note trovate, come link che la resa sa già aprire (`a.internal-path`). Un
+/// errore di sintassi o del kernel si dice nel blocco, non altrove. Torna vero
+/// se la risposta è di un indice ancora a metà.
+async function drawQueryBlock(
+  block: HTMLElement,
+  query: string,
+  expected: Expected,
+  life: Lifetime,
+): Promise<boolean> {
   const say = (text: string): void => {
     const line = document.createElement("p");
     line.className = "block-query-note";
@@ -67,24 +127,28 @@ export async function fillQueryBlock(
   };
   if (query === "") {
     say(t("preview.query.empty"));
-    return;
+    return false;
   }
+  const indexing = stillIndexing();
   // L'errore diventa un valore **prima** del cancello (`ui/race.ts`): un
   // `try` attorno a `expected` ingoierebbe anche la scadenza del giro, e il
   // giro vecchio scriverebbe «ricerca non riuscita» nel blocco.
   const found = await expected(lookUp(query).catch((error: unknown) => ({ error })));
-  if (life.closed) return;
+  if (life.closed) return false;
   if ("error" in found) {
     say(t("preview.query.failed", { reason: errorText(found.error) }));
-    return;
+    return false;
   }
+  const partial = await expected(indexing);
+  if (life.closed) return false;
   if (found.items.length === 0) {
-    say(t("preview.query.none"));
-    return;
+    say(t(partial ? "search.indexing" : "preview.query.none"));
+    return partial;
   }
   const head = document.createElement("p");
   head.className = "block-query-note";
-  head.textContent = plural(found.total, "preview.query.count.one", "preview.query.count");
+  const counted = plural(found.total, "preview.query.count.one", "preview.query.count");
+  head.textContent = partial ? `${counted} · ${t("search.indexing")}` : counted;
   const list = document.createElement("ul");
   for (const match of found.items) {
     const link = document.createElement("a");
@@ -104,6 +168,7 @@ export async function fillQueryBlock(
     block.append(more);
   }
   block.removeAttribute("aria-busy");
+  return partial;
 }
 
 // ---------------------------------------------------------------------------

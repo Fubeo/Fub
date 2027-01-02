@@ -11,6 +11,7 @@ import { propertiesDisplay } from "../../../../properties-display";
 import { blocksMode } from "../../blocks/index";
 import { refreshPageHeader } from "../../blocks/page";
 import type { BlocksOptions } from "../../blocks/handles";
+import { addRows } from "./add-menu";
 import { NO_TYPES, parsePropertyTypes, type PropertyTypes } from "./kind";
 import { loadLazyParts } from "../../../../../../ui/lazy-part";
 import { parsedView } from "../../test-support";
@@ -168,6 +169,13 @@ describe("«Aggiungi una proprietà»", () => {
     press(field(), "Enter");
     await settle();
     expect(text(view)).toBe(NOTE);
+  });
+
+  it("il nome scritto per intero sta prima di quelli che lo contengono: Invio aggiunge lui", () => {
+    const names = ["data-inizio", "data-fine", "data-nascita", "data-uscita", "data-lettura", "data-consegna", "data"];
+    const registry = parsePropertyTypes(JSON.stringify({ version: 1, types: Object.fromEntries(names.map((name) => [name, "date"])) }));
+    const rows = addRows("data", { types: registry, current: () => undefined, declares: true });
+    expect(rows.find((row) => row.kind !== "head")).toMatchObject({ kind: "used", key: "data" });
   });
 
   it("Esc chiude il menu e la nota resta com'era", () => {
