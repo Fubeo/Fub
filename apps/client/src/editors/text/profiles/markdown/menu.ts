@@ -23,6 +23,9 @@ export type MarkdownLinkAt =
       readonly block: string | null;
       /// Ciò che si legge del link: l'alias, o il nome della pagina.
       readonly text: string;
+      /// Il testo che resta togliendo il link: l'alias, o il nome col titolo o
+      /// il blocco che indica, come si leggono nella nota.
+      readonly plain: string;
       readonly from: number;
       readonly to: number;
     }
@@ -47,13 +50,15 @@ export function linkAt(state: EditorState, pos: number): MarkdownLinkAt | null {
   const column = pos - line.from;
   for (const found of wikilink(line.text)) {
     if (column < found.from || column > found.to) continue;
+    const text = found.alias || found.page || (found.block ? `^${found.block}` : found.heading ?? "");
     return {
       kind: "wikilink",
       embed: found.embed,
       page: found.page,
       heading: found.heading,
       block: found.block,
-      text: found.alias || found.page || (found.block ? `^${found.block}` : found.heading ?? ""),
+      text,
+      plain: found.alias || !found.page ? text : found.target,
       from: line.from + found.from,
       to: line.from + found.to,
     };

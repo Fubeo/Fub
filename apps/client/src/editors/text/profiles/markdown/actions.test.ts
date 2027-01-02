@@ -339,6 +339,12 @@ describe("blocchi", () => {
     expect(run("markdown.rule", "|")).toBe("---\n|");
     expect(run("markdown.rule", "Testo\n|")).toBe("Testo\n\n---\n|");
   });
+
+  it("la linea non chiude il testo fra due `---`, che diventerebbe le proprietà", () => {
+    expect(run("markdown.rule", "|\nOra: le tre\n\n---\nfine")).toBe("***\n|\nOra: le tre\n\n---\nfine");
+    expect(run("markdown.rule", "---\nOra: le tre\n|")).toBe("---\nOra: le tre\n\n***\n|");
+    expect(run("markdown.rule", "---\na: 1\n---\nTesto|")).toBe("---\na: 1\n---\nTesto\n\n---\n|");
+  });
 });
 
 describe("tabelle", () => {

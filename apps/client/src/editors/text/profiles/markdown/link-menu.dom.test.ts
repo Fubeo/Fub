@@ -194,6 +194,29 @@ describe("il menu di un link", () => {
     parent.remove();
   });
 
+  it("un punto nel nome di una nota che manca non ne taglia la ricerca", () => {
+    const { ed, menuAt, parent } = surface({ "Rapporto 1.5": null, "Rapporto 1.5.md": null });
+    for (const name of ["Rapporto 1.5", "Rapporto 1.5.md"]) {
+      expect(item(menuAt(`[[${name}]]\n`), "markdown.link.search")?.find).toEqual({ where: "vault", query: "Rapporto 1.5" });
+    }
+    ed.destroy();
+    parent.remove();
+  });
+
+  it.each([
+    ["[[Nota#Titolo]]", "Nota#Titolo"],
+    ["[[Nota#^b1]]", "Nota#^b1"],
+    ["[[Nota#Titolo|Nota]]", "Nota"],
+    ["[[Nota]]", "Nota"],
+    ["[[#Titolo]]", "Titolo"],
+  ])("«Togli il link» lascia ciò che si leggeva: %s", (link, left) => {
+    const { ed, menuAt, parent } = surface({});
+    item(menuAt(`${link}\n`), "markdown.link.remove")!.run!();
+    expect(EditorView.findFromDOM(parent)!.state.doc.toString()).toBe(`${left}\n`);
+    ed.destroy();
+    parent.remove();
+  });
+
   it("a un PDF che manca: lo dice, non lo apre (creerebbe una nota) e offre di cercarlo", () => {
     const { ed, menuAt, parent } = surface({ "Scena.pdf": null });
     const menu = menuAt("[[Scena.pdf]]\n");

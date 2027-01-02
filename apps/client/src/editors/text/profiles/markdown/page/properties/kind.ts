@@ -370,6 +370,13 @@ export function avatarTone(name: string): "a" | "b" | "c" | "d" {
 /// Il numero scritto da chi usa Fub: `12`, `-3.5`, `1.234,5` all'italiana,
 /// `1,234.5`. `null` se non è un numero.
 export function parseNumber(text: string): number | null {
+  const digits = numberDigits(text);
+  return digits === null ? null : Number(digits);
+}
+
+/// Lo stesso numero con le cifre che si sono scritte, come va nel file: un
+/// `number` ne tiene una quindicina, e un codice lungo cambierebbe.
+export function numberDigits(text: string): string | null {
   const value = text.trim().replace(/\s/g, "");
   if (value === "") return null;
   let plain = value;
@@ -381,6 +388,8 @@ export function parseNumber(text: string): number | null {
     plain = value.replace(",", ".");
   }
   if (!NUMBER.test(plain)) return null;
-  const number = Number(plain);
-  return Number.isFinite(number) ? number : null;
+  if (!Number.isFinite(Number(plain))) return null;
+  const [, sign, whole, rest] = /^([-+]?)(\d*)(.*)$/.exec(plain)!;
+  const decimals = rest!.replace(/^\.(?!\d)/, "");
+  return `${sign === "-" ? "-" : ""}${whole!.replace(/^0+(?=\d)/, "") || "0"}${decimals}`;
 }

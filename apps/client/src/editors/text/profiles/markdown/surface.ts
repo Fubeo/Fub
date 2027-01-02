@@ -1844,7 +1844,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       command: (run) => void engine.runViewCommand(run),
       openWeb: (url) => openWebLink(url, false),
       copy: (text) => copyText(text, t("editor_menu.copied")),
-      removeLink: () => void engine.applyUserEdit(link.from, link.to, link.text),
+      removeLink: () => void engine.applyUserEdit(link.from, link.to, link.kind === "wikilink" ? link.plain : link.text),
       card,
       linkDialog: (label) => linkDialogItem(label, link.from, link.to),
     });

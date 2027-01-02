@@ -62,6 +62,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.attachments_skipped": "The note no longer takes attachments, so these files didn't enter the vault: {names}",
 "document.attachments_unlinked": "The note is no longer open, so these files were left without a link: {names}",
 "document.anchor_none": "There is no heading or paragraph to link to here.",
+"document.anchor_none_reading": "There is no heading here, and no paragraph that already has an id. A new id can only be written in Writing.",
 "document.anchor_copied": "Link copied: {link}",
 "document.viewer_unavailable": "Isolated viewer unavailable: {reason}",
 "viewer.bar": "Web viewer",

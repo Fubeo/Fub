@@ -191,6 +191,15 @@ describe("testo e numero, in riga", () => {
     expect(notices).toContain("Non è un numero: il valore resta quello di prima.");
   });
 
+  it("un numero lungo si scrive con tutte le sue cifre", () => {
+    const { view } = mount("---\ncodice: 12\n---\nTesto");
+    valueOf(view, "codice").click();
+    const input = row(view, "codice").querySelector<HTMLInputElement>("input")!;
+    input.value = "12345678901234567890";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ncodice: 12345678901234567890\n---\nTesto");
+  });
+
   it("un valore che il registro dice numero e non lo è resta testo, segnato, e si scrive come testo", () => {
     const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { pagine: "number" } }));
     const { view } = mount("---\npagine: molte\n---\nTesto", { propertyTypes: () => types });

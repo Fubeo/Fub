@@ -22,7 +22,7 @@ import { addDays, dayCalendar } from "../../day-calendar";
 export { parseDateInput };
 import { firstWeekday } from "../../../../../../state/dates";
 import { liveStrings } from "../../strings";
-import { freeColor, KIND_ICONS, linkName, linkTo, OPTION_GROUPS, optionsOf, parseNumber, targetOf, validDate, type OptionGroup, type PropertyOption, type RelationTarget, type RowKind } from "./kind";
+import { freeColor, KIND_ICONS, linkName, linkTo, OPTION_GROUPS, numberDigits, optionsOf, targetOf, validDate, type OptionGroup, type PropertyOption, type RelationTarget, type RowKind } from "./kind";
 import { entryStamp, longDate, optionElement, personElement, relationItems, type PropertyRowHost, type RelationNote, type WriteOutcome } from "./values";
 import { errorText } from "../../../../../../host/errors";
 import { pageName } from "../../../../../../rules/mirrored";
@@ -234,12 +234,12 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     const text = input.value;
     let next: PropertyWrite = text;
     if (kind === "number" && text.trim() !== "") {
-      const number = parseNumber(text);
+      const number = numberDigits(text);
       if (number === null) {
         host.notify?.(liveStrings.t("page.properties.not_number"), "info");
         return true;
       }
-      next = number;
+      next = { number };
     }
     const outcome = commit(state, next);
     if (outcome === "conflict") {
@@ -278,7 +278,7 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     at: () => input,
     commit: () => {
       if (box.hasAttribute("data-conflict")) throw new Error(conflictText(state));
-      if (kind === "number" && input.value.trim() !== "" && parseNumber(input.value) === null) {
+      if (kind === "number" && input.value.trim() !== "" && numberDigits(input.value) === null) {
         throw new Error(plainText(liveStrings.t("page.properties.not_number")));
       }
       if (!confirm()) throw new Error(conflictText(state));
