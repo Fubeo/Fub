@@ -80,6 +80,20 @@ pub(crate) fn reason(
     own(error, catalogs, host).unwrap_or_else(|| kind(error, host))
 }
 
+/// `error` com'è, ma un guasto del disco detto con la frase della sua specie.
+///
+/// Un `Io` che arriva dall'host porta la riga di un log («I/O su /percorso:
+/// Permission denied (os error 13)»), e chi ha chiesto il comando la mette
+/// nella sua frase («Non riesco a mettere «Idee» nel cestino: …»). Le altre
+/// specie restano: il loro testo può essere l'id su cui il chiamante decide.
+pub(crate) fn disk_in_words(mut error: PluginError, host: &dyn HostApi) -> PluginError {
+    if matches!(&error, PluginError::Io(text) if text.as_literal().is_some()) {
+        let said = reason(&error, &[], host);
+        *error.message_mut() = said.into();
+    }
+    error
+}
+
 /// La frase che `error` porta già, se la sua chiave è di `catalogs`.
 fn own(error: &PluginError, catalogs: &[StringCatalog], host: &dyn HostApi) -> Option<String> {
     let locale = host.user_locale();
@@ -164,6 +178,30 @@ pub(crate) mod tests {
             assert!(!said.contains(technical), "«{technical}» in «{said}»");
         }
         said
+    }
+
+    /// Un guasto del disco esce in parole, nella lingua di chi legge e con la
+    /// sua specie; un errore con la sua frase, o di un'altra specie, non cambia.
+    #[test]
+    fn a_disk_error_is_told_in_words_and_keeps_its_kind() {
+        for (language, expected) in [
+            ("it", "un file non si è potuto leggere o scrivere"),
+            ("en", "a file could not be read or written"),
+        ] {
+            let host = speaking(language);
+            let raw = "I/O su /v/a.md: Permission denied (os error 13)";
+            let told = disk_in_words(PluginError::Io(raw.into()), &host);
+            assert!(matches!(told, PluginError::Io(_)));
+            let said = plain(&host, &[], told.message());
+            assert!(said.starts_with(expected), "{said}");
+            let id = Text::from("a.md");
+            for kept in [
+                PluginError::Io(Text::key("sua.frase")),
+                PluginError::NotFound(id),
+            ] {
+                assert_eq!(disk_in_words(kept.clone(), &host), kept);
+            }
+        }
     }
 
     /// Ogni specie dice due cose, che cosa non va e che cosa fare, nelle due
