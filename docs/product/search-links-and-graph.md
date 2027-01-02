@@ -252,8 +252,7 @@ su un wikilink apre la sua scheda col fuoco sulle azioni; Esc torna al testo.
 «Copia il link a questo punto», dalla palette, mette negli appunti il link al
 titolo o al paragrafo dove sta il cursore: `[[Nota#Titolo]]`, o `[[Nota#^id]]`
 con un id nuovo in coda se non c'è, per un paragrafo e per un titolo che il testo
-non ritrova (doppio, con HTML o formule). In Lettura si copia solo un id già scritto,
-e dove manca un avviso dice che se ne scrive uno nuovo soltanto in Scrittura.
+non ritrova (doppio, con HTML o formule). In Lettura si copia solo un id già scritto: se manca, un avviso lo dice.
 
 Come nasce un link a una nota, trascinata nel testo o copiata, lo decidono due
 impostazioni del vault in «File»: `files.link-style` (wikilink o link
