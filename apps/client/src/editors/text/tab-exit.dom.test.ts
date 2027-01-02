@@ -88,6 +88,15 @@ describe("uscire dal testo con la tastiera", () => {
     expect(view.state.doc.toString()).toBe("- voce\n  - altra");
   });
 
+  it("Maiusc+Tab senza nome, come lo passa WebKitGTK, esce all'indietro", () => {
+    const view = mount("- voce\n  - altra", 11);
+    key(view, "Escape");
+    const tab = new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", keyCode: 9, shiftKey: true, bubbles: true, cancelable: true });
+    view.contentDOM.dispatchEvent(tab);
+    expect(document.activeElement?.closest(".cm-fub-page")).not.toBeNull();
+    expect(view.state.doc.toString()).toBe("- voce\n  - altra");
+  });
+
   it("un tasto dopo Esc ritira l'uscita, e Tab torna a rientrare", () => {
     const view = mount("- voce\n- altra", 9);
     key(view, "Escape");

@@ -23,6 +23,7 @@ import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
 import { keepsFocus, staysOpen } from "./held-outside";
 import { heldIn, keepTyped, watchTyped } from "./typed";
+import { isTab } from "./sign-key";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 export type PopoverAlign = "start" | "center" | "end";
@@ -410,7 +411,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
   // La superficie sta in fondo al `body`: senza questo Tab dal suo bordo
   // porterebbe all'altro capo della pagina.
   own.listen(surface, "keydown", (event) => {
-    if (event.key !== "Tab" || event.defaultPrevented || !returnFocus) return;
+    if (!isTab(event) || event.defaultPrevented || !returnFocus) return;
     const inside = focusableElements(surface);
     const current = doc.activeElement;
     const leaving =

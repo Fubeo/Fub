@@ -240,29 +240,38 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     aggiornaTasti();
   };
 
+  /// Il pulsante premuto si è spento (l'ultima riga, il limite): il fuoco va a quello accanto, non
+  /// alla pagina, da dove il tasto dopo ricomincerebbe dall'inizio della finestra.
+  const cediFuoco = (premuto: HTMLButtonElement, vicino: HTMLButtonElement): void => {
+    if (premuto.disabled && (document.activeElement === premuto || document.activeElement === document.body)) vicino.focus({ preventScroll: true });
+  };
   const aggiungiRiga = (): void => {
     if (foglio.categorie.length >= MAX_RIGHE) return;
     foglio.categorie.push("");
     foglio.celle.push(foglio.serie.map(() => ""));
     mostra();
+    cediFuoco(piu, meno);
   };
   const togliRiga = (): void => {
     if (foglio.categorie.length <= 1) return;
     foglio.categorie.pop();
     foglio.celle.pop();
     mostra();
+    cediFuoco(meno, piu);
   };
   const aggiungiColonna = (): void => {
     if (foglio.serie.length >= MAX_COLONNE) return;
     foglio.serie.push("");
     for (const riga of foglio.celle) riga.push("");
     mostra();
+    cediFuoco(piuColonna, menoColonna);
   };
   const togliColonna = (): void => {
     if (foglio.serie.length <= 1) return;
     foglio.serie.pop();
     for (const riga of foglio.celle) riga.pop();
     mostra();
+    cediFuoco(menoColonna, piuColonna);
   };
 
   /// Legge il grafico: la risposta che non è più l'ultima si butta.

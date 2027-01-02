@@ -77,6 +77,7 @@ import { numberHeadings } from "./themes";
 import { createToolbar, profileMenuItems, shownProfileName, type ExportView, type Toolbar } from "./toolbar";
 import { DiagramMemory, diagramLookKey, diagramPrintLook, overrideFor, preparePrintVectors, vectorOf, type DiagramPrintLook } from "./vectors";
 import { composingKey } from "../kit/ime";
+import { isTab } from "../kit/sign-key";
 
 export { shownProfileName };
 
@@ -969,7 +970,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   // superficie aperta sopra (un menu, con la sua trappola in cattura) ha già
   // deciso, e il suo `preventDefault` qui si rispetta.
   lifetime.listen(window, "keydown", (event) => {
-    if (event.key !== "Tab" || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!isTab(event) || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const inside = focusableElements(root);
     const first = inside[0];
     const last = inside[inside.length - 1];

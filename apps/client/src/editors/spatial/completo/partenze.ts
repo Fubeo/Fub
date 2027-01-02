@@ -10,6 +10,8 @@ export interface PartenzaLetta {
   readonly lettura: string;
   /// I campi della finestra dalla lettura; quelli che non ci sono restano di serie.
   readonly campi: (lettura: unknown) => Readonly<Record<string, ValoreCampo>>;
+  /// Un campo che la lettura non porta non si manda, se nessuno lo tocca (`FinestraOpzioni.soloLetti`).
+  readonly soloLetti?: true;
 }
 
 /// Le Opzioni spazi vuoti del gruppo scelto (`livePaint.info` → `gapOptions`): rileva, misura
@@ -89,7 +91,8 @@ const CAMPI_DEL_GRAFICO: ReadonlyArray<
 
 /// Tipo di grafico (`graph.setType` senza valori): le opzioni del grafico scelto. La torta non dice
 /// `legend` ma `pieLegend`: la legenda c'è se non è «none». Un asse dei valori misto (le serie
-/// scelte su lati diversi) non ha un valore e resta di serie.
+/// scelte su lati diversi) e le opzioni che il tipo del grafico non usa non hanno un valore: non si
+/// toccano, e non vengono dal grafico di prima.
 function opzioniDelGrafico(
   lettura: unknown,
 ): Readonly<Record<string, ValoreCampo>> {
@@ -159,7 +162,7 @@ export const PARTENZE_LETTE: Readonly<Record<string, PartenzaLetta>> = {
     lettura: "object.blend.info",
     campi: opzioniDellaFusione,
   },
-  "graph.setType": { lettura: "graph.setType", campi: opzioniDelGrafico },
+  "graph.setType": { lettura: "graph.setType", campi: opzioniDelGrafico, soloLetti: true },
   "text.areaOptions": { lettura: "text.areaOptions", campi: opzioniDellArea },
   "type.pathOptions": {
     lettura: "type.pathOptions",

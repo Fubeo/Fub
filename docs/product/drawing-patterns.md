@@ -43,10 +43,10 @@ disegnano, che riempie un oggetto ripetendosi uno accanto all'altro senza
 spazio. Fub non ne fa più (decisione 0231): li disegna, li conserva e li copia
 con gli oggetti che li usano.
 
-- **La distanza fra le ripetizioni** la dà il riquadro: per lasciare
-  spazio, si sceglie anche un rettangolo senza riempimento né contorno,
-  dietro gli oggetti e più grande di loro, come la mattonella di
-  Illustrator. Non si vede, e il motivo si ripete alla sua misura.
+- **La distanza fra le ripetizioni** la dà il riquadro: un motivo con dello
+  spazio attorno porta un rettangolo senza riempimento né contorno, più
+  grande degli altri oggetti, come la mattonella di Illustrator. Non si vede,
+  e il motivo si ripete alla sua misura.
 - **Un motivo è del documento,** come un [campione](drawing-colors.md#i-campioni):
   resta anche quando nessuno lo usa, e il suo nome è diverso da quelli dei
   campioni e degli altri motivi. Chi lo usa scrive come ripiego il colore
@@ -63,9 +63,13 @@ propone più una correzione: dare una campitura alle aree era della sezione
 
 ## Con gli altri comandi
 
-- **Duplicare, copiare e incollare** danno alla copia la sua campitura, con
-  un nome nuovo: cambiare l'una non cambia l'altra. Un motivo del documento
-  resta in comune, come un campione ([Disegni,
+- **Duplicare, copiare e incollare** danno alla copia un motivo suo, disegnato
+  uguale: cambiare l'una non cambia l'altra. Nel Completo col motore il motivo
+  della copia non è più una campitura né il motivo del documento (il pannello
+  dice «Motivo») e non ha il colore di ripiego; in una copia spostata
+  (trascinata con `Alt`) l'oggetto si sposta e le righe restano dov'erano sul
+  foglio. L'originale non cambia. Senza motore la copia resta una campitura,
+  e un motivo del documento resta in comune ([Disegni,
   risorse](drawing-resources.md#i-comandi)).
 - **«Incolla lo stile»** dà a ogni oggetto la sua copia della campitura, e
   lo stesso motivo del documento; in un altro disegno, che quel motivo non

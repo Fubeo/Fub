@@ -456,6 +456,16 @@ describe("openRadial", () => {
     expect(layer()).toBeNull();
   });
 
+  // WebKitGTK passa Maiusc+Tab senza nome, col tasto fisico in `code`.
+  it("Maiusc+Tab di WebKitGTK torna alla voce prima", () => {
+    openRadial(500, 400, ITEMS, { label: "Menu radiale", keyboard: true });
+    const prima = document.activeElement;
+    key(ring(), "Tab");
+    expect(document.activeElement).not.toBe(prima);
+    ring().dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(prima);
+  });
+
   describe("aperto, si aggiorna dov'è", () => {
     const TEXTS: RadialTexts = { close: ["Chiudi", "senza fare niente"], pinned: "fissato", pinTip: "tasto destro: fissa qui", unpinTip: "tasto destro: non fissare più" };
     const move = (x: number, y: number): void => {

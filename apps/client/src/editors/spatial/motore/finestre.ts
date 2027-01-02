@@ -92,6 +92,9 @@ export interface FinestraOpzioni {
   /// I valori che il disegno ha già (le Opzioni spazi vuoti del gruppo scelto): vincono anche su
   /// quelli di prima, perché la finestra mostra com'è l'oggetto adesso.
   readonly dalDisegno?: Readonly<Record<string, ValoreCampo>>;
+  /// Un campo che `dalDisegno` non porta non è di quest'oggetto: parte di serie, non dai valori
+  /// di prima, e se nessuno lo tocca non si manda, così resta com'è nel disegno.
+  readonly soloLetti?: boolean;
   /// La frase del caricamento, se la funzione ne ha una sua.
   readonly caricamento?: string;
   /// Il disegno. Quando si chiude, la finestra si chiude senza mandare niente.
@@ -232,11 +235,14 @@ export function apriFinestra(
       }
     };
 
+    /// Con `soloLetti`, i campi che il disegno non dice, col valore con cui la finestra li mostra.
+    const nonLetti = new Map<string, ValoreCampo | undefined>();
     const leggi = (): Record<string, ValoreCampo> => {
       const valori: Record<string, ValoreCampo> = {};
       for (const campo of campi) {
         const valore = campo.valore();
-        if (valore !== undefined) valori[campo.nome] = valore;
+        if (valore === undefined || (nonLetti.has(campo.nome) && nonLetti.get(campo.nome) === valore)) continue;
+        valori[campo.nome] = valore;
       }
       return valori;
     };
@@ -403,7 +409,7 @@ export function apriFinestra(
     };
 
     const costruisci = (): void => {
-      const partenza: Readonly<Record<string, ValoreCampo>> = { ...opzioni.iniziali, ...RICORDATI.get(opzioni.id), ...opzioni.dalDisegno };
+      const partenza: Readonly<Record<string, ValoreCampo>> = { ...opzioni.iniziali, ...(opzioni.soloLetti ? {} : RICORDATI.get(opzioni.id)), ...opzioni.dalDisegno };
       const righe: HTMLElement[] = [];
       aggiornaSeguiti = [];
       campi = modulo.campi.map((campo) => {
@@ -423,7 +429,8 @@ export function apriFinestra(
             return {
               nome: campo.nome,
               nodo: testo.element,
-              valore: () => (campo.facoltativo && testo.value().trim() === "" ? undefined : testo.value()),
+              // Vuoto, non si manda; se l'oggetto un testo lo ha, svuotarlo lo toglie.
+              valore: () => (campo.facoltativo && testo.value().trim() === "" && !opzioni.dalDisegno?.[campo.nome] ? undefined : testo.value()),
               controlla: () => {
                 if (campo.facoltativo || testo.valid()) {
                   testo.setError(null);
@@ -530,6 +537,8 @@ export function apriFinestra(
           }
         }
       });
+      nonLetti.clear();
+      if (opzioni.soloLetti) for (const campo of campi) if (opzioni.dalDisegno?.[campo.nome] === undefined) nonLetti.set(campo.nome, campo.valore());
 
       // La casella «Anteprima»: sparisce se il motore non ne fa.
       const casellaAnteprima = formCheck({

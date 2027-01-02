@@ -22,6 +22,7 @@ import {
   LOST_TYPING_MS,
 } from "./engine-parts";
 import type { CanvasEngine } from "./engine";
+import { isTab } from "../../kit/sign-key";
 
 export const keysMethods = {
   // --- tastiera e lettore di schermo (T61) ------------------------------------
@@ -127,7 +128,7 @@ export const keysMethods = {
    * il Tab: va ai pulsanti della lavagna vuota (T62). `true` se il tasto è suo.
    */
   _tabKey(this: CanvasEngine, event: KeyboardEvent): boolean {
-    if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (!isTab(event) || event.ctrlKey || event.metaKey || event.altKey) return false;
     if (!this._onCardOrBoard(event.target)) return false;
     const reading = this._boardReading();
     if (!reading || reading.order.length === 0) return false;

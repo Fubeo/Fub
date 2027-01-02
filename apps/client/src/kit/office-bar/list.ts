@@ -4,6 +4,7 @@
 // `"-"` e il titoletto `{ h }`.
 import { iconEl } from "../../ui/icons";
 import { officePop, officePopOff, type OfficePopOptions } from "./popover";
+import { isTab } from "../sign-key";
 
 export interface OfficeListItem {
   /// Il testo della voce.
@@ -136,7 +137,7 @@ export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[
         } else if (e.key === "End") {
           e.preventDefault();
           l[l.length - 1].focus();
-        } else if (e.key === "Tab") {
+        } else if (isTab(e)) {
           e.preventDefault();
           officePopOff(true);
         }

@@ -331,6 +331,7 @@ const indiceVero = (): Promise<Indice> => import("./indice").then((m) => m.indic
 /// L'indice dei comandi, per chi non apre un disegno (le Impostazioni).
 export const indiceDeiComandi = (): Promise<Indice> => indiceVero();
 export { risolviTasti, tastoFub, type ModificheTasti, type Piattaforma, type RegolaTasti } from "./tasti";
+export { regolaDelCompleto } from "./montaggio-tasti";
 export { percorsoPosto } from "./comandi";
 export * as tastiUtente from "./tasti-utente";
 
@@ -941,7 +942,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       modulo: { campi },
       campi: etichette,
       iniziali,
-      ...(dalDisegno === null ? {} : { dalDisegno }),
+      ...(dalDisegno === null ? {} : { dalDisegno, ...(PARTENZE_LETTE[voce.id]?.soloLetti ? { soloLetti: true } : {}) }),
       ...(descrizione === undefined ? {} : { descrizione }),
       ...(azione === undefined ? {} : { azione }),
       ...(Object.keys(scelte).length === 0 ? {} : { scelte }),

@@ -14,6 +14,7 @@ import { concentrating } from "../../state/concentration";
 import { composingKey } from "../../kit/ime";
 import { focusableElements } from "../../ui/a11y";
 import { TAB_EXIT_MS } from "../core/tab-exit";
+import { isTab } from "../../kit/sign-key";
 
 /// L'impostazione `editor.tab-focus` vista dalla superficie: accesa, Tab e
 /// Maiusc+Tab spostano sempre il fuoco, ed Esc non ha niente da concedere.
@@ -89,7 +90,7 @@ export const textLeadIn = Facet.define<(view: EditorView) => HTMLElement | null>
 /// Gira dopo l'ascoltatore di CodeMirror, sul contenitore: un Tab che il testo
 /// ha preso (il rientro) è già `defaultPrevented`, e qui non si tocca.
 function leaveText(view: EditorView, event: KeyboardEvent): void {
-  if (event.key !== "Tab" || event.defaultPrevented || event.target !== view.contentDOM) return;
+  if (!isTab(event) || event.defaultPrevented || event.target !== view.contentDOM) return;
   if (event.ctrlKey || event.altKey || event.metaKey || composingKey(event)) return;
   const target = event.shiftKey ? beforeText(view) : afterEditor(view);
   if (!target) return;

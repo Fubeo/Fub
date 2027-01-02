@@ -57,6 +57,9 @@ export interface RegolaTasti {
   readonly tasti: ReadonlyMap<string, string>;
   readonly conflitti: readonly ConflittoTasto[];
   readonly coperti: readonly TastoCoperto[];
+  /// Comando → tasto senza Ctrl, Cmd o Alt (`d`, `/`), per i comandi che lo hanno: non è una
+  /// scorciatoia della shell, e sta qui perché i menu lo mostrino.
+  readonly nudi?: ReadonlyMap<string, string>;
 }
 
 /// Che cosa sa il montaggio di un tasto premuto: se è in un campo dove si
@@ -164,7 +167,7 @@ export const TASTI_DELLA_FINESTRA: readonly string[] = [
   "Ctrl-Tab", "Ctrl-Shift-Tab", "Mod-PageUp", "Mod-PageDown", "F6", "Shift-F6",
   "Mod-z", "Mod-Shift-z", "Mod-y", "Mod-c", "Mod-x", "Mod-v", "Mod-Shift-v",
   "Mod-'", "Mod-Shift-'", "Mod-0", "Mod-Alt-0", "Mod-1", "Mod-=", "Mod--", "Mod-Shift-h",
-  "Mod-Alt-Shift-u",
+  "Mod-Alt-Shift-u", "Mod-Shift-/",
 ];
 
 /// Applica la regola a un elenco di comandi del motore e alle modifiche
@@ -241,7 +244,7 @@ export function risolviTasti(
 /// perso). Ciò che i menu (≡ e Ctrl+/) mostrano: lo si scrive con
 /// `displayBinding` della shell.
 export function tastoDelComando(regola: RegolaTasti, id: string): string | null {
-  return regola.tasti.get(id) ?? null;
+  return regola.tasti.get(id) ?? regola.nudi?.get(id) ?? null;
 }
 
 /// Un tasto che scrive un carattere: una lettera, una cifra, un segno, lo

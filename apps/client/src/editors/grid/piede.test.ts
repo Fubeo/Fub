@@ -191,6 +191,36 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     close();
   });
 
+  it("l'Invio e l'Esc di una composizione (IME) sono della parola, non del nome", () => {
+    const onRenameSheet = vi.fn(() => true);
+    const { host, tab, close } = mounted({ onRenameSheet });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "売上";
+    for (const key of ["Enter", "Escape"]) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true }));
+    }
+    expect(onRenameSheet).not.toHaveBeenCalled();
+    expect(host.querySelector(".xl-st.editing input")).toBe(input);
+    close();
+  });
+
+  it.each([["cambiato", "Costi"], ["com'era", "Spese"]])("chi lascia il nome %s per un altro campo ci resta: la griglia non si riprende il fuoco", async (_come, nome) => {
+    const onDone = vi.fn();
+    const { host, tab, close } = mounted({ onRenameSheet: () => Promise.resolve(true), onDone });
+    const altro = document.body.appendChild(document.createElement("input"));
+    tab("s2").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = nome;
+    altro.focus();
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    expect(host.querySelector(".xl-st.editing")).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(altro);
+    altro.remove();
+    close();
+  });
+
   it("Esc lascia il nome com'era senza chiedere niente; in sola lettura non si rinomina", () => {
     const onRenameSheet = vi.fn(() => true);
     const { host, ctrl, tab, close } = mounted({ onRenameSheet });

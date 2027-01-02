@@ -24,6 +24,7 @@ import { numberFormatOf, type RibbonView } from "../comandi/tabs/base";
 import { bare } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings-menu";
+import { isTab } from "../../../kit/sign-key";
 
 type Control = ButtonControl<RibbonView, RibbonKey> | SelectControl<RibbonView, RibbonKey>;
 
@@ -169,7 +170,7 @@ export function mountTrayMini(ctx: TrayContext, host: HTMLElement): () => void {
       "keydown",
       (event) => {
         const list = officePopNow();
-        if ((event.key !== "Escape" && event.key !== "Tab") || composingKey(event) || !list || list.dataset.menuKeep === undefined) return;
+        if ((event.key !== "Escape" && !isTab(event)) || composingKey(event) || !list || list.dataset.menuKeep === undefined) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         officePopOff(true);

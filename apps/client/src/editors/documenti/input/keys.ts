@@ -1,6 +1,8 @@
 // I tasti e le intenzioni del campo nascosto tradotti in comandi del motore (T24, da `dxImeWire` e `dxNav`
 // del prototipo). Funzioni pure: un tasto dà al più un'azione, e le prove le controllano una per una.
 
+import { isTab } from "../../../kit/sign-key";
+
 /** Ciò che serve di un tasto premuto: `KeyboardEvent` lo è, e le prove ne danno uno finto. */
 export interface KeyLike {
   readonly key: string;
@@ -71,7 +73,7 @@ export function keyAction(e: KeyLike, reading: boolean, page: number): InputActi
     return null;
   }
   if (k === "Enter") return cmd(e.shiftKey ? "text.lineBreak" : "text.newParagraph", true);
-  if (k === "Tab") return cmd(e.shiftKey ? "text.backTab" : "text.tab", true);
+  if (isTab(e)) return cmd(e.shiftKey ? "text.backTab" : "text.tab", true);
   if (k === "Backspace") return cmd("text.backspace", true);
   if (k === "Delete") return cmd("text.delete", true);
   return null;

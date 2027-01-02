@@ -15,6 +15,12 @@ export function writesSign(e: SignKey, sign: string, code: string): boolean {
   return e.key === sign || ((e.key === "" || e.key === "Unidentified") && e.code === code);
 }
 
+/// Tab, con Maiusc o senza: Maiusc+Tab su WebKitGTK arriva senza nome, e lo dice
+/// il tasto fisico.
+export function isTab(e: SignKey): boolean {
+  return writesSign(e, "Tab", "Tab");
+}
+
 /// Il tasto dell'apostrofo, con Maiusc o senza: per segno, per il posto che ha
 /// sull'americana, o per quello dell'italiana, dove con Maiusc scrive «?».
 export function apostropheKey(e: SignKey): boolean {

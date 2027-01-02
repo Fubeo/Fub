@@ -14,7 +14,8 @@ import { toolForKey, type Feature, type ToolSpec } from "../registry";
 import { ROTATE_STEP, ZOOM_STEP } from "./constants";
 import type { Edge } from "../arrange";
 import type { EditorContext } from "./context";
-import { apostropheKey, writesSign } from "../../../../kit/sign-key";
+import { apostropheKey, isTab, writesSign } from "../../../../kit/sign-key";
+import { tastoDelControllo } from "./tasti-del-controllo";
 import { adattaTavola } from "./chrome/zoom-menu";
 import { cambiaUnita } from "./chrome/unita";
 import { uscitaDalFoglio } from "./chrome/pannelli-tab";
@@ -283,7 +284,8 @@ export function installVaultImages(ctx: EditorContext): void {
   life.listen(root, "keyup", onModifiers);
   life.listen(root, "keydown", (event) => {
     onModifiers(event);
-    const tabOFine = uscita(event.key);
+    const eTab = isTab(event);
+    const tabOFine = uscita(eTab ? "Tab" : event.key);
     if (event.defaultPrevented || event.target === titleInput || event.target === opacityInput) return;
     // I campi del foglio, come il numero della pagina, tengono i loro tasti.
     if (event.target instanceof HTMLInputElement && folio?.controls?.contains(event.target) === true) return;
@@ -317,6 +319,8 @@ export function installVaultImages(ctx: EditorContext): void {
       const arrange = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F10";
       if (!escape && !arrange && !searchKeys(event, ctx.completoMotore?.()?.conMotore?.() === true)) return;
     }
+    // Un elenco a discesa e un cursore a scorrimento tengono i tasti che li cambiano.
+    if (tastoDelControllo(event)) return;
     const onSurface = event.target === surface;
     const inTree = event.target instanceof Node && tree.element.contains(event.target);
     const completo = ctx.completoMotore?.() ?? null;
@@ -537,7 +541,7 @@ export function installVaultImages(ctx: EditorContext): void {
       } else if (onSurface && tabOFine === "esce") {
         // Esce dal foglio: il Tab è del browser.
         return;
-      } else if (onSurface && event.key === "Tab") {
+      } else if (onSurface && eTab) {
         // Dal foglio Tab nasconde e rimostra barra, colonna e pannelli, Maiusc+Tab i
         // pannelli (`window.dock`, `window.panels`). Fuori dal foglio Tab va avanti fra i comandi.
         ctx.pannelliTab(event.shiftKey);
@@ -553,7 +557,7 @@ export function installVaultImages(ctx: EditorContext): void {
       event.preventDefault();
       return;
     }
-    if (onSurface && event.key === "Tab") {
+    if (onSurface && eTab) {
       if (!walk(event.shiftKey ? -1 : 1)) return;
     } else if (onSurface && (event.key === "PageUp" || event.key === "PageDown") && !event.shiftKey && folio !== undefined) {
       if (ctx.pressed !== null || ctx.current !== null) return;
