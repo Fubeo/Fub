@@ -21,6 +21,22 @@ describe("il punto sotto il tasto destro", () => {
     expect(listItemAt(stateOf("testo\n"), 2)).toBeNull();
   });
 
+  it("un divisore, un codice rientrato, le proprietà e una voce in una citazione non sono una voce di elenco", () => {
+    for (const doc of ["* * *", "- - -", "testo\n\n    - voce", "---\ntags:\n  - voce\n---\n", "> - voce"]) {
+      const pos = Math.max(0, doc.indexOf("- voce"));
+      expect(listItemAt(stateOf(doc), pos), doc).toBeNull();
+    }
+  });
+
+  it("una voce rientra anche dopo le righe che continuano quella sopra", () => {
+    for (const doc of ["- uno\n  continua\n- due", "- uno\ncontinua\n- due", "- uno\n\n  altro\n\n- due", "- uno\n  - dentro\n- due"]) {
+      expect(listItemAt(stateOf(doc), doc.length)?.indent, doc).toBe(true);
+    }
+    for (const doc of ["- due", "testo\n\n- due", "- uno\n\ntesto\n\n- due"]) {
+      expect(listItemAt(stateOf(doc), doc.length)?.indent, doc).toBe(false);
+    }
+  });
+
   it("un collegamento di una lettera in cima a una voce non è una casella", () => {
     for (const doc of ["- [A](https://a.it)", "1. [x](https://a.it)", "- [A][rif]", "- [1]: nota", "- [x]unito"]) {
       const state = stateOf(doc);

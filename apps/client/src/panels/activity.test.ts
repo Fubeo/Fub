@@ -101,6 +101,13 @@ describe("l'esito di un lavoro lungo", () => {
     expect(noticeResult).toMatchObject({ text: "export: finito.", tone: "info" });
   });
 
+  it("un lavoro annullato non si dice finito", () => {
+    const notice: KernelNotice = {
+      event: { type: "job_done", id: "1", job: "export", result: { Err: { kind: "cancelled", message: "" } } },
+    } as unknown as KernelNotice;
+    expect(noticeOf(notice)).toMatchObject({ text: "export: annullato.", tone: "info" });
+  });
+
   it("l'indice all'apertura del vault finisce in silenzio nello storico, ma un suo fallimento si dice", () => {
     const rows: JobRow[] = [{ id: "3", job: "vault.index", progress: { done: 22, total: 22, label: "Disegni/Disegno.svg" } }];
     const done = noticeOf(notice({ type: "job_done", id: "3", job: "vault.index", result: { Ok: null } }), rows);

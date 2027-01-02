@@ -24,6 +24,7 @@ mod anchors;
 pub mod api;
 mod carry;
 mod cells;
+mod changes;
 pub mod clicks;
 pub mod commands;
 pub mod comments;

@@ -17,7 +17,7 @@ import { pageData } from "../blocks/page";
 import { mountReadingHeader, pageData as pageDataOf, renderPageHeader, type PageHost } from "./header";
 import { openLifetime } from "../../../../../ui/lifetime";
 import { commitFields, fieldsHold } from "../../../../../state/open-fields";
-import { propertyTitle } from "./title-source";
+import { propertyTitle, sourceTitle } from "./title-source";
 import { markFreshTitle, takeFreshTitle } from "../../../../../state/fresh-title";
 import "../../../../../i18n/strings";
 import { parsedView } from "../test-support";
@@ -406,5 +406,15 @@ describe("un nome di file con spazi ai bordi", () => {
     await settle();
     expect(rename).toHaveBeenCalledTimes(1);
     expect(rename).toHaveBeenCalledWith("Altro");
+  });
+});
+
+describe("il titolo di un testo senza editor", () => {
+  it("lo legge come la testata: BOM, spazi in coda, virgolette, e niente da un divisore", () => {
+    expect(sourceTitle("\ufeff---\ntitle: Uno\n---\n")).toBe("Uno");
+    expect(sourceTitle("---  \ntitle: \"D'\\\"a\\\"\"\n...\nCorpo")).toBe("D'\"a\"");
+    expect(sourceTitle("---\ntitle: 2026\n---\n")).toBeNull();
+    expect(sourceTitle("---\nsolo testo\n\n---\n")).toBeNull();
+    expect(sourceTitle("---\ntitle: Uno\n---\n", true)).toBeNull();
   });
 });

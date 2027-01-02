@@ -650,6 +650,8 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   let chosen = read(host.current(entry.key) ?? entry);
   let found: string[] = [];
   let query = "";
+  /// I nomi che più persone della lista hanno: la riga dice anche la cartella.
+  let shared = new Set<string>();
   let asked = 0;
   let creating = false;
   // Con la cartella delle persone, un nome nuovo nasce come nota lì.
@@ -687,17 +689,19 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   body.append(search, list, empty, note, foot);
 
   const options = (): PersonOption[] => {
-    const names = new Set(chosen.map((link) => linkName(link).toLocaleLowerCase()));
     const wanted = query.trim().toLocaleLowerCase();
     const mine = chosen.filter((link) => wanted === "" || linkName(link).toLocaleLowerCase().includes(wanted))
       .map((link): PersonOption => ({ id: `c:${link}`, name: linkName(link), link, chosen: true, add: false }));
     const people = found.map(foundPerson);
-    const others = people.filter((person) => !names.has(person.name.toLocaleLowerCase()))
+    const others = people.filter((person) => !chosen.some((link) => samePage(link, person.link)))
       .map((person): PersonOption => ({ id: `f:${person.link}`, name: person.name, link: person.link, chosen: false, add: false }));
-    const exact = query.trim() !== "" && (names.has(wanted) || people.some((person) => person.name.toLocaleLowerCase() === wanted));
+    const exact = query.trim() !== "" && [...chosen.map(linkName), ...people.map((person) => person.name)].some((name) => name.toLocaleLowerCase() === wanted);
     const add: PersonOption[] = query.trim() !== "" && !exact && !/[[\]|#]/.test(query)
       ? [{ id: `a:${query.trim()}`, name: query.trim(), link: linkTo(query.trim()), chosen: false, add: true }]
       : [];
+    shared = new Set();
+    const seen = new Set<string>();
+    for (const { name } of [...mine, ...others]) (seen.has(name) ? shared : seen).add(name);
     return [...mine, ...others, ...add];
   };
 
@@ -724,7 +728,18 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
       check.className = "cm-fub-page-check";
       check.setAttribute("aria-hidden", "true");
       check.textContent = option.chosen ? "✓" : "";
-      row.replaceChildren(check, personElement(option.link));
+      const where = shared.has(option.name) ? folderOf(linkPath(option.link)) : "";
+      if (where === "") {
+        row.replaceChildren(check, personElement(option.link));
+        return;
+      }
+      const label = document.createElement("span");
+      label.className = "cm-fub-prop-menu-label";
+      const hint = document.createElement("small");
+      hint.className = "cm-fub-prop-menu-hint";
+      hint.textContent = where;
+      label.append(personElement(option.link), hint);
+      row.replaceChildren(check, label);
     },
     selected: (option) => option.chosen,
     onActivate: pick,
@@ -802,18 +817,18 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
 
 // ——— Relazione ———
 
-/// La pagina di un link `[[Libri/Dune|Il libro]]`, com'è scritta (`Libri/Dune`),
-/// in minuscolo: due link alla stessa pagina sono la stessa nota.
-function linkPage(link: string): string {
-  return link.trim().replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.split("#")[0]!.trim().toLocaleLowerCase();
+/// La pagina di un link `[[Libri/Dune|Il libro]]`, com'è scritta (`Libri/Dune`).
+function linkPath(link: string): string {
+  return link.trim().replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.split("#")[0]!.trim();
 }
 
-/// Il link scelto e la nota trovata sono la stessa? La stessa pagina, o un
-/// link scritto col nome solo (`[[Dune]]`) e una nota che si chiama così: è
-/// il nome con cui il vault lo risolve. Senza risolvere non si sa di più.
-function sameNote(chosen: string, found: RelationNote): boolean {
-  const page = linkPage(chosen);
-  const other = linkPage(found.link);
+/// Il link scelto e quello della nota trovata portano alla stessa nota? La
+/// stessa pagina, in ogni maiuscola, o un link scritto col nome solo
+/// (`[[Dune]]`) e una nota che si chiama così: è il nome con cui il vault lo
+/// risolve. Senza risolvere non si sa di più.
+function samePage(chosen: string, found: string): boolean {
+  const page = linkPath(chosen).toLocaleLowerCase();
+  const other = linkPath(found).toLocaleLowerCase();
   if (page === other) return true;
   return !page.includes("/") && other.slice(other.lastIndexOf("/") + 1) === page;
 }
@@ -894,7 +909,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
       .filter((item) => wanted === "" || linkName(item).toLocaleLowerCase().includes(wanted) || item.toLocaleLowerCase().includes(wanted))
       .map((item): RelationRow => ({ kind: "chosen", id: `c:${item}`, item }));
     const others = found
-      .filter((each) => !chosen.some((item) => sameNote(item, each)))
+      .filter((each) => !chosen.some((item) => samePage(item, each.link)))
       .map((each): RelationRow => ({ kind: "found", id: `f:${each.doc}`, note: each }));
     const name = query.trim();
     const exact = name !== "" && (chosen.some((item) => linkName(item).toLocaleLowerCase() === wanted)

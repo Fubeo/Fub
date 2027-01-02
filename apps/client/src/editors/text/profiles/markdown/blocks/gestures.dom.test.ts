@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { history } from "@codemirror/commands";
+import { history, undo } from "@codemirror/commands";
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
@@ -235,5 +235,21 @@ describe("«Sposta in…» col testo di nessuno in mezzo", () => {
     expect(offered()).toBe(true);
     view.dispatch(selectBlocks(view.state, blocks, at("- A"), at("- B")));
     expect(offered()).toBe(false);
+  });
+});
+
+describe("«Colore» su più blocchi scelti", () => {
+  it("li colora in una modifica sola: un Annulla li riprende tutti", () => {
+    const doc = "Uno\n\nDue\n\nTre";
+    const view = mount(doc);
+    view.dispatch(selectBlocks(view.state, view.state.field(blockModel).blocks, 0, 2));
+    const handles = show(view, 0);
+    const color = handles.mainItems(handles.shown!, (run) => run).find((item) => item.label === "Colore")!;
+    const text = (color.items as unknown as { items: { label: string; run: () => void }[] }[])[0]!;
+    text.items.find((item) => item.label === "Rosso")!.run();
+    const red = (word: string) => `<span class="fub-color-red">${word}</span>`;
+    expect(view.state.doc.toString()).toBe([red("Uno"), red("Due"), red("Tre")].join("\n\n"));
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });

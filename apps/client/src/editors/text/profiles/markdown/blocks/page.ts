@@ -19,6 +19,7 @@ import {
   hasAnchors,
   moveEntryBefore,
   renamePropertyKey,
+  removeProperties,
   setProperty,
   type PropertyWrite,
   type PropertyBlock,
@@ -105,7 +106,9 @@ function writeProperty(view: EditorView, key: string, value: PropertyWrite | nul
     }
   }
   const stale = gone !== undefined && block ? lastEntry(block.entries, gone) : undefined;
-  const changes = [setProperty(view.state, key, value), stale?.simple ? setProperty(view.state, gone!, null) : null].filter((change) => change !== null);
+  const written = value === null ? null : setProperty(view.state, key, value);
+  const removed = removeProperties(view.state, [...(value === null ? [key] : []), ...(stale?.simple ? [gone!] : [])], written !== null);
+  const changes = written ? [written, ...removed] : removed;
   if (changes.length > 0) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: "input" });
 }
 

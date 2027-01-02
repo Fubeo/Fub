@@ -216,6 +216,71 @@ fn the_other_chosen_objects_belong_to_the_pane_that_sends_them() {
     assert!(odd.get("also").is_none());
 }
 
+/// Sulla pagina la cornice di più oggetti si sposta intera: con lei vanno tutti, non solo il primo.
+#[test]
+fn several_objects_move_and_wrap_together_in_one_undo_step() {
+    let mut docs = Docs::new();
+    let h = open(&mut docs, &corpus("oggetti.docx"));
+    let images: Vec<Value> = page(&mut docs, h)
+        .into_iter()
+        .filter(|o| o["kind"] == "image")
+        .map(|o| o["pos"].clone())
+        .collect();
+    let (floating, inline) = (&images[0], &images[1]);
+    let run = |docs: &mut Docs, id: &str, params: Value, sel: &Value, also: &Value| {
+        cmd(
+            docs,
+            h,
+            json!({"id": id, "params": params, "sel": chosen(sel), "also": [also]}),
+        )
+    };
+    let now = |docs: &mut Docs| ask(docs, h, json!({"pos": [floating, inline]})).unwrap();
+    let wraps =
+        |docs: &mut Docs| -> Vec<Value> { now(docs).iter().map(|o| o["wrap"].clone()).collect() };
+    let by = json!({"dx": 10, "dy": 5});
+    let start = now(&mut docs);
+    assert_eq!(wraps(&mut docs), ["square", "inline"]);
+
+    // Quello nella riga sta nella riga, da qualunque dei due si cominci; l'altro si sposta.
+    run(&mut docs, "arrange.nudge", by.clone(), inline, floating);
+    let moved = now(&mut docs);
+    assert_ne!(moved[0]["x"], start[0]["x"]);
+    assert_eq!(moved[1], start[1]);
+    cmd(&mut docs, h, json!({"id": "edit.undo"}));
+    assert_eq!(now(&mut docs), start);
+
+    let both = run(
+        &mut docs,
+        "arrange.wrap",
+        json!({"wrap": "inFrontOfText"}),
+        floating,
+        inline,
+    );
+    assert_eq!(both["also"], json!([inline]), "restano scelti tutt'e due");
+    assert_eq!(both["sel"]["anchor"]["path"], floating["path"]);
+    assert_eq!(wraps(&mut docs), ["inFrontOfText", "inFrontOfText"]);
+    let before = now(&mut docs);
+    run(&mut docs, "arrange.nudge", by, floating, inline);
+    let x = |list: &[Value], i: usize| list[i]["x"].as_f64().unwrap();
+    let after = now(&mut docs);
+    for i in [0, 1] {
+        assert!((x(&after, i) - x(&before, i) - 10.0).abs() < 0.01, "{i}");
+    }
+    run(
+        &mut docs,
+        "arrange.sendBackward",
+        json!({}),
+        floating,
+        inline,
+    );
+    assert_eq!(wraps(&mut docs), ["behindText", "behindText"]);
+    // Ogni comando si annulla in un passo.
+    for _ in 0..3 {
+        cmd(&mut docs, h, json!({"id": "edit.undo"}));
+    }
+    assert_eq!(now(&mut docs), start);
+}
+
 #[test]
 fn several_objects_are_deleted_in_one_undo_step() {
     let mut docs = Docs::new();

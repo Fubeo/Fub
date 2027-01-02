@@ -4,7 +4,7 @@
 // `watchDeparture`.
 
 import { t } from "../../../../i18n/strings";
-import type { Lifetime } from "../../../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { extensionOf, fileName } from "./live-card-embed";
 import type { PdfPassage } from "./media";
 import { liveStrings } from "./strings";
@@ -48,6 +48,48 @@ export function unsupportedBox(path: string): HTMLElement {
   message.title = path;
   box.append(message, element("div", "live-card-hint", liveStrings.t("live_card.unsupported_hint")));
   return box;
+}
+
+/// La parte di Fub che mostra le schede non si è caricata: il formato si
+/// mostrerebbe, e `again` ci riprova.
+export function unloadedBox(life: Lifetime, again: () => void): HTMLElement {
+  const box = element("div", "live-card-unsupported");
+  const retry = element("button", "kit-button", liveStrings.t("live_card.unloaded.retry"));
+  retry.type = "button";
+  retry.dataset.liveCardAction = "retry";
+  life.listen(retry, "click", again);
+  const row = element("div", "live-card-actions");
+  row.append(retry);
+  box.append(element("div", "live-card-message", liveStrings.t("live_card.unloaded")), row);
+  return box;
+}
+
+/// «A tutta pagina»: la scheda alta quanto la vista della nota, anche quando
+/// la finestra o il riquadro cambiano misura. Ritorna come si torna indietro.
+export function fillPage(card: HTMLElement, scroller: HTMLElement | undefined, resized: () => void): () => void {
+  const fit = (): void => {
+    const height = scroller?.clientHeight ?? 0;
+    if (height > 0) card.style.setProperty("--live-card-full", `${height}px`);
+  };
+  fit();
+  card.dataset.cardFull = "true";
+  const life = openLifetime();
+  if (scroller && typeof ResizeObserver !== "undefined") {
+    let shown = scroller.clientHeight;
+    const watch = new ResizeObserver(() => {
+      if (scroller.clientHeight === shown) return;
+      shown = scroller.clientHeight;
+      fit();
+      resized();
+    });
+    life.add(() => watch.disconnect());
+    watch.observe(scroller);
+  }
+  return () => {
+    life.close();
+    delete card.dataset.cardFull;
+    card.style.removeProperty("--live-card-full");
+  };
 }
 
 /// Finché vive `life`, chiama `gone` una volta quando il nome scritto nella

@@ -560,3 +560,89 @@ fn the_command_refuses_what_it_cannot_export_before_queuing() {
         Err(PluginError::UnknownCommand("export.run".into()))
     );
 }
+
+/// Il documento con le note e una casella di testo che ne ha una sua, in testa al primo capoverso.
+fn with_noted_box(hidden: bool, anchor: &CharProps) -> Document {
+    let mut document = with_notes();
+    let noted = document.add_part(
+        PartKind::Footnote,
+        vec![para_block(text(
+            "Nota della casella.",
+            CharProps::default(),
+        ))],
+    );
+    let mut inside = text("Testo della casella", CharProps::default());
+    let end = inside.len();
+    inside
+        .insert_object(
+            end,
+            InlineObject::NoteRef {
+                kind: NoteKind::Footnote,
+                id: noted,
+                custom: String::new(),
+            },
+            &CharProps::default(),
+        )
+        .unwrap();
+    let story = document.add_part(PartKind::TextBox, vec![para_block(inside)]);
+    let wordcraft_doc::Block::Para(para) = std::sync::Arc::make_mut(&mut document.body[0]) else {
+        panic!("not a paragraph");
+    };
+    let shape = InlineObject::Shape {
+        kind: wordcraft_doc::para::ShapeKind::TextBox,
+        w: 160.0,
+        h: 60.0,
+        fill: None,
+        stroke: None,
+        stroke_width: 1.0,
+        float: wordcraft_doc::para::Float {
+            wrap: wordcraft_doc::para::Wrap::Square,
+            hidden,
+            ..Default::default()
+        },
+        story: Some(story),
+        freeform: None,
+        effects: Default::default(),
+        extra: Default::default(),
+    };
+    para.insert_object(0, shape, anchor).unwrap();
+    document
+}
+
+/// Una casella che la pagina non mostra non finisce nella copia dalla sua nota. Il suo numero manca come
+/// sulla pagina: nascosta lei non lo prende, nascosto il testo dove sta sì.
+#[test]
+fn the_note_of_a_hidden_text_box_stays_out_of_the_copy() {
+    let shown = CharProps::default();
+    let vanish = CharProps {
+        hidden: Some(true),
+        ..Default::default()
+    };
+    for (document, printed, first) in [
+        (with_noted_box(false, &shown), true, 2),
+        (with_noted_box(true, &shown), false, 1),
+        (with_noted_box(false, &vanish), false, 2),
+    ] {
+        let host = bench().with_binary_document("Lettera.docx", &docx(&document));
+        for target in [Target::Txt, Target::Html, Target::Latex] {
+            let report = export(&host, target, &["Lettera.docx"]).unwrap();
+            let copy = copy_text(&report);
+            assert_eq!(copy.contains("Nota della casella."), printed, "{copy}");
+            let (open, close) = match target {
+                Target::Txt => ("[", "]"),
+                Target::Html => ("<sup>", "</sup>"),
+                _ => ("\\textsuperscript{", "}"),
+            };
+            for (mark, number) in [("Prima frase", first), ("Cella", first + 1)] {
+                let mark = format!("{mark}{open}{number}{close}");
+                assert!(copy.contains(&mark), "{mark} not in: {copy}");
+            }
+            assert_eq!(
+                lost(&report).contains("footnotes missing from"),
+                !printed,
+                "{:?}",
+                report.log
+            );
+        }
+    }
+}

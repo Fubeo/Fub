@@ -324,6 +324,22 @@ describe("gli oggetti nel documento nuovo", () => {
     await vi.waitFor(() => expect(b.ctx.state.get().chosen).toBeNull());
   });
 
+  it("con più oggetti scelti il testo alternativo e «Modifica» del vassoio lo dicono, e non prendono il primo", async () => {
+    const b = await bench(`${M} Cara ${M} Anna`, [floating(100, 300, { svg: "0" }), floating(300, 300)]);
+    b.click(120, 320);
+    const id = b.ctx.state.get().selectedObject!;
+    b.click(320, 320, { shiftKey: true });
+    expect(b.chosen()).toBe(2);
+    b.cmd.mockClear();
+    b.ctx.bus.emit("object:alt");
+    b.ctx.bus.emit("drawing:open", { id });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(b.askAlt).not.toHaveBeenCalled();
+    expect(b.editor.focus).not.toHaveBeenCalled();
+    expect(b.calls()).toEqual([]);
+    expect(b.notify.mock.calls).toEqual(Array(2).fill(["Questa voce vale per un oggetto alla volta: scegline uno solo."]));
+  });
+
   it("una formula si sceglie da sola, senza maniglie, e si può solo togliere", async () => {
     const b = await bench(`Cara ${M} Anna`, [{ kind: "equation", movable: false, resizable: false }]);
     b.click(120, 90);

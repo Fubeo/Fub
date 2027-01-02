@@ -7,7 +7,7 @@ import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
 import { liveReveal } from "../../../live-reveal";
-import { propertyList, setProperty } from "../properties";
+import { propertyList, removeProperties, setProperty } from "../properties";
 import { blocksMode, type BlocksOptions } from "./index";
 import "../../../../../i18n/strings";
 import { pageClassesWith, pageData, subpageLink } from "./page";
@@ -55,6 +55,25 @@ describe("le proprietà che la testata scrive", () => {
     const change = setProperty(before, key, value);
     return change ? before.update({ changes: change }).state.doc.toString() : null;
   };
+
+  it("togliere più voci insieme toglie il frontmatter che resterebbe vuoto, e solo quello", () => {
+    const without = (doc: string, ...keys: string[]) => {
+      const before = state(doc);
+      return before.update({ changes: removeProperties(before, keys) }).state.doc.toString();
+    };
+    expect(without("---\ncover: x.png\ncover-y: 30\n---\nX", "cover", "cover-y")).toBe("X");
+    expect(without("---\ncover-y: 30\n\ncover: x.png\n---\nX", "cover", "cover-y")).toBe("X");
+    expect(without("---\ncover: x.png\ntags: a\ncover-y: 30\n---\nX", "cover", "cover-y")).toBe("---\ntags: a\n---\nX");
+    expect(without("---\ncover: x.png\n# nota\ncover-y: 30\n---\nX", "cover", "cover-y")).toBe("---\n# nota\n---\nX");
+    expect(without("---\ncover: x.png\n---\nX", "cover", "cover-y")).toBe("X");
+    expect(without("X", "cover", "cover-y")).toBe("X");
+  });
+
+  it("una copertina nuova al posto della sola posizione rimasta tiene il frontmatter", () => {
+    const before = state("---\ncover-y: 30\n---\nX");
+    const changes = [setProperty(before, "cover", "x.png")!, ...removeProperties(before, ["cover-y"], true)];
+    expect(before.update({ changes }).state.doc.toString()).toBe("---\ncover: x.png\n---\nX");
+  });
 
   it("crea il frontmatter in cima quando non c'è", () => {
     expect(apply("Testo", "icon", "🌱")).toBe("---\nicon: 🌱\n---\nTesto");
@@ -355,6 +374,16 @@ describe("la testata della pagina", () => {
     field.value = "img/mare.png";
     key(field, "Enter");
     expect(view.state.doc.toString()).toBe("---\ncover: img/mare.png\n---\nTesto");
+  });
+
+  it("togliere la copertina spostata non lascia due `---` vuote, e un Annulla la rimette", () => {
+    const doc = "---\ncover: img/mare.png\ncover-y: 30\n---\nTesto";
+    const view = mount(doc, { mountImage: () => () => {} });
+    [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-cover-tool")].find((button) => button.textContent === "Cambia copertina")!.click();
+    [...document.querySelectorAll<HTMLButtonElement>(".cm-fub-page-popover button")].find((button) => button.textContent === "Togli la copertina")!.click();
+    expect(view.state.doc.toString()).toBe("Testo");
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 
   it("in sola lettura non offre strumenti", () => {

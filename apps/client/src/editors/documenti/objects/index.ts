@@ -478,9 +478,17 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (state.mode !== before.mode) watchBox();
   }));
   // Le voci della sezione «Oggetto» del vassoio (`bar/spec.ts`): le stesse del menu.
+  // Una descrizione sola per oggetti diversi sbaglierebbe per chi non li vede: con più d'uno si dice, non si prende il primo.
+  const only = (): DocObject | undefined => {
+    const objects = choice.objects();
+    if (objects.length < 2) return objects[0];
+    options.notify(objectsText("onlyOne"));
+    return undefined;
+  };
   life.add(ctx.bus.on("object:alt", () => {
-    const object = choice.objects()[0];
-    if (object && allowed()) void altText(object);
+    if (!allowed()) return;
+    const object = only();
+    if (object) void altText(object);
   }));
   life.add(ctx.bus.on("object:remove", () => remove()));
   life.add(ctx.bus.on("object:open", ({ object }) => {
@@ -490,7 +498,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (allowed()) void drawing.create();
   }));
   life.add(ctx.bus.on("drawing:open", ({ id }) => {
-    const object = choice.objects()[0];
+    const object = only();
     if (object && posKey(object.pos) === id) openDrawing(object);
   }));
 

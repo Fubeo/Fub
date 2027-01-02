@@ -8,16 +8,31 @@ import { decodeDestination, normalizeLabel } from "./link-syntax";
 import { linkReferences } from "./render";
 
 // L'indirizzo nudo non ha un nodo nell'albero: lo si cerca sulla riga.
-const BARE_URL = /(?:https?:\/\/|mailto:)[^\s<>()[\]]+/gi;
+const BARE_URL = /(?:https?:\/\/|mailto:)[^\s<>[\]]+/gi;
 const FOOTNOTE_REFERENCE = /^\[\^[^\]\r\n]+\]$/;
+
+/// Fin dove `text` è un indirizzo: le parentesi che apre e chiude sono sue
+/// (`Roma_(nome)`), una chiusa che non ha aperto è della frase.
+function balanced(text: string): string {
+  let open = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "(") open++;
+    else if (text[i] === ")" && --open < 0) return text.slice(0, i);
+  }
+  return text;
+}
 
 /// L'indirizzo nudo della riga che contiene `column`. La punteggiatura in coda
 /// è della frase, non del link.
 export function bareUrlAt(text: string, column: number): { readonly url: string; readonly from: number; readonly to: number } | null {
-  for (const found of text.matchAll(BARE_URL)) {
-    const from = found.index ?? 0;
-    if (column < from || column > from + found[0].length) continue;
-    const url = found[0].replace(/[.,;:!?'"]+$/u, "");
+  const search = new RegExp(BARE_URL);
+  for (let found = search.exec(text); found; found = search.exec(text)) {
+    const from = found.index;
+    const whole = balanced(found[0]);
+    // Dopo una `)` della frase può cominciare un altro indirizzo.
+    search.lastIndex = from + whole.length;
+    if (column < from || column > from + whole.length) continue;
+    const url = whole.replace(/[.,;:!?'"(]+$/u, "");
     return { url, from, to: from + url.length };
   }
   return null;

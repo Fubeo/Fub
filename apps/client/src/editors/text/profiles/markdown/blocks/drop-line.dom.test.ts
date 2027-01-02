@@ -74,6 +74,8 @@ function grab(view: EditorView, text: string, y: number) {
       }
     },
     up: (toY: number) => grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientX: 0, clientY: toY })),
+    /// Un altro dito sulla stessa presa.
+    other: (type: string) => grip.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 2, clientX: 0, clientY: y })),
     slot: () => view.scrollDOM.querySelector<HTMLElement>(".cm-fub-block-slot"),
   };
 }
@@ -98,6 +100,17 @@ describe("trascinare un blocco: cade dove si apre il posto (IMP-614)", () => {
     expect(hand.slot()?.dataset.home, "il posto è quello d'origine").toBe("true");
     hand.up(148);
     expect(view.state.doc.toString()).toBe(DOC);
+  });
+
+  it.each(["pointerup", "pointercancel", "lostpointercapture"])("un secondo dito (%s) non posa e non interrompe il blocco in mano", (type) => {
+    const view = mount(DOC);
+    const hand = grab(view, "Riga uno", 90);
+    hand.move(170);
+    hand.other(type);
+    expect(view.state.doc.toString(), "niente è ancora caduto").toBe(DOC);
+    expect(hand.slot(), "il blocco è ancora in mano").not.toBeNull();
+    hand.up(170);
+    expect(view.state.doc.toString()).not.toBe(DOC);
   });
 
   it("il posto conta le righe vuote quanto sono alte nella nota, non quanto dice CodeMirror", () => {

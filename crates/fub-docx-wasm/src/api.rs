@@ -225,7 +225,7 @@ pub(crate) struct Doc {
     /// Quante liste di pagina sono state fatte, per provare il costo.
     #[cfg(test)]
     pub(crate) drawn_lists: usize,
-    /// Dove stanno le revisioni del corpo, con la revisione locale a cui
+    /// Dove stanno le revisioni, con la revisione locale a cui
     /// sono state lette: si rileggono solo dopo un cambio.
     changes: Option<(u64, Vec<(Pos, Pos)>)>,
     /// Se c'è dell'inchiostro, con la revisione locale a cui è stato contato.
@@ -579,7 +579,8 @@ impl Docs {
     /// (`[[pagina, x, y, w, h], …]` in punti). Se un altro riquadro aveva spostato il posto di chi lo
     /// manda c'è `"from"`, da dove è partito. Se restano scelti altri oggetti c'è anche `"also"`, le loro
     /// posizioni. Un comando che non riesce lascia il documento com'era.
-    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]);
+    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]),
+    /// `review.changes` le revisioni fuori dal corpo ([`crate::changes`]);
     /// `view.webLayout` prende la larghezza della colonna ([`crate::view`]).
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
@@ -640,12 +641,21 @@ impl Docs {
         let kept = req
             .stay
             .then(|| (doc.session.sel.clone(), doc.session.keep_cells()));
+        // Il passo verso una revisione fuori dal corpo, che il motore non vede.
+        let step = match req.id.as_str() {
+            "review.nextChange" => crate::changes::step(&mut doc.session, true),
+            "review.previousChange" => crate::changes::step(&mut doc.session, false),
+            _ => None,
+        };
         // La vista Web porta la larghezza della colonna (`crate::view`).
         let mut result = if req.id == "view.webLayout" {
             crate::view::web_layout(&mut doc.session, &params)?
         } else {
-            doc.session.run(&req.id, &params)?
+            objects::run_on_chosen(&mut doc.session, &req.id, &params, req.join)?
         };
+        if let Some(sel) = step {
+            doc.session.choose_text(sel);
+        }
         let undone = matches!(req.id.as_str(), "edit.undo" | "edit.redo");
         doc.stories.after_command(&doc.session, undone);
         doc.places
@@ -663,6 +673,9 @@ impl Docs {
         if req.id == "review.comments" {
             let layout = doc.session.layout();
             crate::comments::place(&doc.session.doc, &layout, &mut result);
+        }
+        if let ("review.changes", Value::Array(list)) = (req.id.as_str(), &mut result) {
+            list.extend(crate::changes::outside(&mut doc.session));
         }
         if req.id == "styles.list" {
             crate::styles::describe(&doc.session.doc.styles, &mut result);
@@ -831,9 +844,9 @@ impl Docs {
             let _ = doc.select(&sel);
         }
         let read = doc.changes.take().filter(|(at, _)| *at == doc.revision);
-        let (_, changes) = doc.changes.insert(
-            read.unwrap_or_else(|| (doc.revision, crate::state::changes(&mut doc.session))),
-        );
+        let (_, changes) = doc
+            .changes
+            .insert(read.unwrap_or_else(|| (doc.revision, crate::changes::all(&mut doc.session))));
         let layout = doc.session.layout();
         let mut state = crate::state::of(&doc.session, &layout, &req.ids, changes);
         let counted = doc.ink.filter(|(at, _)| *at == doc.revision);
