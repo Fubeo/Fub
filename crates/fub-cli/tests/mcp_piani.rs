@@ -333,3 +333,29 @@ fn il_ripristino_altrove_nomina_anche_il_posto_d_origine() {
         BTreeSet::from(["Agente/altra.md".to_string()])
     );
 }
+
+/// Col modello il titolo è il nome della nota: dati tutti e due, il percorso di
+/// `name` andrebbe perso; senza modello andrebbe perso il titolo.
+#[test]
+fn fub_create_non_perde_il_titolo_ne_il_percorso() {
+    let f = fixture();
+    let mut server = vault_writer(&f);
+    let both = server.refused(
+        "fub_create",
+        json!({ "template": "Agente/bozza", "name": "Agente/nuova.md", "title": "Nuova" }),
+    );
+    assert!(both.starts_with("bad_args"), "{both}");
+    assert!(both.contains("`name` o `title`"), "{both}");
+    let alone = server.refused(
+        "fub_create",
+        json!({ "name": "Agente/nuova.md", "title": "Nuova", "text": "x" }),
+    );
+    assert!(alone.contains("soltanto con `template`"), "{alone}");
+    assert!(!f.vault.join("Nuova.md").exists());
+    assert!(!f.vault.join("Agente/nuova.md").exists());
+    let named = server.ok(
+        "fub_create",
+        json!({ "template": "Agente/bozza", "name": "Agente/nuova.md" }),
+    );
+    assert_eq!(named["doc"], "Agente/nuova.md");
+}

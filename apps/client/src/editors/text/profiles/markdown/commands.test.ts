@@ -23,12 +23,14 @@ import {
   toggleBold,
   toggleBulletList,
   toggleCheckbox,
+  toggleComment,
   toggleInlineCode,
   toggleItalic,
   toggleOrderedList,
   toggleStrikethrough,
   toggleWikilink,
 } from "./commands";
+import { renderMarkdown } from "./render";
 import { parsed } from "./test-support";
 
 // I comandi sono `StateCommand` puri: si testano creando un `EditorState` e
@@ -732,5 +734,35 @@ describe("una tabella dentro una citazione", () => {
   it("la riga nuova ha i segni della citazione, e la tabella resta una", () => {
     expect(after(insertTableRow("after"), "uno")).toBe(`${quoted}\n> | | |`);
     expect(after(insertTableRow("before"), "uno")).toBe("> | A | B |\n> | --- | --- |\n> | | |\n> | uno | due |");
+  });
+});
+
+describe("il commento nasconde tutta la scelta", () => {
+  const shownIn = (spec: string): string => renderMarkdown(run(toggleComment, spec).out.replace(/[|‹›]/g, "")).html.replace(/<[^>]*>/g, "");
+
+  it("su più paragrafi, voci e titoli, ognuno coi suoi segni", () => {
+    expect(run(toggleComment, "‹segreto uno\n\nsegreto due›").out).toBe("‹%%segreto uno%%\n\n%%segreto due%%›");
+    for (const spec of ["‹segreto\nsegreto\n\nsegreto›", "‹# segreto\n\n- segreto\n- segreto›", "> ‹segreto\n> segreto\n\nsegreto›"]) {
+      expect(shownIn(spec), spec).not.toContain("segreto");
+    }
+    expect(run(toggleComment, "‹%%uno%%\n\n%%due%%›").out).toBe("‹uno\n\ndue›");
+  });
+
+  it("con una barra in fondo, un commento dentro o a cavallo, un `%%` solo", () => {
+    for (const spec of [
+      "la ‹segreto C:\\foto\\› qui", "‹segreto %%segreto%% segreto›", "‹%%segreto%% segreto %%segreto%%›",
+      "%%segreto seg‹reto%% segreto›", "‹segreto %%seg›reto%%", "‹segreto 100%% segreto›", "‹segreto 100%›", "‹segreto %%%segreto›",
+    ]) expect(shownIn(spec), spec).not.toMatch(/segreto|reto|%/);
+  });
+
+  it("dentro un commento, il cursore lo toglie e una scelta torna a vista da sola", () => {
+    expect(run(toggleComment, "%%due par|ole%% x").out).toBe("due par|ole x");
+    expect(run(toggleComment, "%%uno ‹due› tre%%").out).toBe("%%uno %%‹due›%% tre%%");
+    expect(run(toggleComment, "%%uno ‹due›%%").out).toBe("%%uno %%‹due›");
+    expect(run(toggleComment, "%%‹uno› due%%").out).toBe("‹uno›%% due%%");
+    expect(run(toggleComment, "%%‹uno›%%").out).toBe("‹uno›");
+    expect(run(toggleComment, "‹%%uno%%›").out).toBe("‹uno›");
+    expect(run(toggleComment, "pa|rola").out).toBe("%%‹parola›%%");
+    expect(run(toggleComment, "%%|%%").out).toBe("|");
   });
 });

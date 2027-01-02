@@ -155,7 +155,7 @@ export interface ElementMarks {
 const MARK_OF: Partial<Record<CursorElement, string>> = {
   strong: "EmphasisMark", em: "EmphasisMark", strike: "StrikethroughMark", sup: "SuperscriptMark", sub: "SubscriptMark",
 };
-const PAIR_MARKS: Partial<Record<CursorElement, readonly [number, number]>> = { highlight: [2, 2], underline: [3, 4] };
+const PAIR_MARKS: Partial<Record<CursorElement, readonly [number, number]>> = { highlight: [2, 2], comment: [2, 2], underline: [3, 4] };
 const TWIN_MARKS = (tag: string): readonly [number, number] => [tag.length + 2, tag.length + 3];
 
 /// L'elemento `element` più interno che contiene `range`, coi suoi segni: ciò

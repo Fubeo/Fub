@@ -41,6 +41,8 @@
     } catch (e) { return Promise.reject(e); }
   }
   var HIGHLIGHTS_KEY = "fub-highlights-v1";
+  // Gemello di `MAX_HIGHLIGHT_TEXT` in extract.js, che le rimette nella pagina.
+  var MAX_HIGHLIGHT_TEXT = 20000;
   var highlightsStore = {};
   var currentUrl = "";
   // Coda unica per lettura iniziale e azioni sulle evidenziazioni: una sola
@@ -63,7 +65,7 @@
   function cleanMarks(marks) {
     return (marks || []).filter(function (m) {
       return m && /^h-[a-z0-9-]{1,80}$/i.test(m.id) && typeof m.text === "string" && m.text.length > 0;
-    }).map(function (m) { return { id: m.id, text: m.text.slice(0, 2000) }; });
+    }).map(function (m) { return { id: m.id, text: m.text.slice(0, MAX_HIGHLIGHT_TEXT) }; });
   }
   function highlightError(e) {
     if (e && e.code === "highlights-limit") {
@@ -211,6 +213,34 @@
   }
   function errLabel(code) {
     return t("errors." + code, code);
+  }
+  // Che cosa non va, nella lingua di chi legge: un campo della cattura
+  // (`details` di FubCapture) o il motivo dell'assistente (`reason`). Ciò che
+  // non si riconosce resta com'è.
+  function explain(e) {
+    if (e && e.reason) {
+      return t("popup.ai.error." + e.reason, e.message).replace(/\{status\}/g, String(e.httpStatus || ""));
+    }
+    if (!e || !Array.isArray(e.details)) return e && e.message ? e.message : "";
+    return e.details.map(function (d) {
+      var field = /^(?:target\.)?(vault|folder|note|title|markdown|properties)\b/.exec(d);
+      if (!field) return d;
+      if (field[1] === "markdown" && !(converted && converted.markdown)) return t("popup.invalid.empty", d);
+      var property = /^properties\.(.+): /.exec(d);
+      return t("popup.invalid." + field[1], d) + (property ? " (" + property[1] + ")" : "");
+    }).filter(function (line, i, all) { return all.indexOf(line) === i; }).join("\n");
+  }
+  function problem(e) {
+    var why = explain(e);
+    return errLabel((e && e.code) || "bad_args") + (why ? ": " + why : "");
+  }
+  // Le note di conversione nascono in inglese, uguali a quelle
+  // dell'importatore gemello: qui si traducono.
+  function noteText(n) {
+    var kind = /^(asset limit|dropped <|dropped event|dropped javascript|kept non-http|non-http image|list nesting|converted from selection|body truncated)/.exec(n.message);
+    if (!kind) return n.message;
+    return t("popup.note." + kind[1].replace(/[^a-z]+/g, "_").replace(/_$/, ""), n.message)
+      .replace(/\{name\}/g, String(n.entry || ""));
   }
 
   function activeTab() {
@@ -498,7 +528,7 @@
     }
     // Template render over structured context (bounded; filtered-out keeps
     // raw). Non-matching triggers keep the raw capture with a hint.
-    var body = clip.markdown, properties;
+    var body = clip.markdown, properties, templateCut = false;
     try {
       var tmpl = currentTemplate();
       var kinds = (current && current.struct && current.struct.kinds) || [];
@@ -508,6 +538,7 @@
         var rendered = FubTemplates.renderAll(tmpl, baseContext());
         body = rendered.body;
         properties = rendered.properties;
+        templateCut = rendered.cut;
       }
     } catch (e) {
       if (e && e.code === "rendered-too-large") {
@@ -517,9 +548,10 @@
       }
     }
     converted = { markdown: body, assets: clip.assets, notes: clip.notes, properties: properties };
-    var extra = (clip.notes || []).map(function (n) { return "[" + n.level + "] " + n.message; }).join("\n");
+    var extra = (clip.notes || []).map(function (n) { return "• " + noteText(n); }).join("\n");
     var customLines = ((current && current.custom) || []).map(function (c) {
-      return "@" + (c.name || c.selector) + ": " + (c.error || ((c.nodes || []).length + " " + t("popup.nodes", "node(s)")));
+      return "@" + (c.name || c.selector) + ": " + (c.error ? t("options.selectors.invalid", "invalid CSS selector")
+        : (c.nodes || []).length + " " + t("popup.nodes", "node(s)") + (c.cut ? " (" + t("popup.nodes.cut", "only the first part was captured") + ")" : ""));
     }).join("\n");
     var structLine = (current && current.struct && current.struct.kinds && current.struct.kinds.length)
       ? t("popup.structured", "structured") + ": " + current.struct.kinds.join(", ") : "";
@@ -532,12 +564,19 @@
       : "";
     var truncatedLine = (chosenFromArticle() && current.truncated === true)
       ? t("popup.article.truncated", "The page is very long: only its first part was captured.")
+      : !chosenFromArticle() && current.cut && current.cut[$("kind").value] === true
+        ? ($("kind").value === "selection"
+          ? t("popup.selection.cut", "The selection is very long: only its first part was captured.")
+          : t("popup.highlights.cut", "Too many highlights, or one is very long: only the first part was captured."))
+        : "";
+    var templateLine = templateCut
+      ? t("popup.template.cut", "The template took only the first part of the data: lists stop at 50 items, a text at 20,000 characters.")
       : "";
     var wholeLine = !whole || $("kind").value === "article" ? ""
       : $("kind").value === "selection"
         ? t("popup.selection.none", "Nothing is selected on the page: the whole article is captured.")
         : t("popup.highlights.none", "This page has no highlights: the whole article is captured.");
-    var tail = [wholeLine, extra, customLines, structLine, skippedLine, truncatedLine].filter(function (s) { return s; }).join("\n");
+    var tail = [wholeLine, extra, customLines, structLine, skippedLine, truncatedLine, templateLine].filter(function (s) { return s; }).join("\n");
     $("preview").textContent = body.slice(0, 20000) + (tail ? "\n\n--- " + t("popup.notes", "capture notes") + " ---\n" + tail : "");
     // Assets checklist: explicit opt-in per image, nothing auto-downloaded.
     // Una spunta già messa resta se l'immagine c'è ancora.
@@ -613,7 +652,7 @@
     try {
       artifact = buildArtifact();
     } catch (e) {
-      setError(errLabel(e.code || "bad_args") + ": " + (e && e.message ? e.message : ""));
+      setError(problem(e));
       return;
     }
     sending = true;
@@ -650,7 +689,7 @@
       } else if (r.delivered) setStatus((r.transport.kind === "uri"
         ? t("popup.transport.uri", "UNAUTHENTICATED import: Fub app opened — confirm vault + destination there. Same nonce, safe to retry.")
         : t("popup.transport.file", "Saved — run `fub-cli capture --file <it>`. Same nonce, safe to retry.")) + " " + nativeSetup());
-      else if (r.reason === "manual-save") setStatus(t("popup.transport.manual", "Safari has no downloads permission: use Copy file JSON, then `fub-cli capture --file <it>`."));
+      else if (r.reason === "manual-save") setError(t("popup.transport.manual", "Not saved: the browser did not write the file. Use Copy file JSON, save it to a file, then `fub-cli capture --file <it>`."));
       else setError(t("popup.transport.not_delivered", "Did not reach Fub: the browser did not open the app. Use Copy file JSON, then `fub-cli capture --file <it>`."));
       if (generation !== downloadGeneration) {
         if (checked.length || attachRequested) {
@@ -673,7 +712,12 @@
       }
       if (checked.length) {
         var plan = FubImages.planDownloads(assets, checked);
-        if (plan.errors.length) appendError(plan.errors.join("\n"));
+        if (plan.skipped.over) {
+          appendError(t("popup.images.over", "{n} images were left out: at most {max} at a time.")
+            .replace(/\{n\}/g, String(plan.skipped.over)).replace(/\{max\}/g, String(FubImages.MAX_DOWNLOADS)));
+        }
+        var unusable = plan.skipped.badUrl + plan.skipped.unlisted;
+        if (unusable) appendError(t("popup.images.unusable", "{n} images have an address that cannot be downloaded.").replace(/\{n\}/g, String(unusable)));
         // The capture and all attachments share a single persistent native
         // port. A one-shot message per image would lose host transfer state.
         var ctx = {
@@ -703,7 +747,7 @@
           setStatus((curStatus ? curStatus + "\n" : "") + attached + " " + t("popup.images.attached", "attached") +
             ", " + completed + " " + t("popup.images.files", "file(s)") +
             " " + t("popup.images.completed", "downloaded") + ", " + manual + " " +
-            t("popup.images.manual", "ready to save") + (failed ? ", " + failed + " refused" : "") + ".");
+            t("popup.images.manual", "ready to save") + (failed ? ", " + failed + " " + t("popup.images.failed", "not downloaded") : "") + ".");
           done.filter(function (d) { return d.status === "manual" && d.bytesView; }).forEach(function (d, mi) {
             try {
               var a = document.createElement("a");
@@ -731,7 +775,7 @@
       sending = false;
       $("send").disabled = false;
       sendAborter = null;
-      if (!pageGone) setError(errLabel(e && e.code ? e.code : "bad_args") + ": " + (e && e.message));
+      if (!pageGone) setError(problem(e));
     });
   }
 
@@ -752,7 +796,7 @@
         document.body.removeChild(ta);
       }
     } catch (e) {
-      setError((e.code ? e.code + ": " : "") + e.message);
+      setError(problem(e));
     }
   }
 
@@ -777,7 +821,8 @@
   function refreshAi() {
     var on = aiSettings.enabled === true;
     $("aiState").textContent = on
-      ? ((aiSettings.provider === "remote" ? t("popup.ai.remote", "Remote") : t("popup.ai.local", "Local")) + " provider, context=" + aiSettings.context +
+      ? ((aiSettings.provider === "remote" ? t("popup.ai.remote", "Remote") : t("popup.ai.local", "Local")) + ", " + t("popup.ai.context", "context sent") + ": " + (aiSettings.context === "custom" ? t("options.ai.context.custom", "Custom")
+           : t("popup.capture." + aiSettings.context, aiSettings.context)) +
          ". " + (aiSettings.provider === "remote" ? t("popup.ai.leaves", "Context WILL leave the device on Ask — preview shows exactly what.") : t("popup.ai.stays", "Stays on localhost. Preview first, then Ask.")))
       : t("popup.ai.disabled", "Assistant disabled. Enable it in Options; nothing is sent anywhere until you preview and press Ask.");
     $("aiAsk").disabled = !on;
@@ -790,7 +835,7 @@
       $("aiRequest").value = JSON.stringify(req, null, 2);
       return req;
     } catch (e) {
-      setError(errLabel(e.code || "bad_args") + ": " + e.message);
+      setError(problem(e));
       return null;
     }
   }
@@ -814,8 +859,7 @@
         $("aiResult").value = r.text;
       });
     }).then(null, function (e) {
-      var extra = e && e.code === "denied" ? " — " + t("options.origins", "Allowed origins") + ": " + t("options.origins.hint.short", "Options > Origins") : "";
-      setError(errLabel(e.code || "bad_args") + ": " + (e && e.message ? e.message : "") + extra);
+      setError(problem(e));
     });
   }
 

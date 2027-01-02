@@ -3,6 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { runPopup } from "./popup-stub.mjs";
 
 const require = createRequire(import.meta.url);
@@ -17,6 +18,63 @@ const deferred = () => {
 };
 
 describe("popup: send outcomes, nonce reuse and failed conversion", () => {
+  it("explains a wrong folder in the reader's language, on Send and on Copy", async () => {
+    const { byId, copied } = await runPopup({ lang: "it", openTab: async () => {} });
+    const said = "Richiesta non valida: " + I18n.STRINGS["popup.invalid.folder"].it;
+    byId("folder").value = "../fuori";
+    byId("send").fire("click");
+    await settle();
+    assert.equal(byId("error").textContent, said);
+    byId("copy").fire("click");
+    await settle();
+    assert.equal(byId("error").textContent, said);
+    assert.equal(copied.length, 0);
+  });
+
+  it("points to Copy file JSON when the browser refuses to write a long capture", async () => {
+    const asked = [];
+    const { byId, copied } = await runPopup({
+      lang: "it",
+      openTab: async () => {},
+      page: { articleHtml: "<p>" + "parola ".repeat(6000) + "</p>" },
+      download: async (opts) => { asked.push(opts.url); throw new Error("Access denied for URL data:"); },
+    });
+    byId("send").fire("click");
+    await settle();
+    assert.equal(asked.length, 1);
+    assert.equal(byId("error").textContent, I18n.STRINGS["popup.transport.manual"].it);
+    assert.equal(byId("status").textContent, "");
+    byId("copy").fire("click");
+    await settle();
+    assert.equal(copied.length, 1);
+  });
+
+  it("explains a refused assistant request and the capture notes in the reader's language", async () => {
+    const { byId } = await runPopup({
+      lang: "it",
+      local: { "fub-ai": { enabled: true, provider: "local", localBaseUrl: "http://192.168.1.9:11434", context: "article" } },
+      page: { articleHtml: "<p>testo</p><script>x()</script>" },
+    });
+    assert.ok(byId("preview").textContent.includes("Tolto il contenuto di <script>."), byId("preview").textContent);
+    assert.ok(byId("aiState").textContent.includes("contesto inviato: Articolo"), byId("aiState").textContent);
+    byId("aiPreview").fire("click");
+    await settle();
+    assert.equal(byId("error").textContent, "Richiesta non valida: " + I18n.STRINGS["popup.ai.error.local_url"].it);
+  });
+
+  it("has both languages for every key the popup and the options name", () => {
+    const dir = new URL("../src/", import.meta.url);
+    const missing = [];
+    for (const name of ["popup.html", "options.html", "popup.js", "options.js", "background.js"]) {
+      const text = readFileSync(new URL(name, dir), "utf8");
+      for (const [, key] of text.matchAll(/(?:data-i18n="|\bt\(")([a-z_.]+[a-z_])"/g)) {
+        const entry = I18n.STRINGS[key];
+        if (!entry || !entry.it || !entry.en) missing.push(name + ": " + key);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
   it("reports a clear error without raw reason when tabs.create refuses", async () => {
     const { byId } = await runPopup({
       openTab: async () => { throw new Error("protocol refused"); },
@@ -142,7 +200,7 @@ describe("popup: send outcomes, nonce reuse and failed conversion", () => {
     byId("send").fire("click");
     await settle();
     assert.equal(opened.length, 1);
-    assert.ok(byId("error").textContent.includes("target.folder"));
+    assert.ok(byId("error").textContent.includes(I18n.STRINGS["popup.invalid.folder"].en));
     byId("folder").value = "";
     byId("send").fire("click");
     await settle();

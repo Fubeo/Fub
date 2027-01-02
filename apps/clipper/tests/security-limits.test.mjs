@@ -294,7 +294,7 @@ describe("convert mirror (TransferOwner schema)", () => {
       ["a <b>", "a"],
       ["<b><i>a", "**_a_**"],
       ["<b>a<i><p>b</p></i></b>", "**a**\n\n**_b_**"],
-      ["<b>a<i>b<s></b>c</s></i>", "**a_b_**_~~c~~_"],
+      ["<b>a<i>b<s></b>c</s></i>", "**a*b***_~~c~~_"],
       ["<p><s><s>a</s></s> <mark><mark>b</mark></mark></p>", "~~a~~ ==b=="]
     ]) {
       assert.equal(Convert.htmlToMarkdown(html, {}, [], []), expected, `input: ${html}`);

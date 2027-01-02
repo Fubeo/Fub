@@ -41,14 +41,18 @@ export interface ArchivedDiscussion {
 
 /// Il testo dentro una riga dell'archivio. Un `%` seguito da un altro, o in
 /// fondo, prende una `\` in più di quelle che ha: così anche `%%%` non chiude
-/// il commento, e un `%\%` scritto a mano si rilegge com'era.
+/// il commento, e un `%\%` scritto a mano si rilegge com'era. Una `\` spaiata in
+/// fondo (`C:\foto\`) prende uno spazio dopo di sé: attaccata al `%%` di
+/// chiusura lo renderebbe testo, e il commento privato si leggerebbe nella nota.
+/// Il solo `%\` chiude già com'è.
 export function archiveEscape(text: string): string {
-  return oneLine(text).replace(/%(\\*)(?=%|$)/g, "%$1\\").replace(/\{(==|>>)/g, "\\{$1");
+  const escaped = oneLine(text).replace(/%(\\*)(?=%|$)/g, "%$1\\").replace(/\{(==|>>)/g, "\\{$1");
+  return /(?<!\\)(?:\\\\)*\\$/.test(escaped) && !/%\\$/.test(escaped) ? `${escaped} ` : escaped;
 }
 
 /// Il testo di una riga dell'archivio, come si legge.
 export function archiveUnescape(text: string): string {
-  return text.replace(/\\\{(==|>>)/g, "{$1").replace(/%(\\*)\\(?=%|$)/g, "%$1");
+  return text.replace(/\\ $/, "\\").replace(/\\\{(==|>>)/g, "{$1").replace(/%(\\*)\\(?=%|$)/g, "%$1");
 }
 
 const HEAD = /^%%fub:risolto (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?): ?(.*)%%$/;

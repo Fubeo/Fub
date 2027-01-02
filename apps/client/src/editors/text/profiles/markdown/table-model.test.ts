@@ -25,6 +25,7 @@ import {
   type ParsedTable,
   type TableData,
 } from "./table-model";
+import { hideable } from "./comments/hide";
 
 function parsed(source: string): ParsedTable {
   const table = parseTable(source);
@@ -400,5 +401,13 @@ describe("la formattazione delle celle", () => {
 describe("i nomi delle colonne", () => {
   it("sono quelli di un foglio di calcolo", () => {
     expect([0, 25, 26, 27, 701, 702].map(columnName)).toEqual(["A", "Z", "AA", "AB", "ZZ", "AAA"]);
+  });
+});
+
+describe("il commento in una cella", () => {
+  it("nasconde anche un testo con una barra in fondo o un commento dentro", () => {
+    const data: TableData = { rows: [["C:\\foto\\", "a %%b%% c", "x"]], aligns: [null, null, null] };
+    const range = { top: 0, left: 0, bottom: 0, right: 2 };
+    expect(toggleWrap(data, [range], "%%", "%%", hideable).rows[0]).toEqual(["%%C:\\foto\\ %%", "%%a b c%%", "%%x%%"]);
   });
 });

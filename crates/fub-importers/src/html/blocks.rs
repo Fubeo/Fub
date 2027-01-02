@@ -3,6 +3,7 @@
 //! funzioni omonime in `apps/clipper/src/convert.js`).
 
 use super::inline::{InlineState, LINE_ESCAPE};
+use super::style::italic_marks;
 use super::{MAX_LIST_INDENT, MAX_LIST_START};
 
 /// Livelli di citazione oltre i quali il testo non rientra più: il segno `> `
@@ -430,6 +431,7 @@ impl Blocks {
         if table.layout || table.rows.iter().map(Vec::len).sum::<usize>() < 2 {
             return;
         }
+        italic_marks(&mut out[table.start..]);
         let mut outside = String::new();
         let mut rows: Vec<Vec<String>> = Vec::new();
         let mut at = table.start;
@@ -503,6 +505,7 @@ impl Blocks {
         while !self.tables.is_empty() {
             self.table_close(state, &mut out);
         }
+        italic_marks(&mut out);
         let mut lines = Lines::default();
         let mut marks = self.marks.into_iter().peekable();
         let mut code = self.code.into_iter().peekable();

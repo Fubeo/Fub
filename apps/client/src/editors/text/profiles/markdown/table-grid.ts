@@ -13,6 +13,7 @@
 // e l'uscita dalla tabella: dalla prima riga la freccia su esce, dall'ultima
 // la freccia giù, Escape torna al testo dopo la tabella.
 import type { EditorActionState } from "../../../core/editor-actions";
+import { hideable } from "./comments/hide";
 import { displayBinding, keyboardPlatform, matchesBinding } from "../../../../ui/commands";
 import { fieldHistoryStep, runFieldHistory } from "../../../../ui/field-history";
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
@@ -477,7 +478,7 @@ export class TableGrid implements TableGridActions {
   #runConfirmedAction(id: string): boolean {
     const ranges = this.#frame.ranges.map(toGridRange);
     const wrap = WRAPS[id];
-    if (wrap) return this.#write(toggleWrap(this.#data, ranges, wrap[0], wrap[1]));
+    if (wrap) return this.#write(toggleWrap(this.#data, ranges, wrap[0], wrap[1], id === "markdown.comment" ? hideable : undefined));
     if (id === "markdown.clear") return this.#write(clearFormatting(this.#data, ranges));
     if (id === "markdown.link") {
       this.#link();

@@ -27,6 +27,26 @@ pub fn check_template(access: &Access, template: &str) -> Result<(), Failure> {
     access.check_read_completed(doc_id(template)?.as_str())
 }
 
+/// Il `title` di `fub_create` è il nome della nota di un modello, e basta:
+/// accanto a `name` si perderebbe il percorso, senza modello il titolo.
+pub fn check_title(args: &Value) -> Result<(), Failure> {
+    let given = |key: &str| args.get(key).is_some_and(|value| !value.is_null());
+    if !given("title") {
+        return Ok(());
+    }
+    if !given("template") {
+        return Err(Failure::bad_args(
+            "`title` vale soltanto con `template`: il titolo di una nota si scrive in `text`, il suo nome in `name`",
+        ));
+    }
+    if given("name") {
+        return Err(Failure::bad_args(
+            "con un modello il nome della nota è anche il suo titolo: `name` o `title`, non tutti e due",
+        ));
+    }
+    Ok(())
+}
+
 /// Il nome dato a una nota che nasce, prima che il comando dica se è già
 /// preso: dove non si legge non lo si chiede nemmeno. Un nome semplice va dove
 /// lo mette il comando, e lo giudica [`Access::check_new`] sulla sua prova. Un

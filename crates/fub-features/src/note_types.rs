@@ -44,6 +44,8 @@ use fub_abi::traits::{
     DocumentMatch, Excerpts, IndexQuery, PropertyFilter, PropertySelect, PropertyTest, ReadApi,
 };
 
+use crate::property_kinds::{kind_name, KindLanguage, PROPERTY_KINDS};
+
 /// La chiave con cui una nota dice il suo tipo.
 pub(crate) const TYPE_KEY: &str = "tipo";
 /// La cartella dei tipi: un'impostazione del vault, dichiarata dal core
@@ -176,13 +178,16 @@ impl TypeProperty {
     }
 
     /// Il valore con cui la proprietà nasce in una nota: falso per una
-    /// casella, un elenco vuoto per un elenco, vuoto (`chiave:`) per il resto.
+    /// casella, un elenco vuoto per un elenco o per dei link, vuoto (`chiave:`) per il resto.
     pub(crate) fn empty_value(&self, registry: &PropertyTypes) -> serde_json::Value {
         match self.effective(registry) {
             Some(PropertyType::Checkbox) => serde_json::Value::Bool(false),
-            Some(PropertyType::List | PropertyType::Tags | PropertyType::People) => {
-                serde_json::json!([])
-            }
+            Some(
+                PropertyType::List
+                | PropertyType::Tags
+                | PropertyType::People
+                | PropertyType::Relation,
+            ) => serde_json::json!([]),
             _ => serde_json::Value::Null,
         }
     }
@@ -234,26 +239,26 @@ impl Unreadable {
     }
 }
 
-/// Che cosa vuol dire la parola di un tipo di proprietà, in italiano o con
-/// l'id del registro. Una parola che Fub non conosce (`relazione`) resta
+/// Che cosa vuol dire la parola di un tipo di proprietà: l'id del registro, il
+/// nome che l'interfaccia mostra (in italiano o in inglese, la stessa tavola di
+/// [`property_kinds`](crate::property_kinds)) o una delle altre forme qui
+/// sotto, senza distinguere le maiuscole. Una parola che Fub non conosce resta
 /// scritta nel tipo e non dà un tipo: decide il registro, o nessuno.
 pub(crate) fn property_kind(word: &str) -> Option<PropertyType> {
-    // Le parole sono ASCII: la corsia ASCII dà la stessa risposta della
-    // piegatura piena, e una parola con altri caratteri non è nessuna di loro.
+    // I nomi sono tutti ASCII: la corsia ASCII dà la stessa risposta della
+    // piegatura piena.
     let word = word.trim().to_ascii_lowercase();
-    Some(match word.as_str() {
-        "text" | "testo" => PropertyType::Text,
-        "list" | "elenco" | "lista" => PropertyType::List,
-        "number" | "numero" => PropertyType::Number,
-        "checkbox" | "casella" => PropertyType::Checkbox,
-        "date" | "data" => PropertyType::Date,
-        "date_time" | "datetime" | "data e ora" | "data_ora" => PropertyType::DateTime,
-        "tags" | "etichette" => PropertyType::Tags,
-        "select" | "selezione" => PropertyType::Select,
-        "status" | "stato" => PropertyType::Status,
-        "url" | "indirizzo" => PropertyType::Url,
-        "people" | "persone" => PropertyType::People,
-        _ => return None,
+    let named = PROPERTY_KINDS.into_iter().find(|kind| {
+        kind_id(*kind) == word
+            || KindLanguage::ALL
+                .iter()
+                .any(|(language, _)| kind_name(*kind, *language).eq_ignore_ascii_case(&word))
+    });
+    named.or(match word.as_str() {
+        "lista" => Some(PropertyType::List),
+        "datetime" | "data_ora" => Some(PropertyType::DateTime),
+        "indirizzo" => Some(PropertyType::Url),
+        _ => None,
     })
 }
 

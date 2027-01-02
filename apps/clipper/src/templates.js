@@ -58,7 +58,12 @@
 
   var BUILTINS = ["source_url", "title", "clipped_at", "excerpt"];
 
-  function steps() { return { n: 0 }; }
+  // `cut`: un limite ha lasciato fuori una parte dei dati. `renderAll` lo dice.
+  function steps() { return { n: 0, cut: false }; }
+  function bounded(text, max, s) {
+    if (text.length > max) s.cut = true;
+    return text.slice(0, max);
+  }
   function tick(s) {
     if (++s.n > MAX_STEPS) { var e = new Error("bad_args: template step limit exceeded"); e.code = "bad_args"; throw e; }
   }
@@ -175,7 +180,7 @@
           if (expr.default !== undefined) return toText(expr.default).slice(0, 4096);
           return "";
         }
-        return toText(v).slice(0, 20000);
+        return bounded(toText(v), 20000, s);
       }
       if (expr.filter) {
         var base = evalExpr(expr.value, ctx, s);
@@ -186,11 +191,12 @@
         var arr = getPath(ctx, expr.for);
         if (!Array.isArray(arr)) return "";
         var items = arr.slice(0, MAX_LOOP_ITEMS);
+        if (arr.length > items.length) s.cut = true;
         var sep = expr.sep !== undefined ? String(expr.sep) : "\n";
-        return items.map(function (item) {
+        return bounded(items.map(function (item) {
           var sub = Object.assign({}, ctx, { item: item });
           return toText(evalExpr(expr.do, sub, s));
-        }).join(sep).slice(0, 50000);
+        }).join(sep), 50000, s);
       }
     }
     return toText(expr);
@@ -345,7 +351,7 @@
       else properties[key] = JSON.stringify(value);
       if (properties[key].length > 4096) throw bad("property fragment too large");
     });
-    return { body: body, properties: properties };
+    return { body: body, properties: properties, cut: s.cut };
   }
 
   // note.property.set takes a YAML *fragment*, not a JSON value or a

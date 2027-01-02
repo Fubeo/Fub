@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const SCRIPTS = ["i18n.js", "capture.js", "convert.js", "matcher.js", "templates.js", "selectors.js", "images.js", "interpreter.js", "keystore.js", "channel.js", "popup.js"];
+const SCRIPTS = ["i18n.js", "capture.js", "emphasis.js", "convert.js", "matcher.js", "templates.js", "selectors.js", "images.js", "interpreter.js", "keystore.js", "channel.js", "popup.js"];
 const DIRTY = "https://user:token@example.com/a?b=c";
 const CLEAN = "https://example.com/a?b=c";
 
@@ -23,7 +23,7 @@ export function element() {
   };
 }
 
-export async function runPopup({ local = {}, session = null, fetch = undefined, page = {}, restore = null, highlight = null, openTab = null, sendNativeMessage = null, clipboard = null, onWrite = null, waitPreview = true, lang = "en", kind = "article" } = {}) {
+export async function runPopup({ scripts = SCRIPTS, local = {}, session = null, fetch = undefined, page = {}, restore = null, highlight = null, openTab = null, sendNativeMessage = null, clipboard = null, onWrite = null, download = null, waitPreview = true, lang = "en", kind = "article" } = {}) {
   const elements = new Map();
   const byId = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
   byId("kind").value = kind;
@@ -51,6 +51,7 @@ export async function runPopup({ local = {}, session = null, fetch = undefined, 
       lastError: null,
       ...(sendNativeMessage ? { sendNativeMessage } : {}),
     },
+    ...(download ? { downloads: { download } } : {}),
     storage: session ? { local: areaOf(storage, writes, onWrite), session: areaOf(session) } : { local: areaOf(storage, writes, onWrite) },
     tabs: {
       query: async () => [tab],
@@ -121,7 +122,7 @@ export async function runPopup({ local = {}, session = null, fetch = undefined, 
   context.window = context;
   context.globalThis = context;
   vm.createContext(context);
-  for (const name of SCRIPTS) {
+  for (const name of scripts) {
     vm.runInContext(readFileSync(new URL("../src/" + name, import.meta.url), "utf8"), context, { filename: name });
   }
   for (const fn of docListeners.DOMContentLoaded || []) fn();

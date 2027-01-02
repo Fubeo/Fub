@@ -126,6 +126,13 @@
     }
   }
 
+  // Quanto testo porta un'evidenziazione, e quante ne porta una cattura. Lo
+  // stesso tetto vale per quelle salvate (`cleanMarks` in popup.js): un testo
+  // salvato a metà, al ritorno, segnerebbe solo la sua prima parte.
+  var MAX_HIGHLIGHT_TEXT = 20000;
+  var MAX_HIGHLIGHTS = 200;
+  var MAX_SELECTION_TEXT = 200000;
+
   // Marks are ephemeral unless the popup explicitly stores their text for
   // this page. Reapplication is only on the user's next popup gesture.
   function collectHighlights(doc) {
@@ -133,7 +140,7 @@
     try {
       var marks = doc.querySelectorAll("mark[data-fub-highlight]");
       for (var i = 0; i < marks.length; i++) {
-        out.push({ id: marks[i].getAttribute("data-fub-highlight") || String(i), text: textOf(marks[i]).slice(0, 2000) });
+        out.push({ id: marks[i].getAttribute("data-fub-highlight") || String(i), text: textOf(marks[i]).slice(0, MAX_HIGHLIGHT_TEXT + 1) });
       }
     } catch (e) { /* ignore */ }
     return out;
@@ -191,7 +198,7 @@
     var full = collapseWhitespace(rawFull), compact = null, restored = 0, skipped = 0, candidates = [];
     records.forEach(function (record) {
       var text = record && record.text, id = record && record.id;
-      if (typeof text !== "string" || !text || text.length > 2000 ||
+      if (typeof text !== "string" || !text || text.length > MAX_HIGHLIGHT_TEXT ||
           typeof id !== "string" || !/^h-[a-z0-9-]{1,80}$/i.test(id)) { skipped++; return; }
       if (doc.querySelector('mark[data-fub-highlight="' + id + '"]')) return;
       var needle = collapseWhitespace(text).text.trim();
@@ -423,7 +430,16 @@
       rawHtml = clipped.html;
     }
     var sel = selectionInfo(win);
-    var highlights = collectHighlights(doc);
+    var selHtml = cutHtmlToBytes(sel.html, MAX_ARTICLE_HTML);
+    var marked = collectHighlights(doc);
+    var highlights = marked.slice(0, MAX_HIGHLIGHTS).map(function (h) {
+      return { id: h.id, text: h.text.slice(0, MAX_HIGHLIGHT_TEXT) };
+    });
+    // Ciò che non ci sta si dice: il popup lo scrive nelle note di acquisizione.
+    var cut = {
+      selection: selHtml.cut || sel.text.length > MAX_SELECTION_TEXT,
+      highlights: marked.length > MAX_HIGHLIGHTS || marked.some(function (h) { return h.text.length > MAX_HIGHLIGHT_TEXT; })
+    };
     var articleText = found.root ? textOf(found.root) : "";
     // Custom selectors (options page, max 16) + structured-data inventory.
     // Both read data already in the page; no new requests, bounded output.
@@ -440,8 +456,9 @@
       reader: { kind: found.kind, chars: articleText.length, summary: summarize(articleText, 3) },
       articleHtml: rawHtml,
       truncated: truncated,
-      selection: { text: String(sel.text).slice(0, 200000), html: String(sel.html).slice(0, 2 * 1024 * 1024) },
-      highlights: highlights.slice(0, 200),
+      selection: { text: String(sel.text).slice(0, MAX_SELECTION_TEXT), html: selHtml.html },
+      highlights: highlights,
+      cut: cut,
       custom: custom,
       struct: struct
     };
@@ -529,7 +546,7 @@
         range.insertNode(mark);
       }
       sel.removeAllRanges();
-      return { created: 1, id: id, text: textOf(mark).slice(0, 2000) };
+      return { created: 1, id: id, text: textOf(mark).slice(0, MAX_HIGHLIGHT_TEXT) };
     } catch (e) {
       return { created: 0, error: String((e && e.message) || e) };
     }

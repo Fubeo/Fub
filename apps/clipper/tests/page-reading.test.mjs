@@ -515,3 +515,88 @@ describe("convert: blocchi di codice senza tag né segni di Markdown", () => {
     );
   });
 });
+
+describe("extract: selezione ed evidenziazioni lunghe", () => {
+  // Una pagina con `texts` evidenziate e `html` selezionato.
+  const read = (texts, html = "", text = "") => {
+    const { doc } = makeFakeDoc(buildArticle(1));
+    const base = doc.querySelectorAll.bind(doc);
+    doc.querySelectorAll = (selector) => selector === "mark[data-fub-highlight]"
+      ? texts.map((t, i) => ({ getAttribute: () => "h-" + i, textContent: t }))
+      : base(selector);
+    doc.createElement = () => ({ appendChild() {}, innerHTML: html });
+    const range = { cloneContents: () => null };
+    return Extract.extractAll({
+      document: doc,
+      location: { href: "https://example.com/articolo" },
+      getSelection: () => ({ rangeCount: 1, isCollapsed: false, toString: () => text, getRangeAt: () => range }),
+    });
+  };
+
+  it("un'evidenziazione di un paragrafo lungo arriva intera", () => {
+    const long = "parola ".repeat(1000).trim();
+    const res = read([long]);
+    assert.equal(res.highlights[0].text, long);
+    assert.deepEqual(res.cut, { selection: false, highlights: false });
+  });
+
+  it("ciò che supera il tetto si taglia e si dice", () => {
+    assert.equal(read(["x".repeat(20001)]).cut.highlights, true);
+    assert.equal(read(["x".repeat(20001)]).highlights[0].text.length, 20000);
+    const many = read(Array.from({ length: 201 }, (_, i) => "testo " + i));
+    assert.equal(many.highlights.length, 200);
+    assert.equal(many.cut.highlights, true);
+    const sel = read([], "<p>" + "x".repeat(2 * 1024 * 1024) + "</p>", "x");
+    assert.equal(sel.cut.selection, true);
+    assert.ok(sel.selection.html.length <= 2 * 1024 * 1024);
+    assert.equal(read([], "<p>x</p>", "x").cut.selection, false);
+  });
+
+  it("il popup lo scrive nelle note, per ciò che si sta ritagliando", async () => {
+    const { byId } = await runPopup({
+      page: {
+        articleHtml: "<p>Articolo</p>",
+        selection: { text: "Selezionato", html: "<p>Selezionato</p>" },
+        highlights: [{ id: "h-1", text: "Evidenziato" }],
+        cut: { selection: true, highlights: true },
+        custom: [{ name: "voci", selector: "li", nodes: ["a"], cut: true }],
+      },
+    });
+    const shows = (key) => byId("preview").textContent.includes(I18n.STRINGS[key].en);
+    assert.ok(shows("popup.nodes.cut"), byId("preview").textContent);
+    assert.ok(!shows("popup.selection.cut") && !shows("popup.highlights.cut"));
+    byId("kind").value = "selection";
+    byId("kind").fire("change");
+    assert.ok(shows("popup.selection.cut") && !shows("popup.highlights.cut"));
+    byId("kind").value = "highlights";
+    byId("kind").fire("change");
+    assert.ok(shows("popup.highlights.cut") && !shows("popup.selection.cut"));
+  });
+});
+
+describe("popup: un modello che non prende tutto lo dice", () => {
+  const template = {
+    name: "Elenco", version: 1, target: { mode: "create" },
+    variables: { voci: { for: "highlights", do: { var: "item.text" } } },
+    body: "{{voci}}",
+  };
+  const marks = (n) => Array.from({ length: n }, (_, i) => ({ id: "h-" + i, text: "testo " + i }));
+  const note = I18n.STRINGS["popup.template.cut"].en;
+  const preview = async (n) => {
+    const { byId } = await runPopup({
+      local: { "fub-templates": [template] },
+      page: { articleHtml: "<p>Articolo</p>", highlights: marks(n) },
+    });
+    byId("template").value = "Elenco";
+    byId("template").fire("change");
+    return byId("preview").textContent;
+  };
+
+  it("con 51 evidenziazioni in un elenco da 50, e non con 50", async () => {
+    const over = await preview(51);
+    assert.ok(over.includes("testo 49") && !over.includes("testo 50"), over);
+    assert.ok(over.includes(note), over);
+    const within = await preview(50);
+    assert.ok(within.includes("testo 49") && !within.includes(note), within);
+  });
+});

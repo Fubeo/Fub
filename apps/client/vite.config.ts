@@ -659,8 +659,10 @@ export default defineConfig({
           // coi gesti delle tabelle, non con l'editor, e da soli tengono il
           // ponte dei documenti sotto il budget. Chiusi verso il basso:
           // importano soltanto moduli che stanno nei loro chunk (`tabella/`,
-          // `ui/`, le stringhe), nessuno del ponte.
-          if (/\/src\/editors\/text\/profiles\/markdown\/table-(model|grid)\.ts$/.test(id)) return "markdown-tables";
+          // `ui/`, le stringhe), nessuno del ponte. Con loro sta la regola che
+          // mette un testo dentro un commento (`comments/hide.ts`): importa
+          // solo il modello, e la griglia importa lei.
+          if (/\/src\/editors\/text\/profiles\/markdown\/(table-(model|grid)|comments\/hide)\.ts$/.test(id)) return "markdown-tables";
           // I gesti di formato in riga della Live (`format-toggle.ts`:
           // grassetto, corsivo, apice… come in Word), la coppia vuota che
           // aprono (`empty-pair.ts`), le righe che non portano un formato
