@@ -213,7 +213,7 @@ riquadro col TeX e l'anteprima. Con `elemento`, di serie, torna la sorgente, con
 la resa accanto e «Modifica» per il campo visuale. L'ID di blocco finale è nascosto.
 
 La vista Struttura può spostare una sezione fra fratelli adiacenti con una
-singola modifica protetta dalla revisione osservata; se intanto la nota è cambiata, o la sezione sta in una citazione o in un elenco, non sposta niente e dice perché. La vista Note a piè di
+singola modifica protetta dalla revisione osservata; se intanto la nota è cambiata, o la sezione sta in una citazione o in un elenco, non sposta niente e dice perché. Le righe vuote fra le due sezioni e in fondo restano dov'erano; un titolo sottolineato (`===`) ne ha sempre una sopra, e un blocco di codice lasciato aperto si chiude, così i titoli restano titoli. La vista Note a piè di
 pagina raggruppa riferimenti, definizioni, note nel testo e orfani; ogni voce
 mantiene lo span UTF-8 usato per rivelare la sorgente.
 

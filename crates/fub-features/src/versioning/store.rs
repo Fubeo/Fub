@@ -728,6 +728,13 @@ impl VersionStore {
         (inner.docs.len(), versions)
     }
 
+    /// Le cartelle che nessun documento nomina e i testi che tengono ancora:
+    /// non si leggono dal pannello, ma [`VersionStore::clear`] li toglie.
+    pub fn strays(&self, host: &dyn ReadApi) -> Result<(usize, usize), PluginError> {
+        let inner = self.inner.lock().expect("mutex");
+        Ok(strays_in(&host.data_list("")?, &inner.docs))
+    }
+
     /// **Conserva un testo** nella cronologia di `id`, con una nota che dice
     /// perché: è la rete sotto «Usa la versione su disco», che altrimenti
     /// scarterebbe il testo di chi scrive.
@@ -809,14 +816,17 @@ impl VersionStore {
     ///    intere le altre: la cronologia è svuotata a metà, mai mescolata;
     /// 3. l'indice torna, con ciò che resta;
     /// 4. solo allora i contenuti se ne vanno, compresi gli orfani che nessun
-    ///    indice nominava più. Una cartella senza `meta.json` non è di nessuno,
-    ///    e toglierne i blob non rompe nessuna lettura.
+    ///    indice nominava più e le cartelle col `meta.json` mancante o
+    ///    illeggibile ([`VersionStore::strays`]). Non sono di nessuno, e
+    ///    toglierne i blob non rompe nessuna lettura.
     ///
     /// Il prestito attraversa il disco per tutto il giro, per la ragione di
     /// [`Inner::apply`]: un salvataggio che entrasse in mezzo scriverebbe il suo
     /// indice sopra quello che si sta svuotando.
     pub fn clear(&self, host: &mut dyn HostApi) -> Result<(usize, usize), PluginError> {
         let mut inner = self.inner.lock().expect("mutex");
+        let stored = host.data_list("")?;
+        let (stray_notes, stray_versions) = strays_in(&stored, &inner.docs);
         host.data_remove(INDEX_FILE)?;
         let mut released: Vec<String> = Vec::new();
         let mut failure = None;
@@ -829,28 +839,18 @@ impl VersionStore {
             }
             released.push(key.clone());
         }
-        let mut dirs: Vec<String> = Vec::new();
-        let mut versions = 0;
+        let mut versions = stray_versions;
         for key in &released {
             if let Some(doc) = inner.docs.remove(key) {
                 versions += doc.versions.len();
-                if !doc.dir.is_empty() {
-                    dirs.push(doc.dir);
-                }
             }
         }
+        let notes = released.len() + stray_notes;
         // Se l'indice non torna, resta assente: chi legge ricostruisce dalle
         // cartelle che dicono ancora di chi sono, cioè da ciò che resta. Per
         // questo i contenuti liberati si tolgono comunque.
         let index = write_index(&inner.docs, inner.registered, host);
-        for dir in &dirs {
-            match host.data_list(dir) {
-                Ok(paths) => sweep(&paths, host),
-                Err(and) => {
-                    tracing::warn!(target: "fub.versioning", "{dir} non si elenca, i suoi contenuti restano: {and}");
-                }
-            }
-        }
+        sweep(&unclaimed(&stored, &inner.docs), host);
         drop(inner);
         // Anche a metà (una cartella che non si libera) la cronologia che si
         // rilegge è cambiata: il pannello non deve restare sulla lista di prima.
@@ -861,14 +861,14 @@ impl VersionStore {
             target: "fub.versioning",
             "cronologia svuotata:{versions} version{} di {} document{}",
             if versions == 1 { "e" } else { "i" },
-            released.len(),
-            if released.len() == 1 { "o" } else { "i" }
+            notes,
+            if notes == 1 { "o" } else { "i" }
         );
         if let Some(error) = failure {
             return Err(error);
         }
         index?;
-        Ok((released.len(), versions))
+        Ok((notes, versions))
     }
 
     pub fn rename(

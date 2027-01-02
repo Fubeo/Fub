@@ -81,7 +81,7 @@
 //! indice perso renderebbe le versioni irraggiungibili, visto che il nome della
 //! cartella è un'impronta e le impronte non si invertono.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::{Arc, Mutex};
 
 use fub_abi::command::{
@@ -280,7 +280,7 @@ use persist::fresh_dir;
 use persist::{
     blob, cap_in_mib, entries, history_changed, load_index, load_legacy_unregistered_index,
     meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, size_of,
-    snapshot_name, sweep, unread_over_the_cap, write_index, Batch,
+    snapshot_name, strays_in, sweep, unclaimed, unread_over_the_cap, write_index, Batch,
 };
 #[cfg(test)]
 use store::BAND_DAILY;

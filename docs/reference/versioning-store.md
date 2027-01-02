@@ -120,7 +120,9 @@ si uniscono mai. Il confronto è al secondo, la precisione del cestino.
 
 `version.clear` svuota lo store di tutto il vault in quest'ordine: toglie
 l'indice, toglie il `meta.json` di ogni cartella, riscrive l'indice con ciò che
-resta e solo allora cancella i blob delle cartelle liberate, orfani compresi.
+resta e solo allora cancella i blob che l'indice non nomina: le cartelle
+liberate, gli orfani, e le cartelle col `meta.json` mancante o illeggibile, che
+la ricostruzione salta. Il piano e l'esito contano anche queste.
 Un'interruzione lascia al più una cronologia svuotata a metà, che la
 ricostruzione ritrova senza mescolare storie.
 

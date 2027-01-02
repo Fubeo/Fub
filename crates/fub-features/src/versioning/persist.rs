@@ -458,6 +458,37 @@ pub(super) fn sweep(paths: &[String], host: &mut dyn HostApi) {
     }
 }
 
+/// I file delle cartelle che nessun documento di `docs` nomina: quelle appena
+/// liberate, e quelle col `meta.json` mancante o illeggibile, che la
+/// ricostruzione salta.
+pub(super) fn unclaimed(stored: &[String], docs: &BTreeMap<String, DocVersions>) -> Vec<String> {
+    let named: BTreeSet<&str> = docs.values().map(|doc| doc.dir.as_str()).collect();
+    stored
+        .iter()
+        .filter(|path| {
+            path.split_once('/')
+                .is_some_and(|(dir, _)| !named.contains(dir))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Quante di quelle cartelle tengono ancora dei testi, e quanti sono.
+pub(super) fn strays_in(stored: &[String], docs: &BTreeMap<String, DocVersions>) -> (usize, usize) {
+    let paths = unclaimed(stored, docs);
+    let texts: Vec<&str> = paths
+        .iter()
+        .filter_map(|path| path.split_once('/'))
+        .filter(|(_, name)| {
+            let stem = name.split('.').next().unwrap_or(name);
+            stem.parse::<u64>().is_ok()
+        })
+        .map(|(dir, _)| dir)
+        .collect();
+    let dirs: BTreeSet<&str> = texts.iter().copied().collect();
+    (dirs.len(), texts.len())
+}
+
 /// L'esito di un trasloco: la storia unita, e i blob rimasti indietro.
 pub(super) struct Relocation {
     pub(super) doc: DocVersions,

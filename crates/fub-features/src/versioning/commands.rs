@@ -49,7 +49,10 @@ impl VersioningCommands {
             )
         };
         if mode.is_dry_run() {
-            let plan = CommandPlan::of_edits(counted(PLAN_CLEAR, store.census()), Vec::new());
+            let (notes, versions) = store.census();
+            let (stray_notes, stray_versions) = store.strays(host)?;
+            let all = (notes + stray_notes, versions + stray_versions);
+            let plan = CommandPlan::of_edits(counted(PLAN_CLEAR, all), Vec::new());
             return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
         }
         let cleared = store.clear(host)?;

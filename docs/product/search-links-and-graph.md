@@ -183,11 +183,11 @@ si annulla in un passo con «Annulla l'ultima operazione». Il riferimento scrit
 il più corto che la risoluzione manda davvero alla nota (nome, con estensione,
 percorso senza o con estensione); un alias resta testo del link (`[[Rossi|Mario]]`,
 e `[[Rossi\|Mario]]` in una cella di tabella, che resta una). Il pannello tag mostra
-gerarchia piatta o ad albero, ordinamento per nome o conteggio e selezione multipla
+gerarchia piatta o ad albero, ordinamento per nome o conteggio (nell'albero prima i
+tag senza rami; per conteggio un ramo vale il suo tag più usato) e selezione multipla
 per esemplare; click e selezione lanciano tramite RunSearch la stessa ricerca che si
 scriverebbe nella barra (`tag:nome`, sotto-tag compresi). Pannelli collegati e
-backlink nel documento sono opzioni di presentazione degli stessi dati, non indici
-duplicati.
+backlink nel documento presentano gli stessi dati, non sono indici duplicati.
 
 `tag.rename`, dalla palette, rinomina un tag e i tag sotto di lui in tutto il
 vault: nel testo e nel valore di `tags` del frontmatter, riscrivendo soltanto
