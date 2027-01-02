@@ -119,9 +119,10 @@ pastiglia nella vista e nel recinto). Il contratto delle viste non ha un
 intento «avviso»: la vista dice la scaduta `danger` e la vicina `primary`, e la
 shell veste `primary` d'arancio nelle viste dei compiti. La
 pastiglia mostra la data com'è scritta: il file non cambia. Un compito fatto
-resta grigio. Una data che non si legge (`2026-02-30`, `📅 domani`) ha la
-pastiglia tratteggiata in rosso, e passandoci sopra dice come si scrive. In Live
-la pastiglia resta anche sulla riga del cursore: la data si scrive dentro. Una
+resta grigio. A mezzanotte le pastiglie di una nota aperta si rivestono da sole,
+e un promemoria del giorno prima mostra anche il giorno. Una data che non si
+legge (`2026-02-30`, `📅 domani`) ha la pastiglia tratteggiata in rosso, e
+passandoci sopra dice come si scrive. In Live la pastiglia resta anche sulla riga del cursore: la data si scrive dentro. Una
 pastiglia non si spezza mai: se la data sta a metà di un codice, di un link o di
 un evidenziato, la pastiglia prende l'elemento intero.
 

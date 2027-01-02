@@ -352,7 +352,8 @@ Il grafo dell'intero vault non si ridisegna da solo quando il vault cambia, perc
 ripartire farebbe saltare i nodi sotto lo sguardo di chi li guarda: nella barra
 compare il bottone «Il vault è cambiato: aggiorna il grafo», sia dopo una modifica
 sola (`index_updated`) sia dopo un lotto (`batch_ended`), come tanti file creati
-fuori da Fub. Il grafo locale del pannello invece segue il vault da solo; quello della vista segue la sua nota se si rinomina, e resta vuoto se la nota non c'è più.
+fuori da Fub. Fino ad allora una nota rinominata o spostata tiene nel disegno il
+nome di prima, ma si apre, e si segna aperta, con quello nuovo. Il grafo locale del pannello invece segue il vault da solo; quello della vista segue la sua nota se si rinomina, e resta vuoto se la nota non c'è più.
 
 Questo confine deve restare stabile:
 

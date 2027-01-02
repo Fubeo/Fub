@@ -13,6 +13,7 @@ import {
   reminderPassed,
   reminderTimeOf,
 } from "./task-reminder";
+import { localDay } from "./task-due";
 import { readPageMark } from "../../../../ui/page-mark";
 import { parseWikilinkInner } from "../../../../rules/syntax";
 import { decodeDestination, normalizeLabel } from "./link-syntax";
@@ -396,8 +397,11 @@ const dueOverdueMark = Decoration.mark({ class: "cm-fub-due cm-fub-due-overdue" 
 /// dal gestore del `mousedown`); il passaggio dice quando suona, se è passato,
 /// se il compito è fatto e se le notifiche sono spente, letto al momento.
 class ReminderWidget extends WidgetType {
+  /// Il giorno in cui la pastiglia è nata: l'ora da sola vuol dire «oggi», e il
+  /// giorno dopo la stessa pastiglia si scrive da capo.
+  private readonly day = localDay();
   constructor(readonly data: string) { super(); }
-  eq(other: ReminderWidget) { return other.data === this.data; }
+  eq(other: ReminderWidget) { return other.data === this.data && other.day === this.day; }
   toDOM() {
     const [look, ...rest] = this.data.split(" ");
     const written = rest.join(" ");
