@@ -581,8 +581,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     sheetChanged: () => actionsChanged(),
     // Le schede dentro le colonne leggono il loro embed dal testo di adesso.
     text: (from, to) => engine.readState((state) => (to <= state.doc.length ? state.doc.sliceString(from, to) : null)),
-    // «Annota» (T49) crea la sua lavagna accanto alla nota, senza chiedere il
-    // nome: col testo della scheda, che `canvas.create` non sa scrivere.
+    // «Annota» (T49): senza chiedere il nome, col testo che `canvas.create` non sa scrivere.
     boards: annotationBoards(fileHost),
     notify: (message) => {
       if (!life.closed) notify(message, "guasto");
@@ -2437,10 +2436,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     exports: MARKDOWN_EXPORTS,
     setReadOnly: (value) => {
       closeSlashPalette(parent);
+      const changed = readOnly !== value;
       readOnly = value;
       engine.setReadOnly(value);
-      // Senza callback le caselle risultano disabilitate.
-      syncReading();
+      if (changed) liveCards?.editableChanged();
+      syncReading(); // Senza callback le caselle risultano disabilitate.
       actionsChanged();
     },
     setTheme: (theme) => {

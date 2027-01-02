@@ -20,7 +20,7 @@
 1960 apps/client/src/editors/spatial/tools/properties.ts
 1840 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
 2252 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
-1711 apps/client/src/editors/text/profiles/markdown/live-cards.ts
+1698 apps/client/src/editors/text/profiles/markdown/live-cards.ts
 1894 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1850 apps/client/src/editors/text/profiles/markdown/math/editor.ts
 1900 apps/client/src/editors/text/profiles/markdown/render.ts
