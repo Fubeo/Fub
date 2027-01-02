@@ -337,6 +337,33 @@ describe("panels/graph (Piano 5 T19)", () => {
     disposeOther?.();
   });
 
+  it("un nodo di una nota rinominata apre la nota col nome di adesso", async () => {
+    const renderer = customRenderer(GRAPH_NS, {})!;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onAction = vi.fn();
+    emit("active-doc", "Note/Uno.md");
+    const dispose = renderer(host, { nodes: ["Note/Uno.md", "Note/Due.md"], edges: [] }, onAction, NO_RENDER_CONTEXT);
+    await tick();
+    const click = (at: number) => {
+      onAction.mockClear();
+      host.querySelectorAll<HTMLButtonElement>(".graph-list button")[at]!.click();
+      return onAction.mock.calls[0]?.[0];
+    };
+    // Ogni rinomina arriva due volte, come documento e come voce dell'albero.
+    for (const [from, to] of [["Note/Uno.md", "Note/Tre.md"], ["Note/Tre.md", "Altrove/Tre.md"]] as const) {
+      fire("document_renamed", { from, to });
+      fire("entry_renamed", { from, to });
+    }
+    expect(click(1)).toEqual({ action: "open", payload: { doc: "Altrove/Tre.md" } });
+    expect(click(0)).toEqual({ action: "open", payload: { doc: "Note/Due.md" } });
+    // Una voce che non è un documento ne manda uno solo, anche al secondo cambio.
+    fire("entry_renamed", { from: "Note/Due.md", to: "Note/Quattro.md" });
+    fire("entry_renamed", { from: "Note/Quattro.md", to: "Note/Cinque.md" });
+    expect(click(0)).toEqual({ action: "open", payload: { doc: "Note/Cinque.md" } });
+    dispose?.();
+  });
+
   it("«Attorno a» segue la nota rinominata, e dimentica quella eliminata o di un altro vault", async () => {
     const renderer = customRenderer(GRAPH_NS, {})!;
     const host = document.createElement("div");
