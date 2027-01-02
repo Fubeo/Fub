@@ -651,7 +651,7 @@ impl Docs {
         let mut result = if req.id == "view.webLayout" {
             crate::view::web_layout(&mut doc.session, &params)?
         } else {
-            doc.session.run(&req.id, &params)?
+            objects::run_on_chosen(&mut doc.session, &req.id, &params, req.join)?
         };
         if let Some(sel) = step {
             doc.session.choose_text(sel);

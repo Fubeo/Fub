@@ -4,7 +4,7 @@ import { declareClipboard, type ClipboardEntry, type RichClipboard } from "../..
 import { createPartContext, type DocumentHandle, type DxCommandExtra, type DxStateValue, type PaneState } from "../context";
 import { DocCommandSkipped, type DocCommandOutcome } from "../engine/client";
 import type { DocSelection } from "../engine/protocol";
-import { mountClipboard } from "./clipboard";
+import { CUT_WAIT_MS, mountClipboard } from "./clipboard";
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
@@ -64,6 +64,7 @@ function setup(initialSelection: DocSelection | null = sel(0, 1), shared: object
   let current = initialSelection;
   let currentEntries: readonly ClipboardEntry[] = [];
   let writes = 0;
+  let write: () => Promise<void> = async () => {};
   let inFlight = 0;
   let queue: Promise<unknown> = Promise.resolve();
   let answer: (command: string, params?: unknown) => unknown | Promise<unknown> = () => null;
@@ -122,6 +123,7 @@ function setup(initialSelection: DocSelection | null = sel(0, 1), shared: object
   const rich: RichClipboard = {
     write: async (content) => {
       await Promise.all(Object.values(content));
+      await write();
       writes += 1;
     },
     read: async () => currentEntries,
@@ -155,6 +157,9 @@ function setup(initialSelection: DocSelection | null = sel(0, 1), shared: object
     },
     onCmd(handler: (command: string, params?: unknown) => unknown | Promise<unknown>) {
       answer = handler;
+    },
+    onWrite(handler: () => Promise<void>) {
+      write = handler;
     },
     async settled() {
       await queue;
@@ -210,7 +215,7 @@ describe("gli appunti del documento (immagine da sola)", () => {
 
   it("dopo un taglio con testo, un incolla con testo vuoto non manda alcun comando", async () => {
     const t = setup();
-    t.onCmd((command) => (command === "edit.cut" ? { text: "ciao" } : null));
+    t.onCmd((command) => (command === "edit.copy" || command === "edit.cut" ? { text: "ciao" } : null));
 
     t.ime.dispatchEvent(event("cut", {}));
     await vi.waitFor(() => expect(t.writes()).toBe(1));
@@ -358,7 +363,9 @@ describe("gli appunti del documento (immagine da sola)", () => {
     const cutReply = new Promise<unknown>((resolve) => {
       resolveCut = resolve;
     });
-    t.onCmd((command) => (command === "edit.cut" ? cutReply : command === "edit.copy" ? { text: "dopo" } : null));
+    // Il taglio copia, e poi toglie: la prima copia è la sua.
+    let copies = 0;
+    t.onCmd((command) => (command === "edit.cut" ? cutReply : command === "edit.copy" ? ((copies += 1) === 1 ? cutReply : { text: "dopo" }) : null));
 
     t.ime.dispatchEvent(event("cut", {}));
     t.ime.dispatchEvent(event("paste", clipboard({ "text/plain": "", "text/html": "<p><img></p>" })));
@@ -450,5 +457,71 @@ describe("gli appunti del documento (immagine da sola)", () => {
     await t.settled();
 
     expect(t.pastes()).toEqual([]);
+  });
+});
+
+describe("tagliare toglie solo ciò che è arrivato negli appunti", () => {
+  const word = (command: string): unknown => (command === "edit.copy" || command === "edit.cut" ? { text: "ciao", html: "<p>ciao</p>" } : null);
+  const commands = (t: ReturnType<typeof setup>): string[] => t.sent.map((c) => c.command);
+
+  for (const from of ["da tastiera", "dal menu"] as const) {
+    const cut = (t: ReturnType<typeof setup>): void => {
+      if (from === "dal menu") t.ctx.bus.emit("clipboard:run", { op: "cut" });
+      else t.ime.dispatchEvent(event("cut", {}));
+    };
+
+    it(`${from}: gli appunti che rifiutano lasciano il testo nel documento, e si dice`, async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const t = setup();
+      t.onCmd(word);
+      t.onWrite(() => Promise.reject(new Error("negato")));
+
+      cut(t);
+      await t.settled();
+
+      expect(commands(t)).toEqual(["edit.copy"]);
+      expect(t.edited).not.toHaveBeenCalled();
+      expect(notify.mock.calls).toEqual([["Non è stato possibile tagliare: ciò che hai scelto resta nel documento.", "guasto"]]);
+    });
+
+    it(`${from}: si toglie dopo averlo scritto, e prima di ciò che si batte intanto`, async () => {
+      const t = setup();
+      t.onCmd(word);
+      let wrote!: () => void;
+      t.onWrite(() => new Promise((resolve) => { wrote = resolve; }));
+
+      cut(t);
+      void t.ctx.doc.cmd("text.insert", { text: "a" });
+      await vi.waitFor(() => expect(wrote).toBeDefined());
+      await flush(10);
+      expect(commands(t)).toEqual(["edit.copy"]);
+
+      wrote();
+      await t.settled();
+      expect(commands(t)).toEqual(["edit.copy", "edit.cut", "text.insert"]);
+      expect(t.edited).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+    });
+  }
+
+  it("gli appunti che non rispondono non fermano la fila: niente si toglie, e si dice una volta", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      t.onCmd(word);
+      let refuse!: (error: Error) => void;
+      t.onWrite(() => new Promise((_, reject) => { refuse = reject; }));
+
+      t.ime.dispatchEvent(event("cut", {}));
+      void t.ctx.doc.cmd("text.insert", { text: "a" });
+      await vi.advanceTimersByTimeAsync(CUT_WAIT_MS + 100);
+      expect(commands(t)).toEqual(["edit.copy", "text.insert"]);
+      refuse(new Error("negato"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(notify).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
