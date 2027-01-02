@@ -13,9 +13,9 @@
  *             selector or URL pointing at the source construct.
  */
 (function (root, factory) {
-  if (typeof module !== "undefined" && module.exports) module.exports = factory();
-  else root.FubConvert = factory();
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./emphasis.js"));
+  else root.FubConvert = factory(root.FubEmphasis);
+})(typeof globalThis !== "undefined" ? globalThis : this, function (Emphasis) {
   "use strict";
 
   var MAX_INPUT = 2 * 1024 * 1024; // 2 MiB HTML in; markdown capped by capture.js (1 MiB)
@@ -529,7 +529,7 @@
   // Ciò che la pagina dice con attributi e classi, e non col nome del tag:
   // enfasi per stile, linguaggio del codice, formule. Gemelle delle funzioni
   // omonime in `crates/fub-importers/src/html/style.rs`.
-  var MARKERS = ["**", "_", "~~", "=="];
+  var MARKERS = Emphasis.MARKERS;
   var STYLED = {
     b: 0, strong: 0, i: 1, em: 1, s: 2, strike: 2, del: 2, mark: 3, span: -1, font: -1
   };
@@ -900,6 +900,7 @@
       var count = 0;
       for (var i = 0; i < table.rows.length; i++) count += table.rows[i].length;
       if (count < 2) return;
+      Emphasis.italicMarks(out, table.start);
       var outside = "";
       var rows = [];
       var width = 0;
@@ -1425,6 +1426,7 @@
     if (preDepth > 0) { preDepth = 0; closePre(); }
     block();
     while (tables.length) closeTable();
+    Emphasis.italicMarks(out, 0);
     var writer = lineWriter();
     var nextMark = 0;
     var nextCode = 0;

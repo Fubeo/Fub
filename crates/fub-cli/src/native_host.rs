@@ -127,9 +127,7 @@ fn handle_frame(state: &mut NativeState, frame: &[u8]) -> serde_json::Value {
                 validate_nm_request(&request)
                     .map_err(|e| NmResponse::err(e.kind(), e.message()))?;
                 let vault = effective_vault(&state.host, request.payload.target.vault.as_deref())
-                    .ok_or_else(|| {
-                    NmResponse::err(AutomationKind::NotFound, "NM: nessun vault")
-                })?;
+                    .ok_or_else(|| NmResponse::err(AutomationKind::NotFound, NO_VAULT))?;
                 let mut authorized = request.clone();
                 authorized.payload.target.vault = Some(vault.clone());
                 let scope = pairing_scope(&state.host, &request.envelope, &vault)?;
@@ -149,6 +147,9 @@ fn handle_frame(state: &mut NativeState, frame: &[u8]) -> serde_json::Value {
     response.unwrap_or_else(|error| serde_json::to_value(error).unwrap_or_default())
 }
 
+const NO_VAULT: &str =
+    "nessun vault in cui scrivere: apri un vault in Fub o scrivine il percorso nel popup";
+
 fn effective_vault(host: &fub_host::Host, target: Option<&str>) -> Option<String> {
     target
         .map(str::to_string)
@@ -164,7 +165,7 @@ impl NativeState {
     fn open_vault(&mut self, root: &str) -> Result<(), NmResponse> {
         std::path::Path::new(root)
             .canonicalize()
-            .map_err(|_| NmResponse::err(AutomationKind::NotFound, "NM: vault assente"))?;
+            .map_err(|_| NmResponse::err(AutomationKind::NotFound, "il vault non si trova: controlla il percorso scritto nel popup, o apri il vault in Fub"))?;
         if let Some(open) = self.host.app_root() {
             // Già attraverso l'app: un altro vault non si apre accanto a lei.
             let same = std::path::Path::new(root).canonicalize().ok()
@@ -174,7 +175,7 @@ impl NativeState {
             } else {
                 Err(NmResponse::err(
                     AutomationKind::Conflict,
-                    "NM: l'host lavora già attraverso l'app su un altro vault",
+                    "Fub ha aperto un altro vault: riapri il popup e riprova",
                 ))
             };
         }
@@ -194,7 +195,7 @@ impl NativeState {
                 Err(_) => {
                     return Err(NmResponse::err(
                         AutomationKind::Conflict,
-                        "NM: vault occupato da altro writer",
+                        "il vault è occupato da un'altra operazione: riprova fra poco",
                     ))
                 }
             }
@@ -261,7 +262,7 @@ fn attachment_begin(
     fub_host::automation::validate_nm_attachment_begin(&request)
         .map_err(|error| NmResponse::err(error.kind(), error.message()))?;
     let vault = effective_vault(&state.host, request.target.vault.as_deref())
-        .ok_or_else(|| NmResponse::err(AutomationKind::NotFound, "NM: nessun vault"))?;
+        .ok_or_else(|| NmResponse::err(AutomationKind::NotFound, NO_VAULT))?;
     let scope = pairing_scope(&state.host, &request.envelope, &vault)?;
     if state.transfer.is_some() {
         return Err(NmResponse::err(

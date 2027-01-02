@@ -152,3 +152,45 @@ pub(super) fn raised(tokens: &[Token], at: usize, name: &str) -> Option<String> 
     let mark = if name == "sup" { '^' } else { '~' };
     (plain && end.starts_with("</") && tag_name(end) == name).then(|| format!("{mark}{text}{mark}"))
 }
+
+/// Dentro una parola `_` non apre né chiude un corsivo: resterebbe scritto
+/// nella nota. Lì diventa `*`. Un `_` del testo ha già la sua barra, quindi un
+/// pezzo `_` è sempre un segno. Gemella di `italicMarks` in
+/// `apps/clipper/src/emphasis.js`.
+pub(super) fn italic_marks(out: &mut [String]) {
+    let mut open = [false; 4];
+    let mut start = 0usize;
+    let mut closed = None;
+    let mut in_word = false;
+    let mut after_word = false;
+    for i in 0..out.len() {
+        let Some(slot) = MARKERS.iter().position(|m| out[i] == *m) else {
+            let (Some(first), Some(last)) = (out[i].chars().next(), out[i].chars().next_back())
+            else {
+                continue;
+            };
+            if let Some(end) = closed.take().filter(|_| first.is_alphanumeric()) {
+                out[start] = "*".to_string();
+                out[end] = "*".to_string();
+            }
+            after_word = last.is_alphanumeric();
+            continue;
+        };
+        open[slot] = !open[slot];
+        if open[slot] {
+            closed = None;
+            if slot == 1 {
+                start = i;
+                in_word = after_word;
+            }
+        } else {
+            if slot == 1 && in_word {
+                out[start] = "*".to_string();
+                out[i] = "*".to_string();
+            } else if slot == 1 {
+                closed = Some(i);
+            }
+            after_word = false;
+        }
+    }
+}

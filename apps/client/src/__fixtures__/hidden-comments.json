@@ -15,6 +15,8 @@
   ["a %%fino a 100%\\%% b", "a %%fino a 100%%% b", false],
   ["%%> @A: 100%\\%% b", "b", true],
   ["%%fub:risolto 100%\\%% b", "b", true],
+  ["%%> @A: C:\\foto\\ %% b", "b", true],
+  ["%%> @A: 100%\\\\\\ %% b", "b", true],
   ["\\%%%segreto%% a", "% a", true],
   ["a **%%segreto%% b** c", "a b c", true],
   ["a **%%b** c%% d", "a %%b c%% d", false],

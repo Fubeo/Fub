@@ -96,7 +96,15 @@ fn property_words_in_italian_and_registry_ids() {
     assert_eq!(property_kind("data e ora"), Some(PropertyType::DateTime));
     assert_eq!(property_kind("Persone"), Some(PropertyType::People));
     assert_eq!(property_kind("people"), Some(PropertyType::People));
-    assert_eq!(property_kind("relazione"), None);
+    assert_eq!(property_kind("tabella"), None);
+    // Ogni nome che l'interfaccia mostra, e ogni id, dice il suo tipo.
+    for kind in crate::property_kinds::PROPERTY_KINDS {
+        assert_eq!(property_kind(&kind_id(kind)), Some(kind));
+        for (language, _) in crate::property_kinds::KindLanguage::ALL {
+            let name = crate::property_kinds::kind_name(kind, language);
+            assert_eq!(property_kind(name), Some(kind), "{name}");
+        }
+    }
 }
 
 #[test]
@@ -409,12 +417,14 @@ fn the_registry_wins_over_the_type_and_the_page_says_so() {
         found.properties[1].empty_value(&registry),
         serde_json::json!(false)
     );
-    // Persone nasce come un elenco vuoto, come nel pannello.
-    registry.types.insert("autore".into(), PropertyType::People);
-    assert_eq!(
-        found.properties[0].empty_value(&registry),
-        serde_json::json!([])
-    );
+    // Persone e Relazione nascono come un elenco vuoto, come nella testata.
+    for kind in [PropertyType::People, PropertyType::Relation] {
+        registry.types.insert("autore".into(), kind);
+        assert_eq!(
+            found.properties[0].empty_value(&registry),
+            serde_json::json!([])
+        );
+    }
 }
 
 #[test]

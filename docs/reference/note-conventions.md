@@ -104,7 +104,8 @@ riga, com'era scritto.
   staccato dal testo da una riga vuota; una discussione risolta dopo si
   aggiunge in coda.
 - Dentro una riga `%%` si scrive `%\%` (`%%%` è `%\%\%`), un `%` in fondo `%\`, e `{==`, `{>>`
-  hanno la barra davanti: niente chiude il commento prima né apre un commento
+  hanno la barra davanti; una barra in fondo (`C:\foto\`) ha uno spazio dopo:
+  niente chiude il commento prima, né lo lascia aperto, né apre un commento
   vivo. Un messaggio va su una riga sola: un a capo diventa uno spazio.
 - Una riga `%%> …%%` senza una testa prima non è archivio: resta un commento
   `%%` come gli altri.
@@ -124,6 +125,9 @@ contenga (tag, link, enfasi, codice, formule, un a capo).
 - `%%` dentro codice, formule o l'indirizzo di un link è testo. Un `%` scritto
   `\%` o con un'entità (`&#37;`) non fa mai parte di un segno. Un `%%` senza
   compagno resta com'è scritto e non nasconde niente («100%%»); `%%%%` anche.
+- Il comando Commento nasconde tutta la scelta: ogni paragrafo, voce o cella ha
+  i suoi segni, un commento già dentro si fonde in quello nuovo, un `%%` solo
+  diventa `%\%`.
 - I tag e i link dentro un commento restano della nota per la ricerca e il
   grafo, come prima.
 - L'indirizzo di un titolo, dentro Fub, tiene il testo dei suoi commenti: i link
@@ -183,9 +187,9 @@ Note di lettura.
 ```
 
 - `properties`: le proprietà del tipo, una per riga col tipo di proprietà
-  (in italiano, `testo`, `numero`, `casella`, `data`, `data e ora`, `elenco`,
-  `etichette`, `selezione`, `stato`, `url`, o con l'id del registro, `number`,
-  `checkbox`, `date_time`); anche soltanto i nomi, `properties: [autore, anno]`.
+  (il nome che Fub mostra, in italiano o in inglese: `testo`, `numero`,
+  `casella`, `data`, `data e ora`, `elenco`, `etichette`, `selezione`, `stato`,
+  `persone`, `relazione`, `url`; o l'id del registro, `date_time`); anche soltanto i nomi, `properties: [autore, anno]`.
   Una parola che Fub non conosce lascia la proprietà senza tipo.
 - `featured`: le proprietà da tenere in vista; `icon`: l'icona del tipo, un'emoji
   o una figura (`book` o `fub:book`), letta come l'icona di una pagina;
@@ -224,8 +228,8 @@ generi: []
 - Due tipi con lo stesso nome in sottocartelle diverse vanno nominati col
   percorso: il nome solo non sceglie, e la nota lo dice.
 - «Nuova nota di un tipo» (`note.from_type`) scrive `tipo`, poi le proprietà
-  del tipo vuote (`false` una casella, `[]` un elenco o le etichette, niente
-  le altre), poi il modello; la nota nasce nella cartella chiesta, se no in
+  del tipo vuote (`false` una casella, `[]` un elenco, le etichette, le
+  persone o una relazione, niente le altre), poi il modello; la nota nasce nella cartella chiesta, se no in
   quella del tipo, se no alla radice.
 - «Cambia il tipo della nota» (`note.type.set`) riscrive `tipo` e aggiunge in
   fondo al frontmatter le proprietà del tipo che mancano. Non toglie niente,
@@ -234,10 +238,10 @@ generi: []
 - Un tipo che non c'è, che è di più o che non si legge (frontmatter rotto, un
   campo della forma sbagliata) lascia la nota com'è: il pannello delle
   proprietà dice che cosa non va, e i due comandi non scrivono niente.
-- Rinominare o spostare un tipo non aggiorna i `tipo` delle note: i link
-  del frontmatter non sono nel grafo dei link, e la nota scritta col link
-  dice che il tipo non c'è finché `tipo` non lo nomina di nuovo; quella
-  scritta in testo semplice torna una nota senza tipo.
+- Rinominare o spostare un tipo da Fub aggiorna il `tipo` delle note scritto
+  come link, come [ogni link di una proprietà](property-types.md#collegata-da).
+  Quello in testo semplice (`tipo: Libro`) non è un link e resta com'è: la nota
+  torna senza tipo finché `tipo` non nomina quello nuovo.
 
 ## Il promemoria di un compito
 

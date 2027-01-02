@@ -30,7 +30,7 @@ describe("popup: a kind with nothing to take", () => {
     const none = (await runPopup({ kind: "selection" })).byId("preview").textContent;
     assert.match(none, /body/);
     assert.match(none, /Nothing is selected on the page: the whole article is captured\./);
-    assert.doesNotMatch(none, /converted from selection only/);
+    assert.doesNotMatch(none, /Only the selection was clipped/);
     const marks = (await runPopup({ kind: "highlights" })).byId("preview").textContent;
     assert.match(marks, /This page has no highlights: the whole article is captured\./);
   });
@@ -39,7 +39,7 @@ describe("popup: a kind with nothing to take", () => {
     const page = { selection: { text: "scelto", html: "<p>scelto</p>" } };
     const text = (await runPopup({ kind: "selection", page })).byId("preview").textContent;
     assert.match(text, /scelto/);
-    assert.match(text, /converted from selection only/);
+    assert.match(text, /Only the selection was clipped/);
     assert.doesNotMatch(text, /whole article/);
   });
 });

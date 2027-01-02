@@ -180,7 +180,7 @@ pub fn specs() -> Value {
                     "name": { "type": "string", "description": "Path della nota nuova, per esempio Agente/riassunto.md" },
                     "text": { "type": "string", "description": "Il testo iniziale" },
                     "template": { "type": "string", "description": "Il modello da cui partire, al posto di text" },
-                    "title": { "type": "string", "description": "Il titolo, con un modello" }
+                    "title": { "type": "string", "description": "Con template, il nome della nota al posto di name" }
                 },
                 "additionalProperties": false
             },
@@ -792,6 +792,7 @@ fn write(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure
 fn create(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure> {
     access.check_writer()?;
     let text = text_arg(args, "text")?;
+    reads::check_title(args)?;
     let invoke = |command: &str, args: Value, mode| {
         c.host
             .invoke_user_command(c.vault_selector(), command, args, mode)

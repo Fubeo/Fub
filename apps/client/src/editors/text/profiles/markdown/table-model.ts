@@ -547,7 +547,7 @@ function run(text: string, char: string, fromEnd: boolean): number {
 
 /// Il testo con gli escape e il codice inline spenti: i marcatori che restano
 /// sono quelli che formattano.
-function bareMarkers(text: string): string {
+export function bareMarkers(text: string): string {
   let out = "";
   for (let i = 0; i < text.length; ) {
     if (text[i] === "\\" && i + 1 < text.length) {
@@ -663,14 +663,15 @@ export function unwrap(text: string, open: string, close: string): string {
 
 /// Mette o toglie un marcatore alle celle non vuote dei rettangoli: se sono
 /// già tutte avvolte si tolgono, altrimenti si avvolgono quelle che non lo sono.
-/// Una cella in più rettangoli cambia una volta sola.
-export function toggleWrap(data: TableData, ranges: readonly GridRange[], open: string, close = open): TableData {
+/// Una cella in più rettangoli cambia una volta sola. `inside` prepara il testo
+/// che va fra i marcatori.
+export function toggleWrap(data: TableData, ranges: readonly GridRange[], open: string, close = open, inside = (text: string): string => text): TableData {
   const unwrapping = rangesWrapped(data, ranges, open, close);
   return mapRanges(data, ranges, (text) => {
     if (text === "") return text;
     if (unwrapping) return unwrap(text, open, close);
     if (isWrapped(text, open, close)) return text;
-    return open === "`" && close === "`" ? wrapCode(text) : `${open}${text}${close}`;
+    return open === "`" && close === "`" ? wrapCode(text) : `${open}${inside(text)}${close}`;
   });
 }
 

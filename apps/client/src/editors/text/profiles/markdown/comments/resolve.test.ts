@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { EditorState, Text } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
@@ -5,6 +6,7 @@ import { markdownGrammar } from "../grammar";
 import { allDiscussions } from "./model";
 import { archiveEscape, archiveUnescape, clearArchiveChanges, deleteChanges, readArchive, resolveChanges } from "./resolve";
 import { archiveRuns } from "./margin";
+import { renderMarkdown } from "../render";
 import { parsed } from "../test-support";
 
 // Risolvi, Elimina e l'archivio dei risolti in fondo alla nota (D12 C).
@@ -91,6 +93,13 @@ describe("i % nell'archivio", () => {
       expect(escaped, text).not.toContain("%%");
       expect(escaped.endsWith("%"), text).toBe(false);
       expect(archiveUnescape(escaped), text).toBe(text);
+    }
+  });
+  it("una barra in fondo non apre il commento: niente dell'archivio si legge nella nota", () => {
+    for (const text of ["C:\\foto\\", "C:\\foto\\\\", "\\", "100%", "100%\\", "100%\\\\", "100%\\\\\\"]) {
+      const out = resolve(`Il {==passo==}{>>@A: segreto ${text} <<} qui.\n`);
+      expect(readArchive(Text.of(out.split("\n")))[0]?.messages[0]?.text, text).toBe(`segreto ${text}`);
+      expect(renderMarkdown(out).html, text).not.toMatch(/segreto|risolto/);
     }
   });
   it("un archivio scritto prima si rilegge uguale", () => {

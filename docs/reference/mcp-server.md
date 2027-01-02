@@ -280,7 +280,9 @@ connettori ne hanno uno, e si può chiamare.
 - `fub_create` non sovrascrive: un nome già preso è un `conflict`. Il nome
   (estensione e cartella comprese) lo sceglie `note.create`; con un testo la
   nota nasce già scritta, in un passo solo, così anche una lavagna `.canvas`
-  nasce valida.
+  nasce valida. Da un modello il nome della nota è anche il suo titolo:
+  si dà `name` o `title`; tutti e due, o `title` senza `template`, sono
+  `bad_args`.
 - `fub_canvas_create` fa nascere una lavagna vuota con `canvas.create`, come
   `fub_create` una nota: la prova nomina la lavagna (il primo nome libero
   senza `name`, `.canvas` aggiunto, `folder` per un nome semplice), le radici

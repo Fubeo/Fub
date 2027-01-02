@@ -484,5 +484,8 @@
   {"name": "list in a definition", "html": "<p>x</p><dl><dt>T</dt><dd><p>uno</p><ul><li>due</li></ul></dd><dt>V</dt><dd>tre</dd></dl><p>y</p>", "markdown": "x\n\nT\n\n: uno\n\n  - due\n\nV\n\n: tre\n\ny"},
   {"name": "unusable cell spans", "html": "<table><tr><td colspan=\"0\">a</td><td rowspan=\"x\">b</td></tr><tr><td colspan=\"-2\">c</td></tr></table>", "markdown": "| a | b |\n| --- | --- |\n| c |"},
   {"name": "the page title is not text", "html": "<html><head><title>Pagina &amp; prova</title></head><body><h1>Capo</h1><p>testo</p></body></html>", "markdown": "# Capo\n\ntesto"},
-  {"name": "an icon title is not text", "html": "<p>prima <svg><title>icona</title><path d=\"M0 0\"/></svg>dopo</p>", "markdown": "prima dopo"}
+  {"name": "an icon title is not text", "html": "<p>prima <svg><title>icona</title><path d=\"M0 0\"/></svg>dopo</p>", "markdown": "prima dopo"},
+  {"name": "italic inside a word", "html": "<p>in<em>felice</em>, <em>auto</em>mobile e <i>solo</i> <b>in<i>de</i>ciso</b></p>", "markdown": "in*felice*, *auto*mobile e _solo_ **in*de*ciso**"},
+  {"name": "bold italic against a word", "html": "<p>a<b><i>b</i></b>c <i><b>d</b></i>è <i>l</i>’altro</p>", "markdown": "a***b***c ***d***è _l_’altro"},
+  {"name": "italic inside a word of a cell", "html": "<table><tr><td>re<i>tro</i></td><td><i>b</i></td></tr></table>", "markdown": "| re*tro* | _b_ |\n| --- | --- |"}
 ]

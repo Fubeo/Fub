@@ -223,6 +223,14 @@ fn un_valore_mancante_e_un_errore_e_la_nota_resta() {
             "--title vuole un valore",
         ),
         (
+            &["create", "b.md", "--title", "B", "--text", "x"],
+            "--title vale soltanto con --template",
+        ),
+        (
+            &["create", "b.md", "--title", "B", "--template", "a"],
+            "il nome o --title",
+        ),
+        (
             &["capture", "--note", "b.md", "--title", "B", "--text"],
             "--text vuole un valore",
         ),

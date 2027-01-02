@@ -261,6 +261,18 @@ pub fn create(
             "--text/--file/--stdin o --template, non tutti e due",
         ));
     }
+    // Il titolo è il nome della nota di un modello, e basta: negli altri casi
+    // andrebbe perso in silenzio, o si prenderebbe il posto del nome dato.
+    if args.title.is_some() && args.template.is_none() {
+        return Err(Failure::bad_args(
+            "--title vale soltanto con --template: il titolo di una nota si scrive nel testo",
+        ));
+    }
+    if args.title.is_some() && args.name.is_some() {
+        return Err(Failure::bad_args(
+            "con --template il nome della nota è anche il suo titolo: il nome o --title, non tutti e due",
+        ));
+    }
     // Template: riuso del comando di registro, mai copia della logica. Lo
     // standard input non si legge: una pipe che nessuno chiude non si distingue
     // da un testo che tarda, e l'elenco di uno script non è per questa nota.

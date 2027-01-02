@@ -4,7 +4,7 @@
 > cosa vale per ogni canale, i permessi dell'estensione, la chiave
 > dell'assistente e la conversione della pagina in Markdown.
 > **Fonti autorevoli:** `apps/clipper/src/` (`channel.js`, `capture.js`,
-> `keystore.js`, `interpreter.js`, `convert.js`), `crates/fub-host/src/automation.rs`
+> `keystore.js`, `interpreter.js`, `convert.js`, `emphasis.js`), `crates/fub-host/src/automation.rs`
 > e `automation/pairing.rs`, `crates/fub-host/src/capture.rs`,
 > `crates/fub-host/src/uri_inbox.rs`, `crates/fub-cli/src/native_host.rs` e le
 > prove in `apps/clipper/tests/`, `crates/fub-host/tests/uri_inbox.rs` e
@@ -20,7 +20,9 @@ Il clipper del browser consegna prima a `fub-clipper-host` (nome
 perché l'host accetta soltanto un'estensione abbinata con
 `fub-cli pair pair --extension-id ID`. `fub://capture` e il file
 `.fubcapture.json` sono il ripiego, senza autenticazione e con
-un'approvazione per ogni cattura.
+un'approvazione per ogni cattura. Se il browser non scrive il file (scaricamento
+annullato o vietato), il popup dice che la cattura non è salvata e propone di
+copiarne il JSON.
 
 Il browser trova l'host da un manifest dell'utente, mai di sistema.
 `fub-cli native-install --extension-id ID` dice dove lo scriverebbe; con
@@ -234,7 +236,8 @@ che contiene più blocchi si chiude e si riapre in ognuno, e uno aperto dentro
 un altro chiude il primo, come nel browser. Spazi, virgolette e parentesi
 angolari di un indirizzo diventano la loro codifica (`%20`). Grassetto, corsivo
 e barrato valgono anche se li dice lo stile e non il tag, e un `<b>` che lo
-stile riporta al peso normale non è grassetto. Un blocco di codice porta il
+stile riporta al peso normale non è grassetto. Il corsivo si scrive `_così_`, e
+`*così*` quando tocca altre lettere della stessa parola. Un blocco di codice porta il
 linguaggio della classe `language-…` o `lang-…`. Apici e pedici di un pezzo solo
 diventano `^2^` e `~2~`. Una formula che tiene accanto il suo TeX (KaTeX,
 Wikipedia, arXiv) diventa `$…$` o `$$…$$`, senza il doppione disegnato;
@@ -251,7 +254,11 @@ nota resa dal modello supera il limite di cattura di 1 MiB, il testo non viene
 tagliato di nascosto: il popup avvisa e mostra l'acquisizione grezza, che
 tronca oltre 1 MiB con un segnaposto visibile. Sulle pagine molto lunghe (oltre
 4000 elementi o 2 MiB di HTML) viene catturata solo la prima parte, mantenendo
-la formattazione, e il popup lo segnala nelle note di acquisizione.
+la formattazione, e il popup lo segnala nelle note di acquisizione. Lo stesso
+vale per una selezione oltre 2 MiB di HTML o 200.000 caratteri, per più di 200
+evidenziazioni o una oltre 20.000 caratteri, per un selettore che trova più di 50
+elementi, e per un modello che ne elenca più di 50 o ne prende un testo oltre
+20.000 caratteri.
 
 Il modello scelto nel popup porta nei campi la sua destinazione (modo, cartella
 e nota); un campo già scritto a mano resta com'è. Le immagini spuntate restano

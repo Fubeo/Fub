@@ -138,6 +138,25 @@ fn renaming_a_note_rewrites_the_links_in_properties_and_undo_puts_them_back() {
     );
 }
 
+/// `tipo` è una proprietà come le altre: il link alla pagina del tipo segue la
+/// rinomina, il nome in testo semplice non è un link e resta.
+#[test]
+fn renaming_a_note_type_rewrites_the_type_link_and_not_the_plain_name() {
+    let vault = Vault::with(&[
+        ("Tipi/Libro.md", "---\nproperties: [autore]\n---\n"),
+        ("Dune.md", "---\ntipo: \"[[Tipi/Libro]]\"\n---\n"),
+        ("Emma.md", "---\ntipo: Libro\n---\n"),
+    ]);
+    let mut ws = vault.open();
+    let args = serde_json::json!({ "doc": "Tipi/Libro.md", "to": "Tipi/Romanzo.md" });
+    run(&mut ws, NOTES_RENAME, args, InvokeMode::Apply).unwrap();
+    assert_eq!(
+        vault.read("Dune.md"),
+        "---\ntipo: \"[[Tipi/Romanzo]]\"\n---\n"
+    );
+    assert_eq!(vault.read("Emma.md"), "---\ntipo: Libro\n---\n");
+}
+
 #[test]
 fn moving_a_folder_rewrites_a_property_link_written_as_a_path() {
     let vault = Vault::with(&[

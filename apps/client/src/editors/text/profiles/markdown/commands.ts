@@ -5,6 +5,7 @@ import {
   type ChangeSpec,
   type Extension,
   type Line,
+  type SelectionRange,
   type StateCommand,
   type Text,
   type TransactionSpec,
@@ -19,6 +20,8 @@ import { dispatchTaskToggles, type TaskSymbolEdit } from "./task-toggle";
 import { nextMarker, listItem, type ListEntry } from "../../../../rules/syntax";
 import { isStrictlyInsideCode } from "./parser";
 import { duplicating, textKeymap } from "../../commands";
+import { hideable, isOneComment } from "./comments/hide";
+import { elementMarksAt } from "./cursor-elements";
 import { besideAddress, copyWithoutIds, isAddressLine } from "./block-id";
 import { belowTitle } from "./blocks/header-guard";
 import { perBlock } from "./per-block";
@@ -80,17 +83,60 @@ function wrappedInside(sel: string, open: string, close: string): boolean {
   return l % 2 === 1 && r % 2 === 1;
 }
 
+type RangeEdit = ReturnType<Parameters<EditorState["changeByRange"]>[0]>;
+
+/// Il commento dove due segni in più ne romperebbero un altro: dentro un
+/// commento il cursore lo toglie, e una scelta torna a vista da sola; una scelta
+/// che ne contiene, o ne attraversa il bordo, diventa un commento unico.
+function commentEdit(state: EditorState, range: SelectionRange): RangeEdit | null {
+  const text = state.doc.sliceString(range.from, range.to);
+  let from = range.from + text.length - text.trimStart().length;
+  let to = range.to - (text.length - text.trimEnd().length);
+  if (!range.empty && from >= to) return null;
+  const around = elementMarksAt(state, { from, to, empty: from === to }, "comment");
+  if (around && around.openTo <= from && to <= around.closeFrom) {
+    if (around.openTo === around.closeFrom) return null;
+    const { openTo, closeFrom } = around;
+    const before = range.empty ? "" : state.doc.sliceString(openTo, from);
+    const after = range.empty ? "" : state.doc.sliceString(to, closeFrom);
+    const shut = before && `${hideable(before)}%%`;
+    return {
+      changes: [
+        before ? { from: openTo, to: from, insert: shut } : { from: around.from, to: openTo },
+        after ? { from: to, insert: "%%" } : { from: closeFrom, to: around.to },
+      ],
+      range: range.empty
+        ? EditorSelection.cursor(range.head - 2)
+        : EditorSelection.range(before ? openTo + shut.length : from - 2, (before ? openTo + shut.length : from - 2) + to - from),
+    };
+  }
+  if (range.empty) return null;
+  from = elementMarksAt(state, { from, to: from, empty: true }, "comment")?.from ?? from;
+  to = elementMarksAt(state, { from: to, to, empty: true }, "comment")?.to ?? to;
+  const chosen = state.doc.sliceString(from, to);
+  const hidden = hideable(chosen);
+  if (isOneComment(chosen) || hidden === chosen) return null;
+  return {
+    changes: { from, to, insert: `%%${hidden}%%` },
+    range: EditorSelection.range(from + 2, from + 2 + hidden.length),
+  };
+}
+
 /// Toggle di un marcatore inline sulla selezione — o sulla parola sotto il
 /// cursore, o (senza parola) su una coppia vuota col cursore in mezzo. "Già
 /// formattato" vale sia coi marcatori inclusi nella selezione sia con la
 /// parola dentro i marcatori: nei due casi si tolgono, altrimenti si avvolge.
 /// I formati della barra passano da `toggleFormat` (`format-toggle.ts`).
-function toggleWrap(open: string, close: string = open): StateCommand {
+/// `own` fa da sé ciò che la regola comune sbaglierebbe, o lascia fare a lei
+/// (`null`).
+function toggleWrap(open: string, close: string = open, own?: (state: EditorState, range: SelectionRange) => RangeEdit | null): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
     dispatch(
       state.update(
         state.changeByRange((range) => {
+          const done = own?.(state, range);
+          if (done) return done;
           const backward = range.anchor > range.head;
           const orient = (from: number, to: number) =>
             backward ? EditorSelection.range(to, from) : EditorSelection.range(from, to);
@@ -274,7 +320,15 @@ export const toggleEmbed = perBlock(toggleWrap("![[", "]]"), false);
 /// I delimitatori dichiarati dalle regole ufficiali (`fub:highlight`,
 /// `fub:comments`) e il math in riga: stessa meccanica del grassetto.
 export const toggleHighlight = toggleFormat("highlight");
-export const toggleComment = toggleWrap("%%");
+/// Il commento si chiude nel suo paragrafo: una scelta che ne attraversa più
+/// d'uno ha i suoi segni in ognuno, o niente resterebbe nascosto.
+const commentOnce = toggleWrap("%%", "%%", commentEdit);
+const commentEach = perBlock(commentOnce);
+export const toggleComment: StateCommand = (target) => {
+  const { doc, selection } = target.state;
+  const across = selection.ranges.some((range) => doc.sliceString(range.from, range.to).trim().includes("\n"));
+  return (across ? commentEach : commentOnce)(target);
+};
 export const toggleInlineMath = perBlock(toggleWrap("$"), false);
 
 // ── Liste ────────────────────────────────────────────────────────────────────
