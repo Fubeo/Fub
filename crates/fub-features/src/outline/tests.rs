@@ -531,6 +531,54 @@ fn moving_the_last_section_without_a_final_newline_keeps_the_headings_apart() {
     }
 }
 
+/// Due sezioni che si scambiano restano due sezioni: la riga vuota fra loro non
+/// finisce in fondo, un titolo sottolineato non si prende l'ultimo paragrafo di
+/// quella che gli va sopra, e un codice lasciato aperto non lo inghiotte.
+#[test]
+fn swapped_sections_stay_apart() {
+    let mut wrong = Vec::new();
+    for (before, after) in [
+        ("# A\n\nuno\n\n# B\n\ndue\n", "# B\n\ndue\n\n# A\n\nuno\n"),
+        (
+            "Uno\n===\n\nprimo\n\nDue\n===\n\nsecondo\n",
+            "Due\n===\n\nsecondo\n\nUno\n===\n\nprimo\n",
+        ),
+        // Il titolo sottolineato va sotto un paragrafo che non aveva stacco.
+        (
+            "Uno\r\n===\r\nprimo\r\n# Due\r\nsecondo\r\n",
+            "# Due\r\nsecondo\r\n\r\nUno\r\n===\r\nprimo\r\n",
+        ),
+        // E quello della sezione dopo, che nessuno sposta.
+        (
+            "# Uno\nprimo\n# Due\n```\nx\n```\nTre\n===\n",
+            "# Due\n```\nx\n```\n# Uno\nprimo\n\nTre\n===\n",
+        ),
+        (
+            "# Uno\nprimo\n\n# Due\n```\nx",
+            "# Due\n```\nx\n```\n\n# Uno\nprimo",
+        ),
+    ] {
+        let mut host = seeded_markdown(before);
+        let instance = ViewInstance::only(OUTLINE_VIEW);
+        let tree = OutlineView.render_view(&instance, &host).unwrap();
+        let action = action_named(&tree, MOVE_DOWN, 0).expect("le due sezioni si scambiano");
+        OutlineView.on_action(&instance, action, &mut host).unwrap();
+        let moved = host.read_document(&DocId::new("nota.md")).unwrap();
+        let titles = |source: &str| {
+            let model = seeded_markdown(source)
+                .read_model(&DocId::new("nota.md"))
+                .unwrap();
+            let mut titles: Vec<String> = model.outline.into_iter().map(|h| h.text).collect();
+            titles.sort();
+            titles
+        };
+        if moved != after || titles(&moved) != titles(before) {
+            wrong.push((moved.clone(), titles(&moved)));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn stale_and_non_sibling_section_moves_are_typed_and_do_not_write() {
     use fub_abi::edit::WriteBase;

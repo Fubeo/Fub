@@ -726,17 +726,24 @@ fn tree_body(visible: &[&TagCount], selection: &[String]) -> UiNode {
     })
 }
 
-/// Le radici dell'albero: raggruppa per primo segmento, ordina per nome dentro
-/// ogni livello (l'ordine del kernel, non un secondo ranking), e mantiene la
-/// selezione anche qui — spuntare da una vista e cercare dall'altra non deve
-/// perdere il gesto.
+/// Le radici dell'albero: raggruppa per primo segmento, tiene in ogni livello
+/// l'ordine di `visible` (per nome o per conteggio: un ramo sta al posto del suo
+/// primo tag), e mantiene la selezione anche qui — spuntare da una vista e
+/// cercare dall'altra non deve perdere il gesto.
 fn tree_roots(visible: &[&TagCount], selection: &[String]) -> Vec<UiNode> {
-    use std::collections::BTreeMap;
-    let mut roots: BTreeMap<String, Vec<&TagCount>> = BTreeMap::new();
+    use std::collections::HashMap;
+    let mut roots: Vec<(&str, Vec<&TagCount>)> = Vec::new();
+    let mut at: HashMap<&str, usize> = HashMap::new();
     let mut plain: Vec<&TagCount> = Vec::new();
     for tag in visible {
         match tag.name.split_once('/') {
-            Some((head, _)) => roots.entry(head.to_string()).or_default().push(*tag),
+            Some((head, _)) => {
+                let root = *at.entry(head).or_insert(roots.len());
+                if root == roots.len() {
+                    roots.push((head, Vec::new()));
+                }
+                roots[root].1.push(*tag);
+            }
             None => plain.push(*tag),
         }
     }
@@ -748,7 +755,7 @@ fn tree_roots(visible: &[&TagCount], selection: &[String]) -> Vec<UiNode> {
         let children: Vec<UiNode> = leaves.iter().map(|t| tag_leaf(t, selection)).collect();
         out.push(
             UiNode::new(UiKind::TreeItem {
-                label: Text::from(head.clone()),
+                label: Text::from(head.to_string()),
                 expanded: true,
                 action: None,
                 selected: false,
@@ -1212,6 +1219,20 @@ mod presentation_tests {
         assert!(got.iter().any(|t| t == "a"), "{got:?}");
         assert!(got.iter().any(|t| t.contains("#a/b")), "{got:?}");
         assert!(got.iter().any(|t| t.contains("#solo")), "{got:?}");
+    }
+
+    /// «Conteggio» vale anche per i rami: prima quello col tag più usato.
+    #[test]
+    fn a_tree_sorted_by_count_sorts_its_branches_too() {
+        let tags = [tag("a/b", 1), tag("z/c", 2), tag("z/d", 9)];
+        let branches = |sort: &str| {
+            titles(&build_tags_tree(&tags, "", MODE_TREE, sort, &[]))
+                .into_iter()
+                .filter(|title| title.len() == 1)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(branches(SORT_COUNT), ["z", "a"]);
+        assert_eq!(branches(SORT_NAME), ["a", "z"]);
     }
 
     #[test]

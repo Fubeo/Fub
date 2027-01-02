@@ -24,12 +24,14 @@ pub use rename::{OutlineCommands, HEADING_RENAME};
 
 use crate::counted::counted;
 use crate::footnotes::{footnotes_of, FootnoteKind, FootnoteOccurrence};
+use crate::source_lines::{closed_with, closer_of};
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
 use fub_abi::model::{DocId, Heading, Span};
 use fub_abi::options::syntax;
 use fub_abi::rules::path::resolution_key;
+use fub_abi::rules::text_policy::line_break;
 use fub_abi::session::{ContextKind, ContextMask, SelectionSet};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
@@ -376,21 +378,39 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
     {
         return Err(PluginError::BadArgs(Text::key(E_NESTED)));
     }
-    let (upper, lower) = (&source[a..b], &source[b..c]);
-    let replacement = if lower.ends_with('\n') {
-        format!("{lower}{upper}")
-    } else {
-        // In fondo a una nota senza l'a capo finale: lo stacco che le due
-        // sezioni avevano resta fra loro, o il titolo di sopra finirebbe in
-        // coda all'ultima riga.
-        let text = upper.trim_end_matches(['\r', '\n']);
-        format!("{lower}{}{text}", &upper[text.len()..])
+    // Gli stacchi restano dov'erano: quello fra le due sezioni fra loro, quello
+    // in fondo in fondo, anche quando la nota finisce senza a capo.
+    let eol = line_break(&source);
+    let (upper, between) = split_tail(&source[a..b]);
+    let (lower, tail) = split_tail(&source[b..c]);
+    let mut replacement = match closer_of(&source, &model.body, b, c) {
+        Some(closer) => closed_with(lower, &closer, eol),
+        None => lower.to_string(),
     };
+    push_apart(&mut replacement, between, upper, eol);
+    replacement.push_str(upper);
+    push_apart(&mut replacement, tail, &source[c..], eol);
     host.apply_edit(
         &doc,
         EditRequest::new(base, vec![TextEdit::replace(Span::new(a, c), replacement)]),
     )?;
     Ok(())
+}
+
+/// Una sezione senza gli a capo in fondo, e quegli a capo.
+fn split_tail(section: &str) -> (&str, &str) {
+    section.split_at(section.trim_end_matches(['\r', '\n']).len())
+}
+
+/// Lo stacco `gap` fra `out` e la sezione `next`. Un titolo sottolineato
+/// (`===`) si prende come suo il paragrafo che lo tocca: gli serve una riga
+/// vuota sopra, che prima poteva non servire.
+fn push_apart(out: &mut String, gap: &str, next: &str, eol: &str) {
+    out.push_str(gap);
+    let underlined = !next.is_empty() && !next.starts_with('#');
+    if underlined && !out.ends_with("\n\n") && !out.ends_with("\n\r\n") {
+        out.push_str(eol);
+    }
 }
 
 /// The footnote view groups each source occurrence by its actual role, not by
