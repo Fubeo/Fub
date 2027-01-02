@@ -476,6 +476,72 @@ describe("convertire (T70)", () => {
     engine.destroy();
   });
 
+  /** La stessa lavagna cambiata altrove: un'altra scheda, non quella del gesto. */
+  const elsewhere = (): string => {
+    const other = JSON.parse(board()) as { nodes: Array<Record<string, unknown>> };
+    other.nodes.push({ id: "z", type: "text", x: 1400, y: 900, width: 240, height: 140, text: "da un altro riquadro" });
+    return JSON.stringify(other);
+  };
+
+  it("«Aggiungi file»: se la lavagna cambia mentre si sceglie, la scheda nasce lo stesso", async () => {
+    let pick!: (path: string) => void;
+    const { engine, host } = open({ onPickFile: () => new Promise((resolve) => { pick = resolve; }) });
+    host.querySelector<HTMLButtonElement>('[data-canvas-action="add-file"]')!.click();
+    engine.syncDoc(elsewhere());
+    pick("docs/scelto.pdf");
+    await vi.waitFor(() => expect(nodes(engine).map((one) => one.file)).toContain("docs/scelto.pdf"));
+    expect(node(engine, "z")?.text).toBe("da un altro riquadro");
+    engine.destroy();
+  });
+
+  it("un file scelto che la lavagna non prende più si dice: di sola lettura nell'attesa", async () => {
+    for (const gesture of ["add", "replace"] as const) {
+      let pick!: (path: string) => void;
+      const { engine, host } = open({ onPickFile: () => new Promise((resolve) => { pick = resolve; }) });
+      if (gesture === "add") host.querySelector<HTMLButtonElement>('[data-canvas-action="add-file"]')!.click();
+      else {
+        choose(engine, host, "p");
+        command(engine, "canvas.replace_file").run();
+      }
+      engine.setReadOnly(true);
+      pick("docs/scelto.pdf");
+      await vi.waitFor(() => expect(alertOf(host)).toBe(t("canvas.picked_file.locked")));
+      expect(nodes(engine)).toHaveLength(3);
+      engine.destroy();
+      host.remove();
+    }
+  });
+
+  it("«Copia il testo qui»: se la lavagna cambia mentre la nota si legge, la copia nasce lo stesso", async () => {
+    let answer!: (text: string) => void;
+    const notes = { ...notesPort(), read: vi.fn(() => new Promise<string>((resolve) => { answer = resolve; })) };
+    const { engine, host } = open({ notes });
+    choose(engine, host, "n");
+    command(engine, "canvas.copy_note_text").run();
+    engine.syncDoc(elsewhere());
+    answer("testo della nota");
+    await vi.waitFor(() => expect(nodes(engine).map((one) => one.text)).toContain("testo della nota"));
+    engine.destroy();
+  });
+
+  it("«Estrai in una nota»: la scheda cambiata o la sola lettura mentre si sceglie il nome si dicono, e nessuna nota nasce", async () => {
+    for (const [meanwhile, said] of [
+      [(engine: CanvasEngine) => engine.syncDoc(board().replace("il pranzo", "la cena")), "canvas.extract.changed"],
+      [(engine: CanvasEngine) => engine.setReadOnly(true), "canvas.extract.locked"],
+    ] as const) {
+      const { engine, host, notes } = open();
+      choose(engine, host, "t");
+      command(engine, "canvas.extract_note").run();
+      await vi.waitFor(() => expect(dialog().querySelector(".kit-field-input")).not.toBeNull());
+      meanwhile(engine);
+      dialog().querySelector<HTMLButtonElement>('[data-action="extract"]')!.click();
+      await vi.waitFor(() => expect(alertOf(host)).toBe(t(said)));
+      expect(notes.create).not.toHaveBeenCalled();
+      engine.destroy();
+      document.body.replaceChildren();
+    }
+  });
+
   it("«Sostituisci il file…»: se nell'attesa la scheda mostra un altro file, il file nuovo resta", async () => {
     let answer: (path: string) => void = () => {};
     const { engine, host, changes } = open({ onPickFile: () => new Promise<string>((resolve) => { answer = resolve; }) });

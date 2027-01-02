@@ -7,6 +7,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SurfaceMenuItem } from "../core/editor-menu";
 import { CARD_PAUSE_MS, WHEEL_SETTLE_MS } from "./engine";
+import { t } from "../../i18n/strings";
 import { LIVE_ZOOM_MIN, MAX_LIVE_CARDS, type CardRenderer } from "../core/cards/contract";
 import { canvasCoreReady } from "./wasm/core";
 import structure from "../../theme/scrittoio/structure.css?raw";
@@ -381,6 +382,8 @@ describe("la tela tiene le schede", () => {
     answer("Archivio/altra.png");
     await settle();
     expect(changes).toHaveLength(0);
+    // Chi ha scelto lo viene a sapere.
+    expect(host.querySelector("[role=alert]")?.textContent).toBe(t("canvas.replace_file.stale"));
     expect(readNodes(engine.getDoc()).find((node) => node.id === "i")!.file).toBe("img/foto.png");
     engine.destroy();
   });

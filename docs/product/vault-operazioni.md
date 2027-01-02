@@ -188,7 +188,10 @@ scelto un path assoluto, l'utente può usare i comandi generici `mount.add`
 (`name`, `target`, `namespace`), `mount.list` e `mount.remove` (`name`).
 L'elenco restituisce rotte tipizzate con namespace stabile e target, e le dice
 anche in un messaggio, con le cartelle configurate che non si raggiungono; i
-tre comandi confermano l'esito anche dalla palette. I path
+tre comandi confermano l'esito anche dalla palette. Un rifiuto, e l'elenco per
+ogni cartella che non si raggiunge, dicono nella lingua dell'app che cosa non va
+(nome o namespace già preso, cartella assente, dentro il vault, sovrapposta a
+un'altra…) e che cosa fare. I path
 relativi risolti nel namespace restano recintati, senza attraversare `..`,
 separatori Windows o symlink. Alla registrazione gli antenati del path scelto
 si risolvono una volta (su macOS `/var` è `/private/var`) e si salva il path

@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{CommandEffect, InvokeMode};
 use fub_abi::settings::SettingValue;
-use fub_abi::traits::{HostApi, JobSpec, Plugin, PluginManifest, PluginPermissions};
+use fub_abi::traits::{HostApi, JobId, JobSpec, Plugin, PluginManifest, PluginPermissions};
 use fub_abi::{Event, PluginError};
 use fub_format_craft::{
     CraftPreview, Missing, PreviewOrigin, PreviewSize, RenderConsent, PREVIEW_COMMAND, RENDER_JOB,
@@ -290,13 +290,19 @@ impl Vault {
 
 /// L'esito del prossimo `craft.render` finito.
 fn render_done(events: &Subscription) -> Result<CraftPreview, PluginError> {
+    render_done_with_id(events).1
+}
+
+/// Come [`render_done`], col suo id.
+fn render_done_with_id(events: &Subscription) -> (JobId, Result<CraftPreview, PluginError>) {
     loop {
         let notice = events
             .recv_timeout(Duration::from_secs(30))
             .expect("the render job ends");
-        if let Event::JobDone { job, result, .. } = notice.event {
+        if let Event::JobDone { id, job, result } = notice.event {
             if job == RENDER_JOB {
-                return result.map(|value| serde_json::from_value(value).unwrap());
+                let result = result.map(|value| serde_json::from_value(value).unwrap());
+                return (id, result);
             }
         }
     }
@@ -376,8 +382,16 @@ fn with_consent_one_gesture_makes_one_preview_and_the_cache_answers_after() {
     // Una seconda richiesta mentre la prima lavora: nessuna CLI in più.
     let second = vault.render(DRAWING).unwrap();
     assert!(second.queued, "{second:?}");
+    // Le due risposte nominano lo stesso job, quello che annuncia la fine.
+    assert!(first.job.is_some());
+    assert_eq!(second.job, first.job);
+    wait_for("the CLI starts", || script.calls() == 1);
+    assert_eq!(vault.render(DRAWING).unwrap().job, first.job);
 
-    let done = render_done(&events).unwrap();
+    let (id, done) = render_done_with_id(&events);
+    assert_eq!(Some(id), first.job);
+    let done = done.unwrap();
+    assert_eq!(done.job, None);
     assert_eq!(done.origin, PreviewOrigin::Cli);
     assert_eq!(done.missing, None);
     assert!(done.render.is_none());

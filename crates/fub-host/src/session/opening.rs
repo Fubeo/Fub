@@ -292,8 +292,8 @@ impl Host {
                 source,
             })
             .map_err(PluginError::from)?;
-        let external_mounts = MountRegistry::load(&*storage, &fub_kernel::FsStorage, &root)
-            .map_err(PluginError::from)?;
+        let external_mounts =
+            MountRegistry::load(&*storage, &fub_kernel::FsStorage, &root).map_err(mount_error)?;
         let startup = self
             .startup_source
             .as_ref()
@@ -329,12 +329,9 @@ impl Host {
             crate::StartupDiagnostic::about(
                 Text::message(
                     "host.mount.off",
-                    vec![
-                        Arg::text("name", diagnostic.name.to_string()),
-                        Arg::text("target", diagnostic.target.to_string()),
-                    ],
+                    vec![Arg::text("name", diagnostic.name.as_str())],
                 ),
-                PluginError::Io(diagnostic.message.to_string().into()),
+                mount_refusal(&diagnostic.fault),
             )
         }));
         for diagnostic in &startup_diagnostics {

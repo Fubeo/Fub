@@ -206,7 +206,7 @@ impl Host {
             )
         })?;
         if let Some(spec) = mount_specs().into_iter().find(|spec| spec.id == command) {
-            let result = self.invoke_mount_command(mounts, storage, spec, args, mode);
+            let result = self.invoke_mount_command(vault, mounts, storage, spec, args, mode);
             return self.localized_host_result(vault, result);
         }
         if command == os_trash_spec().id {

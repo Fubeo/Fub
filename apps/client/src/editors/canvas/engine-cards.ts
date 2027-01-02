@@ -815,17 +815,19 @@ export const cardsMethods = {
    * «Ritrova…»: il file scelto (con il nome di quello che manca in testa) sostituisce
    * il percorso della scheda, in un commit solo. La scelta vale solo se la scheda è
    * ancora mancante per lo stesso file: se il file è tornato, o la scheda è cambiata
-   * mentre il selettore era aperto, la scelta è vecchia e non tocca niente.
+   * mentre il selettore era aperto, la scelta è vecchia: non tocca niente, e lo dice.
    */
   async _relinkCard(this: CanvasEngine, id: string, pick: NonNullable<CanvasEngineOptions["onPickFile"]>): Promise<void> {
     const expected = this._cards.get(id)?.missingFor ?? null;
     const shown = this._doc?.nodes.find((candidate) => candidate.id === id);
     if (expected === null || !shown) return;
     const chosen = await pick(fileName(cardTarget(shown).path));
-    if (!isVaultPath(chosen) || this._destroyed || this._readOnly || !this._doc) return;
-    if (this._cards.get(id)?.missingFor !== expected) return;
+    if (!isVaultPath(chosen) || !this._takesPicked() || !this._doc) return;
     const now = this._doc.nodes.find((candidate) => candidate.id === id);
-    if (!now) return;
+    if (!now || this._cards.get(id)?.missingFor !== expected) {
+      this._showNotice(t("canvas.replace_file.stale"));
+      return;
+    }
     const op = setOp(now, { ...now, file: relinkedFile(now, chosen) });
     if (op) this._writeOps([op]);
   },

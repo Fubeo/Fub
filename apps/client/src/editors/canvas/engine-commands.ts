@@ -1142,7 +1142,10 @@ export const commandsMethods = {
     if (!this._gestureActive() || this._cardGestureActive()) this._syncSelectionBar();
     if (this._destroyed || !this._doc || this._gestureActive()) return;
     // Il navigatore si rilegge con la banda, a fine gesto e al cambio del documento (T55).
+    // Se sparisce col fuoco dentro, il fuoco torna alla lavagna e non si perde.
+    const onNavigator = this._navigator.element.contains(document.activeElement);
     this._navigator.settle();
+    if (onNavigator && this._navigator.element.hidden) this._viewport.focus({ preventScroll: true });
     this._twinsShown = this._twinsKey();
     const shown = statusSignature(canvasStatusItems(this._statusPort()));
     if (shown === this._statusShown) return;
