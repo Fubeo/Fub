@@ -209,7 +209,7 @@ versione corrente di prima. Dopo un «Sì, ripristina» il pannello lo offre com
 «Annulla», accanto alla riga «Ripristinata la versione del …»: esegue quel
 ripristino inverso, non un meccanismo suo, e torna alla versione di prima.
 L'offerta vale finché la nota resta quella del ripristino: una scrittura dopo
-la toglie.
+la toglie, un ripristino rifiutato no.
 
 Una versione può anche nascere a mano, con `version.keep`: conserva un testo
 dato (`doc`, `text`, `note`) senza toccare il file, con una nota obbligatoria
@@ -243,6 +243,14 @@ Un file oltre 64 MiB non ha versioni: il versioning non lo apre e non lo
 copia, e una scrittura su di lui passa senza fotografia, come a versioning
 spento. Per la stessa ragione il ripristino rifiuta di sostituire una nota
 cresciuta oltre quel limite, e il pannello non la legge per confrontarla.
+L'anteprima nella pagina mostra e confronta testi fino a 4 MiB: se è la nota di
+adesso a superarli, o a non essere testo, la banda non dice niente delle
+differenze e il bottone del confronto riporta al testo della versione.
+
+Una versione il cui contenuto è sparito dallo store, o non corrisponde più a
+dimensione e impronta, non si apre: un avviso dice perché, e il pannello resta
+con l'elenco e le altre versioni. Se si rompe mentre la si guarda, l'anteprima
+si chiude al ridisegno seguente.
 
 ### L'albero, l'anteprima nella pagina e i rami
 

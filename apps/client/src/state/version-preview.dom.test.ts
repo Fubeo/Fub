@@ -187,4 +187,40 @@ describe("state/version-preview (Piano 4 T7)", () => {
 
     pane.remove();
   });
+
+  it("un confronto che non si è potuto fare non dice «niente di diverso» e lascia tornare al testo", () => {
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const onAction = vi.fn();
+    const preview = createVersionPreview({ hostFor: () => pane });
+    const meta = (): string => pane.querySelector(".preview-banner small")?.textContent ?? "";
+
+    for (const kind of ["too_large", "binary"] as const) {
+      preview.show(
+        makePreview({
+          kind,
+          compare: true,
+          text: undefined,
+          current: undefined,
+          words: undefined,
+          added: undefined,
+          removed: undefined,
+          note: "bozza",
+        }),
+        "note.md",
+        onAction,
+      );
+      expect(meta()).toBe("bozza");
+      expect(pane.querySelector(".version-preview-cannot-show")).not.toBeNull();
+      pane.querySelector<HTMLButtonElement>('[data-action="toggle"]')?.click();
+      expect(onAction).toHaveBeenLastCalledWith({ action: "history.toggle", payload: {} }, []);
+    }
+
+    // Un confronto fatto davvero, senza differenze, continua a dirlo.
+    preview.show(makePreview({ compare: true, added: 0, removed: 0 }), "note.md", onAction);
+    expect(meta()).not.toBe("");
+
+    preview.dispose();
+    pane.remove();
+  });
 });

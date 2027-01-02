@@ -416,7 +416,11 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     const parts: string[] = [];
     if (preview.note) parts.push(preview.note);
     if (preview.compare) {
-      parts.push(formatSinceThen(preview.added ?? 0, preview.removed ?? 0));
+      // Senza i conti il confronto non si è potuto fare: dire «niente di
+      // diverso» sarebbe falso, e il perché sta nella pagina sotto.
+      if (preview.added !== undefined && preview.removed !== undefined) {
+        parts.push(formatSinceThen(preview.added, preview.removed));
+      }
     } else if (preview.words !== undefined) {
       parts.push(t("history.wordsReadOnly", { n: String(preview.words) }));
     }
