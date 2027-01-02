@@ -44,7 +44,7 @@ come scheda**, che lo porta in un paragrafo suo (non in liste, citazioni, tabell
 Dove la specie sa scrivere (un foglio), da attiva si scrive nel suo file, con
 la sua barra sotto la testata. L'annulla dentro la scheda attiva è del file
 della scheda; fuori, è della nota. In una nota in sola lettura le schede si
-guardano e si attivano, ma non si scrive.
+guardano e si attivano, ma non si scrive; se si blocca, la scheda attiva esce.
 
 Il gruppo **Scheda** del menu del blocco ha **Apri**, **Attiva**, **Mostra
 come**, **Larghezza**, **Affianca** e **Togli dalla nota** (le voci che
@@ -425,11 +425,11 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
   quaranta, quante ne tiene la lavagna, le più vicine al centro, e quella
   attiva sempre. Le misure e la prova con Obsidian:
   [quante, quanto pesano, in Obsidian](live-cards-measures.md).
-- Un file che non c'è dice «File mancante: …», con **Ritrova…** (un file del
-  vault al suo posto: l'embed lo nomina, con la parte e il testo dopo la
-  barra) e **Togli dalla nota**; se arriva o se ne va, la scheda lo dice da sé.
-- Un formato senza vista (un componente spento, un plugin che manca) dice la
-  specie e il percorso, con **Apri**.
+- Un file che non c'è dice «File mancante: …», con **Ritrova…** (un altro file
+  al suo posto, con la parte e il testo dopo la barra; un nome con `#`, `|`,
+  `^`, `[` o `]` non si scrive, e Fub lo dice) e **Togli dalla nota**; se
+  arriva o se ne va, o se l'indice non risponde, la scheda lo dice da sé.
+- Un formato senza vista dice la specie e il percorso, con **Apri**.
 - Il file è lo stesso che si apre nella sua linguetta: le modifiche fatte da
   una parte si vedono dall'altra, anche quelle non ancora salvate.
 

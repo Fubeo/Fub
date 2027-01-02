@@ -39,7 +39,7 @@
 // Il provider Markdown non cambia: l'embed si legge e si scrive com'è, e il
 // codice dell'ospite arriva con un `import()` alla prima scheda (la shell lo
 // carica con `LiveCardsPort.load`), mai all'apertura dell'app.
-import { EditorSelection, Prec, type Extension } from "@codemirror/state";
+import { EditorSelection, Prec, type Extension, type TransactionSpec } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin, WidgetType, type ViewUpdate } from "@codemirror/view";
 import type {
   CardContext,
@@ -63,9 +63,9 @@ import { modelOf } from "./blocks/transform";
 import { siblingsOf } from "./blocks/move";
 import { removeColumnAt } from "./callout";
 import { pdfPassage, type PdfPassage } from "./media";
-import { icon as iconMarkup, registerIcon } from "../../../../ui/icons";
 import { liveStrings } from "./strings";
 import { cellShownAsValue } from "./cell-value";
+import { element, iconNode, KIND_ICON, liveCardIcons } from "./live-card-icons";
 import { missingCard } from "./live-card-missing";
 import { passageQuote, unsupportedBox, watchDeparture } from "./live-card-still";
 import { composingKey } from "../../../../kit/ime";
@@ -214,52 +214,9 @@ export interface LiveCardsHost {
   notify?(message: string): void;
 }
 
-/// L'icona della testata per ogni specie: le figure del set.
-export const KIND_ICON: Readonly<Record<CardKind, string>> = {
-  note: "notes",
-  document: "format-word",
-  sheet: "format-sheet",
-  pdf: "book",
-  image: "image",
-  web: "prop-url",
-  craft: "format-drawing",
-  file: "archive",
-  drawing: "format-drawing",
-  canvas: "dashboard",
-};
-
-/// Le figure che il set non ha: «Apri» (come quella della trasclusione) e «A tutta pagina».
-const ICONS: Readonly<Record<string, readonly string[]>> = {
-  "live-card-open": ["M13.5 4.5h6v6", "M19.5 4.5 12 12", "M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-10.5a1.5 1.5 0 0 1 1.5-1.5h4.5"],
-  "live-card-full": ["M14.25 4.5h5.25v5.25", "M19.5 4.5 13.5 10.5", "M9.75 19.5H4.5v-5.25", "M4.5 19.5l6-6"],
-  // «Estrai» (T49): la citazione del prototipo, il filo e le righe.
-  "live-card-extract": ["M5 5v14", "M9 8h10M9 12h10M9 16h6"],
-};
-
-/// Registra le figure che il set non ha ancora, una volta per tutte.
-function liveCardIcons(): void {
-  for (const [name, paths] of Object.entries(ICONS)) if (iconMarkup(name) === "") registerIcon(name, paths);
-}
-
 /// Quanto vale per la tela la misura di una scheda della nota: un pixel della
 /// colonna è un'unità della lavagna.
 const NOTE_ZOOM = 1;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/// Un'icona del set come nodo; nessun nodo se il set non ce l'ha.
-function iconNode(name: string): Element | null {
-  const markup = iconMarkup(name);
-  if (markup === "") return null;
-  const template = document.createElement("template");
-  template.innerHTML = markup;
-  return template.content.firstElementChild;
-}
 
 function headButton(className: string, iconName: string | null, label: string): HTMLButtonElement {
   const button = element("button", className);
@@ -676,18 +633,20 @@ export class LiveCard {
   async #start(): Promise<void> {
     const { port } = this.#owner.host;
     this.#body.replaceChildren(element("div", "live-card-message", liveStrings.t("live_card.loading", { name: fileName(this.embed.page) })));
-    let kit: LiveCardKit | null;
-    let path: string | null;
-    try {
-      [kit, path] = await Promise.all([
-        port.load().catch(() => null),
-        port.resolve(this.embed.page, this.#owner.host.hostDoc()).catch(() => null),
-      ]);
-    } catch {
-      kit = null;
-      path = null;
-    }
+    const [kit, found] = await Promise.all([
+      port.load().catch(() => null),
+      port.resolve(this.embed.page, this.#owner.host.hostDoc()).then((path) => ({ path }), (error: unknown) => ({ error })),
+    ]);
     if (this.#life.closed) return;
+    // Un indice che non risponde non prova che il file manchi: la scheda lo
+    // dice, e riprova quando nel vault arriva qualcosa.
+    if ("error" in found) {
+      this.#path = null;
+      this.#showFailure(found.error);
+      (this.#bodyLife = openLifetime()).add(port.arrivals(() => this.#again()));
+      return;
+    }
+    const { path } = found;
     if (path === null) {
       this.#showMissing();
       return;
@@ -754,7 +713,10 @@ export class LiveCard {
     };
     // La pagina dove si era (T45): stato della vista, mai del file.
     const remembered = this.#owner.pageOf(path, this.embed.subpath);
-    const editable = this.#owner.host.editable();
+    const { host } = this.#owner;
+    const choosePart = (part: string): void => {
+      if (!life.closed) this.#owner.repart(this, part);
+    };
     const context: CardContext = {
       ...(remembered === null ? {} : { initialPage: remembered }),
       path,
@@ -763,12 +725,15 @@ export class LiveCard {
       fitHeight: (height) => {
         if (!life.closed) this.#setFit(height);
       },
-      ...(editable ? {
-        choosePart: (part: string) => {
-          if (!life.closed) this.#owner.repart(this, part);
-        },
-      } : {}),
-      documentId: this.#owner.host.hostDoc(),
+      // Si leggono quando servono: la nota può bloccarsi, o tornare a
+      // scriversi, con la scheda già a schermo (`editableChanged`).
+      get choosePart() {
+        return host.editable() ? choosePart : undefined;
+      },
+      get editors() {
+        return host.editable() ? kit.editors : undefined;
+      },
+      documentId: host.hostDoc(),
       lifetime: life,
       snapshots: kit.snapshots,
       size: () => ({ width: body.clientWidth || node.width, height: body.clientHeight || node.height }),
@@ -790,7 +755,6 @@ export class LiveCard {
         this.#owner.rememberPage(path, this.embed.subpath, page);
         this.#setPart(liveStrings.t("live_card.page", { page: String(page) }));
       },
-      ...(kit.editors && editable ? { editors: kit.editors } : {}),
       writing: (writing) => {
         if (life.closed) return;
         this.#writing(writing);
@@ -887,6 +851,8 @@ export class LiveCard {
   }
 
   #showMissing(): void {
+    // Il file di prima non c'è più: non si apre e non si annota.
+    this.#path = null;
     const body = this.#freshBody();
     const life = openLifetime();
     this.#bodyLife = life;
@@ -916,6 +882,16 @@ export class LiveCard {
     if (this.#body.contains(this.#body.ownerDocument.activeElement)) this.root.focus({ preventScroll: true });
     this.#bodyLife?.close();
     void this.#start();
+  }
+
+  /// La nota ha smesso di scriversi, o ha ripreso. La specie lo legge dal suo
+  /// contesto; i pulsanti di un file mancante e di una parte persa nascono col
+  /// corpo, che si rifà.
+  editableChanged(): void {
+    this.#refreshResizable();
+    this.refreshExtract();
+    const lost = this.#kind === "sheet" && this.#body.querySelector('[data-card-state="lost"]') !== null;
+    if (this.#state === "missing" || lost) this.#again();
   }
 
   /// Senza la vista di una specie, che ascolta il file da sé, lo si ascolta qui.
@@ -1472,10 +1448,15 @@ export class LiveCards {
     if (!view || !this.host.editable()) return false;
     const range = card.range();
     if (range === null) return false;
-    const spec = relinkEmbedIn(view.state, range, path);
-    if (!spec) return false;
-    view.dispatch(spec);
-    return true;
+    return this.#rename(view, relinkEmbedIn(view.state, range, path), path);
+  }
+
+  /// Scrive l'embed col nome nuovo, o dice che `name` in un collegamento non
+  /// si scrive: il gesto non resta muto.
+  #rename(view: EditorView, spec: TransactionSpec | null, name: string): boolean {
+    if (spec) view.dispatch(spec);
+    else this.host.notify?.(liveStrings.t("live_card.unwritable", { name }));
+    return spec !== null;
   }
 
   /// «Scegli di nuovo» (T43): l'embed nomina la parte `part` dello stesso
@@ -1484,10 +1465,7 @@ export class LiveCards {
     const view = editorOf(card.root);
     if (!view || !this.host.editable()) return false;
     const range = card.range();
-    const spec = range === null ? null : repartEmbedIn(view.state, range, part);
-    if (!spec) return false;
-    view.dispatch(spec);
-    return true;
+    return range !== null && this.#rename(view, repartEmbedIn(view.state, range, part), part);
   }
 
   /// «Estrai» (T49): sotto la scheda, un paragrafo con l'estratto del pezzo
@@ -1585,6 +1563,15 @@ export class LiveCards {
     const card = this.#active;
     if (!card || card.destroyed || card.kind !== "sheet" || card.state !== "view") return null;
     return { open: () => card.open(), context: card.cellContext };
+  }
+
+  /// La nota ha smesso di scriversi, o ha ripreso (`EditorSurface.setReadOnly`):
+  /// la scheda attiva esce, e chi scriveva nel suo file smette; ogni scheda
+  /// offre ciò che adesso si può fare.
+  editableChanged(): void {
+    const active = this.#active;
+    if (active) this.leave(active, { choose: false, focus: active.root.contains(active.root.ownerDocument.activeElement) });
+    for (const card of this.#cards.values()) card.editableChanged();
   }
 
   /// La luce o il tema sono cambiati (`EditorSurface.setTheme`): ogni scheda

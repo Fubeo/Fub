@@ -6,6 +6,7 @@ import { type EditorState, type TransactionSpec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { mediaKindOfId } from "../../../media/media-types";
 import { parseWikilinkInner } from "../../../../rules/syntax";
+import { writableInWikilink } from "../../../media/vault-link";
 import { formatKindOf } from "../../../../ui/format-kind";
 import { innermostAt } from "./blocks/model";
 import { modelOf } from "./blocks/transform";
@@ -403,7 +404,8 @@ export function repartEmbedIn(state: EditorState, range: EmbedRange, part: strin
 }
 
 /// La transazione che fa nominare all'embed della riga `lineFrom` il file
-/// `path`, con la parte e l'alias di prima.
+/// `path`, con la parte e l'alias di prima; `null` se lì non c'è più l'embed o
+/// il percorso non si scrive in un collegamento (`writableInWikilink`).
 export function relinkEmbedAt(state: EditorState, lineFrom: number, path: string): TransactionSpec | null {
   const range = embedRangeAtLine(state, lineFrom);
   return range ? relinkEmbedIn(state, range, path) : null;
@@ -412,7 +414,7 @@ export function relinkEmbedAt(state: EditorState, lineFrom: number, path: string
 /// Lo stesso, per l'embed in `range` (anche dentro una colonna).
 export function relinkEmbedIn(state: EditorState, range: EmbedRange, path: string): TransactionSpec | null {
   const embed = embedOf(state, range);
-  if (!embed) return null;
+  if (!embed || !writableInWikilink(path)) return null;
   const inner = `${path}${embed.subpath ?? ""}${embed.alias === null ? "" : `|${embed.alias}`}`;
   return {
     changes: { from: range.from + 3, to: range.to - 2, insert: inner },

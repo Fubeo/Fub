@@ -263,11 +263,12 @@ export async function detachedTable(
   const cells = split ? rangeCells(split.range) : null;
   if (!split || !cells) return { failed: liveStrings.t("table_sheet.detach.range") };
   const [path, reader] = await Promise.all([
-    port.resolve(page, from).catch(() => null),
+    // `undefined`: l'indice non risponde, e il foglio può esserci.
+    port.resolve(page, from).catch(() => undefined),
     port.load().catch(() => null),
   ]);
   if (path === null) return { failed: liveStrings.t("table_sheet.detach.missing", { page }) };
-  if (reader === null) return { failed: liveStrings.t("table_sheet.detach.unavailable") };
+  if (path === undefined || reader === null) return { failed: liveStrings.t("table_sheet.detach.unavailable") };
   const prefix = split.sheet === null ? "" : `${quotedSheet(split.sheet)}!`;
   let readings: ReadonlyMap<string, CellReading>;
   try {
