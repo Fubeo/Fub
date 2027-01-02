@@ -615,6 +615,17 @@ describe("operazioni tabella", () => {
     expect(edit(table, deleteTableRow, "A").handled).toBe(false);
   });
 
+  it("ordina le righe come la griglia: la lingua della nota, i numeri per valore, le vuote in fondo", () => {
+    const head = (lang: string) => `---\nlang: ${lang}\n---\n\n| A | B |\n| --- | --- |\n`;
+    const body = "| a | 1.234 |\n| b | |\n| c | -2 |\n| d | -10 |\n| e | **5** |";
+    expect(edit(head("it") + body, sortTableRows(), "1.234").doc).toBe(
+      `${head("it")}| d | -10 |\n| c | -2 |\n| e | **5** |\n| a | 1.234 |\n| b | |`,
+    );
+    expect(edit(head("en") + body, sortTableRows(), "1.234").doc).toBe(
+      `${head("en")}| d | -10 |\n| c | -2 |\n| a | 1.234 |\n| e | **5** |\n| b | |`,
+    );
+  });
+
   it("sposta/inserisce/elimina colonne senza dividere escaped pipe né cambiare l'allineamento", () => {
     expect(edit(table, moveTableColumn(-1), "B").doc).toBe(
       "| B | A |\n| ---: | :--- |\n| 10 | left\\|pipe |\n| 2 | z |",

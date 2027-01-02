@@ -445,14 +445,22 @@ export function moveColumns(data: TableData, from: number, to: number, delta: nu
   return { rows: mutable(data).map(shift), aligns: shift([...data.aligns]) };
 }
 
+/// L'ordine delle celle di una colonna per il testo che mostrano: «**9**» vale
+/// 9. Un testo tutto barrato resta com'è scritto, e non va in fondo fra le
+/// celle vuote.
+export function cellOrder(cells: readonly string[], direction: 1 | -1, language: string): number[] {
+  return sortOrder(cells.map((text) => shownCellText(text) || text.trim()), direction, language);
+}
+
 /// Ordina il corpo secondo una colonna, con l'ordine della Tabella
 /// (`tabella/sort.ts`): i numeri si confrontano come valori
 /// (`-10 < -2 < 1,11 < 1.2`), e vengono prima del testo, che si confronta in
 /// ordine naturale; le celle vuote restano in fondo in tutte e due le
-/// direzioni. A parità, l'ordine di prima (D08).
-export function sortRows(data: TableData, col: number, direction: 1 | -1): TableData {
+/// direzioni. A parità, l'ordine di prima (D08). `language` è quella della
+/// nota, o di Fub: all'italiana «1.234» viene dopo «5».
+export function sortRows(data: TableData, col: number, direction: 1 | -1, language: string): TableData {
   const [header, ...body] = mutable(data);
-  const ordered = sortOrder(body.map((row) => row[col] ?? ""), direction).map((index) => body[index]!);
+  const ordered = cellOrder(body.map((row) => row[col] ?? ""), direction, language).map((index) => body[index]!);
   return { rows: header ? [header, ...ordered] : ordered, aligns: data.aligns };
 }
 
@@ -659,6 +667,31 @@ export function rangesWrapped(data: TableData, ranges: readonly GridRange[], ope
 /// Il testo di una cella avvolta ([`isWrapped`]) senza i suoi marcatori.
 export function unwrap(text: string, open: string, close: string): string {
   return open === "`" && close === "`" ? unwrapCode(text) : text.slice(open.length, text.length - close.length);
+}
+
+/// Le enfasi che una cella può avere attorno a tutto il suo testo: la cella
+/// mostra ciò che sta dentro. Il barrato (`~~`) non c'è: è un'altra regola.
+const SHOWN_WRAPS = ["**", "__", "==", "*", "_", "`"] as const;
+
+/// Il testo che una cella mostra, per chi legge i valori (la somma della
+/// banda): senza gli spazi attorno e senza le enfasi che lo avvolgono tutto,
+/// così «**1.200**» vale «1.200». Un testo tutto barrato («~~100~~») è un
+/// valore cancellato, che i conti non devono vedere: vale una cella vuota.
+/// «Avvolge tutto» è la regola di [`isWrapped`]: `**A** e **B**` sono due
+/// tratti, e restano com'è scritto.
+export function shownCellText(text: string): string {
+  let shown = text.trim();
+  for (let changed = true; changed;) {
+    changed = false;
+    if (isWrapped(shown, "~~", "~~")) return "";
+    for (const mark of SHOWN_WRAPS) {
+      if (isWrapped(shown, mark, mark)) {
+        shown = unwrap(shown, mark, mark).trim();
+        changed = true;
+      }
+    }
+  }
+  return shown;
 }
 
 /// Mette o toglie un marcatore alle celle non vuote dei rettangoli: se sono

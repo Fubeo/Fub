@@ -375,14 +375,17 @@ export function parseNumber(text: string): number | null {
 }
 
 /// Lo stesso numero con le cifre che si sono scritte, come va nel file: un
-/// `number` ne tiene una quindicina, e un codice lungo cambierebbe.
-export function numberDigits(text: string): string | null {
+/// `number` ne tiene una quindicina, e un codice lungo cambierebbe. `language`
+/// è quella di Fub: in inglese `1,234` è milleduecentotrentaquattro.
+export function numberDigits(text: string, language = "it"): string | null {
   const value = text.trim().replace(/\s/g, "");
   if (value === "") return null;
   let plain = value;
   if (value.includes(",") && value.includes(".")) {
     // L'ultimo dei due separa i decimali, l'altro le migliaia.
     plain = value.lastIndexOf(",") > value.lastIndexOf(".") ? value.replace(/\./g, "").replace(",", ".") : value.replace(/,/g, "");
+  } else if (/^en\b/i.test(language) && /^[-+]?[1-9]\d{0,2}(?:,\d{3})+$/.test(value)) {
+    plain = value.replace(/,/g, "");
   } else if (value.includes(",")) {
     // La virgola sola separa i decimali, all'italiana: `1,5` è uno e mezzo.
     plain = value.replace(",", ".");

@@ -43,10 +43,12 @@ function session(entry: PropertyEntry, host: PropertyRowHost): Session {
 
 /// Scrive e aggiorna l'impronta: dopo una scrittura riuscita il valore nuovo
 /// è il nostro; dopo un conflitto chi conferma di nuovo scrive su quello che
-/// ha visto.
+/// ha visto. Una scrittura rifiutata (la nota è passata in sola lettura, il
+/// frontmatter non si legge più) si dice sempre.
 function commit(session: Session, value: PropertyWrite | null): WriteOutcome {
   const outcome = session.host.write(session.key, value, session.expected);
-  if (outcome !== "refused") session.expected = entryStamp(session.host.current(session.key));
+  if (outcome === "refused") session.host.notify?.(refusedText(session), "guasto");
+  else session.expected = entryStamp(session.host.current(session.key));
   return outcome;
 }
 
@@ -65,6 +67,10 @@ function createRow(element: HTMLElement, text: string, where: string): void {
   label.append(named, hint);
   element.classList.add("cm-fub-prop-create");
   element.replaceChildren(...(figure ? [figure] : []), label);
+}
+
+function refusedText(session: Session): string {
+  return liveStrings.t("page.properties.refused", { key: session.key });
 }
 
 function conflictText(session: Session): string {
@@ -225,8 +231,10 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     closed = true;
     own.close();
   });
-  /// `true`: l'editor si chiude; `false`: resta aperto (un conflitto).
   const initial = input.value;
+  let refused = false;
+  /// `true`: l'editor si chiude; `false`: resta aperto col testo scritto (un
+  /// conflitto, un rifiuto).
   const confirm = (): boolean => {
     // Un'uscita senza modifiche non scrive niente: il valore resta scritto
     // com'era (`007`, `1.10`, `'testo'`, gli spazi fra virgolette).
@@ -234,7 +242,7 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     const text = input.value;
     let next: PropertyWrite = text;
     if (kind === "number" && text.trim() !== "") {
-      const number = numberDigits(text);
+      const number = numberDigits(text, resolvedLanguage());
       if (number === null) {
         host.notify?.(liveStrings.t("page.properties.not_number"), "info");
         return true;
@@ -242,6 +250,8 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
       next = { number };
     }
     const outcome = commit(state, next);
+    refused = outcome === "refused";
+    if (refused) return false;
     if (outcome === "conflict") {
       input.setAttribute("aria-invalid", "true");
       box.dataset.conflict = "";
@@ -278,10 +288,10 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     at: () => input,
     commit: () => {
       if (box.hasAttribute("data-conflict")) throw new Error(conflictText(state));
-      if (kind === "number" && input.value.trim() !== "" && numberDigits(input.value) === null) {
+      if (kind === "number" && input.value.trim() !== "" && numberDigits(input.value, resolvedLanguage()) === null) {
         throw new Error(plainText(liveStrings.t("page.properties.not_number")));
       }
-      if (!confirm()) throw new Error(conflictText(state));
+      if (!confirm()) throw new Error(refused ? refusedText(state) : conflictText(state));
       close(false);
     },
   }));
@@ -420,6 +430,9 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
       calendar.show(date || null);
       return;
     }
+    // Rifiutata (`commit` lo dice): ciò che si è scritto resta nel riquadro, e
+    // il tipo della proprietà non cambia.
+    if (outcome === "refused") return;
     popover.close();
     // Com'è finita nel file, come l'avviso del prototipo (`datePicker`).
     if (outcome === "written") {
@@ -561,9 +574,9 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
   /// Ciò che si era scelto quando il valore è cambiato sotto: resta
   /// mostrato, e Invio (o «Scrivi la mia») lo scrive.
   let pending: string[] | null = null;
-  /// `true` se è scritto. `write` dice la stessa scelta sul valore che c'è: con
+  /// Scrive le voci scelte. `write` dice la stessa scelta sul valore che c'è: con
   /// una scelta da confermare le voci mostrate non sono quelle, e vale `next`.
-  const apply = (next: string[], write: PropertyWrite = next): boolean => {
+  const apply = (next: string[], write: PropertyWrite = next): WriteOutcome => {
     const outcome = commit(state, pending ? next : write);
     if (outcome === "conflict") {
       pending = next;
@@ -573,15 +586,16 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
         input.focus();
       });
       draw();
-      return false;
+      return outcome;
     }
+    if (outcome === "refused") return outcome;
     pending = null;
     if (outcome === "written") {
       items = next;
       say(note, null);
     }
     draw();
-    return outcome === "written";
+    return outcome;
   };
   own.listen(input, "keydown", (event) => {
     if (composingKey(event)) return;
@@ -595,9 +609,10 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
         return;
       }
       // Scritta o no (un conflitto la tiene fra le voci, da confermare), la
-      // voce lascia il campo.
-      if (added.length > 0) apply([...items, ...added]);
-      else if (pending) apply(pending);
+      // voce lascia il campo; rifiutata, ci resta.
+      if (added.length > 0) {
+        if (apply([...items, ...added]) === "refused") return;
+      } else if (pending) apply(pending);
       input.value = "";
     } else if (event.key === "Backspace" && input.value === "" && items.length > 0) {
       event.preventDefault();

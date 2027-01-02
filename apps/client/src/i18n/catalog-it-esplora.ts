@@ -299,6 +299,7 @@ export const IT_ESPLORA = {
 // far ridigitare il nome.
 "explorer.bad_name": "«{name}» non si può usare: {reason}",
 "name_fault.empty": "manca il nome",
+"name_fault.slash": "qui va un nome solo, senza «/»",
 "name_fault.traversal": "«.» e «..» non sono nomi",
 "name_fault.machine": "«.fub» e «.trash» sono come il vault è fatto, non ciò che contiene",
 "name_fault.control": "contiene un carattere di controllo",

@@ -1166,4 +1166,54 @@ describe("chi porta via la pagina con un riquadro aperto", () => {
     key(input, "Escape");
     expect(fieldsHold()).toBe(false);
   });
+
+  it("se intanto il frontmatter non si legge più, il testo scritto resta nel campo e si dice", async () => {
+    const { view, notices } = mount("---\nluogo: Torino\n---\nTesto");
+    valueOf(view, "luogo").click();
+    const input = row(view, "luogo").querySelector<HTMLInputElement>(".cm-fub-prop-input")!;
+    type(input, "Milano");
+    const closing = text(view).indexOf("---\nTesto");
+    view.dispatch({ changes: { from: closing, insert: "una riga rotta\n" } });
+    key(input, "Enter");
+    expect(text(view)).not.toContain("Milano");
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe("Milano");
+    expect(notices.join()).toContain("Non ho scritto «luogo»");
+    expect((await commitFields())[0]!.reason).toContain("Non ho scritto «luogo»");
+    // Tornato leggibile, lo stesso Invio scrive.
+    view.dispatch({ changes: { from: closing, to: closing + "una riga rotta\n".length } });
+    key(input, "Enter");
+    expect(text(view)).toBe("---\nluogo: Milano\n---\nTesto");
+  });
+
+  it("rifiutate, la voce di un elenco e la data a parole restano nel riquadro, e il tipo non cambia", async () => {
+    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { quando: "date" } }));
+    const setType = vi.fn(async () => null);
+    const { view, notices } = mount("---\nluoghi: [Torino]\nquando: 2026-03-20\n---\nTesto", { setPropertyType: setType, propertyTypes: () => types });
+    const broken = "una riga rotta\n";
+    valueOf(view, "luoghi").click();
+    const item = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    type(item, "Milano");
+    const at = text(view).indexOf("---\nTesto");
+    view.dispatch({ changes: { from: at, insert: broken } });
+    key(item, "Enter");
+    expect(item.value).toBe("Milano");
+    expect(notices.join()).toContain("Non ho scritto «luoghi»");
+    view.dispatch({ changes: { from: at, to: at + broken.length } });
+    key(item, "Enter");
+    expect(text(view)).toContain("Milano");
+    key(item, "Escape");
+
+    valueOf(view, "quando").click();
+    const date = popover().querySelector<HTMLInputElement>("input")!;
+    type(date, "domani alle 9");
+    view.dispatch({ changes: { from: text(view).indexOf("---\nTesto"), insert: broken } });
+    key(date, "Enter");
+    expect(date.isConnected).toBe(true);
+    expect(date.value).toBe("domani alle 9");
+    expect(text(view)).toContain("quando: 2026-03-20\n");
+    expect(notices.join()).toContain("Non ho scritto «quando»");
+    await settle();
+    expect(setType).not.toHaveBeenCalled();
+  });
 });

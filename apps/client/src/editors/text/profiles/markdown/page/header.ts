@@ -586,6 +586,9 @@ export function fitPageTitle(title: HTMLTextAreaElement): boolean {
 /// campo nuovo la segue al posto di quello vecchio.
 interface TitleRename {
   readonly name: string;
+  /// Il nome di prima: un titolo che lo ripete (`Nota.md` su `Nota`) non ha
+  /// rinominato niente.
+  readonly from: string;
   /// Un rifiuto lascia nel campo il testo scritto, e non avvisa: lo dice chi
   /// l'ha chiesta.
   keep: boolean;
@@ -749,6 +752,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     if (fromProperty) return writeTitle(name, keep);
     const run: TitleRename = {
       name,
+      from: current(),
       keep,
       answer: host.rename!(name).catch((error: unknown) =>
         liveStrings.t("page.rename_failed", { name, reason: errorText(error, "specie") })),
@@ -778,7 +782,9 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     // già spostato il file, e riscriverlo lo sposterebbe di nuovo.
     settle(host.renamedTitle?.(run.name) ?? run.name);
     fit();
-    host.notify?.(renamedNotice(data.folder ? run.name : `${run.name}.md`, problem?.links ?? 0), "info");
+    // L'estensione scritta nel titolo il file ce l'ha già: non si dice doppia.
+    const stem = data.folder ? run.name : run.name.replace(/(?<=[^/])\.md$/i, "");
+    if (stem !== run.from) host.notify?.(renamedNotice(data.folder ? stem : `${stem}.md`, problem?.links ?? 0), "info");
     host.refresh();
     return null;
   };

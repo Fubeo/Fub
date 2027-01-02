@@ -906,7 +906,7 @@ export class TableFrame {
     if (this.#host.readOnly() || this.#refuseMany()) return;
     const { row, column } = this.active;
     const above: string[] = [];
-    for (let r = row - 1; r >= this.#host.caps().headerRows; r--) above.push(this.#host.cellText(r, column));
+    for (let r = row - 1; r >= this.#host.caps().headerRows; r--) above.push(this.#host.countedText?.(r, column) ?? this.#host.cellText(r, column));
     const total = sumAbove(above, this.#language());
     if (total === null) {
       this.#host.notice?.(t("table.sum.none"));

@@ -50,7 +50,9 @@ const PLAIN_CYCLES = CYCLES.map((cycle) => ({ ...cycle, plain: cycle.names.map(p
 export function fillSeries(source: readonly string[], count: number, backward = false, language = "it"): string[] {
   if (count <= 0 || source.length === 0) return [];
   const seed = backward ? [...source].reverse() : [...source];
-  const group = readNumbers(seed, language);
+  // Un codice con gli zeri davanti («007») non è un numero da riscrivere: lo
+  // continua la regola del testo, che tiene gli zeri.
+  const group = seed.some((text) => /^\s*0\d+\s*$/.test(text)) ? null : readNumbers(seed, language);
   if (group) {
     const places = Math.max(...group.numbers.map((reading) => reading.places));
     const numbers = group.numbers.map((reading) => unitsAt(reading, places));

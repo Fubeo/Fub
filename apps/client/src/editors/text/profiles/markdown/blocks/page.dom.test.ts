@@ -317,6 +317,20 @@ describe("la testata della pagina", () => {
     expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
   });
 
+  it("l'estensione scritta nel titolo non si dice doppia, e il nome di prima non è una rinomina", async () => {
+    const notify = vi.fn();
+    const view = mount("Testo", { rename: vi.fn(async () => null), renamedPage: (name) => name.replace(/\.md$/, ""), notify });
+    title(view).value = "Nota.md";
+    key(title(view), "Enter");
+    await settle();
+    expect(title(view).value).toBe("Nota");
+    expect(notify).not.toHaveBeenCalled();
+    title(view).value = "Diario.md";
+    key(title(view), "Enter");
+    await settle();
+    expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
+  });
+
   it("l'avviso della rinomina dice quanti link ha aggiornato, e niente con zero", async () => {
     const cases: [number, string][] = [
       [0, "Rinominata in «Diario.md»."],

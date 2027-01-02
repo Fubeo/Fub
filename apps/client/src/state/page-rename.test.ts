@@ -217,7 +217,7 @@ describe("la sottopagina dalla testata", () => {
   });
 
   it("un nome con una cartella, o vuoto, si rifiuta prima di ogni giro", async () => {
-    expect(await newSubpage("Viaggio.md", "a/b")).toContain("explorer.bad_name");
+    expect(await newSubpage("Viaggio.md", "a/b")).toBe("explorer.bad_name a/b | name_fault.slash");
     expect(await newSubpage("Viaggio.md", "")).toContain("explorer.bad_name");
     expect(world.subpages).toEqual([]);
   });
