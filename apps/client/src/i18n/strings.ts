@@ -227,7 +227,20 @@ export function expand(template: string, args: Record<string, string | number>):
   return outside + rest;
 }
 
-/// Il testo di una chiave, nella lingua di chi guarda.
+/// Riempie una frase del catalogo: [`expand`], con un punto solo in fondo a un
+/// valore che è già una frase.
+///
+/// «Non riuscito: {reason}.» chiude lei la frase, ma il motivo arriva da chi ha
+/// prodotto l'errore e spesso porta il suo punto: a schermo ne uscivano due.
+/// Cade quello del modello, e solo se chiude la frase (fine o spazio dopo): in
+/// `{name}.svg` il punto è del nome. Sta qui e non in `expand`, che resta il
+/// gemello del motore del contratto.
+function fill(template: string, args: Record<string, string | number>): string {
+  const closed = template.replace(/\{([^{}]+)\}\.(?=\s|$)/g, (written, name: string) =>
+    Object.prototype.hasOwnProperty.call(args, name) && String(args[name]).endsWith(".") ? `{${name}}` : written);
+  return expand(closed, args);
+}
+
 /// La frase giusta per un numero: `one` per il singolare della lingua che si
 /// sta parlando, `other` per tutto il resto. Le regole le sa `Intl`: in
 /// italiano e in inglese «uno» è singolare, ma una lingua nuova non deve
@@ -276,7 +289,7 @@ export type TemplateArgs<C extends Readonly<Record<string, string>>, K extends k
 
 export function t<K extends Key>(key: K, ...[args = {}]: ArgsFor<K>): string {
   const template = catalogFor(languageCurrent())[key] ?? IT[key] ?? key;
-  return expand(template, args);
+  return fill(template, args);
 }
 
 // La frase della specie di un errore arrivato senza la sua (vedi
@@ -310,7 +323,7 @@ export function catalog<const C extends Readonly<Record<string, string>>>(
   const tables: Readonly<Record<string, Readonly<Record<string, string>>>> = { [FALLBACK]: fallback, ...translations };
   const tableFor = (language: string): Readonly<Record<string, string>> => tables[catalogLanguage(language)] ?? fallback;
   const text = (key: string, args: Record<string, string | number>): string =>
-    expand(tableFor(languageCurrent())[key] ?? fallback[key] ?? key, args);
+    fill(tableFor(languageCurrent())[key] ?? fallback[key] ?? key, args);
   return {
     t: (key, ...args) => text(key, (args as [Record<string, string | number>?])[0] ?? {}),
     plural: (count, one, other, args = {}) => text(singular(count) ? one : other, { count, n: count, ...args }),
