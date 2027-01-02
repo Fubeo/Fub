@@ -9,9 +9,8 @@
 import { resolvedReference } from "../../../host/query";
 import { offerNote } from "../../../ui/drag-types";
 import type { Lifetime } from "../../../ui/lifetime";
-import { activeDoc } from "../../../state/layout";
 import { byId } from "../frame/dom";
-import { linkOf } from "./link-card";
+import { linkOf, linkOrigin } from "./link-card";
 
 /// I wikilink della Lettura: in Live il collegamento è testo dell'editor, e
 /// trascinarlo sposta il testo.
@@ -31,7 +30,7 @@ export function mountLinkDrag(lifetime: Lifetime): void {
     if (!ref) return;
     const mine = { link, doc: null as string | null };
     pressed = mine;
-    void resolvedReference(ref.target, activeDoc() ?? undefined).then(
+    void resolvedReference(ref.target, linkOrigin(link)).then(
       (resolved) => {
         if (pressed === mine && !lifetime.closed) mine.doc = resolved?.doc ?? null;
       },

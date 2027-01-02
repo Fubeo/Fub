@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Invio su una nota riportata scelta come blocco: si scrive lì dentro, e la
-// scelta del blocco nella nota che ospita finisce soltanto a editor aperto.
+// scelta del blocco nella nota che ospita finisce soltanto a editor aperto. E i
+// link della nota riportata partono dalla sua cartella.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import type { DocumentSource } from "../../../../host/contract";
@@ -90,4 +91,37 @@ it("se il tratto non c'è più non si apre niente, e il blocco resta scelto", as
   await vi.waitFor(() => expect(view.dom.querySelector(".transclusion-notice")?.textContent).toContain("non c'è più"));
   expect(inner()).toBeNull();
   expect(view.state.field(blockSelection)).not.toBeNull();
+});
+
+it("un link Markdown della nota riportata si apre e si sbircia dalla sua cartella", async () => {
+  query.renderEmbed.mockResolvedValue({
+    doc_id: "Riunioni/n.md",
+    html: '<p><a class="internal-path" href="Spese.md" data-path="Spese.md">Spese</a> <a class="wikilink" data-wikilink-page="Budget">Budget</a></p>',
+    parts: [],
+  });
+  const opened: unknown[] = [];
+  const peeked: unknown[] = [];
+  const parent = document.createElement("div");
+  document.body.append(parent);
+  const surface = mountMarkdownSurface({ paneId: "riquadro", documentId: "Ospite.md", parent }, {
+    onChange() {},
+    onSelectionChange() {},
+    onOpenWikilink(page) { opened.push(page); },
+    onOpenPath(path, from) { opened.push([path, from]); },
+    onPeekLink(link) { peeked.push(link.kind === "path" ? link.path : link.page); },
+    onSearchTag() {},
+    completions: { searchNotes: async () => [], listTags: async () => [] },
+  });
+  done.push(() => surface.destroy());
+  surface.buffer.setDoc("Prima.\n\n![[Riunioni/n]]\n");
+  surface.setMode("reading");
+  await vi.waitFor(() => expect(parent.querySelector(".embed-loaded a.internal-path")).not.toBeNull());
+  const click = (selector: string, altKey = false) => parent.querySelector(`.embed-loaded ${selector}`)!
+    .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, altKey }));
+  click("a.internal-path");
+  await vi.waitFor(() => expect(opened).toEqual([["Spese.md", "Riunioni/n.md"]]));
+  click("a.internal-path", true);
+  click("a.wikilink", true);
+  await vi.waitFor(() => expect(peeked).toEqual(["Spese.md", "Budget"]));
+  expect(opened).toHaveLength(1);
 });

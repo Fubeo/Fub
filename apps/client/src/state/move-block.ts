@@ -25,8 +25,12 @@ export async function moveNotes(): Promise<MoveNote[]> {
     .map((entry) => ({ id: entry.id, title: pageName(entry.id) }));
 }
 
-/// I titoli della nota `doc`, come li legge l'indice.
+/// I titoli della nota `doc`, come li legge l'indice. Prima si mette in salvo il
+/// testo non salvato, come fa lo spostamento: un titolo appena scritto si può
+/// scegliere, e lo slug di uno scelto nomina ancora lui. Se qualcosa non si salva
+/// lo dice `moveBlock`, che allora non sposta niente.
 export async function moveHeadings(doc: string): Promise<MoveHeading[]> {
+  await flushPendingSave();
   const outline = await documentOutline(doc);
   return outline.map((heading) => ({ slug: heading.slug, text: heading.text, level: heading.level, start: heading.span.start }));
 }
