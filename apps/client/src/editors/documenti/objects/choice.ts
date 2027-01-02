@@ -2,13 +2,16 @@
 // carattere, gli altri vanno insieme (`pane.also`). Così i comandi, la barra e gli altri riquadri non hanno
 // niente da imparare; qui si tiene solo che cosa sono gli oggetti, chiesto al motore quando cambia qualcosa.
 import type { DxChosen, DxPartContext, DxSought } from "../context";
-import type { DocObject, DocPos, DocSelection } from "../engine/protocol";
+import type { DocObject, DocPos, DocSelection, DocWrap } from "../engine/protocol";
 import { after, chosenObjects, OBJECT_LEN, objectStart, posKey } from "../object-at";
 import type { Frame } from "./frame";
 import type { KnownObjects, Pick } from "./pick";
 
 /** Gli oggetti che seguono la mano: quelli nella riga li sposta il testo. */
 export const floats = (object: DocObject): boolean => object.movable && object.wrap !== "inline";
+
+/** Il testo gira attorno solo a ciò che sta nel corpo: altrove (una nota, un'intestazione, una casella) un oggetto resta nella riga. */
+export const wrapsHere = (to: DocWrap, places: readonly DocPos[]): boolean => to === "inline" || places.every((pos) => pos.story === "body");
 
 /** Ciò che di un oggetto non cambia quando il testo lo sposta. */
 const identity = (o: DocObject): string => JSON.stringify([o.kind, o.w, o.h, o.deg, o.flipH, o.flipV, o.wrap, o.textBox, o.hf, o.svg, o.alt, o.ink, o.pos.story]);

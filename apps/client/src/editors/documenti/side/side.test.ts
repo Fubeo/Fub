@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { resolvedLanguage } from "../../../i18n/strings";
+import docx from "../../../theme/scrittoio/skin/docx.css?raw";
+import { renderCommentsPanel } from "../../grid/riquadri/commenti";
 import { renderCommentThread, renderDocCommentsPanel } from "./comments";
 import { renderDocPropertiesPanel } from "./properties";
 import { renderRevisionsPanel, type DocRevisionItem } from "./revisions";
@@ -128,6 +130,25 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(rows.filter((value) => value === "—")).toHaveLength(1);
     expect(rows).toContain(new Intl.NumberFormat(resolvedLanguage()).format(1512));
     expect(host.querySelectorAll(".tree-row")).toHaveLength(10);
+  });
+
+  it("un commento e le sue risposte tengono gli a capo nel pannello, nei documenti e nel foglio", () => {
+    const text = "Prima riga\nSeconda riga";
+    const style = document.createElement("style");
+    style.textContent = docx;
+    const reply = { id: "r1", author: "Anna", when: "oggi", text };
+    const words = document.createElement("div");
+    renderDocCommentsPanel(words, { items: [{ id: "c1", quote: "", author: "Marco", when: "ieri", text, replies: [reply], done: false }], activeId: null, onSelect: vi.fn(), onToggleDone: vi.fn(), onDelete: vi.fn() });
+    const cells = document.createElement("div");
+    renderCommentsPanel(cells, { items: [{ cell: "B2", author: "Marco", when: "ieri", text, replies: [reply] }], activeCell: "A1", onSelect: vi.fn() } as unknown as Parameters<typeof renderCommentsPanel>[1]);
+    for (const host of [words, cells]) host.className = "dx-side";
+    document.head.append(style);
+    document.body.append(words, cells);
+    const shown = [...document.querySelectorAll<HTMLElement>(".dx-side p")];
+    expect(shown.map((p) => [p.textContent, getComputedStyle(p).whiteSpace])).toEqual(Array(4).fill([text, "pre-wrap"]));
+    style.remove();
+    words.remove();
+    cells.remove();
   });
 
   it("senza il testo commentato il filo non mostra la citazione vuota, e chiede il nome a chi non ne ha uno", () => {

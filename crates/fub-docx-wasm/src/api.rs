@@ -644,7 +644,7 @@ impl Docs {
         let mut result = if req.id == "view.webLayout" {
             crate::view::web_layout(&mut doc.session, &params)?
         } else {
-            doc.session.run(&req.id, &params)?
+            objects::run_on_chosen(&mut doc.session, &req.id, &params, req.join)?
         };
         let undone = matches!(req.id.as_str(), "edit.undo" | "edit.redo");
         doc.stories.after_command(&doc.session, undone);

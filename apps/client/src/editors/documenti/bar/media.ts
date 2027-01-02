@@ -85,10 +85,12 @@ export function createMedia(ctx: DxPartContext, ports: DocShellPorts, deps: Medi
       onlyIf: placed.then(() => true, () => false),
       selection: () => (end?.story === "body" && end.path.length === 1 && end.off >= OBJECT_LEN ? objectBefore(end) : null),
     });
-    await Promise.all([placed, wrapped.catch((error: unknown) => {
+    const [, floating] = await Promise.all([placed, wrapped.then(() => true, (error: unknown) => {
       if (!skipped(error)) throw error;
+      return false;
     })]);
-    if (deps.alive()) notify(t("img.done"));
+    // Nella riga l'immagine va col testo: non si trascina.
+    if (deps.alive()) notify(t(floating ? "img.done" : "img.done.line"));
   };
 
   const put = async (id: string): Promise<void> => {
