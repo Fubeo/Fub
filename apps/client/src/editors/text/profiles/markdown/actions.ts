@@ -61,6 +61,7 @@ import {
   toggleSuperscript,
   toggleUnderline,
   toggleEmbed,
+  touchesHeader,
   toggleWikilink,
 } from "./commands";
 import { besideAddress, isAddressLine } from "./block-id";
@@ -1356,6 +1357,15 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map(ACT
   }];
 }));
 
+/// Le azioni che riscrivono un blocco o ne inseriscono uno: sulle righe delle
+/// proprietà romperebbero lo YAML, e lì sono spente.
+const BODY_ACTIONS: ReadonlySet<MarkdownAction | undefined> = new Set([
+  "markdown.paragraph", ...[1, 2, 3, 4, 5, 6].map((level) => `markdown.heading.${level}`),
+  "markdown.list.bullet", "markdown.list.ordered", "markdown.list.task", "markdown.quote", "markdown.callout",
+  "markdown.details", "markdown.columns", "markdown.codeblock", "markdown.mathblock", "markdown.diagram",
+  "markdown.rule", "markdown.toc", "markdown.linkcard", "markdown.table", "markdown.footnote",
+].map((id) => MARKDOWN_ACTIONS.get(id)));
+
 /// Lo stato di un'azione del catalogo, già deciso per chi non scrive (sola
 /// lettura, modalità di lettura: lo decide chi chiama).
 export function markdownActionState(
@@ -1364,7 +1374,7 @@ export function markdownActionState(
 ): { enabled: boolean; active: boolean | null } {
   const head = state.selection.main.head;
   const literal = action.prose === true && isStrictlyInsideCode(state, head);
-  const enabled = !literal && (action.applicable?.(state) ?? true);
+  const enabled = !literal && !(BODY_ACTIONS.has(action) && touchesHeader(state)) && (action.applicable?.(state) ?? true);
   const active = action.active ? enabled && action.active(state) : null;
   return { enabled, active };
 }
