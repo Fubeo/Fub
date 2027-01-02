@@ -348,7 +348,11 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   disco» (`state/conflict-keep.ts`, `setDocumentWindowKeeper` in
   `state/document-bridge.ts`), e la finestra scarta soltanto dopo `kept`; un
   `keep-failed`, o nessuna risposta, non scarta niente e la finestra dice
-  perché.
+  perché. Il motivo del fermo viene dal catalogo (`errors.bridge.*`) e dice
+  che cosa fare; la causa tecnica va solo nella console. Una nota prestata a
+  un'altra app, o che aspetta la risposta su una cancellazione, resta
+  scrivibile nella finestra a parte: la prima modifica è rifiutata, il testo
+  resta lì e la frase manda a riprendere la nota nella finestra principale.
 - **Una finestra del documento morta da sola, o rimasta senza nota.** Una
   finestra a parte che muore senza passare dalla chiusura di Fub (crash,
   chiusa dal sistema, anche mentre si apre) non dice più se l'ultima battuta
@@ -384,7 +388,8 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   il testo di «tengo il mio» in attesa della fotografia nuova) risponde al
   congelamento di no, con la ragione (`freeze-refused`,
   `DocumentWindowRefused`): è un rifiuto vero, la finestra resta aperta col
-  suo testo. Può tacere ed essere distrutta solo una finestra che non ha
+  suo testo, e la finestra principale dice di scegliere lì che cosa farne; la
+  ragione ricevuta resta nella console. Può tacere ed essere distrutta solo una finestra che non ha
   ancora ricevuto nessuna fotografia, e quindi non ha mostrato né scritto
   niente, o una davvero muta. Una conferma (o un rifiuto) che arriva dopo il
   tempo limite ma prima della distruzione vale ancora: la coda svuotata

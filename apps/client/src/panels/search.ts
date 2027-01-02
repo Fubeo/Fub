@@ -121,7 +121,7 @@ export function mountSearch(lifetime: Lifetime): void {
   // riconciliando tutti i pannelli da zero.
   registerPanel({
     id: "shell:search",
-    title: "Risultati",
+    get title() { return t("search.results"); },
     placement: "left_sidebar",
     refresh: refreshOn("index_updated", "batch_ended"),
     visible: () => isPanelVisible("search"),

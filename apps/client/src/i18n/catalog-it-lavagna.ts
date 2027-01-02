@@ -87,7 +87,8 @@ export const IT_LAVAGNA = {
   "windows.open_failed": "Impossibile aprire la finestra: {reason}",
   "windows.drain_failed": "La finestra di {doc} non può essere chiusa: {reason}",
   "windows.invalid_request": "Questa finestra non ha un documento valido. Chiudila e apri la nota dalla finestra principale.",
-  "windows.local_error": "Modifiche locali conservate nella finestra: {reason}",
+  "windows.local_error": "Il tuo testo è ancora in questa finestra: {reason}.",
+  "windows.never_shown": "Questa finestra non riesce a mostrare la nota. Chiudila e riapri la nota dalla finestra principale.",
   "windows.saving": "Salvataggio delle modifiche in corso…",
   "windows.keep_local": "Conserva le mie modifiche",
   "windows.discard_local": "Scarta le modifiche locali",
@@ -127,6 +128,8 @@ export const IT_LAVAGNA = {
     "La finestra di {doc} non rispondeva ed è stata chiusa. Il testo che aveva passato alla finestra principale è salvato; le ultime modifiche che non aveva ancora confermato potrebbero mancare.",
   "windows.hung_closed_unsaved":
     "La finestra di {doc} non rispondeva ed è stata chiusa, ma il salvataggio non è confermato: il testo resta nella finestra principale. Le ultime modifiche che la finestra non aveva ancora confermato potrebbero mancare.",
+  "windows.error.refused":
+    "lì c'è del testo che la nota non ha ancora. Scegli in quella finestra se conservarlo o scartarlo, poi chiudila di nuovo",
   "windows.error.session_gone": "Sessione documento non più disponibile",
   "windows.error.bad_identity": "Identità finestra non valida",
   "windows.error.owner_changed": "Autorità documento cambiata: sessione mantenuta",
@@ -1029,9 +1032,16 @@ export const IT_LAVAGNA = {
   "errors.mobile.storage_choice": "Scelta dello spazio mobile non riconosciuta",
   "errors.bridge.vault_gone": "Vault del documento non disponibile",
   "errors.bridge.session_changed": "Sessione del documento cambiata",
-  "errors.bridge.not_ready": "Finestra non pronta alla modifica",
-  "errors.bridge.bad_operation": "Operazione locale incoerente",
-  "errors.bridge.drain_conflict": "Conflitto non recuperabile mentre si salvano le modifiche in sospeso",
+  "errors.bridge.not_ready": "adesso qui non si può scrivere. Copia il testo che vuoi tenere e riprova tra poco",
+  "errors.bridge.diverged":
+    "la nota è cambiata anche altrove, e le due versioni non si uniscono da sole. Scegli se conservare le tue modifiche, che prendono il posto dell'altro testo, o scartarle",
+  "errors.bridge.out_of_step":
+    "questa finestra e quella principale non hanno più lo stesso testo. Scegli se conservare le tue modifiche, che prendono il posto dell'altro testo, o scartarle",
+  "errors.bridge.locked":
+    "adesso la nota non si può cambiare, perché è aperta in un'altra app o aspetta la tua risposta su una cancellazione. Nella finestra principale premi «{resume}» o rispondi alla domanda, poi torna qui e scegli «{keep}»",
+  "errors.bridge.note_gone":
+    "la finestra principale non ha più questa nota aperta. Copia da qui il testo che vuoi tenere, poi riapri la nota dalla finestra principale",
+  "errors.bridge.drain_conflict": "adesso questa scelta non si può applicare. Copia da qui il testo che vuoi tenere e incollalo nella nota dalla finestra principale",
   "errors.bridge.keep_unavailable": "la Cronologia non è accesa",
   "errors.bridge.main_restarted": "la finestra principale si è ricaricata e il file ha un testo diverso da questo",
   "errors.bridge.no_answer": "la finestra principale non risponde",

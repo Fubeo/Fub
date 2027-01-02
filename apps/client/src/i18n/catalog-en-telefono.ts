@@ -57,6 +57,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "tabmenu.pinned": "Pinned",
 "tabmenu.stack": "Stack {stack}",
 "document.attachment_failed": "Attachment deposit failed: {reason}",
+"document.attachment_note_closed": "the note is no longer open in this pane. Open it again and drop the file once more",
 "document.link_drop_failed": "The link to the note did not go into the document: {reason}",
 "document.attachments_refused": "These files did not enter the vault: {names}",
 "document.attachments_skipped": "The note no longer takes attachments, so these files didn't enter the vault: {names}",

@@ -402,7 +402,7 @@ export function mountBookmarksPanel(parent: Lifetime): Teardown {
   lifetime = life;
   const registration: Panel = {
     id: PANEL_ID,
-    title: "Segnalibri",
+    get title() { return t("bookmarks.title"); },
     placement: "left_sidebar",
     refresh: refreshOn("document_renamed"),
     visible: isShown,

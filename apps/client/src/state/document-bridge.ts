@@ -109,9 +109,11 @@ export class DocumentWindowSilent extends Error {
 /// La finestra ha risposto al congelamento con un no (`freeze-refused`): ha
 /// testo suo che la sessione non ha (un conflitto, la sorgente sostituita).
 /// È un rifiuto vero: la finestra resta aperta, e il testo resta in lei.
+/// `reason` è la causa tecnica detta dalla finestra, per la console; il
+/// messaggio è la frase per chi sta guardando la finestra principale.
 export class DocumentWindowRefused extends Error {
   constructor(readonly reason: string) {
-    super(reason);
+    super(t("windows.error.refused"));
     this.name = "DocumentWindowRefused";
   }
 }
@@ -518,6 +520,7 @@ async function attach(doc: string, vault: string, profileFor: ProfileFor, left: 
         return;
       }
       if (message.kind === "freeze-refused") {
+        console.warn("document window refused to freeze:", message.reason);
         if (endpoint.drain && message.token === endpoint.drain.token) {
           const pending = endpoint.drain;
           endpoint.drain = null;
@@ -637,6 +640,27 @@ export interface ChildBridge {
   dispose(): boolean;
 }
 
+/// Perché la finestra principale non ha preso una modifica, con parole che
+/// dicono anche che cosa fare. Più cause tecniche hanno la stessa frase.
+function conflictSentence(reason: ConflictReason): string {
+  switch (reason) {
+    case "epoch-changed":
+    case "overlap":
+      return t("errors.bridge.diverged");
+    // La sessione rifiuta ogni modifica finché la nota è prestata a un'altra
+    // app o aspetta la risposta su una cancellazione.
+    case "realigned":
+      return t("errors.bridge.locked", { resume: t("lend.resume"), keep: t("windows.keep_local") });
+    case "untracked":
+    case "session-unavailable":
+      return t("errors.bridge.note_gone");
+    case "history-unavailable":
+    case "preimage":
+    case "revision-gap":
+      return t("errors.bridge.out_of_step");
+  }
+}
+
 export function attachChildBridge(
   request: DocumentWindowRequest,
   apply: (text: string, operation: TextOperation | null) => void,
@@ -728,7 +752,10 @@ export function attachChildBridge(
   /// Il testo dopo l'ultima modifica mandata; `null` se va ricalcolato da ciò
   /// che la principale ha confermato e da ciò che aspetta.
   let written: string | null = null;
+  /// La causa tecnica del fermo, per la console e per il rifiuto al
+  /// congelamento, e la frase che la finestra mostra a chi scrive.
   let failedReason = "";
+  let failedSentence = "";
   /// La finestra può avere testo suo soltanto dopo una fotografia (`sendEdit`
   /// la richiede) o mentre tiene `recovery`, il testo scelto con «tengo il
   /// mio» in attesa della fotografia nuova. Prima della prima fotografia non
@@ -741,13 +768,19 @@ export function attachChildBridge(
   const refuseFreeze = (token: string): void => {
     port.postMessage({ ...id, kind: "freeze-refused", token, reason: failedReason } satisfies RemoteMessage);
   };
-  const report = (reason: string): void => {
+  const report = (reason: string, sentence: string): void => {
     failed = true;
     failedReason = reason;
-    onState({ kind: "error", reason });
+    failedSentence = sentence;
+    console.warn("document window on hold:", reason);
+    onState({ kind: "error", reason: sentence });
     if (freezeToken && holdsText()) {
       refuseFreeze(freezeToken);
       freezeToken = null;
+      // La chiusura è saltata e nessuno la scioglierà: la finestra resta aperta
+      // e chi scrive deve poter scegliere che cosa fare del suo testo.
+      frozen = false;
+      frozenToken = null;
     }
   };
   const finishFreeze = (): void => {
@@ -767,7 +800,7 @@ export function attachChildBridge(
     if (awaiting()) watch();
     if (!lost) return;
     lost = false;
-    if (failed) onState({ kind: "error", reason: failedReason });
+    if (failed) onState({ kind: "error", reason: failedSentence });
     else if (frozen) onState({ kind: "frozen" });
     else if (initialized && !resuming) {
       onState({ kind: "ready" });
@@ -810,7 +843,7 @@ export function attachChildBridge(
       apply(snapshot.text, null); // Il testo di qui era sul disco, e nessuno l'ha cambiato: vale il file.
       touched = snapshot.saved !== true;
     } else {
-      report(t("errors.bridge.main_restarted"));
+      report("Finestra principale ricaricata con un testo diverso", t("errors.bridge.main_restarted"));
       return;
     }
     onState({ kind: "ready" });
@@ -847,7 +880,7 @@ export function attachChildBridge(
       asks.get(message.token)?.settle(message);
       return;
     }
-    if (message.kind === "snapshot-error") { report(message.reason); return; }
+    if (message.kind === "snapshot-error") { report(message.reason, t("errors.bridge.note_gone")); return; }
     if (message.kind === "snapshot") {
       if (resuming) { reconcile(message); return; }
       if (initialized || pending.length) return;
@@ -896,12 +929,12 @@ export function attachChildBridge(
       return;
     }
     if (message.kind === "conflict") {
-      if (pending[0]?.seq === message.seq) report(`Conflitto ${message.reason}: modifiche locali ancora nella finestra`);
+      if (pending[0]?.seq === message.seq) report(`Conflitto ${message.reason}`, conflictSentence(message.reason));
       return;
     }
     if (message.kind === "resync") {
       if (message.epoch === epoch && message.revision <= revision) return;
-      if (pending.length) { report("Sorgente sostituita: modifiche locali ancora nella finestra"); return; }
+      if (pending.length) { report("Sorgente sostituita con modifiche locali in attesa", t("errors.bridge.diverged")); return; }
       epoch = message.epoch;
       revision = message.revision;
       separator = lineSeparator(message.text);
@@ -913,19 +946,19 @@ export function attachChildBridge(
     }
     if (message.kind === "operation") {
       if (message.revision <= revision) return;
-      if (message.base !== revision) { report("Sequenza remota interrotta: documento locale conservato"); return; }
+      if (message.base !== revision) { report("Sequenza remota interrotta", t("errors.bridge.out_of_step")); return; }
       const changed = tryApplyOperation(authoritative, message.operation);
-      if (changed.kind !== "applied") { report("Operazione remota malformata: documento locale conservato"); return; }
+      if (changed.kind !== "applied") { report("Operazione remota malformata", t("errors.bridge.out_of_step")); return; }
       let remote = message.operation;
       const rebased: TextOperation[] = [];
       for (const intent of pending) {
         const pair = transformPair(intent.operation, remote);
-        if (!pair) { report("Modifiche concorrenti sovrapposte: documento locale conservato"); return; }
+        if (!pair) { report("Modifiche concorrenti sovrapposte", t("errors.bridge.diverged")); return; }
         rebased.push(pair[0]);
         remote = pair[1];
       }
       const next = tryApplyOperation(normalized(current()), remote);
-      if (next.kind !== "applied") { report("Impossibile riallineare le modifiche locali"); return; }
+      if (next.kind !== "applied") { report("Impossibile riallineare le modifiche locali", t("errors.bridge.out_of_step")); return; }
       authoritative = changed.text;
       touched = true;
       revision = message.revision;
@@ -937,14 +970,14 @@ export function attachChildBridge(
     }
     if (message.kind === "ack") {
       if (!outstanding || pending[0]?.seq !== message.seq) return;
-      if (message.revision <= revision) { report("Acknowledgement obsoleto: modifiche locali conservate"); return; }
-      if (message.base !== revision) { report("Acknowledgement fuori sequenza: modifiche locali conservate"); return; }
+      if (message.revision <= revision) { report("Acknowledgement obsoleto", t("errors.bridge.out_of_step")); return; }
+      if (message.base !== revision) { report("Acknowledgement fuori sequenza", t("errors.bridge.out_of_step")); return; }
       const changed = tryApplyOperation(authoritative, message.operation);
-      if (changed.kind !== "applied") { report("Acknowledgement non valido: modifiche locali conservate"); return; }
+      if (changed.kind !== "applied") { report("Acknowledgement non valido", t("errors.bridge.out_of_step")); return; }
       const intent = pending[0];
       const expected = tryApplyOperation(authoritative, intent.operation);
       if (expected.kind !== "applied" || expected.text !== changed.text) {
-        report("Riallineamento non verificato: modifiche locali conservate"); return;
+        report("Riallineamento non verificato", t("errors.bridge.out_of_step")); return;
       }
       pending.shift();
       outstanding = false;
@@ -976,8 +1009,9 @@ export function attachChildBridge(
       }, authoritative);
       const changed = previous === null ? null : tryApplyOperation(previous, operation);
       if (!changed || changed.kind !== "applied" || changed.text !== normalized(text)) {
-        report("Modifica locale non valida: testo conservato nella finestra");
-        throw new Error(t("errors.bridge.bad_operation"));
+        const sentence = t("errors.bridge.out_of_step");
+        report("Modifica locale non valida", sentence);
+        throw new Error(sentence);
       }
       pending.push({ seq: ++nextSeq, operation });
       written = changed.text;

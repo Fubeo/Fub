@@ -83,7 +83,8 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "windows.open_failed": "Could not open the window: {reason}",
  "windows.drain_failed": "The window for {doc} cannot be closed: {reason}",
  "windows.invalid_request": "This window does not have a valid document. Close it and open the note from the main window.",
- "windows.local_error": "Local changes retained in this window: {reason}",
+ "windows.local_error": "Your text is still in this window: {reason}.",
+ "windows.never_shown": "This window cannot show the note. Close it and open the note again from the main window.",
  "windows.saving": "Saving changes…",
  "windows.keep_local": "Keep my changes",
  "windows.discard_local": "Discard local changes",
@@ -121,6 +122,8 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
     "The window for {doc} was not responding and has been closed. The text it had passed to the main window is saved; its last changes that were not yet confirmed may be missing.",
  "windows.hung_closed_unsaved":
     "The window for {doc} was not responding and has been closed, but the save is not confirmed: the text stays in the main window. The last changes the window had not yet confirmed may be missing.",
+ "windows.error.refused":
+    "it has text that the note does not have yet. In that window, choose whether to keep or discard it, then close it again",
  "windows.error.session_gone": "The document session is no longer available",
  "windows.error.bad_identity": "The window identity is not valid",
  "windows.error.owner_changed": "The document changed hands: the session is kept",
@@ -1017,9 +1020,16 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "errors.mobile.storage_choice": "Unrecognized mobile storage choice",
  "errors.bridge.vault_gone": "The document vault is not available",
  "errors.bridge.session_changed": "The document session changed",
- "errors.bridge.not_ready": "The window is not ready for editing",
- "errors.bridge.bad_operation": "Inconsistent local operation",
- "errors.bridge.drain_conflict": "Unrecoverable conflict while saving pending changes",
+ "errors.bridge.not_ready": "you cannot write here right now. Copy the text you want to keep and try again shortly",
+ "errors.bridge.diverged":
+    "the note also changed elsewhere, and the two versions do not merge on their own. Choose whether to keep your changes, which replace the other text, or discard them",
+ "errors.bridge.out_of_step":
+    "this window and the main one no longer have the same text. Choose whether to keep your changes, which replace the other text, or discard them",
+ "errors.bridge.locked":
+    "the note cannot be changed right now, because it is open in another app or waiting for your answer about a deletion. In the main window press “{resume}” or answer the question, then come back here and choose “{keep}”",
+ "errors.bridge.note_gone":
+    "the main window no longer has this note open. Copy the text you want to keep from here, then open the note again from the main window",
+ "errors.bridge.drain_conflict": "this choice cannot be applied right now. Copy the text you want to keep from here and paste it into the note in the main window",
  "errors.bridge.keep_unavailable": "History is not turned on",
  "errors.bridge.main_restarted": "the main window was reloaded and the file has a different text from this one",
  "errors.bridge.no_answer": "the main window does not answer",
