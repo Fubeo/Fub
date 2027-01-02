@@ -43,3 +43,15 @@ export function columnName(index: number): string {
   }
   return name;
 }
+
+/// Il testo che si legge in una cella, per la copia: gli a capo restano, una
+/// formula è la sua scrittura (`$x^2$`: la resa la ripete per i lettori di
+/// schermo) e un'immagine il suo testo alternativo. Senza cella vale `written`.
+export function shownText(cell: HTMLElement | undefined, written: string): string {
+  if (!cell) return written;
+  const copy = cell.cloneNode(true) as HTMLElement;
+  for (const formula of copy.querySelectorAll<HTMLElement>("[data-tex]")) formula.replaceWith(`$${formula.dataset.tex}$`);
+  for (const line of copy.querySelectorAll("br")) line.replaceWith("\n");
+  for (const image of copy.querySelectorAll("img")) image.replaceWith(image.alt);
+  return copy.textContent ?? "";
+}

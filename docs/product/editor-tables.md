@@ -51,8 +51,9 @@ celle il puntatore resta la freccia.
   conferma e scende, Tab conferma e avanza, Escape annulla; le frecce laterali
   confermano quando la modifica è cominciata con un carattere e muovono il
   cursore quando è cominciata con Invio.
-- Mod+C, Mod+X e Mod+V usano il TSV dei fogli di calcolo (e una tabella HTML),
-  dove una cella su più righe resta una cella; incollare oltre il bordo allarga
+- Mod+C, Mod+X e Mod+V usano il TSV dei fogli di calcolo (e una tabella HTML,
+  col testo che si legge: gli a capo restano, una formula è `$x^2$`), dove una
+  cella su più righe resta una cella; incollare oltre il bordo allarga
   la tabella, e un valore incollato riempie le celle scelte. Taglia non svuota:
   le celle tagliate restano in un tratteggio che gira (fermo col moto ridotto)
   finché non si incolla, e l'incolla le

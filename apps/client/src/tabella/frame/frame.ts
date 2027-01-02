@@ -48,7 +48,7 @@ import { sourceOffsetAt } from "./cell-caret";
 import type { TableFrameHost } from "./host";
 import { cellNear } from "./near";
 import { closingEdit, completionAt, endComposition, fieldKey, followCell, graftCell, insertIntoField, keepTyped, listenCompletion, lostText, mutateField, nameField, NEEDS_CHOSEN, openField, outsideText, propose, stillEmpty, takeUndo, tellReadOnly, typedText, type Editing } from "./open-cell";
-import { blank, columnName, inside, one, overlay } from "./pieces";
+import { blank, columnName, inside, one, overlay, shownText } from "./pieces";
 
 export { columnName };
 export type { TableFrameHost } from "./host";
@@ -1354,7 +1354,7 @@ export class TableFrame {
     }, () => {
       const target = this.#fillTo;
       this.#fillTo = null;
-      if (target === null) {
+      if (target === null || this.#refuseMany()) {
         this.#paintSelection();
         return;
       }
@@ -1577,7 +1577,7 @@ export class TableFrame {
       const cells = [];
       for (let c = range.c0; c <= range.c1; c++) {
         const text = this.#host.cellText(r, c);
-        cells.push({ input: text, shown: this.#cells[r]?.[c]?.textContent ?? text });
+        cells.push({ input: text, shown: shownText(this.#cells[r]?.[c], text) });
       }
       rows.push(cells);
     }
