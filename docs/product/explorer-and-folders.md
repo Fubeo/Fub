@@ -91,7 +91,9 @@ Cliente 07.md: esiste già qualcosa con lo stesso nome»). Una nota che non
 c'è più quando il comando arriva (una scelta vecchia) è fra quelle che restano:
 non si conta, e l'annullamento non tocca la nota che ha già quel nome nella
 cartella di arrivo. Nel dubbio, se il disco non si lascia leggere, una nota
-non si conta come spostata, e il comando va avanti con le altre.
+non si conta come spostata, e il comando va avanti con le altre. Se «Annulla»
+non riesce, l'avviso dice il motivo e, quando si tratta di una nota o di una
+cartella sola, il suo nome.
 Dal menu contestuale un allegato si rinomina, conservando l'estensione, e si
 cestina come una nota: il kernel lo toglie dall'anagrafe con `EntryRemoved` e
 il ripristino lo rimette dov'era, byte per byte.

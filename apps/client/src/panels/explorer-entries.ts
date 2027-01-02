@@ -12,6 +12,7 @@ import {
   undoLastOperation,
   useAsFolderPage,
 } from "../state/vault";
+import { undoFailed } from "../state/undo-failed";
 import { confirm } from "../platform/confirm";
 import { childName, pageName, parentOf } from "../rules/organizer";
 import { type MenuItem } from "../ui/menu";
@@ -469,7 +470,7 @@ async function moveFolder(
     // attivo, già rinominato, sembrerebbe tolto.
     if (visit === vaultVisit()) await loadOrganization();
     if (visit === vaultVisit()) followFolder(from, to);
-    notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }), visit);
+    notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }), visit, childName(to));
   } catch (e) {
     return t(failed, { folder: from, to, reason: errorText(e) });
   } finally {
@@ -511,15 +512,16 @@ function followFolder(from: string, to: string): void {
 /// la frase del kernel (o `fallback`, se non ne ha una) e «Annulla» quando il
 /// kernel sa disfarlo. Un percorso solo, perché lo stesso gesto risponda allo
 /// stesso modo qualunque cosa si sposti (UX-045).
-export function notifyMoved(outcome: CommandOutcome | undefined, fallback: string, visit = vaultVisit()): void {
-  notify(outcome?.notify ?? fallback, "info", undoGesture(outcome?.undo, visit));
+export function notifyMoved(outcome: CommandOutcome | undefined, fallback: string, visit = vaultVisit(), name?: string): void {
+  notify(outcome?.notify ?? fallback, "info", undoGesture(outcome?.undo, visit, name));
 }
 
 /// Il gesto «Annulla» accanto all'esito di un'operazione sulle note, sulle
 /// cartelle o su molte note. Come ogni gesto che sposta file, mette prima in
 /// salvo il testo scritto nel frattempo: il kernel, rimettendo a posto,
 /// riscrive i link entranti, e un buffer sporco li ricoprirebbe (`ensureSaved`).
-export function undoGesture(undo: Undo | null | undefined, visit = vaultVisit()): { label: string; run: () => void } | undefined {
+/// `name` è la cartella da nominare se non riesce: di una nota lo dicono i passi.
+export function undoGesture(undo: Undo | null | undefined, visit = vaultVisit(), name?: string): { label: string; run: () => void } | undefined {
   if (!undo) return undefined;
   return {
     label: t("app.undo"),
@@ -528,7 +530,7 @@ export function undoGesture(undo: Undo | null | undefined, visit = vaultVisit())
     run: () => void (visit === null || visit !== vaultVisit()
       ? undoLastOperation(visit, undo)
       : ensureSaved(visit).then((blocked) => (blocked ? undefined : undoLastOperation(visit, undo))))
-      .catch((error: unknown) => notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
+      .catch((error: unknown) => notify(undoFailed("trash.undo_failed", undo, error, name), "guasto")),
   };
 }
 
@@ -550,7 +552,7 @@ export async function trashFolderWithConfirm(path: string): Promise<void> {
   if (await ensureSaved(visit)) return;
   try {
     const outcome = await trashFolder(path);
-    notify(outcome.notify ?? t("explorer.folder_trashed", { folder: path }), "info", undoGesture(outcome.undo, visit));
+    notify(outcome.notify ?? t("explorer.folder_trashed", { folder: path }), "info", undoGesture(outcome.undo, visit, childName(path)));
   } catch (e) {
     notify(t("explorer.folder_trash_failed", { folder: path, reason: errorText(e) }), "guasto");
     return;

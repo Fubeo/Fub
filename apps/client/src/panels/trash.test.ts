@@ -83,6 +83,13 @@ describe("cestinare una nota", () => {
     expect(undoLastOperation).toHaveBeenCalledOnce();
   });
 
+  it("un Annulla che non riesce dice di quale nota parla", async () => {
+    vi.mocked(undoLastOperation).mockRejectedValueOnce(new Error("il disco è pieno"));
+    await trashWithConfirm("Casa/vittima.md");
+    await (vi.mocked(notify).mock.calls[0]?.[2] as NoticeAction).run();
+    expect(notify).toHaveBeenLastCalledWith("Il ripristino di «vittima» non è riuscito: il disco è pieno", "guasto");
+  });
+
   it("col cestino di sistema chiede; se l'utente ci ripensa non tocca niente", async () => {
     fake.system = true;
     fake.confirm = false;

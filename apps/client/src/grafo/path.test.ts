@@ -56,7 +56,7 @@ vi.mock("../host/query", () => ({
   },
 }));
 
-import { askPath, clearPath, currentPath, findPath, registerPathAsk, selectPath } from "./path";
+import { askPath, clearPath, currentPath, findPath, pathNoteRemoved, pathNoteRenamed, registerPathAsk, selectPath } from "./path";
 
 beforeEach(() => {
   state.root = "/vault-a";
@@ -142,6 +142,25 @@ describe("grafo/path", () => {
     await selectPath("a.md", "c.md");
     expect(currentPath()?.to).toBe("c.md");
     state.root = "/vault-b";
+    expect(currentPath()).toBeNull();
+  });
+
+  it("la strada accesa segue una nota rinominata, in mezzo o in capo", async () => {
+    await selectPath("a.md", "c.md");
+    pathNoteRenamed("b.md", "Archivio/Beta.md");
+    expect(currentPath()).toMatchObject({ from: "a.md", to: "c.md", ids: ["a.md", "Archivio/Beta.md", "c.md"], dirs: ["→", "→"] });
+    pathNoteRenamed("a.md", "Alfa.md");
+    pathNoteRenamed("c.md", "Gamma.md");
+    expect(currentPath()).toMatchObject({ from: "Alfa.md", to: "Gamma.md", ids: ["Alfa.md", "Archivio/Beta.md", "Gamma.md"] });
+  });
+
+  it("la strada accesa si toglie quando una delle sue note è eliminata, e solo allora", async () => {
+    await selectPath("a.md", "c.md");
+    const lit = currentPath();
+    pathNoteRemoved("x.md");
+    pathNoteRenamed("x.md", "z.md");
+    expect(currentPath()).toBe(lit);
+    pathNoteRemoved("b.md");
     expect(currentPath()).toBeNull();
   });
 

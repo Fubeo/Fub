@@ -12,7 +12,8 @@ La vista `calendar` del componente `fub.template` emette un nodo `fub:calendar`
 (con il suo albero di ripiego per le shell che non lo disegnano). Ogni giorno
 che ha una nota del giorno appare come un foglietto sulla scrivania, con
 l'angolo piegato e una, due o tre righe in base alla lunghezza del file (oltre
-500 e oltre 900 byte). Il giorno corrente porta l'anello con lo spiraglio; il giorno aperto
+500 e oltre 900 byte). Il giorno corrente porta l'anello con lo spiraglio, che a
+mezzanotte passa da sé al giorno nuovo, anche se il computer dormiva; il giorno aperto
 nel foglio a fuoco è in grassetto; i giorni con compiti mostrano la casella
 (rossa se in ritardo, ambra se aperta, grigia se tutti i compiti letti sono
 fatti). Se la nota di un giorno non si può creare o aprire, un avviso dice
@@ -30,7 +31,8 @@ fatto ha la casella piena con la spunta e il testo barrato; uno passato e ancora
 aperto porta la data in rosso.
 
 Dalla tastiera, sulla griglia: frecce (±1 e ±7 giorni), `PageUp` / `PageDown`
-(stesso giorno del mese precedente e successivo, o l'ultimo che quel mese ha),
+(stesso giorno del mese prima e dopo quello del giorno col fuoco, anche quando è
+un giorno del mese accanto, o l'ultimo che quel mese ha),
 `Home` / `End` (inizio e fine settimana). Una freccia che esce dal mese mostrato
 porta nel mese accanto, sul giorno giusto; un tasto tenuto premuto aspetta che
 il mese arrivi. Un clic su un giorno fuori dal mese sposta anche il mese.
