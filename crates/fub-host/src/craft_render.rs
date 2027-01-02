@@ -109,6 +109,7 @@ mod with_craft {
             let now = Instant::now();
             if render::in_progress(&binding, now) || !render::begin(&binding, now) {
                 preview.queued = true;
+                preview.job = render::job_of(&binding);
                 return Ok(preview);
             }
             let Some(ranged) = render::reader_of(&root) else {
@@ -128,7 +129,10 @@ mod with_craft {
                 "ticket": ticket,
             });
             match self.spawn_job(vault, CRAFT_ID, RENDER_JOB, payload) {
-                Ok(id) => render::accepted(&binding, now, id),
+                Ok(id) => {
+                    render::accepted(&binding, now, id);
+                    preview.job = Some(id);
+                }
                 Err(error) => {
                     render::revoke(&ticket);
                     render::abandon(&binding);

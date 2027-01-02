@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 
 use base64::Engine as _;
+use fub_abi::traits::JobId;
 use fub_abi::Revision;
 use fub_format_craft::xmp::Flag;
 use fub_format_craft::{
@@ -71,6 +72,7 @@ fn without_image(
         size,
         origin: PreviewOrigin::None,
         queued: false,
+        job: None,
         image: None,
         missing: Some(missing),
         limit_bytes: None,
@@ -101,6 +103,7 @@ fn samples() -> Vec<CraftPreview> {
         size,
         origin,
         queued: false,
+        job: None,
         image: Some(image.clone()),
         missing: None,
         limit_bytes: None,
@@ -137,6 +140,7 @@ fn samples() -> Vec<CraftPreview> {
         // La risposta che ha messo in coda il job, col consenso già dato.
         CraftPreview {
             queued: true,
+            job: Some(JobId(7)),
             render: offer(PreviewSubject::FigCraft, RenderConsent::On),
             ..without_image(
                 "Progetti/sito.figcraft",

@@ -329,6 +329,7 @@ fn empty(
         size,
         origin: PreviewOrigin::None,
         queued: false,
+        job: None,
         image: None,
         missing: Some(Missing::Absent),
         limit_bytes: None,

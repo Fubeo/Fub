@@ -9,6 +9,7 @@
 //! `tests/ts_preview.rs`, le tiene uguali.
 
 use base64::Engine as _;
+use fub_abi::traits::JobId;
 use fub_abi::Revision;
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +49,10 @@ pub struct CraftPreview {
     pub origin: PreviewOrigin,
     /// La risposta ha messo in coda il job [`RENDER_JOB`].
     pub queued: bool,
+    /// Il job che farà l'anteprima, con `queued`: un suo errore riguarda solo
+    /// chi lo aspetta. Manca se un altro gesto lo sta ancora accodando.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<JobId>,
     pub image: Option<PreviewImage>,
     /// Perché `image` manca; `None` quando c'è.
     pub missing: Option<Missing>,
