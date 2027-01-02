@@ -386,7 +386,7 @@ describe("le correzioni di T23: la GUI scrive come prima", () => {
       pick(host, "f");
       cut(host);
       pick(host, "b");
-      engine._writeCards(true);
+      engine.contextMenu(null)!.clipboard!.run("cut");
       expect(engine.undo()).toBe(true);
       written();
       await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.clipboard.cut_kept")));
