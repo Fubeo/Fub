@@ -90,6 +90,7 @@
       "size": "small",
       "origin": "none",
       "queued": true,
+      "job": "7",
       "image": null,
       "missing": "absent",
       "limit_bytes": null,

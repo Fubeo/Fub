@@ -445,6 +445,35 @@ describe("renderPreview", () => {
     }
   });
 
+  it("l'errore di un job è solo del documento che l'ha messo in coda", async () => {
+    const jobs: Record<string, string> = { [LOGO]: "7", [SCHIZZO]: "8" };
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const queue = queuing(() => box.host!);
+    const both = { docs: { [LOGO]: { render: { app: "VectorCraft", consent: "on" } }, [SCHIZZO]: { render: { app: "VectorCraft", consent: "on" } } } } as const;
+    const { host, previews, heard } = await boot(both, async (doc, size) => {
+      // La misura piccola di SCHIZZO ha la richiesta ancora in volo.
+      if (size === "small") await gate;
+      return { ...(await queue(doc, size)), job: size === "small" ? "9" : jobs[doc]! };
+    });
+    await previews.renderPreview(LOGO, "large");
+    await previews.renderPreview(SCHIZZO, "large");
+    const flying = previews.renderPreview(SCHIZZO, "small");
+    heard.length = 0;
+    const error = { kind: "conflict", message: "il file sta cambiando" };
+    host.emit({ type: "job_done", id: "7", job: "craft.render", result: { Err: error } });
+    await settle();
+    expect(heard).toEqual([LOGO]);
+    expect(previews.peekPreview(LOGO, "large")).toMatchObject({ preview: { queued: false }, renderError: error });
+    expect(previews.peekPreview(SCHIZZO, "large")).toMatchObject({ preview: { queued: true }, renderError: null });
+    release();
+    expect(await flying).toMatchObject({ preview: { queued: true }, renderError: null });
+    host.emit({ type: "job_done", id: "9", job: "craft.render", result: { Err: error } });
+    await settle();
+    expect(previews.peekPreview(SCHIZZO, "small")?.renderError).toEqual(error);
+    expect(previews.peekPreview(SCHIZZO, "large")?.preview.queued).toBe(true);
+  });
+
   it("il vault che cambia mentre la richiesta è in volo: la risposta non entra", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });

@@ -139,7 +139,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: non c'è niente da aprire, e il clic non crea una nota col nome del file |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Modifica il link…, Togli il link. Un indirizzo scritto da solo non ha un link da togliere |
 | Immagine | Apri nel visore, Copia l'immagine, Copia il link, Larghezza ▸, Sostituisci l'immagine…, Apri con un'altra app, Mostra nell'esploratore. Se il file manca o l'immagine è del web, le voci di quel link e Sostituisci l'immagine… |
-| Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
+| Tag | Cerca le note con questo tag, Mostra nel pannello dei tag, Rinomina il tag ovunque…, Copia il tag |
 | Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
 | Commento | Apri la discussione, Risolvi (con l'avviso e «Annulla»), Copia il testo commentato |
 | Scadenza di un compito (`📅`) | Cambia la data… (il calendario), Aggiungi un promemoria…; Togli la scadenza |
