@@ -403,15 +403,17 @@ impl ViewProvider for HistoryView {
                 let Some(doc) = same_notes(&action, host) else {
                     return Ok(ViewUpdate::None);
                 };
-                let offer = RestoreUndo::current(&doc, host)?;
-                host.set_view_state(UNDO_STATE, None)?;
-                if let Some(offer) = offer {
+                // L'offerta si toglie dopo: un annullamento rifiutato non ha
+                // annullato niente, e deve potersi riprovare. Riuscito, la nota
+                // è cambiata e l'offerta è comunque scaduta.
+                if let Some(offer) = RestoreUndo::current(&doc, host)? {
                     for step in offer.undo.steps {
                         if let fub_abi::command::UndoStep::Command { command, args } = step {
                             host.run_command(&command, args)?;
                         }
                     }
                 }
+                host.set_view_state(UNDO_STATE, None)?;
                 self.redraw(instance, host)
             }
             _ => Ok(ViewUpdate::None),

@@ -302,7 +302,9 @@ fixture e manifesto indipendente. La feature `fub.backup` resta invece uno
 snapshot namespaced dei file nello stesso vault: note, allegati e i tipi che Fub
 non riconosce. Copia i byte, mai il testo: un `.docx`, un PDF o una nota con un
 encoding suo entrano e tornano byte per byte, e il ripristino scrive soltanto
-dove il nome è ancora libero. Ogni snapshot contiene i file per intero: chi ha
+dove il nome è ancora libero. Un nome occupato da un file che Fub non guarda
+resta com'è, si conta nell'esito, e gli altri file tornano lo stesso. Il pannello
+dice com'è andato il ripristino. Ogni snapshot contiene i file per intero: chi ha
 molti allegati grandi li lascia fuori spegnendo `backup.attachments`, in
 Impostazioni › Copie e sincronizzazione; le note entrano sempre.
 Un file che non si legge non ferma il backup: lo snapshot nasce con il resto,
@@ -316,7 +318,8 @@ snapshot nuovo: nessun file perde la sua copia. Se quella copia non si rilegge,
 il backup si ferma con un errore che nomina il file e lo snapshot di prima dello stesso giorno resta
 com'era. La copia nuova si scrive nell'altra cartella
 del giorno (`<data>.1/`), il manifest `snapshots.json` passa a lei e solo allora
-la vecchia si cancella: un guasto a metà lascia intero lo snapshot precedente.
+la vecchia si cancella (se non si lascia cancellare, il backup è comunque
+riuscito): un guasto a metà lascia intero lo snapshot precedente.
 Accanto alla cartella di ogni snapshot sta il suo inventario
 (`<data>.files.json`, o `<data>.1.files.json`): path, dimensione e impronta di
 ogni file copiato. Il ripristino lo confronta con le copie prima di creare

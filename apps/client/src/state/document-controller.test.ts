@@ -137,6 +137,32 @@ describe("recoverDrafts", () => {
       state.vaultRoot = "";
     }
   });
+
+  it("se le bozze non si leggono lo dice, e solo nel vault a cui appartengono", async () => {
+    const { recoverDrafts } = await import("./document-controller-save");
+    const { documentSessions } = await import("./document-session");
+    const { unsavedDrafts } = await import("../host/query");
+    const { t } = await import("../i18n/strings");
+    const { enterVaultVisit, leaveVaultVisit, state } = await import("./store");
+    vi.spyOn(documentSessions, "leftSettled").mockResolvedValue(undefined);
+    const said = t("draft.unread", { reason: "disco spento" });
+    try {
+      // Il vault è già cambiato: l'avviso parlerebbe di quello sbagliato.
+      enterVaultVisit("/a");
+      vi.mocked(unsavedDrafts).mockRejectedValueOnce(new Error("disco spento"));
+      const late = recoverDrafts();
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      expect(await late).toBe(0);
+      expect(document.body.textContent).not.toContain(said);
+
+      vi.mocked(unsavedDrafts).mockRejectedValueOnce(new Error("disco spento"));
+      expect(await recoverDrafts()).toBe(0);
+      expect(document.body.textContent).toContain(said);
+    } finally {
+      state.vaultRoot = "";
+    }
+  });
 });
 
 describe("toggleRecorder", () => {

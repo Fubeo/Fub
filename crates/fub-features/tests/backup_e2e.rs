@@ -597,6 +597,110 @@ fn a_note_that_stopped_being_utf8_does_not_stop_the_restore() {
     assert_eq!(std::fs::read(vault.root.join("c.md")).unwrap(), b"# C\n");
 }
 
+/// **Un file che c'è ma che il vault non guarda non ferma il ripristino.** Una
+/// cartella entrata nel `.gitignore` dopo il backup non sta più nell'anagrafe:
+/// i suoi nomi sembravano liberi, il primo fermava tutto a metà, e le note
+/// dopo di lui non tornavano più, a ogni tentativo.
+#[test]
+fn a_file_the_vault_does_not_look_at_does_not_stop_the_restore() {
+    let vault = Vault::new();
+    vault.put("a.md", "# A\n");
+    vault.put("bozze/b.md", "# B\n");
+    vault.put("c.md", "# C\n");
+    let mut ws = vault.open();
+    let id = backed_up(&mut ws);
+
+    vault.put("bozze/b.md", "# B più nuova\n");
+    vault.put(".gitignore", "bozze/\n");
+    std::fs::remove_file(vault.root.join("a.md")).unwrap();
+    std::fs::remove_file(vault.root.join("c.md")).unwrap();
+    drop(ws);
+    let mut ws = vault.open();
+    let outcome = ws
+        .invoke_command(
+            VAULT_BACKUP_RESTORE,
+            serde_json::json!({ "id": id }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect("restore");
+
+    let read = |path: &str| std::fs::read_to_string(vault.root.join(path)).unwrap();
+    assert_eq!(read("a.md"), "# A\n");
+    assert_eq!(read("c.md"), "# C\n");
+    assert_eq!(read("bozze/b.md"), "# B più nuova\n", "non si sovrascrive");
+    let said = outcome.notify.expect("un esito").to_string();
+    assert!(said.contains("Ripristinati 2 file"), "{said}");
+}
+
+/// «Ripristina» dal pannello dice che cosa ha fatto: con tutti i file al loro
+/// posto il clic finiva nel silenzio, e non si distingueva da un clic perso.
+#[test]
+fn the_panel_says_what_a_restore_did() {
+    let vault = Vault::new();
+    vault.put("a.md", "# A\n");
+    vault.put("b.md", "# B\n");
+    let mut ws = vault.open();
+    let id = backed_up(&mut ws);
+    let press = |ws: &mut Workspace| {
+        let update = ws
+            .view_action(
+                &ViewInstance::only(BACKUP_VIEW),
+                UiAction {
+                    action: ActionId("restore".into()),
+                    payload: serde_json::json!({ "id": id }),
+                    fields: Vec::new(),
+                },
+            )
+            .expect("view_action");
+        serde_json::to_string(&update).unwrap()
+    };
+    std::fs::remove_file(vault.root.join("b.md")).unwrap();
+    ws.reindex().expect("reindex");
+    let one = press(&mut ws);
+    assert!(one.contains("Ripristinati 1 file"), "{one}");
+    let none = press(&mut ws);
+    assert!(none.contains("Ripristinati 0 file"), "{none}");
+}
+
+/// **Il backup riuscito resta riuscito anche se la copia vecchia non se ne
+/// va.** Il manifest nomina già quella nuova: dire «non riuscito» faceva
+/// credere di non avere una copia che c'è.
+#[cfg(unix)]
+#[test]
+fn an_old_copy_that_cannot_be_removed_does_not_fail_the_backup() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let vault = Vault::new();
+    vault.put("a.md", "# A\n");
+    let mut ws = vault.open();
+    let id = backed_up(&mut ws);
+    let old = vault.root.join(".fub/plugins").join(BACKUP_ID).join(&id);
+    let mode = |bits| {
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(bits)).unwrap();
+    };
+    mode(0o555);
+    if std::fs::write(old.join("prova"), b"").is_ok() {
+        return; // chi gira come root scrive comunque: non c'è guasto da provare
+    }
+    vault.put("b.md", "# B\n");
+    ws.reindex().expect("reindex");
+    let outcome = ws.invoke_command(
+        VAULT_BACKUP,
+        serde_json::json!({}),
+        InvokeMode::Apply,
+        Actor::User,
+    );
+    mode(0o755);
+
+    let said = outcome.expect("il backup c'è").notify.unwrap().to_string();
+    assert!(said.contains("Salvati 2 file"), "{said}");
+    std::fs::remove_file(vault.root.join("b.md")).unwrap();
+    ws.reindex().expect("reindex");
+    restore_from(&mut ws, &id);
+    assert!(vault.root.join("b.md").exists());
+}
+
 /// Chi ha un vault pieno di video può lasciarli fuori: le note restano dentro
 /// tutte, anche quella che non si legge come testo.
 #[test]
