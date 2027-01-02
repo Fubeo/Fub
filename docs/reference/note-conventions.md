@@ -308,6 +308,8 @@ $$
   anche lì. Il resto del testo non conta, e nemmeno una dichiarazione dopo un
   `%` sulla sua riga.
 - Un nome che KaTeX conosce già (`\R`) si ridefinisce senza `\renewcommand`.
+  Un `\renewcommand` di un nome che KaTeX non ha vale come `\newcommand`, e la
+  forma con l'asterisco (`\newcommand*`) come quella senza.
   Gli argomenti facoltativi (`[2][a]`) non si leggono.
 - Una dichiarazione che non si legge, scritta a metà o che chiama sé stessa
   senza fine si salta, con un avviso che dice la riga; le altre valgono. Oltre

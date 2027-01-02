@@ -95,6 +95,23 @@ describe("le macro lette da KaTeX", () => {
     expect(render("\\vv")).toContain(">1<");
   });
 
+  it("una formula può ridire un nome della premessa con ogni dichiarazione di LaTeX", () => {
+    setPreamble(compileMacros(katex, "\\newcommand{\\vv}{1}").macros);
+    expect(render("\\renewcommand{\\vv}{2}\\vv")).toContain(">2<");
+    expect(render("\\let\\old\\vv\\renewcommand{\\vv}{3\\old}\\vv")).toMatch(/>31?</);
+    expect(render("\\def\\vv{4}\\vv")).toContain(">4<");
+    expect(render("\\providecommand{\\vv}{5}\\vv")).toContain(">1<");
+  });
+
+  it("la forma con l'asterisco, un \\renewcommand di un nome che KaTeX non ha e una graffa in un commento si leggono", () => {
+    const { macros, problems } = compileMacros(katex, "\\newcommand*{\\va}[1]{\\mathbf{#1}}\n\\renewcommand{\\vb}{2}\n\\newcommand{\\vc}{% apre {\n3}");
+    expect(problems).toEqual([]);
+    setPreamble(macros);
+    expect(render("\\va{x}")).toContain("mathbf");
+    expect(render("\\vb")).toContain(">2<");
+    expect(render("\\vc")).toContain(">3<");
+  });
+
   it("un \\gdef in una formula non cambia la premessa per le altre", () => {
     setPreamble(compileMacros(katex, "\\newcommand{\\k}{1}").macros);
     render("\\gdef\\k{2}\\k");
