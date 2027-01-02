@@ -264,6 +264,22 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     );
   };
 
+  /// Il riquadro che esce aveva il fuoco (il suo menu lo rende al bottone):
+  /// passa al vicino, o al «+», invece di cadere in cima alla pagina.
+  const handFocus = (viewId: string, act: () => void): void => {
+    const el = boxOf(viewId);
+    const active = document.activeElement;
+    const held = el !== null && el.contains(active);
+    const all = visibleBoxes(stack);
+    const at = el ? all.indexOf(el) : -1;
+    act();
+    if (!held || (el.isConnected && !el.hidden)) return;
+    // Il gesto può averlo già portato altrove.
+    if (document.activeElement !== active && document.activeElement !== document.body) return;
+    const near = [...all.slice(at + 1), ...all.slice(0, Math.max(0, at)).reverse()].find((x) => x.isConnected && !x.hidden);
+    (near?.querySelector<HTMLElement>(".box-grip") ?? addBtn).focus({ preventScroll: true });
+  };
+
   let viewFrame = 0;
   lifetime.add(() => cancelAnimationFrame(viewFrame));
   const intoView = (el: HTMLElement): void => {
@@ -370,14 +386,14 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     // Ciò che si toglie si ricorda ogni volta che la modifica si rifà:
     // «Annulla» rimette quello che c'era davvero.
     let gone: { readonly h: BoxHeight; readonly index: number } | null = null;
-    leave(viewId, () =>
+    const take = (): void =>
       change((now) => {
         const boxes = now.tabs.find((x) => x.id === tab.id)?.boxes ?? [];
         const index = boxes.findIndex((b) => b.view === viewId);
         gone = index < 0 ? null : { h: boxes[index]!.h, index };
         return withoutBox(now, tab.id, viewId);
-      }),
-    );
+      });
+    handFocus(viewId, () => leave(viewId, take));
 
     if (!quiet) {
       notify(t("margine.tolto", { name: titleOf(viewId) }), "info", {
@@ -407,7 +423,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       return;
     }
     if (boxToTab(layout, tab.id, viewId, toTabId) === layout) return;
-    leave(viewId, () => change((now) => boxToTab(now, tab.id, viewId, toTabId)));
+    handFocus(viewId, () => leave(viewId, () => change((now) => boxToTab(now, tab.id, viewId, toTabId))));
     // La scheda d'arrivo si accende un attimo: dice dov'è finito.
     const arrival = [...mtabs.querySelectorAll<HTMLElement>(".mtab[data-mtab]")].find((x) => x.dataset.mtab === toTabId);
     if (arrival) flashes.tween(arrival, [{ color: "var(--accent)" }, { color: "var(--accent)", offset: 0.6 }, {}], 900);

@@ -422,9 +422,9 @@ export const clipboardMethods = {
     const path = cardTarget(one).path;
     if (!isVaultPath(path)) return;
     const id = one.id;
-    const epoch = this._epoch;
-    // Dopo ogni attesa: la lavagna è ancora quella, e la scheda c'è ancora.
-    const alive = (): boolean => !this._destroyed && !this._readOnly && this._epoch === epoch
+    const board = this._board;
+    // Dopo ogni attesa: la lavagna è ancora quella (anche se intanto è cambiata), e la scheda c'è ancora.
+    const alive = (): boolean => !this._destroyed && !this._readOnly && this._board === board
       && this._doc !== null && this._doc.nodes.some((node) => node.id === id);
     const count = await pages.count(path);
     if (!alive()) return;

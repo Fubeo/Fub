@@ -470,4 +470,22 @@ describe("ui/margin/tabs (T10)", () => {
       life.close();
     }
   });
+
+  it("la barra che si rifà mentre si scrive un nome lo tiene, e un nome immutato non tocca niente", () => {
+    for (const [typed, expected, writes] of [["Riferimenti", "Riferimenti", 1], [null, null, 0]] as const) {
+      const life = openLifetime();
+      let layout: MarginLayout = { ...defaultLayout(), last: { nota: "n2" } };
+      const change = vi.fn((edit: (now: MarginLayout) => MarginLayout) => void (layout = edit(layout)));
+      const tabs = mountMarginTabs({ container, lifetime: life, getLayout: () => layout, change, getFileGroup: () => "nota" });
+      tabs.sync("nota", currentTab(layout, "nota"), false);
+      container.querySelector<HTMLButtonElement>('.mtab[data-mtab="n2"]')!.click();
+      const input = container.querySelector<HTMLInputElement>(".mtab-in")!;
+      if (typed !== null) input.value = typed;
+      change.mockClear();
+      life.close();
+      expect(layout.tabs.find((x) => x.id === "n2")?.name).toBe(expected);
+      expect(change).toHaveBeenCalledTimes(writes);
+      container.replaceChildren();
+    }
+  });
 });

@@ -130,17 +130,16 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
   const body = panel.querySelector<HTMLElement>(":scope > .declared-view");
   if (body) body.classList.add("box-b");
 
-  if (!panel.querySelector(":scope > header.box-h")) {
-    const header = document.createElement("header");
+  let header = panel.querySelector<HTMLElement>(":scope > header.box-h");
+  if (!header) {
+    header = document.createElement("header");
     header.className = "box-h";
 
     const grip = document.createElement("button");
     grip.type = "button";
     grip.className = "box-grip";
-    grip.setAttribute("aria-label", t("margine.sposta", { name: titleText }));
     grip.setAttribute("aria-keyshortcuts", "Control+Shift+ArrowUp Control+Shift+ArrowDown");
     grip.setAttribute("aria-haspopup", "menu");
-    setTooltip(grip, t("margine.spostaTip"));
     const glyph = iconEl(iconName) ?? iconEl("outline");
     if (glyph) grip.append(glyph);
     grip.append(gripEyes());
@@ -148,7 +147,6 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
 
     const b = document.createElement("b");
     b.className = "box-t";
-    b.textContent = titleText;
     header.append(b);
 
     const count = document.createElement("span");
@@ -165,8 +163,6 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
     more.dataset.boxMenu = "";
     more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-expanded", "false");
-    more.setAttribute("aria-label", t("margine.azioni", { name: titleText }));
-    setTooltip(more, t("margine.azioniTip"));
     const moreSvg = iconEl("more");
     if (moreSvg) more.append(moreSvg);
     header.append(more);
@@ -175,8 +171,9 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
     else panel.prepend(header);
   }
 
-  if (!panel.querySelector(":scope > i.box-size")) {
-    const size = document.createElement("i");
+  let size = panel.querySelector<HTMLElement>(":scope > i.box-size");
+  if (!size) {
+    size = document.createElement("i");
     size.className = "box-size";
     size.setAttribute("role", "separator");
     size.setAttribute("aria-orientation", "horizontal");
@@ -184,10 +181,21 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
     size.setAttribute("aria-valuemax", String(BOX_MAX));
     size.setAttribute("aria-valuenow", String(BOX_MIN));
     size.tabIndex = 0;
-    size.setAttribute("aria-label", t("margine.altezzaLabel", { name: titleText }));
-    setTooltip(size, t("margine.altezzaTip"));
     panel.append(size);
   }
+
+  // Le scritte a ogni giro: il pannello di un documento resta lo stesso
+  // elemento anche quando cambia la lingua.
+  const grip = header.querySelector<HTMLElement>(".box-grip")!;
+  grip.setAttribute("aria-label", t("margine.sposta", { name: titleText }));
+  setTooltip(grip, t("margine.spostaTip"));
+  const shownTitle = header.querySelector<HTMLElement>(".box-t")!;
+  if (shownTitle.textContent !== titleText) shownTitle.textContent = titleText;
+  const more = header.querySelector<HTMLElement>(".box-more")!;
+  more.setAttribute("aria-label", t("margine.azioni", { name: titleText }));
+  setTooltip(more, t("margine.azioniTip"));
+  size.setAttribute("aria-label", t("margine.altezzaLabel", { name: titleText }));
+  setTooltip(size, t("margine.altezzaTip"));
 
   if (body) {
     life.listen(body, "scroll", () => boxEdges(panel), { passive: true });

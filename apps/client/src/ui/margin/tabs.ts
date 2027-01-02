@@ -369,12 +369,13 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       const raw = input.value.trim();
       return raw.length === 0 || raw === t(`margine.tab.${tab.id}` as Key) ? null : raw;
     };
+    const touched = (): boolean => written() !== tab.name || icon !== tab.icon;
     let finished = false;
     // Il fuoco che esce scrive un giro dopo: una ricarica non lo aspetta.
     editLife.add(declareField({
       name: () => marginTabLabel(tab),
       at: () => input,
-      holds: () => input.isConnected && (written() !== tab.name || icon !== tab.icon),
+      holds: () => input.isConnected && touched(),
       text: () => JSON.stringify([input.value, icon]),
       commit: () => finish(true),
     }));
@@ -400,6 +401,12 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tab.id}"]`)?.focus({ preventScroll: true });
       }
     };
+
+    // La barra si rifà (arrivano i pannelli del documento) e si porta via il
+    // campo: ciò che si era scritto vale come uscendone.
+    renderLife?.add(() => {
+      if (!finished && touched()) finish(true);
+    });
 
     // Il campo cresce col nome: la fila si rimisura a ogni lettera.
     editLife.listen(input, "input", () => {
