@@ -103,6 +103,7 @@ const FAILED: &str = "failed";
 const E_SCHEMA: &str = "e_schema";
 const E_DIR: &str = "e_dir";
 const E_DAMAGED: &str = "e_damaged";
+const E_COUNT: &str = "e_count";
 const E_INVENTORY: &str = "e_inventory";
 const E_PARTIAL: &str = "e_partial";
 const P_BACKUP_PARTIAL: &str = "p_backup_partial";
@@ -179,6 +180,11 @@ pub fn catalog() -> Vec<StringCatalog> {
                 E_DAMAGED,
                 "Lo snapshot «{id}» è incompleto o alterato, non ripristino niente: \
                  {n} copie non tornano ({files}).",
+            )
+            .with(
+                E_COUNT,
+                "Lo snapshot «{id}» è incompleto o alterato, non ripristino niente: \
+                 dovrebbe avere {expected} file e ne risultano {found}.",
             )
             .with(
                 E_INVENTORY,
@@ -283,6 +289,11 @@ pub fn catalog() -> Vec<StringCatalog> {
                 E_DAMAGED,
                 "Snapshot «{id}» is incomplete or altered, nothing restored: {n} \
                  copies do not match ({files}).",
+            )
+            .with(
+                E_COUNT,
+                "Snapshot «{id}» is incomplete or altered, nothing restored: it \
+                 should have {expected} files, {found} found.",
             )
             .with(
                 E_INVENTORY,
@@ -805,6 +816,8 @@ fn restore(
     // fermato non lascia niente a metà.
     let mut from_create: Vec<(DocId, Vec<u8>)> = Vec::new();
     let mut damaged: Vec<String> = Vec::new();
+    // Quanti file risultano, quando non sono quelli che il manifest ricorda.
+    let mut counted: Option<usize> = None;
     if snapshot.inventory {
         let inventory = read_inventory(host, dir)?.ok_or_else(|| {
             PluginError::Internal(Text::message(E_INVENTORY, vec![Arg::text(ID, &id)]))
@@ -814,7 +827,7 @@ fn restore(
         // basta una che non torni per non credergli: i byte sarebbero giusti,
         // ma l'elenco delle note no.
         if inventory.files.len() != snapshot.n as usize {
-            damaged.push(format!("{} su {}", inventory.files.len(), snapshot.n));
+            counted = Some(inventory.files.len());
         }
         let known: std::collections::BTreeSet<&str> = inventory
             .files
@@ -851,10 +864,7 @@ fn restore(
             .filter_map(|path| path.strip_prefix(&prefix).map(str::to_owned))
             .collect();
         if listed.len() != snapshot.n as usize {
-            return Err(damaged_error(
-                &id,
-                &[format!("{} su {}", listed.len(), snapshot.n)],
-            ));
+            return Err(count_error(&id, listed.len(), snapshot.n));
         }
         for rel in listed {
             if existing.contains(&rel) {
@@ -871,6 +881,10 @@ fn restore(
     }
     if !damaged.is_empty() {
         return Err(damaged_error(&id, &damaged));
+    }
+    // Senza un nome da dire resta il numero.
+    if let Some(found) = counted {
+        return Err(count_error(&id, found, snapshot.n));
     }
     let n = from_create.len() as i64;
     if mode.is_dry_run() {
@@ -968,6 +982,18 @@ fn rotate(store: &mut Store, fresh: &str, keep: usize) -> Vec<String> {
         .collect();
     store.snapshots.retain(|s| !dropped.contains(&s.id));
     dirs
+}
+
+/// Il numero dei file dello snapshot non è quello che il manifest ricorda.
+fn count_error(id: &str, found: usize, expected: u32) -> PluginError {
+    PluginError::Internal(Text::message(
+        E_COUNT,
+        vec![
+            Arg::text(ID, id),
+            Arg::int("found", found as i64),
+            Arg::int("expected", i64::from(expected)),
+        ],
+    ))
 }
 
 /// L'errore di uno snapshot che non torna, con i primi path che non tornano:

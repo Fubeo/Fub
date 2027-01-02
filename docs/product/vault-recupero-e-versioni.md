@@ -68,7 +68,7 @@ Cestinando una nota aperta dall'albero o dai menu, le ultime parole scritte si
 salvano prima: nel cestino va la nota com'è a schermo, e «Annulla» la riporta
 intera. Se non si riescono a salvare (il disco rifiuta, il file è cambiato da
 fuori) la nota resta dov'è e un avviso lo dice; tra più note scelte insieme
-restano solo quelle.
+restano solo quelle. Se è il cestino a rifiutarla, l'avviso dice quale nota.
 
 Il sidecar è un aiuto, non l'unica copia della nota. Se manca o non è
 compatibile, il comportamento di degrado deve preservare il contenuto e usare

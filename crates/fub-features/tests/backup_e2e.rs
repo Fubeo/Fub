@@ -729,6 +729,7 @@ mod in_memory {
     use fub_abi::command::InvokeMode;
     use fub_abi::error::PluginError;
     use fub_abi::model::DocId;
+    use fub_abi::text::{Arg, Text};
     use fub_abi::traits::{CommandProvider, DataRead, DataWrite, VaultRead, VaultStructure};
     use fub_features::{BackupCommands, VAULT_BACKUP, VAULT_BACKUP_RESTORE};
     use fub_sdk::testing::MemoryHost;
@@ -1005,11 +1006,36 @@ mod in_memory {
     /// Il ripristino che si ferma non ha creato niente, e lo dice con il nome
     /// della copia che non torna: in prova come in esecuzione.
     fn assert_the_restore_stops(host: &mut MemoryHost, id: &str, culprit: &str) {
+        assert_the_restore_says(host, id, |error| {
+            assert!(error.to_string().contains(culprit), "{error}")
+        });
+    }
+
+    /// Il numero che non torna è una frase del catalogo, non un pezzo d'italiano
+    /// messo al posto dei nomi: la legge anche chi usa Fub in inglese.
+    fn assert_the_restore_counts(host: &mut MemoryHost, id: &str, found: i64, expected: i64) {
+        assert_the_restore_says(host, id, |error| {
+            let PluginError::Internal(Text::Message(message)) = error else {
+                panic!("una frase del catalogo: {error:?}")
+            };
+            assert_eq!(message.key, "e_count");
+            assert_eq!(
+                message.args,
+                [
+                    Arg::text("id", id),
+                    Arg::int("found", found),
+                    Arg::int("expected", expected),
+                ]
+            );
+        });
+    }
+
+    fn assert_the_restore_says(host: &mut MemoryHost, id: &str, check: impl Fn(&PluginError)) {
         for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
             let error = BackupCommands
                 .invoke(VAULT_BACKUP_RESTORE, json!({ "id": id }), mode, host)
                 .expect_err("lo snapshot non torna");
-            assert!(error.to_string().contains(culprit), "{error}");
+            check(&error);
         }
         assert!(
             host.read_document(&DocId::new("a.md")).is_err(),
@@ -1092,7 +1118,7 @@ mod in_memory {
     fn an_inventory_with_another_number_of_entries_than_the_manifest_stops_the_restore() {
         let (mut host, id) = backed_up_and_trashed();
         remember_notes(&mut host, 3);
-        assert_the_restore_stops(&mut host, &id, "2 su 3");
+        assert_the_restore_counts(&mut host, &id, 2, 3);
     }
 
     /// Una copia che l'inventario non nomina ferma il ripristino anche quando
@@ -1129,7 +1155,7 @@ mod in_memory {
         trash(&mut host, "a.md");
         trash(&mut host, "b.md");
         host.data_remove(&format!("{id}/b.md")).unwrap();
-        assert_the_restore_stops(&mut host, &id, "1 su 2");
+        assert_the_restore_counts(&mut host, &id, 1, 2);
     }
 
     /// Le note vive non contano: una copia rovinata di una nota che nel vault

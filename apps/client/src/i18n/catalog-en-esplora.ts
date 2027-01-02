@@ -298,6 +298,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "trash.move": "Move to trash",
 "trash.moved": "«{doc}» is in the trash.",
 "trash.moved_many": "{n} notes are in the trash.",
+"trash.failed": "Could not move «{doc}» to the trash: {reason}",
 "trash.failed_many": "Could not move {n} notes to the trash: {docs}.",
 "trash.confirm_delete_many": "Move {n} notes to the trash?",
 "trash.delete_title_many": "Delete notes",

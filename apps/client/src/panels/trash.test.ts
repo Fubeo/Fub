@@ -45,7 +45,7 @@ vi.mock("../state/document-session", () => ({
   },
 }));
 
-import { trashManyWithConfirm, trashWithConfirm } from "./trash";
+import { trashManyWithConfirm, trashOrThrow, trashWithConfirm } from "./trash";
 import { closeDocument } from "../state/document-controller-open";
 import { documentSessions } from "../state/document-session";
 import { confirm } from "../host/dialog";
@@ -130,6 +130,25 @@ describe("cestinare una nota", () => {
   it("delega alla sessione la cancellazione della bozza", async () => {
     await trashWithConfirm("vittima.md");
     expect(documentSessions.delete).toHaveBeenCalledWith("vittima.md", expect.any(Function));
+  });
+
+  it("se la nota non si cestina lo dice col suo nome, e torna scrivibile", async () => {
+    vi.mocked(trashNote).mockRejectedValueOnce(new Error("il disco è pieno"));
+    await trashWithConfirm("Note/vittima.md");
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("Note/vittima.md");
+    expect(closeDocument).not.toHaveBeenCalled();
+    expect(vi.mocked(notify).mock.calls).toEqual([
+      [t("trash.failed", { doc: "vittima", reason: "il disco è pieno" }), "guasto"],
+    ]);
+  });
+
+  // La lavagna dice i guasti al suo posto: riceve l'errore, col nome dentro.
+  it("a chi dice i guasti da sé l'errore arriva col nome della nota", async () => {
+    vi.mocked(trashNote).mockRejectedValueOnce(new Error("il disco è pieno"));
+    await expect(trashOrThrow("Note/vittima.md")).rejects.toThrow(
+      t("trash.failed", { doc: "vittima", reason: "il disco è pieno" }),
+    );
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("non chiude niente per una nota che non era aperta", async () => {

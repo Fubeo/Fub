@@ -38,6 +38,16 @@ const TAG = "tag";
 const PAGE_SIZE = 50;
 
 let lastDocument: string | null = null;
+/// I semi dei grafi locali disegnati, e come si chiamano adesso: il provider
+/// salva il percorso scelto, e una nota rinominata col grafo aperto o chiuso lo
+/// lascia indietro.
+const seeds = new Map<string, string>();
+/// Il vault di `lastDocument` e di `seeds`: in un altro lo stesso percorso è
+/// un'altra nota. Si guarda la radice e non il segnale `vault`, che arriva dopo
+/// la prima nota della finestra ritrovata.
+let memoryVault: string | undefined;
+/// Le barre montate: «Attorno a» dice la nota di `lastDocument`.
+const scopeBars = new Set<() => void>();
 /// Il grafo com'era quando la sua linguetta si è chiusa, col vault a cui
 /// appartiene: in un altro vault una nota con lo stesso percorso è un'altra.
 let remembered: { vault: string | undefined; layout: GraphLayout } | undefined;
@@ -48,10 +58,48 @@ export function activeGraphChart(): GrafoChart | null {
   return entry ? (chartsByPane.get(entry) ?? null) : null;
 }
 
+function rememberVault(): void {
+  const vault = openVaultRoot();
+  if (vault === memoryVault) return;
+  memoryVault = vault;
+  lastDocument = null;
+  seeds.clear();
+}
+
+function recentDocument(): string | null {
+  rememberVault();
+  return lastDocument;
+}
+
+function activated(doc: string | null): void {
+  rememberVault();
+  if (doc) lastDocument = doc;
+}
+
+function documentRenamed({ from, to }: { from: string; to: string }): void {
+  for (const [saved, current] of seeds) if (current === from) seeds.set(saved, to);
+  if (lastDocument !== from) return;
+  lastDocument = to;
+  for (const sync of scopeBars) sync();
+}
+
+function documentRemoved({ id }: { id: string }): void {
+  if (lastDocument !== id) return;
+  lastDocument = null;
+  for (const sync of scopeBars) sync();
+}
+
 export function mountGraph(lifetime: Lifetime): void {
+  lifetime.add(on("active-doc", activated));
+  // Col fuoco sul grafo nessuna nota è attiva, e `active-doc` tace: la nota
+  // rinominata o eliminata restava quella di «Attorno a».
+  lifetime.add(onEvent("document_renamed", documentRenamed));
+  lifetime.add(onEvent("entry_renamed", documentRenamed));
+  lifetime.add(onEvent("document_removed", documentRemoved));
+  lifetime.add(onEvent("entry_removed", documentRemoved));
   lifetime.add(
-    on("active-doc", (doc) => {
-      if (doc) lastDocument = doc;
+    on("vault", () => {
+      for (const sync of scopeBars) sync();
     }),
   );
   registerCustomRenderer(GRAPH_NS, renderGraph);
@@ -151,6 +199,9 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
   let disposed = false;
 
   const act = (action: string, p: Record<string, unknown>): void => {
+    // Il seme scelto adesso è quello, anche se un altro di quel nome se n'è andato.
+    const chosen = p[DOC];
+    if (action === SEED && typeof chosen === "string") seeds.set(chosen, chosen);
     onAction({ action, payload: p }, []);
   };
 
@@ -170,7 +221,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
   const bar = createGraphBar(
     {
       data: () => data,
-      seedDoc: () => data.local?.seed ?? lastDocument,
+      seedDoc: () => data.local?.seed ?? recentDocument(),
       onAction: act,
       onFilterInput: (q) => chart?.setFilter(q),
       onShuffle: () => chart?.shuffle(),
@@ -196,7 +247,9 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
   root.append(bar.element, body, statusEl, listDetails);
   host.replaceChildren(root);
 
+  let retranslateState = (): void => {};
   const setCenterState = (kind: "loading" | "empty" | "error" | "none", onRetry?: () => void): void => {
+    retranslateState = () => setCenterState(kind, onRetry);
     if (kind === "none") {
       stateBox.hidden = true;
       stateBox.replaceChildren();
@@ -340,7 +393,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
         const foc = st.focus >= 0 ? st.meta[st.focus] : undefined;
         if (foc && foc.kind === "note" && !foc.fake) return foc.id;
       }
-      return data.local?.seed ?? lastDocument;
+      return data.local?.seed ?? recentDocument();
     },
   });
   life.add(() => paneEntry.dispose());
@@ -401,7 +454,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
 
         created.mount(stage);
         created.setData(data);
-        created.setSeed(data.local?.seed ?? lastDocument);
+        created.setSeed(data.local?.seed ?? recentDocument());
         created.setOpen(openDocuments());
 
         pathView = createPathView({
@@ -409,7 +462,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
           chart: created,
           isLocalScope: () => data.local !== null,
           switchToAllScope: () => act(SEED, { [DOC]: "" }),
-          seedNote: () => data.local?.seed ?? lastDocument,
+          seedNote: () => data.local?.seed ?? recentDocument(),
           lifetime: life,
         });
         created.setPath(pathView.layer);
@@ -458,8 +511,8 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
 
   life.add(
     on("active-doc", (activeId) => {
-      if (activeId) lastDocument = activeId;
-      chart?.setSeed(data.local?.seed ?? lastDocument);
+      activated(activeId);
+      chart?.setSeed(data.local?.seed ?? recentDocument());
       bar.sync();
     }),
   );
@@ -469,7 +522,22 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
   // aspetta il gesto. Dentro un lotto (decisione 0011) `index_updated` non
   // arriva, arriva `batch_ended` una volta sola: tanti file creati fuori da
   // Fub sono un lotto, e senza la seconda riga il bottone non compariva.
-  const stale = () => bar.setIndexStale(true);
+  const stale = () => {
+    bar.setIndexStale(true);
+    followSeed();
+  };
+  // La nota di mezzo rinominata si porta dietro il suo grafo: il seme nuovo si
+  // dice al provider, ma a indice fatto, o il grafo tornerebbe vuoto.
+  const followSeed = (): void => {
+    const seed = data.local?.seed;
+    const current = seed === undefined ? undefined : seeds.get(seed);
+    if (!disposed && current !== undefined && current !== seed) act(SEED, { [DOC]: current });
+  };
+  rememberVault();
+  if (data.local && !seeds.has(data.local.seed)) seeds.set(data.local.seed, data.local.seed);
+  queueMicrotask(followSeed);
+  scopeBars.add(bar.sync);
+  life.add(() => scopeBars.delete(bar.sync));
   life.add(onEvent("index_updated", stale));
   life.add(onEvent("batch_ended", stale));
 
@@ -481,9 +549,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
       bar.sync();
       drawList();
       chart?.refreshSay();
-      if (data.nodes.length === 0 && !stage.hasAttribute("aria-busy")) {
-        setCenterState("empty");
-      }
+      retranslateState();
     }),
   );
 
