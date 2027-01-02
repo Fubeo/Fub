@@ -16,6 +16,7 @@ import { textLines } from "../../../line-breaks";
 import { carriedMarkdown } from "../comments/copy";
 import { formulaAt } from "../menu";
 import { isStrictlyInsideCode } from "../parser";
+import { writtenTex } from "./written-tex";
 
 /// Una formula tolta dai suoi delimitatori.
 export interface Unwrapped {
@@ -59,7 +60,7 @@ export function unwrapFormula(text: string): Unwrapped | null {
     const inner = fenced[2]!;
     const nested = unwrapFormula(inner);
     if (nested) return { tex: nested.tex, display: true };
-    const tex = inner.trim();
+    const tex = writtenTex(inner);
     return tex && !hasDollar(tex) ? { tex, display: true } : null;
   }
   let inner: string | null = null;
@@ -81,7 +82,7 @@ export function unwrapFormula(text: string): Unwrapped | null {
     if (hasDollar(inner) || /^\s|\s$/.test(inner)) return null;
   }
   if (inner === null || inner.endsWith("\\") && !inner.endsWith("\\\\")) return null;
-  const tex = inner.trim();
+  const tex = writtenTex(inner);
   return tex ? { tex, display } : null;
 }
 
@@ -162,7 +163,7 @@ function convertProse(text: string): string {
     }
     const close = delimiter(text, open === "(" ? ")" : "]", at + 2);
     const inner = close < 0 ? "" : text.slice(at + 2, close);
-    if (close < 0 || /\n[ \t]*\n/.test(inner) || !inner.trim()) {
+    if (close < 0 || /\n[ \t]*\n/.test(inner) || !writtenTex(inner)) {
       out += text.slice(at, at + 2);
       at += 2;
       continue;
@@ -170,7 +171,7 @@ function convertProse(text: string): string {
     if (open === "[") {
       out += `$$${inner}$$`;
     } else {
-      const tex = onOneLine(inner.trim());
+      const tex = writtenTex(onOneLine(inner));
       // Un dollaro di chiusura seguito da una cifra non chiude (`$x$2`), e uno
       // dentro (`\text{se $x$}`) chiuderebbe prima: lì la formula si scrive
       // coi due dollari.

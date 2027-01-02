@@ -2,9 +2,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { history, redo, undo } from "@codemirror/commands";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { liveReveal, type RevealPolicy } from "../../../live-reveal";
+import { liveReveal, mathSource, type RevealPolicy } from "../../../live-reveal";
 import { markdownKeymap } from "../commands";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
@@ -117,6 +117,26 @@ describe.each<[RevealPolicy, string, string]>([["elemento", "LF", "\n"], ["eleme
     expect(said).toHaveLength(1);
     await said[0]!.action!.run();
     expect(copied).toEqual(["xy"]);
+  });
+
+  it("una barra in fondo, di un comando appena cominciato, non protegge il dollaro di chiusura", async () => {
+    const view = mount("uno $x|$ due $z$", policy, breaks);
+    view.dispatch({ effects: StateEffect.appendConfig.of(mathSource.of(true)) });
+    await open(view);
+    const field = () => document.querySelector<HTMLTextAreaElement>("textarea.cm-fub-mx-latex");
+    await vi.waitFor(() => expect(field()).not.toBeNull());
+    const source = field()!;
+    const put = async (value: string) => {
+      source.focus();
+      source.value = value;
+      source.setSelectionRange(value.length, value.length);
+      source.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await settle();
+    };
+    await put("x\\");
+    expect(text(view)).toBe("uno $x$ due $z$");
+    await put("x\\pi");
+    expect(text(view)).toBe("uno $x\\pi$ due $z$");
   });
 
   it("cambiata altrove, il TeX di là resta", async () => {
