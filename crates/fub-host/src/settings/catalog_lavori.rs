@@ -45,6 +45,11 @@ pub(super) fn lavori_it(it: StringCatalog) -> StringCatalog {
          vault. Controlla che si possa aprire e riprova. Dettaglio: {reason}",
     )
     .with(
+        "host.job.vault_folder_gone",
+        "L'indice non è stato rifatto: la cartella del vault non c'è più, quindi Fub ha tenuto \
+         quello che aveva. Rimetti la cartella al suo posto, poi chiudi e riapri il vault.",
+    )
+    .with(
         "host.job.no_threads",
         "Il vault non si apre: il sistema non lascia avviare altri lavori a Fub. Chiudi \
          qualche programma e riprova. Dettaglio: {reason}",
@@ -89,6 +94,11 @@ pub(super) fn lavori_en(en: StringCatalog) -> StringCatalog {
         "host.job.index_not_rebuilt",
         "The index was not rebuilt: Fub cannot read a file or folder of the vault. Check that \
          it can be opened and try again. Detail: {reason}",
+    )
+    .with(
+        "host.job.vault_folder_gone",
+        "The index was not rebuilt: the vault folder is no longer there, so Fub kept what it \
+         had. Put the folder back in its place, then close and reopen the vault.",
     )
     .with(
         "host.job.no_threads",

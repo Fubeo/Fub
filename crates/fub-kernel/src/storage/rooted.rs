@@ -15,6 +15,7 @@ use super::{
 mod append;
 #[cfg(test)]
 mod case_only_tests;
+mod listing;
 
 /// Filesystem di produzione ancorato alla directory aperta al mount.
 ///
@@ -1084,30 +1085,7 @@ impl VaultStorage for RootedFsStorage {
     }
 
     fn list(&self, dir: &Utf8Path) -> io::Result<Vec<DirEntry>> {
-        let read = if dir == self.root {
-            self.dir.entries()?
-        } else {
-            self.dir.read_dir(self.rel(dir)?)?
-        };
-        // Una voce tolta mentre si elenca è una voce in meno, non un elenco
-        // fallito: basta che ci sia ancora la cartella.
-        let (mut out, mut gone) = (Vec::new(), false);
-        for entry in read {
-            let entry = entry?;
-            let Some(path) = super::utf8_entry_path(dir, &entry.file_name()) else {
-                continue;
-            };
-            match Self::stat_entry(&entry) {
-                Ok(stat) => out.push(DirEntry { path, stat }),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => gone = true,
-                Err(error) => return Err(error),
-            }
-        }
-        if gone {
-            self.stat_following(dir)?;
-        }
-        out.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(out)
+        self.list_entries(dir)
     }
 
     fn stat(&self, path: &Utf8Path) -> io::Result<Stat> {
