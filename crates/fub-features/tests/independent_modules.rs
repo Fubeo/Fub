@@ -109,6 +109,9 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 /// - `new_names` è la nascita di un file da un comando (nome, rifiuti, esito):
 ///   i disegni e le annotazioni (`draw`), le lavagne (`lavagna`) e le Basi
 ///   (`base`) avevano la stessa regola in più copie; ognuno porta le sue frasi.
+/// - `refusal` mette il perché di un errore dentro un'altra frase, nella lingua
+///   di chi usa Fub: `commands`, `template` e `versioning` ci mettevano la riga
+///   del log; ognuno passa il suo catalogo, e non nomina nessuna feature.
 /// - `frontmatter` dice dove comincia e finisce il frontmatter e quali righe
 ///   sono di quale proprietà: lo chiedono `properties`, `tags`, `commands` (i
 ///   link rinominati) e `template`, e quattro letture diverse perdevano righe;
@@ -132,6 +135,7 @@ const SHARED: &[&str] = &[
     "counted",
     "source_lines",
     "new_names",
+    "refusal",
     "frontmatter",
     "carried",
     "footnotes",

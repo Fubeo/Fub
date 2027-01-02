@@ -476,21 +476,26 @@ fn wrap_selection(expanded: String, mark: &str, selected: &str) -> String {
     format!("{expanded}{gap}{selected}")
 }
 
-fn compensate_extract(
+pub(super) fn compensate_extract(
     host: &mut dyn HostApi,
     created: &DocId,
     failure: PluginError,
 ) -> PluginError {
     match host.trash_document(created) {
         Ok(_) => failure,
-        Err(cleanup) => PluginError::Conflict(Text::message(
-            E_EXTRACT_CLEANUP,
-            vec![
-                Arg::text("reason", failure.to_string()),
-                Arg::text(A_DOC, created.as_str()),
-                Arg::text("cleanup", cleanup.to_string()),
-            ],
-        )),
+        Err(cleanup) => {
+            let catalogs = catalog();
+            let [failure, cleanup] =
+                [&failure, &cleanup].map(|error| crate::refusal::reason(error, &catalogs, &*host));
+            PluginError::Conflict(Text::message(
+                E_EXTRACT_CLEANUP,
+                vec![
+                    Arg::text("reason", failure),
+                    Arg::text(A_DOC, created.as_str()),
+                    Arg::text("cleanup", cleanup),
+                ],
+            ))
+        }
     }
 }
 

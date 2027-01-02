@@ -192,6 +192,7 @@ const E_EXTRACT_CLEANUP: &str = "e_extract_cleanup";
 const E_SOURCE_CHANGED: &str = "e_source_changed";
 const E_SOURCE_COPIED: &str = "e_source_copied";
 const E_BAD_FRONTMATTER: &str = "e_bad_frontmatter";
+const E_FRONTMATTER_TOO_NESTED: &str = "e_frontmatter_too_nested";
 const E_BAD_FRONTMATTER_MAP: &str = "e_bad_frontmatter_map";
 const E_BAD_ZONE: &str = "e_bad_zone";
 const E_BAD_INSTANT: &str = "e_bad_instant";
@@ -255,7 +256,7 @@ use create::{context_at, valid_date};
 use extract::{check_relative_links, extract};
 #[cfg(test)]
 use insert::{datetime_now, insert_target, split_frontmatter};
-use insert::{insert_datetime, insert_template, why};
+use insert::{insert_datetime, insert_template};
 use marks::{strip_marks, unmarked_properties};
 pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;

@@ -253,7 +253,7 @@ pub(super) fn vault_replace(
             vec![
                 Arg::int(A_OCCURRENCES, occorrenze as i64),
                 Arg::int(A_NOTES, planned.len() as i64),
-                Arg::text(A_FAILED, why(&skipped)),
+                Arg::text(A_FAILED, why(host, &skipped)),
             ],
         )
     };
@@ -304,7 +304,7 @@ pub(super) fn vault_replace(
             vec![
                 Arg::int(A_OCCURRENCES, replaced as i64),
                 Arg::int(A_NOTES, made as i64),
-                Arg::text(A_FAILED, why(&failed)),
+                Arg::text(A_FAILED, why(host, &failed)),
             ],
         )
     };

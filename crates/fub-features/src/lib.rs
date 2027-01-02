@@ -206,6 +206,16 @@ pub mod template;
 pub mod trash;
 #[cfg(feature = "versioning")]
 pub mod versioning;
+// Un errore detto dentro la frase di un altro: nella lingua della persona, mai
+// la sua forma tecnica; non nomina nessuna feature.
+#[cfg(any(
+    test,
+    feature = "commands",
+    feature = "template",
+    feature = "versioning"
+))]
+#[allow(dead_code)]
+mod refusal;
 // La regola delle parole: la usano le statistiche (contare) e il versioning
 // (il conto fra due versioni); non nomina nessuna feature.
 #[cfg(any(feature = "stats", feature = "versioning"))]

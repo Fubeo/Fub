@@ -264,7 +264,7 @@ pub(super) fn merge(
             vec![
                 Arg::int(A_COUNT, made as i64),
                 Arg::text(A_DOC, into.as_str()),
-                Arg::text(A_FAILED, why(&failed)),
+                Arg::text(A_FAILED, crate::refusal::why(&failed, &catalog(), &*host)),
             ],
         )
     };

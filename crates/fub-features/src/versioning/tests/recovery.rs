@@ -610,3 +610,29 @@ fn a_restore_that_cannot_keep_the_text_writes_nothing() {
         "oggi"
     );
 }
+
+/// E il motivo è una frase, nella lingua della persona.
+#[test]
+fn a_restore_that_cannot_keep_the_text_says_why_in_words() {
+    use crate::refusal::tests::{plain, speaking};
+    for (language, expected) in [
+        ("it", "Motivo: un file non si è potuto leggere o scrivere"),
+        ("en", "Reason: a file could not be read or written"),
+    ] {
+        let doc = id("note.md");
+        let mut host = speaking(language).with_document(doc.as_str(), "oggi");
+        let store = VersionStore::open(&mut host).unwrap();
+        let old = store.snapshot(&doc, b"ieri", &mut host).unwrap().unwrap();
+        host.denies_write(INDEX_FILE);
+        let refused = VersioningCommands::over(store)
+            .invoke(
+                VERSION_RESTORE,
+                serde_json::json!({ DOC: doc.as_str(), TS: old.ts }),
+                InvokeMode::Apply,
+                &mut host,
+            )
+            .expect_err("il testo di adesso non si salva");
+        let text = plain(&host, &catalog(), refused.message());
+        assert!(text.contains(expected), "{text}");
+    }
+}

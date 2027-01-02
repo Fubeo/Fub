@@ -140,8 +140,8 @@ pub(super) fn note_table_sheet(
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
     if let Some(revert) = args.text("revert") {
-        let revert: Revert = serde_json::from_str(revert)
-            .map_err(|error| PluginError::BadArgs(one(E_NOT_JSON, A_REASON, &error.to_string())))?;
+        let revert: Revert =
+            serde_json::from_str(revert).map_err(|error| PluginError::BadArgs(not_json(&error)))?;
         return undo_sheet(revert, mode, host);
     }
     let context = host.active_context();
@@ -180,7 +180,7 @@ pub(super) fn note_table_sheet(
     let sheet = sheet_name(host, &doc)?;
     let file_name = sheet.as_str().rsplit('/').next().unwrap_or(sheet.as_str());
     let written = values::of_values(file_name, &label(host, N_FIRST_SHEET), &rows, true)
-        .map_err(|error| values_error(&sheet, error))?;
+        .map_err(|error| values_error(&*host, &sheet, error))?;
 
     if mode.is_dry_run() {
         // L'embed col percorso intero: il foglio non c'è ancora, e la forma
@@ -300,12 +300,13 @@ fn undo_sheet(
     if let Err(error) = host.apply_edit(&revert.doc, edit) {
         // La nota non si è scritta: il foglio torna dov'era.
         if let Err(restore) = host.restore_document(&entry, Some(revert.sheet.clone())) {
+            let reason = crate::refusal::reason(&restore, &catalog(), &*host);
             return Err(PluginError::Internal(Text::message(
                 E_SHEET_REVERT,
                 vec![
                     Arg::text(A_SHEET, revert.sheet.as_str()),
                     Arg::text(A_ENTRY, entry.as_str()),
-                    Arg::text(A_REASON, restore.to_string()),
+                    Arg::text(A_REASON, reason),
                 ],
             )));
         }
@@ -329,13 +330,18 @@ fn rolled_back(
 ) -> PluginError {
     match host.trash_document_if(sheet, revision) {
         Ok(_) => error,
-        Err(and) => PluginError::Internal(Text::message(
-            E_SHEET_WRITE,
-            vec![
-                Arg::text(A_SHEET, sheet.as_str()),
-                Arg::text(A_REASON, format!("{error}; {and}")),
-            ],
-        )),
+        Err(and) => {
+            let catalogs = catalog();
+            let [first, second] =
+                [&error, &and].map(|error| crate::refusal::reason(error, &catalogs, &*host));
+            PluginError::Internal(Text::message(
+                E_SHEET_WRITE,
+                vec![
+                    Arg::text(A_SHEET, sheet.as_str()),
+                    Arg::text(A_REASON, format!("{first}; {second}")),
+                ],
+            ))
+        }
     }
 }
 
@@ -444,7 +450,7 @@ fn label(host: &dyn HostApi, key: &str) -> String {
 }
 
 /// Perché i valori non sono diventati un foglio, in una frase.
-fn values_error(sheet: &DocId, error: ValuesError) -> PluginError {
+fn values_error(host: &dyn HostApi, sheet: &DocId, error: ValuesError) -> PluginError {
     match error {
         ValuesError::Empty => PluginError::BadArgs(Text::key(E_SHEET_EMPTY)),
         ValuesError::TooLarge { rows, columns } => PluginError::BadArgs(Text::message(
@@ -458,13 +464,17 @@ fn values_error(sheet: &DocId, error: ValuesError) -> PluginError {
         ValuesError::NotFinite { cell } | ValuesError::Currency { cell } => {
             PluginError::BadArgs(one(E_SHEET_CELL, A_CELL, &cell))
         }
-        other => PluginError::Internal(Text::message(
-            E_SHEET_WRITE,
-            vec![
-                Arg::text(A_SHEET, sheet.as_str()),
-                Arg::text(A_REASON, other.to_string()),
-            ],
-        )),
+        other => {
+            let error = PluginError::Internal(other.to_string().into());
+            let reason = crate::refusal::reason(&error, &[], host);
+            PluginError::Internal(Text::message(
+                E_SHEET_WRITE,
+                vec![
+                    Arg::text(A_SHEET, sheet.as_str()),
+                    Arg::text(A_REASON, reason),
+                ],
+            ))
+        }
     }
 }
 
@@ -700,4 +710,32 @@ pub(super) fn catalog_en(catalog: StringCatalog) -> StringCatalog {
             "The table is back in the note and “{sheet}” is in the trash.",
         )
         .with(U_TABLE_SHEET, "the table turned into “{sheet}”")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::refusal::tests::{plain, speaking};
+
+    /// Il foglio che non torna nel cestino: i due motivi si leggono.
+    #[test]
+    fn a_sheet_that_stays_behind_says_why_in_words() {
+        for (language, first, second) in [
+            ("it", "nel frattempo è cambiato", "l'elemento non c'è più"),
+            (
+                "en",
+                "it changed in the meantime",
+                "the item is no longer there",
+            ),
+        ] {
+            let mut host = speaking(language);
+            let sheet = DocId::new("Conti.xlsx");
+            let error = PluginError::Conflict("Conti.md".into());
+            let error = rolled_back(&mut host, &sheet, &Revision::of(""), error);
+            assert!(matches!(error, PluginError::Internal(_)), "{error:?}");
+            let text = plain(&host, &catalog(), error.message());
+            assert!(text.contains(first), "{text}");
+            assert!(text.contains(second), "{text}");
+        }
+    }
 }

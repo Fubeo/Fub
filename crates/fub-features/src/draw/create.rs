@@ -231,7 +231,7 @@ pub(super) fn in_italian(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             E_FROM_UNUSABLE,
-            "«{doc}» non si può copiare come disegno nuovo: {reason}",
+            "«{doc}» non si può copiare come disegno nuovo: il file è rovinato, oppure non è un disegno che Fub sa modificare.",
         )
         .with(E_NO_TEMPLATE, "«{template}» non è un modello di disegno.")
         .with(
@@ -357,7 +357,7 @@ pub(super) fn in_english(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             E_FROM_UNUSABLE,
-            "«{doc}» cannot be copied as a new drawing: {reason}",
+            "«{doc}» cannot be copied as a new drawing: the file is damaged, or is not a drawing Fub can edit.",
         )
         .with(E_NO_TEMPLATE, "«{template}» is not a drawing template.")
         .with(
@@ -562,13 +562,8 @@ impl Start {
                     Err(other) => return Err(other),
                 };
                 retitle(&text, doc.page_name()).map_err(|error| {
-                    PluginError::BadArgs(Text::message(
-                        E_FROM_UNUSABLE,
-                        vec![
-                            Arg::text("doc", from.as_str()),
-                            Arg::text("reason", error.to_string()),
-                        ],
-                    ))
+                    tracing::warn!(%from, %error, "disegno che non si copia");
+                    PluginError::BadArgs(one(E_FROM_UNUSABLE, from))
                 })
             }
         }

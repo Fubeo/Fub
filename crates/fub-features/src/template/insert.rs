@@ -278,7 +278,7 @@ pub(super) fn insert_template(
             vec![
                 Arg::text(TEMPLATE, tpl.as_str()),
                 Arg::text(A_DOC, doc.as_str()),
-                Arg::text(A_FAILED, why(&failed)),
+                Arg::text(A_FAILED, crate::refusal::why(&failed, &catalog(), &*host)),
             ],
         )
     };
@@ -321,9 +321,12 @@ pub(super) fn split_frontmatter(src: &str) -> Result<(Vec<(String, String)>, Str
     let Some((yaml, body_start)) = bounds(src) else {
         return Ok((Vec::new(), src.to_string()));
     };
-    let yaml = src[yaml]
-        .trim_start_matches(['\n', '\r'])
-        .trim_end_matches(['\n', '\r']);
+    let start = yaml.start;
+    let yaml = src[yaml].trim_start_matches(['\n', '\r']);
+    let blank = src[start..].len() - src[start..].trim_start_matches(['\n', '\r']).len();
+    // La riga del file da cui il parser conta la sua prima.
+    let first = src[..start + blank].matches('\n').count();
+    let yaml = yaml.trim_end_matches(['\n', '\r']);
     let body = format!(
         "{}{}",
         &src[..text_policy::bom_len(src)],
@@ -332,15 +335,16 @@ pub(super) fn split_frontmatter(src: &str) -> Result<(Vec<(String, String)>, Str
     let parsed = if yaml.is_empty() {
         serde_json::Value::Null
     } else if !yaml_rule::within_budget(yaml) {
-        return Err(PluginError::BadArgs(Text::message(
-            E_BAD_FRONTMATTER,
-            vec![Arg::text("reason", yaml_rule::OVER_BUDGET)],
-        )));
+        return Err(PluginError::BadArgs(Text::key(E_FRONTMATTER_TOO_NESTED)));
     } else {
-        serde_yaml_ng::from_str::<serde_json::Value>(yaml).map_err(|and| {
+        serde_yaml_ng::from_str::<serde_json::Value>(yaml).map_err(|error| {
+            tracing::warn!(%error, "le proprietà di un modello non si leggono");
+            let line = error.location().map_or(1, |at| at.line());
+            // Una lista mai chiusa il parser la dà dopo l'ultima riga.
+            let line = line.clamp(1, yaml.lines().count().max(1));
             PluginError::BadArgs(Text::message(
                 E_BAD_FRONTMATTER,
-                vec![Arg::text("reason", and.to_string())],
+                vec![Arg::int("line", (first + line) as i64)],
             ))
         })?
     };
@@ -370,15 +374,4 @@ fn missing_properties(
         .filter(|(k, _)| model.frontmatter.get(k).is_none())
         .cloned()
         .collect())
-}
-
-pub(super) fn why(failures: &[Failure]) -> String {
-    failures
-        .iter()
-        .map(|g| match &g.subject {
-            Some(doc) => format!("«{doc}» ({})", g.error),
-            None => g.error.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
 }
