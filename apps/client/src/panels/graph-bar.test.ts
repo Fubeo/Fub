@@ -147,6 +147,21 @@ describe("panels/graph-bar (Piano 5 T18)", () => {
     bar.dispose();
   });
 
+  it("Invio ed Esc di una composizione non cercano e non svuotano il filtro", () => {
+    const fake = makeHost();
+    const bar = createGraphBar(fake.host, new Lifetime());
+    document.body.append(bar.element);
+    const input = bar.element.querySelector<HTMLInputElement>("#g-filter")!;
+    input.value = "にほ";
+    for (const key of ["Enter", "Escape"]) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true }));
+    }
+    expect(input.value).toBe("にほ");
+    expect(fake.calls.onAction).not.toHaveBeenCalled();
+    expect(fake.calls.focusStage).not.toHaveBeenCalled();
+    bar.dispose();
+  });
+
   it("menu Colora i nodi per gestisce folder, tag, none e Ricerca… con promptText", async () => {
     let capturedItems: readonly MenuItem[] = [];
     vi.spyOn(menuMod, "showContextMenu").mockImplementation((_anchor, items) => {

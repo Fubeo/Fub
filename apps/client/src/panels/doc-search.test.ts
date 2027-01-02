@@ -33,7 +33,7 @@ vi.mock("../ui/motion", () => ({
     window.setTimeout(conceal, 600);
   },
 }));
-vi.mock("../ui/tooltip", () => ({ setTooltip: (_element: HTMLElement, _text: string) => {} }));
+vi.mock("../ui/tooltip", () => ({ setTooltip: (element: HTMLElement, text: string) => { element.dataset.hint = text; } }));
 vi.mock("../i18n/strings", () => ({
   t: (key: string, args: Record<string, string | number> = {}) =>
     args.count === undefined ? key : `${key}:${args.count}`,
@@ -104,6 +104,26 @@ describe("ciclo di vita della ricerca nella nota", () => {
     expect(document.getElementById("doc-search")).not.toBeNull();
   });
 
+  it("una ricerca riuscita dopo un errore non ne porta più il suggerimento", async () => {
+    openInDocumentSearch();
+    fixture.matching.mockRejectedValueOnce(new Error("rotto"));
+    input().value = "prima";
+    input().dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(180);
+    await flush();
+    const summary = box().querySelector<HTMLElement>(".docsearch-summary")!;
+    expect(summary.textContent).toBe("search.unavailable");
+    expect(summary.dataset.hint).toBeTruthy();
+
+    input().value = "seconda";
+    input().dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(180);
+    fixture.pending[0]!.resolve(page("old.md", 10, "trovata"));
+    await flush();
+    expect(summary.textContent).not.toBe("search.unavailable");
+    expect(summary.dataset.hint).toBe("");
+  });
+
   it("scarta una risposta tardiva e il click di un risultato vecchio", async () => {
     openInDocumentSearch();
     input().value = "first";
@@ -144,6 +164,48 @@ describe("ciclo di vita della ricerca nella nota", () => {
     // Il punto va al documento cercato, nominato: non al riquadro col fuoco.
     box().querySelector<HTMLButtonElement>("button.search-result")!.click();
     expect(fixture.reveal).toHaveBeenCalledWith("new.md", { span: { start: 30, end: 30 } });
+  });
+});
+
+describe("Invio nella ricerca nella nota", () => {
+  const type = (text: string) => {
+    input().value = text;
+    input().dispatchEvent(new Event("input"));
+  };
+  const enter = () => input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+  it("va al primo risultato del testo che c'è, non a quello del testo di prima", async () => {
+    openInDocumentSearch();
+    type("prima");
+    vi.advanceTimersByTime(180);
+    fixture.pending[0]!.resolve(page("old.md", 10, "prima"));
+    await flush();
+
+    // Il testo nuovo è ancora in attesa: Invio lo cerca subito e aspetta.
+    type("dopo");
+    enter();
+    await flush();
+    expect(fixture.reveal).not.toHaveBeenCalled();
+    expect(fixture.pending).toHaveLength(2);
+    fixture.pending[1]!.resolve(page("old.md", 40, "dopo"));
+    await flush();
+    expect(fixture.reveal).toHaveBeenCalledExactlyOnceWith("old.md", { span: { start: 40, end: 40 } });
+  });
+
+  it("non porta da nessuna parte se intanto si è riscritto o chiuso", async () => {
+    openInDocumentSearch();
+    type("prima");
+    enter();
+    type("dopo");
+    vi.advanceTimersByTime(180);
+    fixture.pending[0]!.resolve(page("old.md", 10, "prima"));
+    fixture.pending[1]!.resolve(page("old.md", 40, "dopo"));
+    await flush();
+    expect(fixture.reveal).not.toHaveBeenCalled();
+    enter();
+    closeInDocumentSearch();
+    await flush();
+    expect(fixture.reveal).not.toHaveBeenCalled();
   });
 });
 
