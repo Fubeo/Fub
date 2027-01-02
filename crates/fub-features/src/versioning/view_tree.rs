@@ -99,7 +99,7 @@ struct HistoryRowPayload {
 }
 
 #[derive(Serialize)]
-struct HistoryPreviewPayload {
+pub(super) struct HistoryPreviewPayload {
     ts: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
@@ -133,107 +133,62 @@ fn doc_ts(doc: &DocId, ts: u64) -> serde_json::Value {
     serde_json::json!({ DOC: doc.as_str(), TS: ts })
 }
 
-fn build_preview(
+/// L'anteprima di una versione. Un errore è di chi non si è letto, la versione
+/// o la nota attuale: una versione che si legge ma non si può mostrare lo dice
+/// in `kind`.
+pub(super) fn build_preview(
     doc: &DocId,
     entry: &DocVersions,
     version: &VersionRef,
     compare: bool,
     host: &dyn ReadApi,
 ) -> Result<HistoryPreviewPayload, PluginError> {
-    let close = ActionRef::with(A_CLOSE_PREVIEW, serde_json::json!({ DOC: doc.as_str() }));
-    let restore = ActionRef::with(A_RESTORE_NOW, doc_ts(doc, version.ts));
-
-    let too_large_version = version.size as usize > PREVIEW_MAX_BYTES;
-    if too_large_version {
-        return Ok(HistoryPreviewPayload {
-            ts: version.ts,
-            note: version.note.clone(),
-            kind: "too_large",
-            text: None,
-            current: None,
-            words: None,
-            compare,
-            added: None,
-            removed: None,
-            close,
-            toggle: None,
-            restore,
-            copy: None,
-        });
-    }
-
-    let bytes = version_source_doc(entry, doc, version.ts, host)?;
-    if bytes.len() > PREVIEW_MAX_BYTES {
-        return Ok(HistoryPreviewPayload {
-            ts: version.ts,
-            note: version.note.clone(),
-            kind: "too_large",
-            text: None,
-            current: None,
-            words: None,
-            compare,
-            added: None,
-            removed: None,
-            close,
-            toggle: None,
-            restore,
-            copy: None,
-        });
-    }
-
-    let Ok(text) = String::from_utf8(bytes) else {
-        return Ok(HistoryPreviewPayload {
-            ts: version.ts,
-            note: version.note.clone(),
-            kind: "binary",
-            text: None,
-            current: None,
-            words: None,
-            compare,
-            added: None,
-            removed: None,
-            close,
-            toggle: None,
-            restore,
-            copy: None,
-        });
+    // Ciò che resta quando il testo non si mostra: chiudere e ripristinare.
+    let without_text = |kind: &'static str| HistoryPreviewPayload {
+        ts: version.ts,
+        note: version.note.clone(),
+        kind,
+        text: None,
+        current: None,
+        words: None,
+        compare,
+        added: None,
+        removed: None,
+        close: ActionRef::with(A_CLOSE_PREVIEW, serde_json::json!({ DOC: doc.as_str() })),
+        toggle: None,
+        restore: ActionRef::with(A_RESTORE_NOW, doc_ts(doc, version.ts)),
+        copy: None,
     };
 
+    if version.size as usize > PREVIEW_MAX_BYTES {
+        return Ok(without_text("too_large"));
+    }
+    // I byte sono lunghi quanto `version.size`, o la lettura li rifiuta.
+    let bytes = version_source_doc(entry, doc, version.ts, host)?;
+    let Ok(text) = String::from_utf8(bytes) else {
+        return Ok(without_text("binary"));
+    };
+    let gesture = |action: &str| Some(ActionRef::with(action, doc_ts(doc, version.ts)));
+
     let (current, added, removed) = if compare {
+        // Qui il testo della versione c'è, ed è solo il confronto a mancare:
+        // restano la strada per tornarci e la copia.
+        let without_comparison = |kind| HistoryPreviewPayload {
+            toggle: gesture(A_SHOW_TEXT),
+            copy: gesture(A_COPY),
+            ..without_text(kind)
+        };
+        // La dimensione si chiede prima: una nota enorme non si legge per
+        // scoprire che non si confronta.
+        if size_of(doc, None, host)?.is_some_and(|size| size > PREVIEW_MAX_BYTES as u64) {
+            return Ok(without_comparison("too_large"));
+        }
         let cur_bytes = host.read_document_bytes(doc)?;
         if cur_bytes.len() > PREVIEW_MAX_BYTES {
-            return Ok(HistoryPreviewPayload {
-                ts: version.ts,
-                note: version.note.clone(),
-                kind: "too_large",
-                text: None,
-                current: None,
-                words: None,
-                compare,
-                added: None,
-                removed: None,
-                close,
-                toggle: None,
-                restore,
-                copy: None,
-            });
+            return Ok(without_comparison("too_large"));
         }
         let Ok(cur_text) = String::from_utf8(cur_bytes) else {
-            return Ok(HistoryPreviewPayload {
-                ts: version.ts,
-                note: version.note.clone(),
-                kind: "binary",
-                text: None,
-                current: None,
-                words: None,
-                compare,
-                added: None,
-                removed: None,
-                close,
-                toggle: None,
-                restore,
-                copy: None,
-            });
+            return Ok(without_comparison("binary"));
         };
         let (add, del) = crate::words::word_delta(&text, &cur_text);
         (Some(cur_text), Some(add), Some(del))
@@ -242,21 +197,15 @@ fn build_preview(
     };
 
     let words = crate::words::count_words(&text).min(u32::MAX as usize) as u32;
-    let toggle_action = if compare { A_SHOW_TEXT } else { A_COMPARE };
     Ok(HistoryPreviewPayload {
-        ts: version.ts,
-        note: version.note.clone(),
-        kind: "text",
         text: Some(text),
         current,
         words: Some(words),
-        compare,
         added,
         removed,
-        close,
-        toggle: Some(ActionRef::with(toggle_action, doc_ts(doc, version.ts))),
-        restore,
-        copy: Some(ActionRef::with(A_COPY, doc_ts(doc, version.ts))),
+        toggle: gesture(if compare { A_SHOW_TEXT } else { A_COMPARE }),
+        copy: gesture(A_COPY),
+        ..without_text("text")
     })
 }
 
@@ -306,7 +255,17 @@ pub(super) fn custom_tree_node(
                 .view_state(COMPARE_STATE)?
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            Some(build_preview(doc, entry, version, compare, host)?)
+            // Una versione che si è rotta mentre era aperta toglie l'anteprima,
+            // non il pannello: la lista e le versioni sane restano. Chi sceglie
+            // di nuovo la riga legge il perché.
+            build_preview(doc, entry, version, compare, host)
+                .inspect_err(|error| {
+                    tracing::warn!(
+                        target: "fub.versioning",
+                        "l'anteprima della versione {ts} di {doc} non si legge: {error}"
+                    );
+                })
+                .ok()
         } else {
             None
         }
