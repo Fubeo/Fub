@@ -405,15 +405,15 @@ scrive. L'elenco completo sta in [comandi e tasti](../reference/canvas-input.md#
 | porta davanti, porta dietro | `Ctrl+]`, `Ctrl+[` |
 | mostra tutto, la selezione | `Maiusc+1` o `Ctrl+0`, `Maiusc+2` |
 | ingrandisci, riduci, 100% | `+` o `Ctrl+=`, `-` o `Ctrl+-`, `0` |
-
-«Ingrandisci» e «Riduci» sono lo zoom della lavagna; il pulsante della
-finestra che la allarga a tutto schermo si chiama «Finestra piena», così un
-lettore di schermo non sente due comandi con lo stesso nome.
 | griglia, interfaccia | `Ctrl+'`, `Ctrl+.` |
 | indietro, avanti fra i salti | `Alt+←`, `Alt+→` |
 | scheda dopo, prima; la più vicina | `Tab`, `Maiusc+Tab`; `Alt`+frecce |
 | il lettore di una nota | `Spazio` toccato |
 | la penna da ogni strumento | `D` tenuto |
+
+«Ingrandisci» e «Riduci» sono lo zoom della lavagna; il pulsante della
+finestra che la allarga a tutto schermo si chiama «Finestra piena», così un
+lettore di schermo non sente due comandi con lo stesso nome.
 
 Sulla tastiera italiana `Ctrl+[` si preme con `Ctrl+è`; Porta davanti si fa
 dal menu o da `Ctrl+/`. Da tastiera e col lettore di schermo: F6 passa fra la

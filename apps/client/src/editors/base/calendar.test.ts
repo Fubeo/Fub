@@ -191,6 +191,20 @@ describe("il calendario nella superficie", () => {
     expect(week.reads).toBe(reads);
   });
 
+  it("a mezzanotte il segno di oggi passa al giorno nuovo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 5, 23, 59));
+    const { host, done } = mount(NOTES);
+    await ready(host);
+    const marked = () => host.querySelector<HTMLElement>('.base-cal-day [aria-current="date"], .base-cal-day[aria-current="date"]')
+      ?.closest<HTMLElement>(".base-cal-day")?.dataset.day;
+    expect(marked()).toBe("2026-08-05");
+    vi.setSystemTime(new Date(2026, 7, 6, 0, 0));
+    emit("today");
+    expect(marked()).toBe("2026-08-06");
+    done();
+  });
+
   it("anche il calendario senza note ricomincia dal giorno scelto", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 7, 5, 10, 0));

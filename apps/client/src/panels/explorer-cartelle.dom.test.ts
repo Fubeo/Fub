@@ -110,6 +110,32 @@ describe("le cartelle", () => {
     expect((await host.module.api.readDocument("Vuota/Benvenuto.md")).text).toBe("# Benvenuto\n");
   });
 
+  it("un «Annulla» che non riesce dice di quale cartella parla", async () => {
+    const host = await start();
+    const { notifyMoved, trashFolderWithConfirm } = await import("./explorer-entries");
+    const invoke = host.module.api.invokeCommand.bind(host.module.api);
+    const undo = { label: "Rimetti", steps: [{ kind: "command" as const, command: "folder.rename", args: { folder: "Nuova", to: "v1.2" } }] };
+    vi.spyOn(host.module.api, "invokeCommand").mockImplementation(async (id, ...rest) => {
+      if (id === "vault.undo") throw new Error("il disco è pieno");
+      if (id === "folder.trash") return { notify: "Nel cestino", effect: { kind: "done" }, undo, partial: null };
+      return invoke(id, ...rest);
+    });
+    const undoOf = (said: string) => [...document.querySelectorAll(".toast")].find((each) => each.textContent?.includes(said))!
+      .querySelector<HTMLElement>(".toast-action")!.click();
+    const trashed = trashFolderWithConfirm("Archivio/v1.2");
+    await quiet();
+    document.querySelector<HTMLElement>('.kit-dialog [data-action="confirm"]')!.click();
+    await trashed;
+    await quiet();
+    undoOf("Nel cestino");
+    await quiet();
+    expect(toasts()).toContain("Il ripristino di «v1.2» non è riuscito: il disco è pieno");
+    notifyMoved({ notify: "Spostata", effect: { kind: "done" }, undo, partial: null }, "", undefined, "v2.0");
+    undoOf("Spostata");
+    await quiet();
+    expect(toasts()).toContain("Il ripristino di «v2.0» non è riuscito: il disco è pieno");
+  });
+
   it("lo spazio aperto segue la sua cartella che cambia nome", async () => {
     const host = await start();
     const { state } = await import("../state/store");

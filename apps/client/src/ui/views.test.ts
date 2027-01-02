@@ -1172,6 +1172,28 @@ describe("la Cronologia con un testo conservato", () => {
     ],
   };
 
+  it("quando cambia il giorno le view montate si ridisegnano", async () => {
+    try {
+      listViews.mockResolvedValueOnce([spec("calendar", "right_sidebar")]);
+      const views = await loadViews();
+      const { emit } = await import("../state/store");
+      await views.mountDeclaredViews();
+      const lifetime = openLifetime();
+      views.mountViewInvalidation(lifetime);
+      renderView.mockClear();
+      emit("today");
+      await vi.waitFor(() => expect(renderView.mock.calls.map(([view]) => view)).toEqual(["calendar"]));
+      lifetime.close();
+      renderView.mockClear();
+      emit("today");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(renderView).not.toHaveBeenCalled();
+    } finally {
+      listViews.mockReset();
+      listViews.mockResolvedValue([]);
+    }
+  });
+
   /// IMP-136: conservare un testo non scrive la nota, quindi nessun
   /// `document_changed` invecchia il pannello. Lo invita il kernel, con un
   /// `view_invalidated` della Cronologia: la scheda già aperta si ridisegna, e

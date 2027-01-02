@@ -319,6 +319,20 @@ describe("la linea del tempo nella superficie", () => {
     } finally { done(); }
   });
 
+  it("un «Annulla» che non riesce dice la nota e il perché", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, invokeCommand, done } = mount(NOTES);
+    try {
+      await ready(host);
+      sized(host);
+      drag(bar(host, "Mostra.md"), 55, 85);
+      await vi.waitFor(() => expect(notified[notified.length - 1]?.action).toBeDefined());
+      invokeCommand.mockRejectedValue(new Error("il disco è pieno"));
+      notified[notified.length - 1]!.action!.run();
+      await vi.waitFor(() => expect(notified[notified.length - 1]).toMatchObject({ tone: "guasto", message: "L'annullamento su «Mostra» non è riuscito: il disco è pieno" }));
+    } finally { done(); }
+  });
+
   it("trascinare un bordo cambia una data sola, e l'ora resta", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const { host, files, done } = mount(NOTES);

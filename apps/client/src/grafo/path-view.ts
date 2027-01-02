@@ -14,7 +14,7 @@ import type { GrafoChart } from "./chart";
 import type { Graphics } from "./looks";
 import { arrowHead, EG, edgeGeom, HEAD_L, HEAD_N } from "./paint/edges";
 import type { NodeStyle, PathIx, PathLayer, ThemeColors } from "./paint/types";
-import { clearPath, currentPath, findPath, onPathChange, setPath, type GraphPath } from "./path";
+import { clearPath, currentPath, findPath, onPathChange, setPath, shown, type GraphPath } from "./path";
 import type { World } from "./sim";
 
 export interface PathViewOptions {
@@ -35,13 +35,21 @@ export interface PathView {
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
-// Strade già disegnate (o già segnalate assenti): non riportano il grafo su «Tutto».
-const shown = new WeakSet<GraphPath>();
-
 export function createPathView(options: PathViewOptions): PathView {
   const { stage, chart, isLocalScope, switchToAllScope, seedNote, lifetime } = options;
   const race = new Race();
   lifetime.add(() => race.cancel());
+
+  // Il grafo disegnato resta quello di quando si è aperto finché non lo si
+  // aggiorna: una nota rinominata nel frattempo vi sta ancora col nome di prima.
+  const drawnAs = new Map<string, string>();
+  const namedNow = new Map<string, string>();
+  const noteRenamed = (from: string, to: string): void => {
+    const drawn = drawnAs.get(from) ?? from;
+    drawnAs.delete(from);
+    drawnAs.set(to, drawn);
+    namedNow.set(drawn, to);
+  };
 
   let cachedPath: GraphPath | null = null;
   let cachedWorld: World | null = null;
@@ -74,7 +82,7 @@ export function createPathView(options: PathViewOptions): PathView {
     cachedPath = P;
     cachedWorld = s.w;
     const w = s.w;
-    const ix = P.ids.map((id) => s.idx.get(id));
+    const ix = P.ids.map((id) => s.idx.get(drawnAs.get(id) ?? id));
     const ok = ix.every((i) => i !== undefined);
     const set = new Set<number>(ix.filter((i): i is number => i !== undefined));
     const end = new Set<number>();
@@ -106,7 +114,7 @@ export function createPathView(options: PathViewOptions): PathView {
 
   const titleOf = (id: string): string => {
     const s = chart.state();
-    const idx = s.idx.get(id);
+    const idx = drawnAs.has(id) ? undefined : s.idx.get(id);
     if (idx !== undefined && s.meta[idx]?.t) return s.meta[idx]!.t;
     return pageName(id);
   };
@@ -368,7 +376,13 @@ export function createPathView(options: PathViewOptions): PathView {
     chart.kick(0);
   };
 
-  lifetime.add(onPathChange(() => {
+  lifetime.add(onPathChange((path, renamed) => {
+    if (renamed) {
+      // La strada è la stessa: cambia il nome nella pillola, non l'inquadratura.
+      noteRenamed(renamed.from, renamed.to);
+      if (pillEl && path?.ids.includes(renamed.to)) renderPill();
+      return;
+    }
     // Una strada tolta o messa da altrove vince su quella ancora in cerca.
     race.cancel();
     apply();
@@ -392,12 +406,13 @@ export function createPathView(options: PathViewOptions): PathView {
       notify(t("grafo.path.open_first"));
       return;
     }
-    if (seed === m.id) {
+    const target = namedNow.get(m.id) ?? m.id;
+    if (seed === target) {
       notify(t("grafo.path.same_note", { title: m.t }));
       return;
     }
     void race.last(async (expected) => {
-      const res = await expected(findPath(seed, m.id).catch(() => null));
+      const res = await expected(findPath(seed, target).catch(() => null));
       if (!res) {
         notify(t("grafo.state.error"), "guasto");
         return;

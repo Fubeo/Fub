@@ -285,6 +285,9 @@ riapertura, non copiate come se fossero autorità. In particolare,
 `.fub/data/plugins/<id>/` è cache soltanto se contiene `.fub-cache-root`; senza
 quel marker resta storage autorevole legacy.
 
+Uno snapshot rifiutato dice nella lingua dell'app perché e che cosa fare, col
+nome del file coinvolto; i dettagli tecnici vanno nel log.
+
 Il meccanismo dello snapshot (manifest schema 1, preflight, staging, recovery
 al crash e lock sibling) è in
 [storage-and-identity.md](../architecture/storage-and-identity.md#snapshot-globale);

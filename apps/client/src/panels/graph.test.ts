@@ -152,6 +152,7 @@ vi.mock("./graph-commands", () => ({
 import { mountStrings, t } from "../i18n/strings";
 import { currentHints, resetHintSources } from "../editors/core/hints";
 import { customRenderer, NO_RENDER_CONTEXT } from "../ui/custom";
+import { currentPath, setPath } from "../grafo/path";
 import { emit, state } from "../state/store";
 import { Lifetime } from "../ui/lifetime";
 import { activeGraphChart, GRAPH_NS, mountGraph } from "./graph";
@@ -336,6 +337,33 @@ describe("panels/graph (Piano 5 T19)", () => {
     disposeOther?.();
   });
 
+  it("un nodo di una nota rinominata apre la nota col nome di adesso", async () => {
+    const renderer = customRenderer(GRAPH_NS, {})!;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onAction = vi.fn();
+    emit("active-doc", "Note/Uno.md");
+    const dispose = renderer(host, { nodes: ["Note/Uno.md", "Note/Due.md"], edges: [] }, onAction, NO_RENDER_CONTEXT);
+    await tick();
+    const click = (at: number) => {
+      onAction.mockClear();
+      host.querySelectorAll<HTMLButtonElement>(".graph-list button")[at]!.click();
+      return onAction.mock.calls[0]?.[0];
+    };
+    // Ogni rinomina arriva due volte, come documento e come voce dell'albero.
+    for (const [from, to] of [["Note/Uno.md", "Note/Tre.md"], ["Note/Tre.md", "Altrove/Tre.md"]] as const) {
+      fire("document_renamed", { from, to });
+      fire("entry_renamed", { from, to });
+    }
+    expect(click(1)).toEqual({ action: "open", payload: { doc: "Altrove/Tre.md" } });
+    expect(click(0)).toEqual({ action: "open", payload: { doc: "Note/Due.md" } });
+    // Una voce che non è un documento ne manda uno solo, anche al secondo cambio.
+    fire("entry_renamed", { from: "Note/Due.md", to: "Note/Quattro.md" });
+    fire("entry_renamed", { from: "Note/Quattro.md", to: "Note/Cinque.md" });
+    expect(click(0)).toEqual({ action: "open", payload: { doc: "Note/Cinque.md" } });
+    dispose?.();
+  });
+
   it("«Attorno a» segue la nota rinominata, e dimentica quella eliminata o di un altro vault", async () => {
     const renderer = customRenderer(GRAPH_NS, {})!;
     const host = document.createElement("div");
@@ -361,6 +389,14 @@ describe("panels/graph (Piano 5 T19)", () => {
     emit("vault", "/altro");
     expect(scope()).toContain(t("grafo.bar.around", { note: "Sua" }));
     dispose?.();
+  });
+
+  it("la strada accesa segue una nota rinominata e si toglie quando una nota è eliminata", () => {
+    setPath({ from: "A.md", to: "C.md", ids: ["A.md", "B.md", "C.md"], dirs: ["→", "→"], root: state.vaultRoot ?? "" });
+    fire("document_renamed", { from: "B.md", to: "Altra.md" });
+    expect(currentPath()?.ids).toEqual(["A.md", "Altra.md", "C.md"]);
+    fire("document_removed", { id: "Altra.md" });
+    expect(currentPath()).toBeNull();
   });
 
   it("cambiando lingua anche l'errore e «Riprova» si traducono", async () => {
@@ -410,6 +446,25 @@ describe("panels/graph (Piano 5 T19)", () => {
     expect(host.querySelectorAll(".graph-list-open").length).toBe(50);
     expect(host.querySelector<HTMLElement>(".graph-list-page")?.hidden).toBe(false);
     expect(host.querySelector(".graph-list-more")?.textContent).toContain("15");
+
+    // Il segno della nota corrente segue le frecce sul grafo, anche su un'altra
+    // pagina, e non rifà i bottoni: un clic cominciato su uno arriva in fondo.
+    const focusOn = (id: string | null) => {
+      hoisted.lastChart!.spies.focusedNode.mockReturnValue(id as never);
+      hoisted.lastEvents!.focus(id);
+    };
+    const marked = () => [...host.querySelectorAll('.graph-list-open[aria-current="true"]')].map((each) => each.textContent);
+    const first = host.querySelector(".graph-list-open");
+    focusOn("Note/N00.md");
+    expect(marked()).toEqual(["N00"]);
+    focusOn("Note/N03.md");
+    expect(marked()).toEqual(["N03"]);
+    expect(host.querySelector(".graph-list-open")).toBe(first);
+    focusOn("Note/N60.md");
+    expect(marked()).toEqual(["N60"]);
+    focusOn(null);
+    expect(marked()).toEqual([]);
+    expect(host.querySelectorAll(".graph-list-open").length).toBe(15);
 
     // Pick su nota, Ctrl+nota, tag, ghost, file, fake
     hoisted.lastEvents!.pick({ id: "Note/N00.md", t: "N00", kind: "note", g: 0, deg: 1 }, false);

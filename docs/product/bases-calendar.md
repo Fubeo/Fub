@@ -10,7 +10,8 @@ data (`date` nel blocco `fub:`): il giorno è quello scritto, e l'ora non lo
 sposta. La settimana comincia dal giorno scelto nelle impostazioni o,
 senza scelta, da quello del sistema; i giorni del mese prima
 e del mese dopo che completano le settimane sono più tenui, con le loro note.
-Il giorno corrente ha il numero nel cerchio dell'accento. Sopra la griglia ci
+Il giorno corrente ha il numero nel cerchio dell'accento, e a mezzanotte il
+cerchio passa al giorno nuovo. Sopra la griglia ci
 sono il mese, i due passi («Mese prima», «Mese dopo») e il pulsante che torna
 al mese corrente; a destra, quante note non hanno la data e «Data», il menu
 della proprietà data (sotto). Un giorno mostra al

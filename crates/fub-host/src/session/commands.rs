@@ -96,8 +96,8 @@ impl Host {
         })?;
         let _turn = mounts.write_turn();
         let root = mounts.read()?.root().to_owned();
-        let fresh = MountRegistry::load(&*storage, &fub_kernel::FsStorage, &root)
-            .map_err(PluginError::from)?;
+        let fresh =
+            MountRegistry::load(&*storage, &fub_kernel::FsStorage, &root).map_err(mount_error)?;
         let routes = fresh.routing_table();
         *mounts.write()? = fresh;
         Ok(routes)
@@ -105,6 +105,7 @@ impl Host {
 
     pub(super) fn invoke_mount_command(
         &self,
+        vault: Option<&str>,
         mounts: Custody<MountRegistry>,
         storage: Arc<dyn VaultStorage>,
         spec: CommandSpec,
@@ -117,7 +118,7 @@ impl Host {
         // Il registro sta nel vault; le cartelle montate stanno sulla macchina.
         let storage: &dyn VaultStorage = &*storage;
         let targets: &dyn VaultStorage = &fub_kernel::FsStorage;
-        let mut fresh = MountRegistry::load(storage, targets, &root).map_err(PluginError::from)?;
+        let mut fresh = MountRegistry::load(storage, targets, &root).map_err(mount_error)?;
         // Ciò che l'utente legge: l'effetto tipizzato resta per chi lo consuma,
         // ma la palette mostra il `notify`, e senza un comando riuscito è muto.
         let said = match spec.id.as_str() {
@@ -128,7 +129,7 @@ impl Host {
                 // Il piano mostra il nome che verrà salvato, non quello scelto.
                 let target = fresh
                     .register(targets, name, chosen, namespace)
-                    .map_err(PluginError::from)?;
+                    .map_err(mount_error)?;
                 if mode.is_dry_run() {
                     let summary = Text::message(
                         "host.mount.plan.add",
@@ -144,8 +145,8 @@ impl Host {
                 }
                 fresh
                     .persist_add(storage, targets, name)
-                    .map_err(mount_io_error)?;
-                fresh = MountRegistry::load(storage, targets, &root).map_err(PluginError::from)?;
+                    .map_err(|error| mount_io_error(&root, error))?;
+                fresh = MountRegistry::load(storage, targets, &root).map_err(mount_error)?;
                 Some(Text::message(
                     "host.mount.added",
                     vec![
@@ -171,8 +172,8 @@ impl Host {
                 }
                 fresh
                     .persist_remove(storage, name)
-                    .map_err(mount_io_error)?;
-                fresh = MountRegistry::load(storage, targets, &root).map_err(PluginError::from)?;
+                    .map_err(|error| mount_io_error(&root, error))?;
+                fresh = MountRegistry::load(storage, targets, &root).map_err(mount_error)?;
                 Some(Text::message(
                     "host.mount.removed",
                     vec![Arg::text("name", name)],
@@ -182,9 +183,20 @@ impl Host {
             _ => unreachable!("dispatch scelto dalle spec mount"),
         };
         let routes = fresh.routing_table();
-        let diagnostics = fresh.diagnostics().to_vec();
+        let mut diagnostics = fresh.diagnostics().to_vec();
+        for problem in &mut diagnostics {
+            problem.message = self
+                .localized_error(vault, mount_refusal(&problem.fault))
+                .message()
+                .to_string();
+        }
         *mounts.write()? = fresh;
-        let said = said.unwrap_or_else(|| mount_listing(&routes, &diagnostics));
+        let said = said.unwrap_or_else(|| {
+            mount_listing(&routes, &diagnostics, |mut text| {
+                self.localize_core(vault, &mut text);
+                text.to_string()
+            })
+        });
         Ok(
             CommandOutcome::notify(said).with_effect(CommandEffect::Custom {
                 ns: "fub.mount.routes".into(),

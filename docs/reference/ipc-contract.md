@@ -143,7 +143,7 @@ fuori dal thread principale e localizza l'errore.
 |---|---|---|
 | `external_editors` | `vault?`, `doc?` | `ExternalEditor[]`: `id`, `name`, `opens`, `installed`, `running` |
 | `open_with` | `vault?`, `path`, `editor`, `page?` | `OpenedWith`: `editor`, `how` (`forwarded`, `in_running`, `new_process`) |
-| `craft_render` | `vault?`, `doc`, `size` (`small`, `large`) | `CraftPreview`, con `queued: true` quando il job `craft.render` è in coda |
+| `craft_render` | `vault?`, `doc`, `size` (`small`, `large`) | `CraftPreview`, con `queued: true` e il suo `job` quando il job `craft.render` è in coda |
 
 Senza `doc`, `external_editors` elenca tutte le app che Fub conosce. `page`
 è un `u32`: un numero negativo o oltre quel limite lo rifiuta la

@@ -52,10 +52,18 @@ export const convertMethods = {
     const proposed = await notes.freeName(folder, proposedNoteName(text));
     if (this._destroyed || this._readOnly) return;
     const name = await this._askNoteName(proposed, folder);
-    if (name === null || this._destroyed || this._readOnly) return;
-    // La scheda è cambiata mentre si sceglieva il nome: nessuna nota nasce.
+    if (name === null || this._destroyed) return;
+    // La scheda è cambiata, o la lavagna non si scrive più, mentre si sceglieva
+    // il nome: nessuna nota nasce, e si dice perché.
+    if (this._readOnly) {
+      this._showNotice(t("canvas.extract.locked"));
+      return;
+    }
     const before = this._doc?.nodes.find((one) => one.id === id);
-    if (before?.type !== "text" || (before.text ?? "") !== text) return;
+    if (before?.type !== "text" || (before.text ?? "") !== text) {
+      this._showNotice(t("canvas.extract.changed"));
+      return;
+    }
     // Cresciuta oltre il limite nell'attesa: la lavagna non si scrive, e una
     // nota senza la sua scheda non nasce.
     if (this._isSceneOversized()) {
@@ -133,7 +141,7 @@ export const convertMethods = {
     const node = this._doc.nodes.find((one) => one.id === id);
     if (!node || cardKindOf(node) !== "note") return;
     const path = cardTarget(node).path;
-    const epoch = this._epoch;
+    const board = this._board;
     // Di un estratto serve anche il sommario del provider (i titoli col loro
     // byte), chiesto insieme al testo; senza, si copia la nota intera.
     const parts = this._options.parts;
@@ -141,7 +149,7 @@ export const convertMethods = {
       ? parts.outline(path).catch(() => null)
       : Promise.resolve(null);
     const [whole, headings] = await Promise.all([notes.read(path), outline]);
-    if (this._destroyed || this._readOnly || !this._doc || this._epoch !== epoch) return;
+    if (this._destroyed || this._readOnly || !this._doc || this._board !== board) return;
     const source = this._doc.nodes.find((one) => one.id === id);
     if (!source || cardKindOf(source) !== "note" || cardTarget(source).path !== path) return;
     // Una scheda-estratto (T75) copia solo le sezioni che mostra (T99), nel
@@ -205,7 +213,7 @@ export const convertMethods = {
     if (node?.type !== "file") return;
     const shown = node.file;
     const chosen = await pick();
-    if (!isVaultPath(chosen) || this._destroyed || this._readOnly || !this._doc) return;
+    if (!isVaultPath(chosen) || !this._takesPicked() || !this._doc) return;
     const current = this._doc.nodes.find((one) => one.id === id);
     if (current?.type === "file" && current.file === chosen) return;
     // Puntata altrove nell'attesa (un'altra vista, una rinomina), o tolta: il file scelto era per quella di prima.
@@ -228,12 +236,19 @@ export const convertMethods = {
   async _addFileNode(this: CanvasEngine, at?: { x: number; y: number }): Promise<void> {
     const pick = this._options.onPickFile;
     if (!pick || this._readOnly || this._destroyed || !this._doc) return;
-    const source = this._source;
-    const epoch = this._epoch;
+    // La lavagna può cambiare mentre si sceglie (il testo che si scriveva si
+    // registra da sé, un altro riquadro): la scheda nasce su com'è adesso.
+    const board = this._board;
     const path = await pick();
-    if (!isVaultPath(path) || this._destroyed || this._readOnly || source !== this._source
-      || this._epoch !== epoch) return;
+    if (!isVaultPath(path) || this._board !== board || !this._takesPicked()) return;
     this._addNode("file", path, at);
+  },
+
+  /** Il file scelto nel selettore si può ancora mettere; se intanto la lavagna non si scrive più, lo dice. */
+  _takesPicked(this: CanvasEngine): boolean {
+    if (this._destroyed) return false;
+    if (this._readOnly) this._showNotice(t("canvas.picked_file.locked"));
+    return !this._readOnly;
   },
 
   /** Una card nuova al centro della vista, o in `at` (coordinate del mondo);

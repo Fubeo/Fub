@@ -7,6 +7,8 @@ import { openLifetime, type Lifetime, type Teardown } from "../../../../ui/lifet
 import { mountMermaidBlocks, type DiagramLookOverride } from "../../../../ui/mermaid";
 import type { DiagramLight } from "../../../../ui/mermaid-styles";
 import { mountMathBlocks } from "./math";
+import { on } from "../../../../state/store";
+import { refreshTaskDues } from "./day-turn";
 import { claimQueryBlocks, embedTasksBlocks, fillQueryBlock, markTaskDues } from "./query-block";
 import { craftPlaceholder, showEmbeddedCraft } from "../../../craft/figure";
 import { hydrateVaultMedia, scenePlaceholder, showEmbeddedDrawing, showRemoteImages, vaultImageSource } from "./media";
@@ -391,6 +393,7 @@ function enhanceContent(
   }));
   life.add(mountMathBlocks(container));
   markTaskDues(container);
+  life.add(on("today", () => refreshTaskDues(container)));
   wireContent(container, options, life);
   wireFootnotePreviews(container, life);
   if (options.imageMenu !== false) wireImageMenu(container, life, options.imageActions);

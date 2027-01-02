@@ -1382,6 +1382,10 @@ export function mountViewInvalidation(parent?: Lifetime): Teardown {
     });
   });
   if (typeof stop === "function") lifetime.add(stop);
+  // «Oggi» lo sa il provider: a mezzanotte ogni view si chiede di nuovo.
+  lifetime.add(on("today", () => {
+    for (const id of mounted.keys()) void refreshPanel(id);
+  }));
   return teardown;
 }
 

@@ -215,8 +215,7 @@ fn readers() -> &'static Mutex<HashMap<Utf8PathBuf, Ranged>> {
 pub(crate) fn remember_reader(root: Utf8PathBuf, ranged: Ranged) {
     locked(tickets()).drop_root(&root);
     // I job in coda del vault di prima non partiranno più.
-    locked(work())
-        .retain(|binding, work| binding.root != root || !matches!(work, Work::Queued { .. }));
+    locked(work()).retain(|binding, work| binding.root != root || work.running);
     locked(readers()).insert(root, ranged);
 }
 
@@ -366,12 +365,20 @@ pub(crate) fn revoke(token: &str) {
 // I lavori in corso e le revisioni già provate.
 // ---------------------------------------------------------------------------
 
-enum Work {
-    /// Il biglietto è dato e il job è in coda, al più fino a `until`. `job` è
-    /// il suo id, appena il job è accodato.
-    Queued { until: Instant, job: Option<JobId> },
+struct Work {
+    /// Finché il job è in coda, il lavoro vale al più fino a `until`.
+    until: Instant,
+    /// L'id del job, appena è accodato. Resta mentre il job lavora: chi arriva
+    /// dopo lo riceve, e sa quale job può portargli un errore.
+    job: Option<JobId>,
     /// Il job ha consumato il biglietto e lavora.
-    Running,
+    running: bool,
+}
+
+impl Work {
+    fn alive(&self, now: Instant) -> bool {
+        self.running || now < self.until
+    }
 }
 
 fn work() -> &'static Mutex<HashMap<Binding, Work>> {
@@ -383,51 +390,55 @@ fn work() -> &'static Mutex<HashMap<Binding, Work>> {
 /// stessa misura è già in coda o in corso.
 pub(crate) fn begin(binding: &Binding, now: Instant) -> bool {
     let mut work = locked(work());
-    match work.get(binding) {
-        Some(Work::Running) => false,
-        Some(Work::Queued { until, .. }) if now < *until => false,
-        _ => {
-            let until = now + TICKET_LIFE;
-            work.insert(binding.clone(), Work::Queued { until, job: None });
-            true
+    if work.get(binding).is_some_and(|work| work.alive(now)) {
+        return false;
+    }
+    work.insert(
+        binding.clone(),
+        Work {
+            until: now + TICKET_LIFE,
+            job: None,
+            running: false,
+        },
+    );
+    true
+}
+
+/// Il lavoro cominciato da [`begin`] a `now` è il job `id`. Se il job è già
+/// finito, non c'è più niente da segnare.
+pub(crate) fn accepted(binding: &Binding, now: Instant, id: JobId) {
+    if let Some(work) = locked(work()).get_mut(binding) {
+        if work.until == now + TICKET_LIFE {
+            work.job = Some(id);
         }
     }
 }
 
-/// Il lavoro cominciato da [`begin`] a `now` è il job `id`. Se il job è già
-/// partito, o già finito, non c'è più niente da segnare.
-pub(crate) fn accepted(binding: &Binding, now: Instant, id: JobId) {
-    if let Some(Work::Queued { until, job }) = locked(work()).get_mut(binding) {
-        if *until == now + TICKET_LIFE {
-            *job = Some(id);
-        }
-    }
+/// Il job che fa `binding`, in coda o in corso.
+pub(crate) fn job_of(binding: &Binding) -> Option<JobId> {
+    locked(work()).get(binding).and_then(|work| work.job)
 }
 
 /// Il job che `binding` aspetta in coda.
 pub(crate) fn queued_job(binding: &Binding) -> Option<JobId> {
-    match locked(work()).get(binding) {
-        Some(Work::Queued { job, .. }) => *job,
-        _ => None,
-    }
+    let work = locked(work());
+    work.get(binding).filter(|work| !work.running)?.job
 }
 
 /// Toglie `binding` dai lavori se aspetta ancora il job `id`, che si è chiuso
 /// senza partire (annullato mentre era in coda).
 pub(crate) fn give_up(binding: &Binding, id: JobId) {
     let mut work = locked(work());
-    if matches!(work.get(binding), Some(Work::Queued { job: Some(job), .. }) if *job == id) {
+    if matches!(work.get(binding), Some(work) if !work.running && work.job == Some(id)) {
         work.remove(binding);
     }
 }
 
 /// Un lavoro per `binding` è in coda o in corso.
 pub(crate) fn in_progress(binding: &Binding, now: Instant) -> bool {
-    match locked(work()).get(binding) {
-        Some(Work::Running) => true,
-        Some(Work::Queued { until, .. }) => now < *until,
-        None => false,
-    }
+    locked(work())
+        .get(binding)
+        .is_some_and(|work| work.alive(now))
 }
 
 /// Toglie `binding` dai lavori: il job non è partito.
@@ -440,7 +451,16 @@ struct Running(Binding);
 
 impl Running {
     fn start(binding: Binding) -> Running {
-        locked(work()).insert(binding.clone(), Work::Running);
+        let mut work = locked(work());
+        // Senza un `begin` il lavoro nasce qui, e nessuno ne conosce l'id.
+        work.entry(binding.clone())
+            .or_insert_with(|| Work {
+                until: Instant::now(),
+                job: None,
+                running: true,
+            })
+            .running = true;
+        drop(work);
         Running(binding)
     }
 }

@@ -25,10 +25,20 @@ export type PathAsk = (
   reachable: ReadonlyMap<string, number>,
 ) => Promise<string | null>;
 
-type Listener = (path: GraphPath | null) => void;
+/// Una nota che ha cambiato nome.
+export interface PathRename {
+  readonly from: string;
+  readonly to: string;
+}
+
+/// Con `renamed` la strada è la stessa di prima: al più un suo nome è nuovo.
+type Listener = (path: GraphPath | null, renamed?: PathRename) => void;
 
 const race = new Race();
 const listeners = new Set<Listener>();
+/// Strade già disegnate (o già segnalate assenti): non riportano il grafo su
+/// «Tutto».
+export const shown = new WeakSet<GraphPath>();
 let active: GraphPath | null = null;
 let customAsk: PathAsk | null = null;
 
@@ -36,9 +46,9 @@ function vaultRootNow(): string {
   return openVaultRoot() ?? "";
 }
 
-function emit(): void {
+function emit(renamed?: PathRename): void {
   const cur = currentPath();
-  for (const fn of [...listeners]) fn(cur);
+  for (const fn of [...listeners]) fn(cur, renamed);
 }
 
 export function currentPath(): GraphPath | null {
@@ -60,6 +70,23 @@ export function clearPath(): void {
   if (!active) return;
   active = null;
   emit();
+}
+
+/// Una nota rinominata resta sulla sua strada col nome nuovo. Chi disegna lo
+/// sente per ogni nota: il suo grafo la conosce ancora col nome di prima.
+export function pathNoteRenamed(from: string, to: string): void {
+  const now = (id: string): string => (id === from ? to : id);
+  const path = currentPath();
+  if (path?.ids.includes(from)) {
+    active = { ...path, from: now(path.from), to: now(path.to), ids: path.ids.map(now) };
+    if (shown.has(path)) shown.add(active);
+  }
+  emit({ from, to });
+}
+
+/// Senza una delle sue note la strada non c'è più.
+export function pathNoteRemoved(id: string): void {
+  if (currentPath()?.ids.includes(id)) clearPath();
 }
 
 export function onPathChange(fn: Listener): Teardown {
