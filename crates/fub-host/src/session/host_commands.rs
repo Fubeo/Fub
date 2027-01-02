@@ -73,13 +73,70 @@ pub(super) fn mount_specs() -> [CommandSpec; 3] {
     ]
 }
 
-pub(super) fn mount_io_error(error: std::io::Error) -> PluginError {
-    let message = error.to_string().into();
-    match error.kind() {
-        std::io::ErrorKind::AlreadyExists => PluginError::AlreadyExists(message),
-        std::io::ErrorKind::NotFound => PluginError::NotFound(message),
-        std::io::ErrorKind::PermissionDenied => PluginError::PermissionDenied(message),
-        _ => PluginError::Io(message),
+/// Il rifiuto di una cartella esterna, con la frase del catalogo e la specie
+/// che il kernel gli dà.
+pub(super) fn mount_refusal(fault: &fub_kernel::MountFault) -> PluginError {
+    let mut error = PluginError::from(fub_kernel::KernelError::from(fault.clone()));
+    *error.message_mut() = mount_reason(fault);
+    error
+}
+
+/// Perché una cartella esterna non si collega o non si raggiunge.
+fn mount_reason(fault: &fub_kernel::MountFault) -> Text {
+    use fub_kernel::MountFault as F;
+    let name = |key: &str, name: &str| Text::message(key, vec![Arg::text("name", name)]);
+    match fault {
+        F::BadName(given) => name("host.mount.bad_name", given),
+        F::BadNamespace(given) => name("host.mount.bad_namespace", given),
+        F::NotAbsolute(path) => path_text("host.mount.not_absolute", path),
+        F::NameTaken(taken) => name("host.mount.name_taken", taken),
+        F::NamespaceTaken(taken) => name("host.mount.namespace_taken", taken),
+        F::OverlapsVault(path) => path_text("host.mount.overlaps_vault", path),
+        F::OverlapsMount { target, other } => Text::message(
+            "host.mount.overlaps_mount",
+            vec![
+                Arg::text("path", target.as_str()),
+                Arg::text("other", other.as_str()),
+            ],
+        ),
+        F::Link(path) => path_text("host.mount.link", path),
+        F::Missing(path) => path_text("host.mount.missing", path),
+        F::NotAFolder(path) => path_text("host.mount.not_a_folder", path),
+        F::Changed(path) => path_text("host.mount.changed", path),
+        F::NoIdentity(path) => path_text("host.mount.no_identity", path),
+        F::Unreadable { path, reason } => path_and_reason("host.mount.unreadable", path, reason),
+        F::Absent(wanted) => name("host.mount.absent", wanted),
+        F::BadRegistry { path, .. } => path_text("host.mount.bad_registry", path),
+    }
+}
+
+/// L'errore di una scrittura del registro: il rifiuto che porta dentro, o il
+/// guasto del disco sul registro stesso.
+pub(super) fn mount_io_error(root: &Utf8Path, error: std::io::Error) -> PluginError {
+    match fub_kernel::MountFault::inside(&error) {
+        Some(fault) => mount_refusal(fault),
+        None => mount_error(fub_kernel::KernelError::Io {
+            path: fub_kernel::MountRegistry::config_path(root),
+            source: error,
+        }),
+    }
+}
+
+/// L'errore del registro delle cartelle esterne.
+pub(super) fn mount_error(error: fub_kernel::KernelError) -> PluginError {
+    use fub_kernel::KernelError as E;
+    match &error {
+        E::Mount(fault) => mount_refusal(fault),
+        E::Io { path, source } => match fub_kernel::MountFault::inside(source) {
+            Some(fault) => mount_refusal(fault),
+            None => {
+                let said = path_and_reason("host.mount.unreadable", path, &source.to_string());
+                let mut error = PluginError::from(error);
+                *error.message_mut() = said;
+                error
+            }
+        },
+        _ => error.into(),
     }
 }
 
@@ -174,6 +231,17 @@ pub(super) fn path_text(key: &str, path: &Utf8Path) -> Text {
     Text::message(key, vec![Arg::text("path", path.as_str())])
 }
 
+/// Come [`path_text`], con il motivo dato dal sistema.
+fn path_and_reason(key: &str, path: &Utf8Path, reason: &str) -> Text {
+    Text::message(
+        key,
+        vec![
+            Arg::text("path", path.as_str()),
+            Arg::text("reason", reason),
+        ],
+    )
+}
+
 /// Uno snapshot da leggere: path assoluto di una cartella fuori dal vault.
 pub(super) fn snapshot_source(root: &Utf8Path, raw: &str) -> Result<Utf8PathBuf, PluginError> {
     let path = Utf8Path::new(raw.trim());
@@ -195,7 +263,42 @@ pub(super) fn snapshot_source(root: &Utf8Path, raw: &str) -> Result<Utf8PathBuf,
 
 pub(super) fn snapshot_error(error: fub_kernel::snapshot::SnapshotError) -> PluginError {
     use fub_kernel::snapshot::SnapshotError as E;
-    let message = error.to_string().into();
+    // La frase dice che cosa fare; i dettagli tecnici restano nel log.
+    tracing::warn!(target: "fub.snapshot", %error, "snapshot rifiutato");
+    let named = |key: &str, path: &str| path_text(key, Utf8Path::new(path));
+    let message = match &error {
+        E::InvalidRoot(path) => path_text("host.snapshot.invalid_root", path),
+        E::InvalidPath(path) => named("host.snapshot.bad_path", path),
+        E::UnsupportedFile(path) => named("host.snapshot.special", path),
+        E::InvalidArtifact(path) | E::MalformedArtifact { path, .. } => {
+            path_text("host.snapshot.damaged", path)
+        }
+        E::InvalidOwner(path)
+        | E::DuplicatePath(path)
+        | E::UnsortedManifest { current: path, .. }
+        | E::UnexpectedEntry(path)
+        | E::MissingEntry(path)
+        | E::ExcludedDerived(path)
+        | E::EntryClassMismatch(path)
+        | E::InvalidDigest(path)
+        | E::SizeMismatch { path, .. }
+        | E::DigestMismatch { path, .. } => named("host.snapshot.damaged", path),
+        E::SchemaMissing { path, .. }
+        | E::UnexpectedSchema(path)
+        | E::SchemaMismatch { path, .. } => named("host.snapshot.other_schema", path),
+        E::FutureSchema { path, .. } => named("host.snapshot.newer", path),
+        E::BaseRevisionStale { .. } => Text::key("host.snapshot.changed"),
+        E::AlreadyExists(path) => path_text("host.path.exists", path),
+        E::RecoveryNeeded { .. } => Text::key("host.snapshot.interrupted"),
+        E::MalformedRecovery { path, .. } => path_text("host.snapshot.bad_recovery", path),
+        E::Io { path, source, .. } => {
+            path_and_reason("host.snapshot.io", Utf8Path::new(path), &source.to_string())
+        }
+        other => Text::message(
+            "host.snapshot.failed",
+            vec![Arg::text("reason", other.to_string())],
+        ),
+    };
     match error {
         E::BaseRevisionStale { .. } | E::AlreadyExists(_) | E::RecoveryNeeded { .. } => {
             PluginError::Conflict(message)
@@ -215,9 +318,13 @@ pub(super) fn snapshot_host_error(error: SnapshotHostError) -> PluginError {
 
 /// La tabella delle rotte in una frase: nome e cartella di ognuna, e le
 /// cartelle configurate che non si raggiungono. Nessuna rotta è una frase sua.
+///
+/// `said` traduce ogni motivo prima che entri nella frase che li elenca: un
+/// testo da tradurre dentro un altro uscirebbe come chiave.
 pub(super) fn mount_listing(
     routes: &[fub_kernel::MountRoute],
     diagnostics: &[fub_kernel::MountDiagnostic],
+    said: impl Fn(Text) -> String,
 ) -> Text {
     let routes = routes
         .iter()
@@ -226,9 +333,17 @@ pub(super) fn mount_listing(
         .join(", ");
     let faulty = diagnostics
         .iter()
-        .map(|problem| format!("{} ({})", problem.name, problem.message))
+        .map(|problem| {
+            said(Text::message(
+                "host.mount.faulty",
+                vec![
+                    Arg::text("name", problem.name.as_str()),
+                    Arg::text("reason", said(mount_reason(&problem.fault))),
+                ],
+            ))
+        })
         .collect::<Vec<_>>()
-        .join(", ");
+        .join(" ");
     match (routes.is_empty(), faulty.is_empty()) {
         (true, true) => Text::key("host.mount.listed.none"),
         (false, true) => Text::message("host.mount.listed", vec![Arg::text("routes", routes)]),

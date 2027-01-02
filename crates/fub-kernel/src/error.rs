@@ -76,6 +76,9 @@ pub enum KernelError {
     /// punto). Come sopra: niente di parziale, niente scritto.
     #[error("modifica non applicabile a {doc}: {why}")]
     BadEdit { doc: String, why: String },
+    /// Una cartella esterna che non si collega o non si raggiunge.
+    #[error(transparent)]
+    Mount(#[from] crate::mounts::MountFault),
     #[error("path non UTF-8: {0}")]
     NonUtf8Path(std::path::PathBuf),
     #[error(transparent)]
@@ -294,6 +297,16 @@ impl From<KernelError> for PluginError {
                 ),
                 _ => PluginError::Io(format!("invalid vault root ({path}): {source}").into()),
             },
+            KernelError::Mount(fault) => {
+                let said = fault.to_string().into();
+                match fault.kind() {
+                    std::io::ErrorKind::InvalidInput => PluginError::BadArgs(said),
+                    std::io::ErrorKind::AlreadyExists => PluginError::AlreadyExists(said),
+                    std::io::ErrorKind::NotFound => PluginError::NotFound(said),
+                    std::io::ErrorKind::PermissionDenied => PluginError::PermissionDenied(said),
+                    _ => PluginError::Io(said),
+                }
+            }
             and @ KernelError::Format(_) => PluginError::Internal(and.to_string().into()),
         }
     }

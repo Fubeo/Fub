@@ -104,7 +104,8 @@ pub use index::{RouteConflict, CORE_ID};
 pub use journal::{journal_path, JournalOp, JournalRead, JournalRecord};
 pub use locale::SystemLocale;
 pub use mounts::{
-    ExternalMount, MountDiagnostic, MountRegistry, MountRoute, MOUNTS_FILE, MOUNTS_SCHEMA_VERSION,
+    ExternalMount, MountDiagnostic, MountFault, MountRegistry, MountRoute, MOUNTS_FILE,
+    MOUNTS_SCHEMA_VERSION,
 };
 pub use organization::{organization_path, OrganizationStore};
 pub use plugins::{PluginInfo, PluginRegistry, Registration, RegistrationKind, RegistryError};
