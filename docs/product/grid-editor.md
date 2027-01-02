@@ -390,6 +390,11 @@ aspettano, e si rileggono una volta quando torna a vista. Il codice è
 in `apps/client/src/editors/grid/riquadri/` e
 `crates/fub-format-xlsx/src/grid/riquadri.rs`.
 
+Barra, finestre, riquadri e comandi della tavolozza arrivano dopo il foglio. Se
+una parte non si carica, un avviso lo dice una volta e ha «Riprova»; chiedere
+una finestra che manca la richiede da sé, e si apre appena arriva. Le celle
+restano scrivibili.
+
 ## La miniatura nel commutatore
 
 In Ctrl+Tab una cartella mostra l'angolo in alto del foglio attivo: 18 righe e
