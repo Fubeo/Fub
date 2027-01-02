@@ -9,6 +9,7 @@ import type { DrawingCommandRequest, DrawingOutcome } from "../../../host/contra
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { DipendenzeComando } from "./esegui";
 import { apriFinestraDatiGrafico, creaPortaDatiGrafico, csvDi, datiDi, numeroDi, type DatiGrafico, type PortaDatiGrafico } from "./grafico-dati-finestra";
+import { TESTI } from "./famiglie/grafici/testi";
 
 const DATI: DatiGrafico = { serie: ["Mele", "Pere"], categorie: ["2024", "2025"], righe: [[3, 2], [null, 5.5]] };
 
@@ -118,6 +119,21 @@ describe("la finestra Dati del grafico", () => {
     expect(righe()).toEqual([["Mele"], ["2024", "3"]]);
     expect(tasto("removeRow").disabled).toBe(true);
     expect(tasto("removeColumn").disabled).toBe(true);
+  });
+
+  it("il pulsante che si spegne lascia il fuoco a quello accanto, non alla pagina", async () => {
+    apriFinestraDatiGrafico(portaFinta(), parola, vita());
+    await attesa();
+    for (const [togli, aggiungi] of [["removeRow", "addRow"], ["removeColumn", "addColumn"]] as const) {
+      tasto(togli).focus();
+      tasto(togli).click();
+      expect(tasto(togli).disabled).toBe(true);
+      expect(document.activeElement).toBe(tasto(aggiungi));
+    }
+  });
+
+  it("la descrizione non promette le virgolette: nella tabella sono testo", () => {
+    for (const testo of Object.values(TESTI["dati:descrizione"]!)) expect(testo).not.toMatch(/virgolett|quoted/i);
   });
 
   it("Scambia righe e colonne parte coi dati scritti; Scambia x e y solo per la dispersione", async () => {

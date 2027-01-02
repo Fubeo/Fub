@@ -44,7 +44,7 @@ export const keysMethods = {
   /// sopra (salva, cerca, tavolozza), come da dentro la cella: un comando del
   /// foglio la confermerebbe senza provarla.
   _keyToOpenCell(this: GridEngine, event: KeyboardEvent): boolean {
-    if (!this._editing?.kept || this._leaping || event.target !== this._viewport || event.key === "Tab") return false;
+    if (!this._editing?.kept || this._leaping || event.target !== this._viewport || namedKey(event) === "Tab") return false;
     const chord = event.ctrlKey || event.metaKey;
     if (chord && !event.altKey && /^(Arrow|Home$|End$)/.test(event.key)) return false;
     const opens = typingOpens(event);

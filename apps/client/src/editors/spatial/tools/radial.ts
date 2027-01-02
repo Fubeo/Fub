@@ -8,6 +8,7 @@
 // tastierino 1–9, frecce, Tab sugli archi, `[` `]` per lo spessore, `X` per
 // riempimento/contorno e tasto destro / Maiusc+F10 per fissare una casella.
 
+import { isTab } from "../../../kit/sign-key";
 import { trapFocus } from "../../../ui/a11y";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -912,7 +913,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       return;
     }
 
-    if (event.key === "Tab") {
+    if (isTab(event)) {
       const all: ({ kind: "inner"; idx: number } | { kind: "outer"; idx: number })[] = [];
       buttons.forEach((b, i) => {
         if (b !== null) all.push({ kind: "inner", idx: i });

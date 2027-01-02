@@ -5,6 +5,7 @@
 // campo di testo, un IME, lo strumento che vuole il testo e un editor chiuso no.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { tastoMostrato } from "./comandi";
 import { indiceDi, type Indice, type VoceIndice } from "./indice";
 import { montaTasti } from "./montaggio-tasti";
 import type { ModificheTasti } from "./tasti";
@@ -49,6 +50,11 @@ const INDICE: Indice = indiceDi({
   ],
 });
 
+/// I comandi coi tasti senza Ctrl.
+const NUDI: Indice = indiceDi({
+  voci: [voce("paint.default", "D"), voce("paint.swap", "Shift+X"), voce("paint.none", "/"), voce("edit.clear", "Delete")],
+});
+
 /// Il root dell'editor, con un campo di testo dentro.
 function radice(): { root: HTMLElement; campo: HTMLInputElement } {
   const root = document.createElement("div");
@@ -72,7 +78,7 @@ const TASTO_ROUND = { key: "l", ctrlKey: true, altKey: true };
 
 /// Il montaggio con l'indice che arriva, e le opzioni finte. Il root, se non si
 /// dà, è un editor vuoto con un campo.
-async function monta(over: { root?: HTMLElement; life?: Lifetime } = {}) {
+async function monta(over: { root?: HTMLElement; life?: Lifetime; indice?: Indice } = {}) {
   const root = over.root ?? radice().root;
   const life = over.life ?? vita();
   const esegui = vi.fn((_voce: VoceIndice) => undefined);
@@ -81,7 +87,7 @@ async function monta(over: { root?: HTMLElement; life?: Lifetime } = {}) {
   const montaggio = montaTasti({
     radice: root,
     vita: life,
-    indice: () => Promise.resolve(INDICE),
+    indice: () => Promise.resolve(over.indice ?? INDICE),
     modifiche: () => modifiche.current,
     stato,
     piattaforma: "other",
@@ -167,6 +173,46 @@ describe("montaTasti", () => {
     stato.mockReturnValue({ vuoleTesto: true, componendo: false });
     premi(root, TASTO_ROUND);
     expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "shape.round" }));
+  });
+
+  it("una scorciatoia premuta mentre si scrive sul foglio parte: la casella si è già tolta", async () => {
+    const { root, esegui } = await monta();
+    const casella = document.createElement("textarea");
+    casella.addEventListener("keydown", () => casella.remove());
+    root.append(casella);
+    premi(casella, TASTO_ROUND);
+    expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "shape.round" }));
+  });
+
+  it("una lettera premuta in un elenco a discesa sceglie la voce, e non il comando", async () => {
+    const { root, esegui } = await monta({ indice: NUDI });
+    const elenco = document.createElement("select");
+    root.append(elenco);
+    expect(premi(elenco, { key: "d", code: "KeyD" }).defaultPrevented).toBe(false);
+    expect(esegui).not.toHaveBeenCalled();
+    premi(root, { key: "d", code: "KeyD" });
+    expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "paint.default" }));
+  });
+
+  it("un comando col tasto cambiato lascia la sua lettera; Canc resta", async () => {
+    const { root, esegui, modifiche, montaggio } = await monta({ indice: NUDI });
+    modifiche.current = { "paint.default": "Mod-Alt-d", "edit.clear": "Mod-Alt-k" };
+    montaggio.aggiorna();
+    premi(root, { key: "d", code: "KeyD" });
+    expect(esegui).not.toHaveBeenCalled();
+    premi(root, { key: "d", code: "KeyD", ctrlKey: true, altKey: true });
+    expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "paint.default" }));
+    premi(root, { key: "Delete", code: "Delete" });
+    expect(esegui).toHaveBeenLastCalledWith(expect.objectContaining({ id: "edit.clear" }));
+  });
+
+  it("i menu mostrano il tasto di una lettera, finché vale", async () => {
+    const { modifiche, montaggio } = await monta({ indice: NUDI });
+    const mostrati = () => ["paint.default", "paint.swap", "paint.none"].map((id) => tastoMostrato(montaggio.regola(), id));
+    expect(mostrati()).toEqual(["D", "Shift+X", "/"]);
+    modifiche.current = { "paint.default": null, "paint.swap": "Mod-Alt-x" };
+    montaggio.aggiorna();
+    expect(mostrati()).toEqual([undefined, "Ctrl+Alt+X", "/"]);
   });
 
   it("un evento già preso (defaultPrevented) prima del montaggio non parte", async () => {

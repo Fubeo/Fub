@@ -411,6 +411,18 @@ describe("le altre strade che chiudono la cella aperta", () => {
     expect(cells()).toEqual([]);
   });
 
+  it("anche Maiusc+Tab passa oltre, scritto come lo dà WebKitGTK", async () => {
+    const mosse: string[] = [];
+    for (const tasto of ["Tab", "Unidentified"]) {
+      const { viewport, press, engine } = await abandoned(blur);
+      viewport.focus();
+      const evento = press(tasto, { code: "Tab", shiftKey: true });
+      expect(engine.editingDraft()).toBe("=1+");
+      mosse.push(`${evento.defaultPrevented} ${viewport.getAttribute("aria-activedescendant")}`);
+    }
+    expect(mosse[1]).toBe(mosse[0]);
+  });
+
   it("dalle celle Ctrl+Z e Backspace sono della formula lasciata, Esc la lascia", async () => {
     const { viewport, press, engine, cells, inCell } = await abandoned(blur);
     viewport.focus();

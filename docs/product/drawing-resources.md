@@ -54,7 +54,8 @@ nell'esportazione il file è quello che è.
   se più oggetti duplicati le usano, e con nomi nuovi: cambiare la copia non
   cambia l'originale. Le risorse condivise, come una [punta di
   freccia](drawing-tips.md), e quelle scritte da un altro programma restano
-  in comune.
+  in comune. Nel Completo col motore un motivo fa eccezione: la copia ne riceve
+  uno suo ([Disegni, motivi](drawing-patterns.md)).
 - **Separa** (`Ctrl+Maiusc+G`) non separa un gruppo con un ritaglio, una
   maschera, una fusione, un isolamento, degli effetti o un filtro, che valgono
   per tutto il gruppo, e lo dice; con più

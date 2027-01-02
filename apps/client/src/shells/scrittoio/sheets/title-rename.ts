@@ -58,6 +58,7 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { setTooltip } from "../../../ui/tooltip";
 import { paneIdOf, watchParts } from "./panes";
+import { isTab } from "../../../kit/sign-key";
 
 const TITLE = "sheet-title";
 
@@ -202,7 +203,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
       // Il puntatore non porta via il fuoco dal campo, che chiuderebbe tutto.
       mine.life.listen(use, "mousedown", (event) => event.preventDefault());
       mine.life.listen(use, "keydown", (event) => {
-        if (event.key !== "Escape" && !(event.key === "Tab" && event.shiftKey)) return;
+        if (event.key !== "Escape" && !(isTab(event) && event.shiftKey)) return;
         event.preventDefault();
         event.stopPropagation();
         mine.input.focus({ preventScroll: true });
@@ -357,7 +358,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
       // Da tastiera il nome proposto si raggiunge con Tab, come il prossimo
       // controllo: il riquadro del messaggio non sta accanto al campo nel DOM.
       if (composingKey(event)) return;
-      if (event.key === "Tab" && !event.shiftKey) {
+      if (isTab(event) && !event.shiftKey) {
         const use = mine.note?.element.querySelector<HTMLElement>(".sheet-title-proposal");
         if (use) {
           event.preventDefault();

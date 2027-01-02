@@ -337,6 +337,12 @@ describe("la riga Trova del foglio", () => {
     expect(asked).toEqual([]);
   });
 
+  it("Esc di una composizione la lascia, e la riga resta aperta", () => {
+    find.open(false);
+    word().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+    expect(row()).not.toBeNull();
+  });
+
   it("chiuso il foglio non resta niente", async () => {
     find.open(false);
     type("tot");

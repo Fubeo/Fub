@@ -6,6 +6,7 @@ import type { Lifetime } from "../../ui/lifetime";
 import { setTooltip } from "../../ui/tooltip";
 import { ensureOfficeIcons } from "./icons";
 import { officeText } from "./strings";
+import { composingKey } from "../ime";
 
 export interface OfficeFindStatus {
   readonly current: number;
@@ -204,6 +205,7 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   lifetime.listen(input, "input", runSearch);
   lifetime.listen(input, "keydown", (e) => {
     const ke = e as KeyboardEvent;
+    if (composingKey(ke)) return;
     if (ke.key === "Enter") {
       ke.preventDefault();
       if (!input.value.trim()) return;
@@ -215,6 +217,7 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   });
   lifetime.listen(replaceInput, "keydown", (e) => {
     const ke = e as KeyboardEvent;
+    if (composingKey(ke)) return;
     if (ke.key === "Enter" && opts.onReplaceOne && !oneBtn.disabled) {
       ke.preventDefault();
       setStatus(opts.onReplaceOne(replaceInput.value));

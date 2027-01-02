@@ -58,8 +58,8 @@ export const TESTI: Readonly<Record<string, { readonly it: string; readonly en: 
   "scelta:categoryTickLength:full": { it: "Per tutto il grafico", en: "Full Width" },
   "dati:titolo": { it: "Dati del grafico", en: "Graph Data" },
   "dati:descrizione": {
-    it: "Una riga per categoria, una colonna per serie. Una cella vuota è un valore che manca; un numero fra virgolette è un'etichetta.",
-    en: "One row per category, one column per series. An empty cell is a missing value; a quoted number is a label.",
+    it: "Una riga per categoria, una colonna per serie. Una cella vuota è un valore che manca.",
+    en: "One row per category, one column per series. An empty cell is a missing value.",
   },
   "dati:serie": { it: "Serie", en: "Series" },
   "dati:categoria": { it: "Categoria", en: "Category" },

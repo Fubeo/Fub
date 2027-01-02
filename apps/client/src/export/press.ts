@@ -8,6 +8,7 @@
 // e il controllo a cui passava sparirebbe.
 
 import type { Lifetime } from "../ui/lifetime";
+import { isTab } from "../kit/sign-key";
 
 /// Quanto si aspetta il clic dopo che il puntatore si è alzato: col tocco
 /// arriva in un giro suo.
@@ -58,7 +59,7 @@ export function pressGate(element: HTMLElement, lifetime: Lifetime, redraw: () =
     if (waiting && !opens(event.target)) timer = window.setTimeout(release, 0);
   }, { capture: true });
   lifetime.listen(element, "keydown", (event) => {
-    if (event.key !== "Tab" || down) return;
+    if (!isTab(event) || down) return;
     down = true;
     timer = window.setTimeout(release, 0);
   }, { capture: true });
