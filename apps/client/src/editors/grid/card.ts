@@ -361,7 +361,7 @@ class SheetCard implements CardView {
     // celle non lette non c'è (`#pointerMove`, `#keep`); se ci fosse, non si
     // copia niente piuttosto che celle vuote al posto di quelle vere.
     const text = this.#selectionTsv();
-    if (text !== null) void writeClipboardText(text).catch(() => {});
+    if (text !== null) void writeClipboardText(text).catch(() => notify(t("editor_menu.copy_failed"), "guasto"));
     return true;
   }
 

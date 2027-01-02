@@ -282,6 +282,14 @@ describe("la scheda di foglio", () => {
     await settle();
     expect(clipboard).toEqual(["R1C2\tR1C3\tR1C4\nR2C2\tR2C3\tR2C4\nR3C2\tR3C3\tR3C4\n"]);
 
+    // Gli appunti che rifiutano si dicono: la scheda non mostra altro segno.
+    undeclare?.();
+    undeclare = declareClipboard(() => Promise.reject(new Error("NotAllowedError")));
+    expect(document.body.textContent).not.toContain(t("editor_menu.copy_failed"));
+    expect(card.key!(copyKey())).toBe(true);
+    await settle();
+    expect(document.body.textContent).toContain(t("editor_menu.copy_failed"));
+
     // Un tasto qualunque non è della scheda.
     expect(card.key!(new KeyboardEvent("keydown", { key: "x", ctrlKey: true }))).toBe(false);
 
