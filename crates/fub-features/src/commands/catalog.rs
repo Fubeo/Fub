@@ -419,7 +419,7 @@ fn catalog_it() -> StringCatalog {
             E_NOT_PROGRAM_WRITABLE,
             "`{key}` non è scrivibile da un programma: la cambia l'utente.",
         )
-        .with(E_NOT_JSON, "Non è un JSON valido: {reason}")
+        .with(E_NOT_JSON, "Non è un JSON valido: controlla alla riga {line}, colonna {column}.")
         .with(
             E_NOT_AN_OBJECT,
             "Atteso un oggetto `{{\"chiave\": valore}}`.",
@@ -1159,7 +1159,7 @@ fn catalog_en() -> StringCatalog {
             E_NOT_PROGRAM_WRITABLE,
             "`{key}` is not writable by a program: the user changes it.",
         )
-        .with(E_NOT_JSON, "Not valid JSON: {reason}")
+        .with(E_NOT_JSON, "Not valid JSON: check line {line}, column {column}.")
         .with(E_NOT_AN_OBJECT, "Expected an object `{{\"key\": value}}`.")
         .with(P_WIKILINK, "«{text}» becomes a reference in {doc}")
         .with(

@@ -397,15 +397,12 @@ fn split_frontmatter_keeps_the_body_byte_identical() {
 fn malformed_template_properties_fail_before_any_text_is_extracted() {
     assert!(split_frontmatter("---\naliases: [unterminated\n---\nbody").is_err());
     // Un annidamento che il parser pagherebbe in tempo quadratico non gli
-    // arriva: il motivo è quello della regola condivisa.
+    // arriva: lo ferma la regola condivisa, col suo motivo.
     let deep = format!("---\na: {}\n---\nbody", "[".repeat(100_000));
     let Err(PluginError::BadArgs(text)) = split_frontmatter(&deep) else {
         panic!("il frontmatter troppo annidato è stato accettato");
     };
-    assert!(
-        format!("{text:?}").contains(yaml_rule::OVER_BUDGET),
-        "{text:?}"
-    );
+    assert_eq!(text, Text::key(E_FRONTMATTER_TOO_NESTED));
     assert!(split_frontmatter("---\njust a scalar\n---\nbody").is_err());
     assert_eq!(split_frontmatter("---\n\n---\nbody").unwrap().1, "body");
 }
@@ -1137,5 +1134,56 @@ fn the_byte_order_mark_of_a_template_is_not_inserted() {
             "prima CORPOdopo",
             "{template:?}"
         );
+    }
+}
+
+/// Un'estrazione fermata la cui nota non torna nel cestino: i due motivi si
+/// leggono, e quello che ha già la sua frase la tiene.
+#[test]
+fn an_extraction_left_halfway_says_why_in_words() {
+    use crate::refusal::tests::{plain, speaking};
+    for (language, reason, cleanup) in [
+        ("it", "nel frattempo è cambiato", "l'elemento non c'è più"),
+        (
+            "en",
+            "it changed in the meantime",
+            "the item is no longer there",
+        ),
+    ] {
+        let mut host = speaking(language);
+        let failure = PluginError::Conflict("nota.md".into());
+        let error = extract::compensate_extract(&mut host, &DocId::new("Nuova.md"), failure);
+        assert!(matches!(error, PluginError::Conflict(_)));
+        let text = plain(&host, &catalog(), error.message());
+        assert!(text.contains(reason), "{text}");
+        assert!(text.contains(cleanup), "{text}");
+
+        let failure = PluginError::BadArgs(Text::key(E_BAD_FRONTMATTER_MAP));
+        let own = plain(&host, &catalog(), failure.message());
+        let error = extract::compensate_extract(&mut host, &DocId::new("Nuova.md"), failure);
+        let text = plain(&host, &catalog(), error.message());
+        assert!(text.contains(own.trim_end_matches('.')), "{text}");
+    }
+}
+
+/// Le proprietà di un modello che non si leggono dicono la riga, non la prosa
+/// inglese del parser.
+#[test]
+fn broken_template_properties_say_where() {
+    use crate::refusal::tests::{plain, speaking};
+    for (language, line, deep) in [
+        ("it", "riga 3", "troppo annidate"),
+        ("en", "line 3", "nested too deeply"),
+    ] {
+        let host = speaking(language);
+        let said = |source: &str| {
+            let error = split_frontmatter(source).expect_err("non si legge");
+            plain(&host, &catalog(), error.message())
+        };
+        let text = said("---\ntitolo: uno\naltro: [aperta\n---\ncorpo");
+        assert!(text.contains(line), "{text}");
+        assert!(!text.contains("expected"), "{text}");
+        let text = said(&format!("---\na: {}\n---\ncorpo", "[".repeat(100_000)));
+        assert!(text.contains(deep), "{text}");
     }
 }

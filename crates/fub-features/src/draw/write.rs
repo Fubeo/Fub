@@ -88,12 +88,10 @@ fn deliver<E: std::fmt::Display>(
         return Err(failure);
     }
     encoded.map_err(|error| {
+        tracing::warn!(path, %error, "immagine che l'encoder non scrive");
         PluginError::Internal(Text::message(
             E_WRITE,
-            vec![
-                Arg::text("path", path.to_string()),
-                Arg::text("reason", error.to_string()),
-            ],
+            vec![Arg::text("path", path.to_string())],
         ))
     })?;
     report.artifacts.push(out.close_artifact(handle)?);

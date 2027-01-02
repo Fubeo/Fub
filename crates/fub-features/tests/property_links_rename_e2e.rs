@@ -304,6 +304,43 @@ fn archiving_a_note_rewrites_its_property_links_like_the_body() {
     assert_eq!(vault.read("Indice.md"), INDICE);
 }
 
+/// La nota si archivia, ma quella che la cita sta in una cartella dove non si
+/// può scrivere: il link nel testo resta al nome vecchio, e l'esito lo dice
+/// invece di contare solo la nota spostata.
+#[cfg(unix)]
+#[test]
+fn a_body_link_left_behind_by_an_archive_is_told() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = Vault::with(&[
+        ("Progetti/Scorte.md", "# Scorte\n"),
+        ("Chiusa/Indice.md", "Vedi [[Progetti/Scorte]].\n"),
+    ]);
+    let mut ws = vault.open();
+    let locked = |mode| {
+        std::fs::set_permissions(
+            vault.root.join("Chiusa"),
+            std::fs::Permissions::from_mode(mode),
+        )
+        .expect("permessi");
+    };
+    locked(0o555);
+    let done = run(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["Progetti/Scorte.md"] }),
+        InvokeMode::Apply,
+    );
+    locked(0o755);
+    let done = done.expect("la nota si archivia lo stesso");
+    assert_eq!(vault.read("Archivio/Scorte.md"), "# Scorte\n");
+    assert_eq!(
+        vault.read("Chiusa/Indice.md"),
+        "Vedi [[Progetti/Scorte]].\n"
+    );
+    let said = done.notify.as_ref().expect("si racconta").to_string();
+    assert!(said.contains("«Chiusa/Indice.md»"), "{said}");
+}
+
 /// Un'archiviazione interrotta fra la rinomina e la riscrittura dei link:
 /// sul disco la nota è già in `Archivio/`, il lotto la dice ancora da fare e
 /// le proprietà nominano il posto vecchio. La ripresa (qui, la richiesta

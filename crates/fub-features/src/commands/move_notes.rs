@@ -124,7 +124,7 @@ pub(super) fn notes_move(
         // La rinomina può riuscire e la riscrittura dei link del corpo no: la
         // nota è al posto nuovo, e si dice quali link guardare.
         if renamed_anyway(host, &from, &to, free) {
-            links.push(Failure::of(from.clone(), error));
+            links.push(Failure::of(from.clone(), links_left(host, error)));
             moved.push((from, to));
             continue;
         }
@@ -139,20 +139,20 @@ pub(super) fn notes_move(
         (false, true) => said(
             D_MOVE_PARTIAL,
             &folder,
-            vec![count, Arg::text(A_FAILED, why(&failed))],
+            vec![count, Arg::text(A_FAILED, why(host, &failed))],
         ),
         (true, false) => said(
             D_MOVE_RELINK,
             &folder,
-            vec![count, Arg::text(A_LINKS, why(&links))],
+            vec![count, Arg::text(A_LINKS, why(host, &links))],
         ),
         (false, false) => said(
             D_MOVE_PARTIAL_RELINK,
             &folder,
             vec![
                 count,
-                Arg::text(A_FAILED, why(&failed)),
-                Arg::text(A_LINKS, why(&links)),
+                Arg::text(A_FAILED, why(host, &failed)),
+                Arg::text(A_LINKS, why(host, &links)),
             ],
         ),
     };

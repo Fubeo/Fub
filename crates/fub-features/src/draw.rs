@@ -390,7 +390,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             E_NONE_EXPORTED,
             "Non ho esportato nessun disegno: «{doc}» non è riuscito ({reason}).",
         )
-        .with(E_WRITE, "Non ho scritto «{path}»: {reason}")
+        .with(E_WRITE, "Non ho scritto «{path}»: l'immagine non si è potuta comporre. Prova una misura più piccola o un altro formato.")
         .with(S_GROUP, "Disegni")
         .with(S_WORKSPACE, "Spazio di lavoro")
         .with(
@@ -463,7 +463,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             E_NONE_EXPORTED,
             "No drawing was exported: «{doc}» failed ({reason}).",
         )
-        .with(E_WRITE, "Could not write «{path}»: {reason}")
+        .with(E_WRITE, "Could not write «{path}»: the image could not be made. Try a smaller size or another format.")
         .with(S_GROUP, "Drawings")
         .with(S_WORKSPACE, "Workspace")
         .with(
@@ -626,6 +626,33 @@ use embed::{raster, FACES};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un disegno rovinato non si copia, e lo dice senza la prosa del parser.
+    #[test]
+    fn a_damaged_drawing_is_not_copied_and_says_why_in_words() {
+        use crate::refusal::tests::{plain, speaking};
+        use fub_abi::command::InvokeMode;
+        use fub_abi::format::{DocumentFormat, FormatCapabilities};
+        use fub_abi::traits::CommandProvider;
+        use fub_abi::FormatProvider;
+        for (language, expected) in [("it", "il file è rovinato"), ("en", "the file is damaged")] {
+            let mut host = speaking(language)
+                .with_format(
+                    "svg",
+                    DocumentFormat {
+                        descriptor: fub_format_svg::SvgProvider::new().descriptor(),
+                        capabilities: FormatCapabilities::default(),
+                    },
+                )
+                .with_document("Rotto.svg", "<svg><g></svg>");
+            let args = serde_json::json!({ "name": "Nuovo", "from": "Rotto.svg" });
+            let error = DrawCommands
+                .invoke(DRAWING_CREATE, args, InvokeMode::Apply, &mut host)
+                .expect_err("non si copia");
+            let text = plain(&host, &catalog(), error.message());
+            assert!(text.ends_with('.') && text.contains(expected), "{text}");
+        }
+    }
 
     /// L'SVG di un altro crate mostra le immagini che ha dentro, e nient'altro:
     /// né un file che nomina, né un SVG dentro un `data:`.

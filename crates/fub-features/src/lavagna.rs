@@ -757,11 +757,15 @@ fn opening(doc: &DocId, error: &CanvasError) -> PluginError {
         CanvasError::Json(_) => E_OPEN_JSON,
         CanvasError::Invalid(_) => E_OPEN_INVALID,
     };
-    PluginError::BadArgs(about(
-        key,
-        doc,
-        vec![Arg::text("reason", error.to_string())],
-    ))
+    tracing::warn!(%doc, %error, "lavagna che non si apre");
+    let at = match error {
+        CanvasError::Json(json) => vec![
+            Arg::int("line", json.line() as i64),
+            Arg::int("column", json.column() as i64),
+        ],
+        _ => Vec::new(),
+    };
+    PluginError::BadArgs(about(key, doc, at))
 }
 
 /// Le frasi del componente, in italiano e in inglese: chiave, italiano,
@@ -846,18 +850,18 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ),
     (
         E_OPEN_LIMIT,
-        "{doc} è troppo grande per una lavagna: {reason}",
-        "{doc} is too large for a whiteboard: {reason}",
+        "{doc} è troppo grande per una lavagna: dividila in più lavagne.",
+        "{doc} is too large for a whiteboard: split it into more whiteboards.",
     ),
     (
         E_OPEN_JSON,
-        "{doc} non è JSON leggibile: {reason}",
-        "{doc} is not readable JSON: {reason}",
+        "{doc} non è JSON leggibile: controlla il file alla riga {line}, colonna {column}.",
+        "{doc} is not readable JSON: check the file at line {line}, column {column}.",
     ),
     (
         E_OPEN_INVALID,
-        "{doc} non è una lavagna valida: {reason}",
-        "{doc} is not a valid whiteboard: {reason}",
+        "{doc} non è una lavagna valida: ha schede o collegamenti scritti in un modo che Fub non legge. Correggi il file, o riprendine una versione di prima.",
+        "{doc} is not a valid whiteboard: it has cards or connections written in a way Fub cannot read. Fix the file, or go back to an earlier version.",
     ),
     (
         E_OP_UNKNOWN_NODE,

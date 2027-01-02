@@ -754,10 +754,7 @@ fn filter_query(host: &dyn ReadApi) -> Result<QueryExpr, PluginError> {
         return serde_json::from_str(text).map_err(|e| {
             PluginError::BadArgs(Text::message(
                 FILTER_INVALID_JSON,
-                vec![
-                    Arg::int("at", e.column() as i64),
-                    Arg::text("reason", e.to_string()),
-                ],
+                vec![Arg::int("at", e.column() as i64)],
             ))
         });
     }

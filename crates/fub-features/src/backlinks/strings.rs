@@ -31,7 +31,8 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(FILTER_INVALID, "Il filtro non si legge dal carattere {at}.")
             .with(
                 FILTER_INVALID_JSON,
-                "Il filtro JSON non si legge dal carattere {at}: {reason}",
+                "Il filtro JSON non si legge dal carattere {at}: correggilo lì, o scrivilo come \
+                 nella ricerca.",
             )
             .with(
                 MENTION_CHANGED,
@@ -145,7 +146,8 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 FILTER_INVALID_JSON,
-                "The JSON filter cannot be read from character {at}: {reason}",
+                "The JSON filter cannot be read from character {at}: fix it there, or write it as \
+                 in the search.",
             )
             .with(
                 MENTION_CHANGED,
@@ -234,4 +236,26 @@ pub fn catalog() -> Vec<StringCatalog> {
                  where they are and the revision that was read.",
             ),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::filter_query;
+    use super::*;
+    use crate::refusal::tests::{plain, speaking};
+    use fub_abi::traits::HostApi;
+
+    /// Un filtro JSON scritto male dice dove, non la prosa del parser.
+    #[test]
+    fn a_broken_json_filter_says_where_in_words() {
+        for (language, expected) in [("it", "correggilo lì"), ("en", "fix it there")] {
+            let mut host = speaking(language).with_instance("backlinks-1");
+            let api: &mut dyn HostApi = &mut host;
+            api.set_view_state(FILTER_STATE, Some("{x".into())).unwrap();
+            let error = filter_query(&host).expect_err("non si legge");
+            let text = plain(&host, &catalog(), error.message());
+            assert!(text.contains(expected), "{text}");
+            assert!(!text.contains("key must be"), "{text}");
+        }
+    }
 }

@@ -1158,7 +1158,9 @@ fn a_reader_that_cannot_be_written_stays_whole_and_is_named() {
     writable(&vault, "Chiusa", false);
     let outcome = moved(&mut ws, "P", "Q");
     writable(&vault, "Chiusa", true);
-    assert!(outcome.contains("Chiusa/lettore.md"), "{outcome}");
+    assert!(outcome.contains("«Chiusa/lettore.md»"), "{outcome}");
+    assert!(outcome.contains("il nome di prima"), "{outcome}");
+    assert!(!outcome.contains("I/O error"), "{outcome}");
     assert_eq!(text(&ws, "Chiusa/lettore.md"), link);
     assert_eq!(
         text(&ws, "Aperta/lettore.md"),

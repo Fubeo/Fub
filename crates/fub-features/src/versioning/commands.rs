@@ -241,12 +241,10 @@ impl CommandProvider for VersioningCommands {
         // gancio tace a versioning spento, e il ripristino sovrascriverebbe
         // l'unica copia. Se non si riesce a tenerlo, non si scrive niente.
         let before = store.preserve(&doc, &current, host).map_err(|error| {
+            let reason = crate::refusal::reason(&error, &catalog(), &*host);
             PluginError::Unserved(Text::message(
                 RESTORE_UNSAVED,
-                vec![
-                    Arg::text(DOC, doc.as_str()),
-                    Arg::text(REASON, error.to_string()),
-                ],
+                vec![Arg::text(DOC, doc.as_str()), Arg::text(REASON, reason)],
             ))
         })?;
         host.write_document_bytes(&doc, &source, Some(base))?;
