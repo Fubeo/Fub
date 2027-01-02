@@ -67,7 +67,7 @@ import { liveStrings } from "./strings";
 import { cellShownAsValue } from "./cell-value";
 import { element, iconNode, KIND_ICON, liveCardIcons } from "./live-card-icons";
 import { missingCard } from "./live-card-missing";
-import { passageQuote, unsupportedBox, watchDeparture } from "./live-card-still";
+import { fillPage, passageQuote, unloadedBox, unsupportedBox, watchDeparture } from "./live-card-still";
 import { composingKey } from "../../../../kit/ime";
 import { armTabExit } from "../../tab-exit";
 import {
@@ -176,8 +176,8 @@ export interface LiveCardBoards {
 
 /// Ciò che la shell dà alle schede di una nota. Senza, un embed di file resta la resa di sempre.
 export interface LiveCardsPort {
-  /// L'ospite, con un `import()` la prima volta; `null` se non c'è (un'altra
-  /// finestra): le schede dicono solo il file, con «Apri».
+  /// L'ospite, con un `import()` la prima volta; `null` se non si carica:
+  /// le schede lo dicono, con «Apri» e «Riprova».
   load(): Promise<LiveCardKit | null>;
   /// Il file del vault che il nome scritto nella nota `from` nomina, o `null`.
   resolve(page: string, from: string): Promise<string | null>;
@@ -672,7 +672,7 @@ export class LiveCard {
     }
     const renderer = kit && kind ? kit.registry.rendererFor(kind) : null;
     if (!kit || !renderer) {
-      this.#showUnsupported(path);
+      this.#showUnsupported(path, kit !== null);
       return;
     }
     this.#mountView(kit, renderer, path);
@@ -914,11 +914,11 @@ export class LiveCard {
     this.#watchDeparture(path);
   }
 
-  #showUnsupported(path: string): void {
+  #showUnsupported(path: string, loaded: boolean): void {
     const body = this.#freshBody();
     this.#setState("unsupported");
     delete this.root.dataset.cardMode;
-    body.append(unsupportedBox(path));
+    body.append(loaded ? unsupportedBox(path) : unloadedBox(this.#bodyLife = openLifetime(), () => this.#again()));
     this.#watchDeparture(path);
   }
 
@@ -1021,21 +1021,15 @@ export class LiveCard {
   }
 
   /// «A tutta pagina»: la scheda alta quanto la vista della nota, e ritorno.
+  #unfill: (() => void) | null = null;
   #toggleFull(): void {
-    const full = this.root.dataset.cardFull !== "true";
+    const full = this.#unfill === null;
     const button = this.#head.querySelector<HTMLButtonElement>(".live-card-full");
-    if (full) {
-      const height = editorOf(this.root)?.scrollDOM.clientHeight ?? 0;
-      if (height > 0) this.root.style.setProperty("--live-card-full", `${height}px`);
-      this.root.dataset.cardFull = "true";
-    } else {
-      delete this.root.dataset.cardFull;
-      this.root.style.removeProperty("--live-card-full");
-    }
+    this.#unfill?.();
+    this.#unfill = full ? fillPage(this.root, editorOf(this.root)?.scrollDOM, () => this.#cardView?.resize?.()) : null;
     if (button) {
       button.setAttribute("aria-pressed", String(full));
-      const label = button.querySelector(".live-card-label");
-      if (label) label.textContent = liveStrings.t(full ? "live_card.full_back" : "live_card.full");
+      button.querySelector(".live-card-label")!.textContent = liveStrings.t(full ? "live_card.full_back" : "live_card.full");
     }
     if (full) this.root.scrollIntoView({ block: "start" });
     this.#cardView?.resize?.();
@@ -1055,6 +1049,7 @@ export class LiveCard {
   destroy(): void {
     if (this.#life.closed) return;
     if (this.#owner.activeCard() === this) this.#owner.leave(this, { choose: false, focus: false });
+    this.#unfill?.();
     this.#bodyLife?.close();
     this.#bodyLife = null;
     this.#cardView = null;
@@ -1390,6 +1385,11 @@ export class LiveCards {
     view.dispatch({ selection: EditorSelection.cursor(target), effects: setBlockSelection.of(null), scrollIntoView: true, userEvent: "select" });
     armTabExit(view);
     return true;
+  }
+
+  /// La scheda lì si attiva? Una riga, un estratto e un file mancante no.
+  activatesAt(view: EditorView, lineFrom: number): boolean {
+    return this.find(view, lineFrom)?.state === "view";
   }
 
   /// Invio sul blocco scelto: se è una scheda, la attiva.

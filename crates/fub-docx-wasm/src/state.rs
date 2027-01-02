@@ -256,7 +256,7 @@ fn cells(s: &Session) -> Value {
 /// Lo stato per il vassoio: `{"format", "para", "undo", "redo", "track",
 /// "table", "cells", "page", "changes", "change", "selection", "selected",
 /// "blank", "link", "disabled"}`. `link` è quello sotto il cursore ([`link`]) o `null`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
-/// `changes` sono le revisioni del corpo ([`changes`]), che il documento
+/// `changes` sono le revisioni ([`crate::changes::all`]), che il documento
 /// aperto tiene da parte finché non cambia.
 pub(crate) fn of(s: &Session, layout: &DocLayout, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
     let disabled: Vec<&str> = ids

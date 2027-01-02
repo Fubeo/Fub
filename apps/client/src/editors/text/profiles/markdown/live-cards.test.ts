@@ -658,14 +658,19 @@ describe("i casi limite", () => {
     expect(view.state.doc.toString()).toBe("Prima\n\n![[Contratto.pdf]]\n\nDopo\n");
   });
 
-  it("senza l'ospite (il componente spento) dice la specie e il percorso, con «Apri»", async () => {
-    const { parent, opened } = rig("Testo\n\n![[Conti.xlsx]]\n\nFine\n", { kit: false });
+  it("se la parte che mostra le schede non si carica lo dice, apre il file e riprova", async () => {
+    const options = { kit: false };
+    const { parent, opened } = rig("Testo\n\n![[Conti.xlsx]]\n\nFine\n", options);
     await settle();
     const card = cardsIn(parent)[0]!;
     expect(card.dataset.cardState).toBe("unsupported");
-    expect(card.textContent).toContain("XLSX · Archivio/Conti.xlsx");
+    expect(card.querySelector(".live-card-message")!.textContent).toBe("La parte di Fub che mostra le schede non si è caricata.");
     card.querySelector<HTMLButtonElement>(".live-card-open")!.click();
     expect(opened).toEqual([{ path: "Archivio/Conti.xlsx", subpath: null }]);
+    options.kit = true;
+    card.querySelector<HTMLButtonElement>('[data-live-card-action="retry"]')!.click();
+    await settle();
+    expect(card.dataset.cardState).toBe("view");
   });
 
   it("un formato senza vista (un plugin che manca) dice la specie e il percorso", async () => {

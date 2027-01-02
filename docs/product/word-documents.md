@@ -114,7 +114,8 @@ L'ispettore ha tre schede per un documento:
 
 - **Revisioni**: **Registra modifiche** segna da lì in poi ciò che si scrive e
   si toglie, con il nome e la data. Le revisioni si accettano o si rifiutano una
-  alla volta o tutte insieme;
+  alla volta o tutte insieme, anche quelle in note, caselle, intestazioni e piè
+  di pagina;
 - **Commenti**: ogni commento ha la sua bolla accanto alla carta e il suo filo
   di risposte ([I commenti nei documenti di Word](word-comments.md));
 - **Proprietà**: titolo, autore, pagine, parole e le altre informazioni del

@@ -25,7 +25,7 @@
 1850 apps/client/src/editors/text/profiles/markdown/math/editor.ts
 1900 apps/client/src/editors/text/profiles/markdown/render.ts
 1605 apps/client/src/editors/text/profiles/markdown/surface.test.ts
-2507 apps/client/src/editors/text/profiles/markdown/surface.ts
+2504 apps/client/src/editors/text/profiles/markdown/surface.ts
 2439 apps/client/src/host/fake.ts
 2458 apps/client/src/host/mirror.test.ts
 1631 apps/client/src/panels/document.test.ts
