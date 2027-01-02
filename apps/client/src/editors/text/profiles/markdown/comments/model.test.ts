@@ -147,6 +147,22 @@ describe("dove va un commento nuovo", () => {
     expect(after.doc.toString()).toBe("Un {==paragrafo==}{>>@Anna 2026-11-09 11:48: ciao<<}.\n");
     expect(readsAsComment(after, anchor)).toBe(true);
   });
+  it("dopo un codice in una voce di elenco resta in quella voce", () => {
+    const message = "{>>@A 2026-11-09 11:48: ok<<}";
+    const commented = (doc: string): string => {
+      const state = stateOf(doc, doc.indexOf("x\n"));
+      const place = placeComment(state);
+      if (place.kind !== "after") throw new Error(place.kind);
+      expect(place.block).toBe("code");
+      const { changes, anchor } = newCommentChanges(state, place, message);
+      const after = state.update({ changes }).state;
+      expect(readsAsComment(after, anchor)).toBe(true);
+      return after.doc.toString();
+    };
+    expect(commented("- uno\n  ```\n  x\n  ```\n- due\n")).toBe(`- uno\n  \`\`\`\n  x\n  \`\`\`\n  ${message}\n- due\n`);
+    expect(commented("1. ```js\n   x\n   ```\n   poi\n")).toBe(`1. \`\`\`js\n   x\n   \`\`\`\n   ${message}\n\n   poi\n`);
+    expect(commented("- a\n  - b\n    ```\n    x\n    ```\n- due\n")).toBe(`- a\n  - b\n    \`\`\`\n    x\n    \`\`\`\n    ${message}\n- due\n`);
+  });
   it("dopo un blocco di codice il commento è un paragrafo nuovo", () => {
     const doc = "```\nx\n```\nDopo.\n";
     const state = stateOf(doc, 4);

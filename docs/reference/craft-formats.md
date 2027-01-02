@@ -76,7 +76,7 @@ Per un XMP `data-embed-kind` vale `craft-xmp`.
 | `revision` | la revisione dei byte da cui l'anteprima è nata, o `null` quando Fub ne ha letto solo dei pezzi: una risposta senza revisione non va in cache e per la shell vale come appena letta |
 | `size` | `small` (la figura nella nota, l'anteprima al passaggio, l'albero) o `large` (la scheda) |
 | `origin` | `file` (era nel file), `cli` (l'ha fatta l'app), `none` (non c'è) |
-| `queued` | `true` solo nella risposta che ha messo in coda il job `craft.render`; `craft.preview` non mette mai in coda niente |
+| `queued` | `true` solo nella risposta che ha messo in coda il job `craft.render`, o che ne aspetta uno già avviato; `craft.preview` non mette mai in coda niente. Con `true` può esserci `job`, l'id del job in stringa: un `JobDone` con un errore riguarda solo chi aspetta quell'id |
 | `image` | `null` o l'immagine in base64: `media_type` `image/png` o `image/jpeg`; `width` e `height` dall'immagine (l'`IHDR` del PNG, il segmento `SOF` del JPEG); `orientation` l'orientamento EXIF da 1 a 8 che la shell applica, 1 per «così com'è» |
 | `missing` | `null` quando `image` c'è; altrimenti `absent` (il file non ne ha una), `over_limit` (andrebbe letto intero e supera il peso massimo), `unreadable` (il file è rotto o non è del formato che dice), `failed` (l'app ha provato per questa revisione e non ci è riuscita) |
 | `limit_bytes` | `null`, o il peso massimo in byte, solo con `missing: "over_limit"` |

@@ -25,6 +25,7 @@ import { liveStrings } from "../strings";
 import type { MathEditor } from "./editor";
 import { commandName, GROUPS, SYMBOLS, symbolName, type MathSymbol, type SymbolGroup } from "./symbols";
 import { composingKey } from "../../../../../kit/ime";
+import { isTab } from "../../../../../kit/sign-key";
 
 /// Quanti pezzi stanno nella fila sotto la formula: i primi del catalogo.
 export const QUICK_COUNT = 8;
@@ -513,7 +514,7 @@ export class MathPalette {
       this.options.onReturn();
       return;
     }
-    if (event.key === "Tab" && target instanceof Node) {
+    if (isTab(event) && target instanceof Node) {
       // La formula sta prima della fila dei pezzi: Maiusc Tab ci torna. Il Tab
       // in avanti segue la pagina, e dall'ultima fermata esce dalla tavolozza
       // (il riquadro in riga si chiude, il blocco lascia il posto alla nota).
@@ -537,7 +538,7 @@ export class MathPalette {
         return;
       }
       // Le lettere sono del campo, non dell'app né della nota.
-      if (event.key !== "Tab") event.stopPropagation();
+      if (!isTab(event)) event.stopPropagation();
       return;
     }
     if (event.shiftKey) return;

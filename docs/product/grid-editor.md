@@ -349,7 +349,7 @@ dell'interfaccia) e le somme della selezione.
   delle somme resta l'ultima.
 - **Rinomina.** Doppio clic o F2 sulla linguetta scelta aprono il campo sul
   posto: Invio o un clic fuori danno il comando `sheet.rename`, Esc lascia il
-  nome com'era. Un nome che il foglio rifiuta fa scuotere la linguetta e il
+  nome com'era; chi passa a un altro campo ci resta. Un nome che il foglio rifiuta fa scuotere la linguetta e il
   campo resta aperto, con l'avviso del motivo. In sola lettura non si
   rinomina e il «+» non c'è: un campo aperto si chiude senza dare il nome.
 - **Somme.** Con più celle scelte, dopo 200 ms di quiete (mai durante un
@@ -373,7 +373,8 @@ Con un foglio aperto la barra destra ha due schede, come nel simulatore.
   «Tutto il foglio»), le celle piene e, se ci sono numeri, somma, media,
   minimo, massimo e quanti sono. Sotto, i **Commenti** del foglio aperto:
   quello della cella scelta è segnato, il clic porta alla cella, il cestino
-  lo elimina (non in sola lettura).
+  lo elimina (non in sola lettura) o dice perché non si può. La riga del
+  commento in «Cella» porta alla sua scheda qui sotto.
 - **Proprietà del file**: fogli, foglio aperto, area usata, celle piene,
   formule, commenti, tabelle e cartella.
 

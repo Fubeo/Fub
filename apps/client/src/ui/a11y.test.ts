@@ -346,6 +346,21 @@ describe("una modale non lascia uscire il fuoco", () => {
     releaseTrap();
   });
 
+  // WebKitGTK passa Maiusc+Tab (`ISO_Left_Tab` per GTK) senza nome, col tasto fisico.
+  it("nemmeno Maiusc+Tab come lo passa WebKitGTK esce dalla modale", () => {
+    document.body.innerHTML = `
+      <button id="fuori">Apri</button>
+      <div id="modale" tabindex="-1"><button id="a">A</button><button id="b">B</button></div>`;
+    const releaseTrap = trapFocus(document.querySelector<HTMLElement>("#modale")!, () => {});
+    try {
+      document.querySelector<HTMLElement>("#a")!.focus();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", shiftKey: true, bubbles: true }));
+      expect(document.activeElement?.id).toBe("b");
+    } finally {
+      releaseTrap();
+    }
+  });
+
   it("salta le tab non selezionate anche agli estremi della trappola", () => {
     document.body.innerHTML = `
       <div id="modale" tabindex="-1">

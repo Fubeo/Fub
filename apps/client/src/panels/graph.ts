@@ -278,9 +278,34 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
     stateBox.hidden = false;
   };
 
+  // Il disegno resta quello letto finché non si chiede di rifarlo: una nota
+  // rinominata intanto si apre, e si segna aperta, col nome di adesso.
+  const renamed = new Map<string, string>();
+  const pathOf = (node: string): string => renamed.get(node) ?? node;
+  const nodeOf = (doc: string | null): string | null => {
+    for (const [node, path] of renamed) if (path === doc) return node;
+    return doc;
+  };
+  const openNodes = (): Set<string> => {
+    const open = openDocuments();
+    const out = new Set(open);
+    for (const node of renamed.keys()) out.delete(node);
+    for (const [node, path] of renamed) if (open.has(path)) out.add(node);
+    return out;
+  };
+  const followRename = ({ from, to }: { from: string; to: string }): void => {
+    // Un nome può cambiare più volte, e lo stesso cambio arriva da due eventi.
+    const moved = [...renamed].find(([, path]) => path === from)?.[0];
+    if (moved !== undefined) renamed.set(moved, to);
+    else if (!renamed.has(from) && ![...renamed.values()].includes(to)) renamed.set(from, to);
+    chart?.setOpen(openNodes());
+  };
+  life.add(onEvent("document_renamed", followRename));
+  life.add(onEvent("entry_renamed", followRename));
+
   const openNoteById = (id: string, beside: boolean): void => {
-    if (beside) void openDocumentBeside(id, "row");
-    else act(OPEN, { [DOC]: id });
+    if (beside) void openDocumentBeside(pathOf(id), "row");
+    else act(OPEN, { [DOC]: pathOf(id) });
   };
 
   const openNode = (node: NodeMeta, beside: boolean): void => {
@@ -402,9 +427,9 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
       if (chart) {
         const st = chart.state();
         const sel = st.sel >= 0 ? st.meta[st.sel] : undefined;
-        if (sel && sel.kind === "note" && !sel.fake) return sel.id;
+        if (sel && sel.kind === "note" && !sel.fake) return pathOf(sel.id);
         const foc = st.focus >= 0 ? st.meta[st.focus] : undefined;
-        if (foc && foc.kind === "note" && !foc.fake) return foc.id;
+        if (foc && foc.kind === "note" && !foc.fake) return pathOf(foc.id);
       }
       return data.local?.seed ?? recentDocument();
     },
@@ -475,8 +500,8 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
 
         created.mount(stage);
         created.setData(data);
-        created.setSeed(data.local?.seed ?? recentDocument());
-        created.setOpen(openDocuments());
+        created.setSeed(data.local?.seed ?? nodeOf(recentDocument()));
+        created.setOpen(openNodes());
 
         pathView = createPathView({
           stage,
@@ -526,14 +551,14 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
 
   life.add(
     on("layout", () => {
-      chart?.setOpen(openDocuments());
+      chart?.setOpen(openNodes());
     }),
   );
 
   life.add(
     on("active-doc", (activeId) => {
       activated(activeId);
-      chart?.setSeed(data.local?.seed ?? recentDocument());
+      chart?.setSeed(data.local?.seed ?? nodeOf(recentDocument()));
       bar.sync();
     }),
   );

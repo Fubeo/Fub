@@ -16,7 +16,7 @@ import { ensureOfficeIcons } from "../../../kit/office-bar/icons";
 import { icon, registerIcon } from "../../../ui/icons";
 import { notify } from "../../../ui/notify";
 import { relativeTime } from "../../../ui/when";
-import { resolvedLanguage } from "../../../i18n/strings";
+import { resolvedLanguage, t } from "../../../i18n/strings";
 import { renderCellPanel, type CellSideData, type CellTraceLink, type CellValueKind } from "./cella";
 import { renderCommentsPanel, type GridCommentItem } from "./commenti";
 import { renderPropertiesPanel } from "./proprieta";
@@ -204,6 +204,9 @@ interface Mounted {
   /// Una lettura è in volo; `again` ne chiede un'altra quando finisce.
   reading: boolean;
   again: boolean;
+  /// Chi è nel riquadro «Cella» ha chiesto il commento della cella: la prima
+  /// lettura buona lo porta lì.
+  reveal: boolean;
   timer: ReturnType<typeof setTimeout> | null;
   seen: IntersectionObserver | null;
 }
@@ -228,13 +231,33 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
     if (engine.command("selection.set", JSON.stringify(params))) engine.focus();
   };
 
+  const showComment = (panel: Mounted): void => {
+    panel.reveal = false;
+    const card = panel.host.querySelector<HTMLElement>('[aria-current="true"]');
+    card?.scrollIntoView({ block: "nearest" });
+    card?.focus();
+  };
+
+  /// Porta alla scheda del commento della cella. I commenti fuori vista non
+  /// si sono letti, o sono di prima: si leggono adesso.
   const revealComment = (): void => {
     for (const panel of mounted) {
       if (panel.id !== GRID_SIDE_COMMENTS) continue;
-      const card = panel.host.querySelector<HTMLElement>('[aria-current="true"]');
-      card?.scrollIntoView({ block: "nearest" });
-      card?.focus();
+      if (!panel.stale && !panel.reading && panel.timer === null) {
+        showComment(panel);
+        continue;
+      }
+      rest(panel);
+      panel.stale = false;
+      panel.reveal = true;
+      void read(panel);
     }
+  };
+
+  /// Elimina un commento; un rifiuto si dice.
+  const dropComment = async (cell: string): Promise<void> => {
+    const run = await engine.run("review.deleteComment", JSON.stringify({ cell }));
+    if (!run.ok && run.error && !destroyed) notify(t("grid.workbook.command_failed", { error: run.error }));
   };
 
   const draw = async (panel: Mounted): Promise<void> => {
@@ -251,13 +274,21 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
       const json = parse(await engine.query("fub.comments"));
       if (!current() || !json) return;
       const canDelete = !engine.readOnly() && engine.offers("review.deleteComment");
+      // Chi era su una scheda non perde il fuoco quando l'elenco si ridisegna.
+      const at = [...panel.host.querySelectorAll(".note-card")].findIndex((card) => card.contains(document.activeElement));
       renderCommentsPanel(panel.host, {
         items: sheetComments(json, engine.activeSheetId()),
         activeCell: engine.selectionRefs().active,
         readOnly: !canDelete,
         onSelect: (item) => go(null, item.cell),
-        onDelete: (item) => void engine.run("review.deleteComment", JSON.stringify({ cell: item.cell })),
+        onDelete: (item) => void dropComment(item.cell),
       });
+      if (panel.reveal) showComment(panel);
+      else if (at >= 0) {
+        const cards = panel.host.querySelectorAll<HTMLElement>(".note-card");
+        if (cards.length > 0) cards[Math.min(at, cards.length - 1)]!.focus({ preventScroll: true });
+        else engine.focus();
+      }
     } else {
       const json = parse(await engine.query("fub.bookFacts"));
       if (!current() || !json) return;
@@ -284,7 +315,7 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
       do {
         panel.again = false;
         await draw(panel);
-      } while (panel.again && panel.shown && mounted.has(panel));
+      } while (panel.again && (panel.shown || panel.reveal) && mounted.has(panel));
     } finally {
       panel.reading = false;
     }
@@ -312,6 +343,8 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
     if (destroyed) return;
     for (const panel of mounted) {
       panel.version += 1;
+      // La cella è un'altra: il commento chiesto non si cerca più.
+      panel.reveal = false;
       if (!panel.shown) {
         panel.stale = true;
         continue;
@@ -341,7 +374,7 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
       body.className = "xl-side";
       host.append(body);
       const entry: Mounted = {
-        id, host: body, shown: false, stale: true, version: 0, reading: false, again: false, timer: null, seen: null,
+        id, host: body, shown: false, stale: true, version: 0, reading: false, again: false, reveal: false, timer: null, seen: null,
       };
       mounted.add(entry);
       // L'osservatore risponde sempre una prima volta: la prima lettura parte

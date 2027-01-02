@@ -39,7 +39,7 @@ function setup(readOnly = false) {
     query: vi.fn(async (id: string): Promise<string | null> =>
       id === "fub.comments" ? comments : id === "fub.cellSide" ? cell("680") : JSON.stringify({ sheets: ["Conti"] })),
     command: vi.fn(() => true),
-    run: vi.fn(async () => {}),
+    run: vi.fn(async () => ({ ok: true })),
     sheets: () => [{ id: "s1", name: "Conti" }, { id: "s2", name: "Altro" }],
     hiddenSheets: () => [{ id: "s3", name: "Segreto" }],
     activeSheetId: () => "s1",
@@ -189,6 +189,62 @@ describe("editors/grid/riquadri/pannelli", () => {
         expect(engine.run).toHaveBeenCalledWith("review.deleteComment", JSON.stringify({ cell: "B4" }));
       }
     }
+  });
+
+  it("un commento che non si elimina dice perché", async () => {
+    const { engine, mount } = setup();
+    engine.run.mockResolvedValue({ ok: false, error: "il foglio è protetto" } as never);
+    const { host, seen } = mount(GRID_SIDE_COMMENTS);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".dx-ca")!.click();
+    await settle();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![0]).toContain("il foglio è protetto");
+  });
+
+  it("eliminato un commento dal cestino, il fuoco va alla scheda rimasta, e senza schede al foglio", async () => {
+    const { engine, side, mount } = setup();
+    const note = (at: string) => ({ sheet: "s1", cell: at, display: "", author: "Anna", text: at, when: null, replies: [], resolved: false });
+    let left = [note("A1"), note("B4")];
+    engine.query.mockImplementation(async () => JSON.stringify({ comments: left }));
+    const { host, seen } = mount(GRID_SIDE_COMMENTS);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".dx-ca")!.focus();
+    left = [note("B4")];
+    side.refresh();
+    await settle(200);
+    expect(document.activeElement).toBe(host.querySelector(".note-card"));
+    expect(engine.focus).not.toHaveBeenCalled();
+    left = [];
+    side.refresh();
+    await settle(200);
+    expect(engine.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("dal riquadro «Cella» si arriva al commento anche se i commenti erano fuori vista", async () => {
+    const { engine, side, mount } = setup();
+    const note = (at: string) => ({ sheet: "s1", cell: at, display: "", author: "Anna", text: at, when: null, replies: [], resolved: false });
+    engine.query.mockImplementation(async (id) =>
+      id === "fub.comments" ? JSON.stringify({ comments: [note("A1"), note("B4")] }) : cell("680", { comment: { author: "Anna", replies: 0 } }));
+    const side1 = mount(GRID_SIDE_CELL);
+    side1.seen.show(true);
+    const side2 = mount(GRID_SIDE_COMMENTS);
+    side2.seen.show(false);
+    await settle();
+    const open = () => [...side1.host.querySelectorAll<HTMLElement>(".xl-go")].pop()!.click();
+    open();
+    await settle();
+    expect(document.activeElement).toBe(side2.host.querySelector('[aria-current="true"]'));
+    expect(document.activeElement?.textContent).toContain("B4");
+    // Cambiata la cella, i commenti fuori vista sono ancora quelli di prima.
+    engine.selectionRefs = () => ({ active: "A1" });
+    side.refresh();
+    await settle(200);
+    open();
+    await settle();
+    expect(document.activeElement?.textContent).toContain("A1");
   });
 
   it("smontati o distrutti non leggono, non disegnano e non osservano più", async () => {

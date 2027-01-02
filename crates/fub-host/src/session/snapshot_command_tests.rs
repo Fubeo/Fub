@@ -130,6 +130,11 @@ fn a_damaged_snapshot_is_refused_and_the_vault_keeps_its_content() {
         )
         .unwrap_err();
     assert!(matches!(err, PluginError::BadArgs(_)), "{err:?}");
+    let said = err.message().to_string();
+    assert!(
+        said.contains("nota.md") && !said.contains("host.snapshot"),
+        "la frase nomina il file guasto: {said}"
+    );
     assert_eq!(
         std::fs::read_to_string(root.join("nota.md")).unwrap(),
         "attuale\n"

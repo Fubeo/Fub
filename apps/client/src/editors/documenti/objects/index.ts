@@ -22,6 +22,7 @@ import { createPick, grabbed, inNarrowText, inText } from "./pick";
 import { objectsText } from "./strings";
 import { track } from "./track";
 import { placeLost, skipped } from "../engine/client";
+import { isTab } from "../../../kit/sign-key";
 
 /** L'attrezzo del lazo (`state.tool`). */
 export const LASSO_TOOL = DX_LASSO_TOOL;
@@ -260,7 +261,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       if (objects.length === 1 && objects[0]) edit(objects[0]);
       return true;
     }
-    if (event.key === "Tab") choice.release();
+    if (isTab(event)) choice.release();
     return false;
   }
   // Ciò che si scrive va dopo l'oggetto, non al suo posto: una lettera non lo cancella.

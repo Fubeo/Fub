@@ -91,6 +91,9 @@ export interface CraftPreview {
   origin: CraftPreviewOrigin;
   /// La risposta ha messo in coda il job `craft.render`.
   queued: boolean;
+  /// Il job che la risposta in coda aspetta: il suo `job_done` ha lo stesso id.
+  /// Manca quando non aspetta niente o l'host non lo sa ancora.
+  job?: string;
   image: CraftPreviewImage | null;
   /// `null` quando `image` c'è; altrimenti perché manca.
   missing: CraftMissing | null;
@@ -218,6 +221,7 @@ export function readCraftPreview(value: unknown): CraftPreview | null {
       size: oneOf(preview.size, SIZES),
       origin: oneOf(preview.origin, ORIGINS),
       queued: flag(preview.queued),
+      ...(preview.job === undefined || preview.job === null ? {} : { job: text(preview.job) }),
       image: nullable(preview.image, readImage),
       missing,
       limit_bytes,

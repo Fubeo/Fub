@@ -127,7 +127,6 @@ export async function duplicateEntry(id: string): Promise<void> {
   }
 }
 
-/// Il percorso della voce relativo al vault, negli appunti.
 /// «Segnalibro» dal menu di una riga.
 export async function bookmarkEntry(target: BookmarkTarget, path: string): Promise<void> {
   const title = bookmarkTitle(path);
@@ -135,12 +134,14 @@ export async function bookmarkEntry(target: BookmarkTarget, path: string): Promi
   else notify(t("bookmarks.save_failed"), "guasto");
 }
 
+/// Il percorso della voce relativo al vault, negli appunti. L'esito si dice
+/// sempre, come dal menu della scheda: dopo una copia rifiutata si incollerebbe
+/// il testo di prima credendolo il percorso.
 export async function copyPath(path: string): Promise<void> {
-  try {
-    await writeClipboardText(path);
-  } catch {
-    // Senza appunti non c'è niente da dire: il gesto è un comodo, non un dato.
-  }
+  await writeClipboardText(path).then(
+    () => notify(t("tabmenu.path_copied", { path }), "info"),
+    () => notify(t("tabmenu.copy_failed"), "guasto"),
+  );
 }
 
 /// Porta nel pannello Cerca una domanda ristretta alla cartella.

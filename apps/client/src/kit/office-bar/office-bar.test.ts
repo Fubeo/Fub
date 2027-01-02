@@ -366,6 +366,30 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     }
   });
 
+  it("createOfficeFindRow: Invio ed Esc di una composizione non sostituiscono, non cercano e non chiudono", () => {
+    const life = openLifetime();
+    const stato = { current: 1, total: 2 };
+    const chiamate = { onNext: vi.fn(() => stato), onReplaceOne: vi.fn(() => stato), onClose: vi.fn() };
+    const find = createOfficeFindRow({
+      placeholder: () => "Trova nel foglio",
+      canReplace: true,
+      onSearch: () => stato,
+      onPrev: () => stato,
+      ...chiamate,
+      lifetime: life,
+    });
+    document.body.append(find.element);
+    find.open("fub", true);
+    for (const campo of find.element.querySelectorAll("input")) {
+      for (const key of ["Enter", "Escape"]) {
+        campo.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true }));
+      }
+    }
+    for (const [nome, chiamata] of Object.entries(chiamate)) expect(chiamata, nome).not.toHaveBeenCalled();
+    expect(find.isOpen()).toBe(true);
+    life.close();
+  });
+
   it("createOfficeFindRow gestisce ricerca, conteggio aria-live, sostituzione e Escape", () => {
     const life = openLifetime();
     const onClose = vi.fn();
@@ -496,6 +520,19 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     last.focus();
     const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     last.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it("Maiusc+Tab senza nome, prima del primo controllo, chiude il riquadro e torna al suo comando", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const el = officePop(anchor, (e) => e.append(document.createElement("button"), document.createElement("button")))!;
+    const first = el.querySelectorAll("button")[0]!;
+    first.focus();
+    const tab = new KeyboardEvent("keydown", { key: "Unidentified", code: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    first.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
     expect(officePopNow()).toBeNull();
     expect(document.activeElement).toBe(anchor);

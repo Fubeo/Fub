@@ -202,8 +202,9 @@ export type CommentPlace =
   /// blocco, e il commento sta nel primo.
   | { readonly kind: "passage"; readonly from: number; readonly to: number; readonly clipped: boolean; readonly inCell: boolean }
   /// Su un punto, in un paragrafo nuovo dopo il blocco che finisce a `at`
-  /// (codice, formula, tabella, HTML): lì un commento non sta.
-  | { readonly kind: "after"; readonly at: number; readonly block: "code" | "math" | "other" }
+  /// (codice, formula, tabella, HTML): lì un commento non sta. `indent` è il
+  /// rientro della voce di elenco che contiene il blocco.
+  | { readonly kind: "after"; readonly at: number; readonly block: "code" | "math" | "other"; readonly indent?: string }
   /// Dove c'è già un commento: si apre quello.
   | { readonly kind: "existing"; readonly discussion: Discussion }
   /// Niente da commentare: una riga vuota, la testata.
@@ -219,6 +220,22 @@ function topBlock(tree: Tree, pos: number): SyntaxNode | null {
   let node: SyntaxNode | null = tree.resolveInner(pos, 1);
   while (node?.parent && node.parent.name !== "Document") node = node.parent;
   return node && node.name !== "Document" ? node : null;
+}
+
+const LIST_NODES: ReadonlySet<string> = new Set(["ListItem", "BulletList", "OrderedList", "Document"]);
+
+/// Il codice chiuso che contiene `pos` dentro una voce di elenco, col rientro
+/// della voce: il commento resta lì, non in fondo a tutto l'elenco. Un codice
+/// rimasto aperto o dentro altro (una citazione) segue la regola generale.
+function listedCode(doc: Text, tree: Tree, pos: number): { block: SyntaxNode; indent: string } | null {
+  let block: SyntaxNode | null = tree.resolveInner(pos, 1);
+  while (block && block.name !== "FencedCode") block = block.parent;
+  if (!block || block.parent?.name !== "ListItem") return null;
+  for (let node: SyntaxNode | null = block.parent; node; node = node.parent) if (!LIST_NODES.has(node.name)) return null;
+  const last = block.lastChild;
+  if (last?.name !== "CodeMark" || last.from === block.from) return null;
+  const line = doc.lineAt(block.from);
+  return { block, indent: line.text.slice(0, block.from - line.from).replace(/\S/g, " ") };
 }
 
 /// Il contenitore di testo che contiene `pos`: un paragrafo, un titolo, una
@@ -307,12 +324,13 @@ export function placeComment(state: EditorState, forms?: readonly SyntaxForm[]):
   if (existing) return { kind: "existing", discussion: existing };
   const container = containerAt(tree, selection.from);
   if (!container) {
-    const block = topBlock(tree, selection.from);
+    const listed = listedCode(doc, tree, selection.from);
+    const block = listed?.block ?? topBlock(tree, selection.from);
     if (!block || block.name === "FrontMatter" || block.name === "Frontmatter") return { kind: "none" };
     const end = doc.lineAt(Math.max(block.from, block.to - (doc.sliceString(block.to - 1, block.to) === "\n" ? 1 : 0))).to;
     const fence = block.name === "FencedCode" ? doc.lineAt(block.from).text.trim().replace(/^[`~]+/, "").trim().split(/\s/)[0] : "";
     const kind = fence === "math" || fence === "latex" ? "math" : CODE_BLOCKS[block.name] ?? "other";
-    return { kind: "after", at: end, block: kind };
+    return { kind: "after", at: end, block: kind, ...(listed && { indent: listed.indent }) };
   }
   const own = containerText(doc, container);
   if (own.from >= own.to) return { kind: "none" };
@@ -345,6 +363,14 @@ export function newCommentChanges(
   }
   const { doc } = state;
   const nextLine = place.at < doc.length ? doc.lineAt(place.at + 1) : null;
+  // In una voce di elenco il commento sta subito sotto il codice, rientrato
+  // come lui: una riga vuota allargherebbe tutto l'elenco.
+  if (place.indent !== undefined) {
+    const text = nextLine?.text.trim() ?? "";
+    const gap = `\n${place.indent}`;
+    const tail = text !== "" && !/^(?:[-*+]|\d{1,9}[.)])(?:\s|$)/.test(text) ? "\n" : "";
+    return { changes: [{ from: place.at, insert: `${gap}${message}${tail}` }], anchor: place.at + gap.length };
+  }
   const tail = nextLine && nextLine.text.trim() !== "" ? "\n" : "";
   // Dentro un blocco lasciato aperto in fondo alla nota sarebbe testo suo.
   const closer = doc.sliceString(place.at).trim() === "" ? closerAtEnd(state) : "";

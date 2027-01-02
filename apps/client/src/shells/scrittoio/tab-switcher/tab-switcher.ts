@@ -21,6 +21,7 @@ import { closeContextMenu } from "../../../ui/menu";
 import { readingOf } from "../../../ui/read-progress";
 import { createPaneMap } from "./pane-map";
 import { renderSwitcherPreview } from "./preview";
+import { isTab } from "../../../kit/sign-key";
 
 export const SW_TAP = 170;
 
@@ -503,7 +504,7 @@ export function mountTabSwitcher(lifetime: Lifetime): void {
         closeTabSwitcher(false);
         return;
       }
-      if (event.key === "Tab" || (event.ctrlKey && event.code === "Tab")) {
+      if (isTab(event) || (event.ctrlKey && event.code === "Tab")) {
         event.preventDefault();
         event.stopPropagation();
         // Il fuoco finito fuori dalla tavola torna dentro, e la scelta resta.
@@ -530,7 +531,7 @@ export function mountTabSwitcher(lifetime: Lifetime): void {
       }
       return;
     }
-    if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === "Tab") {
+    if (event.ctrlKey && !event.altKey && !event.metaKey && isTab(event)) {
       if (triggerTabSwitcher(event.shiftKey ? -1 : 1, "Control")) {
         event.preventDefault();
         event.stopPropagation();

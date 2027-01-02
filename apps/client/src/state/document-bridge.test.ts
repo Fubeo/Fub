@@ -4,6 +4,8 @@ import type * as SessionModule from "./document-session";
 import { operationFromText, type TextOperation } from "../editors/core/text-operation";
 import { state } from "./store";
 import { documentSessions } from "./document-session";
+import { lend, unlend } from "./lend";
+import { t } from "../i18n/strings";
 import { attachChildBridge, attachRemoteSurface, awaitRemoteSurface, DocumentWindowRefused, DocumentWindowSilent, DocumentWindowUnsupported, FREEZE_WAIT_MS, isRemoteMessage, setDocumentWindowKeeper, setDocumentWindowNavigation, type ChildBridge, type MirroredTheme, type RemoteSurfaceHandle } from "./document-bridge";
 import { mount } from "../theme/loader";
 import { emit } from "./store";
@@ -194,13 +196,87 @@ describe("document-window protocol", () => {
     await settle();
     expect(documentSessions.text(doc)).toBe("aXc");
     expect(right).toBe("aYc");
-    expect(conflict).toMatch(/sovrapposte|Conflitto/);
+    expect(conflict).toBe(t("errors.bridge.diverged"));
     expect(children.map((child) => child.undelivered())).toEqual([false, true]);
     expect(children[1].dispose()).toBe(false);
     children[1].resolveConflict("mine");
     await settle();
     expect(documentSessions.text(doc)).toBe("aYc");
     expect(right).toBe("aYc");
+  });
+
+  // Le frasi che la finestra mostra vengono dai cataloghi: dicono che cosa fare,
+  // non il nome interno del conflitto.
+  describe.each([["it-IT"], ["en-US"]])("le ragioni di un fermo, in %s", (language) => {
+    let said: string[];
+    let text: string;
+    const open = async (doc: string): Promise<ChildBridge> => {
+      const only = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+      handles.push(only.handle);
+      const child = attachChildBridge(only.request, (value) => { text = value; }, () => text,
+        (change) => { if (change.kind === "error") said.push(change.reason ?? ""); });
+      children.push(child);
+      await settle();
+      return child;
+    };
+    const write = (child: ChildBridge, next: string): void => {
+      const operation = operationFromText(text, next);
+      text = next;
+      child.sendEdit(next, operation);
+    };
+    beforeEach(() => {
+      said = [];
+      text = "";
+      vi.spyOn(navigator, "language", "get").mockReturnValue(language);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it("una nota prestata a un'altra app dice di riprenderla, e poi il testo passa", async () => {
+      const doc = `${number}-prestata-${language}.md`;
+      const child = await open(doc);
+      lend(doc, "Fogli");
+      try {
+        write(child, "abcd");
+        await settle();
+        const sentence = t("errors.bridge.locked", { resume: t("lend.resume"), keep: t("windows.keep_local") });
+        expect(said).toEqual([sentence]);
+        expect(sentence).toContain(language === "en-US" ? "open in another app" : "aperta in un'altra app");
+        expect(console.warn).toHaveBeenCalledWith(expect.any(String), "Conflitto realigned");
+        // «Conserva» troppo presto ridice la stessa cosa, e il testo resta qui.
+        child.resolveConflict("mine");
+        await settle();
+        expect(said).toEqual([sentence, sentence]);
+        expect(text).toBe("abcd");
+        expect(documentSessions.text(doc)).toBe("abc");
+      } finally {
+        unlend(doc);
+      }
+      child.resolveConflict("mine");
+      await settle();
+      expect(documentSessions.text(doc)).toBe("abcd");
+    });
+
+    it("una nota che la principale non ha più dice di copiare il testo", async () => {
+      const doc = `${number}-sparita-${language}.md`;
+      const child = await open(doc);
+      documentSessions.handleExternalRemoval(doc);
+      write(child, "abcd");
+      await settle();
+      expect(said).toEqual([t("errors.bridge.note_gone")]);
+      expect(text).toBe("abcd");
+      // Anche la fotografia nuova rifiutata dice la stessa frase, non quella
+      // scritta dalla finestra principale.
+      child.resolveConflict("theirs");
+      await settle();
+      expect(said).toEqual([t("errors.bridge.note_gone"), t("errors.bridge.note_gone")]);
+    });
+
+    it("una modifica che non torna col testo della finestra dice la stessa frase due volte", async () => {
+      const child = await open(`${number}-storta-${language}.md`);
+      expect(() => child.sendEdit("altro", operationFromText("abc", "abcd"))).toThrow(t("errors.bridge.out_of_step"));
+      expect(said).toEqual([t("errors.bridge.out_of_step")]);
+    });
   });
 
   // «Scarta» nella finestra a parte: il testo della finestra va prima nella
@@ -440,6 +516,8 @@ describe("document-window protocol", () => {
       expect(error).toBeInstanceOf(DocumentWindowRefused);
       expect(error).not.toBeInstanceOf(DocumentWindowSilent);
       expect((error as DocumentWindowRefused).reason).toMatch(/sovrapposte|Conflitto/);
+      // Chi guarda la finestra principale legge una frase sua, non la causa.
+      expect((error as Error).message).toBe(t("windows.error.refused"));
     } finally {
       vi.useRealTimers();
     }
@@ -449,6 +527,31 @@ describe("document-window protocol", () => {
     child.resolveConflict("mine");
     await settle();
     expect(documentSessions.text(doc)).toBe("aYc");
+  });
+
+  // La modifica era ancora in viaggio quando la finestra si è fermata per
+  // chiudersi, e torna rifiutata: la finestra resta aperta e ci si può scegliere.
+  it("una modifica rifiutata durante la chiusura lascia scegliere che cosa tenere", async () => {
+    const doc = `${number}-conflitto-in-chiusura.md`;
+    const first = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+    const second = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+    handles.push(first.handle, second.handle);
+    let left = "", right = "";
+    children.push(attachChildBridge(first.request, (value) => { left = value; }, () => left, observeState));
+    const child = attachChildBridge(second.request, (value) => { right = value; }, () => right, observeState);
+    children.push(child);
+    await settle();
+    left = "aXc";
+    right = "aYc";
+    children[0].sendEdit(left, operationFromText("abc", left));
+    child.sendEdit(right, operationFromText("abc", right));
+    await expect(second.handle.freeze()).rejects.toBeInstanceOf(DocumentWindowRefused);
+    expect(right).toBe("aYc");
+    child.resolveConflict("mine");
+    await settle();
+    expect(documentSessions.text(doc)).toBe("aYc");
+    // E adesso si chiude.
+    await second.handle.freeze();
   });
 
   // Una finestra che ha scelto «tengo il mio» ha il testo in `recovery` e non

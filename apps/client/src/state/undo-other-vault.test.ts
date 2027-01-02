@@ -22,7 +22,7 @@ vi.mock("../host/ipc", () => ({
 
 import { t } from "../i18n/strings";
 import { enterVaultVisit, leaveVaultVisit, state, vaultVisit } from "./store";
-import { undoLastOperation } from "./vault";
+import { trashesToSystem, undoLastOperation } from "./vault";
 
 describe("undoLastOperation e la permanenza nel vault", () => {
   let undo: Undo;
@@ -86,5 +86,17 @@ describe("undoLastOperation e la permanenza nel vault", () => {
     leaveVaultVisit();
     await expect(undoLastOperation(null, undo)).rejects.toThrow(t("undo.other_vault"));
     expect(box.host!.calls).toEqual([]);
+  });
+});
+
+describe("il cestino scelto, quando le impostazioni non si leggono", () => {
+  afterEach(() => { box.host = null; });
+
+  it("vale quello del sistema, così chi cestina chiede conferma", async () => {
+    // Senza host ogni lettura fallisce.
+    box.host = null;
+    await expect(trashesToSystem()).resolves.toBe(true);
+    box.host = createFakeHost({ root: "/a", file: {} });
+    await expect(trashesToSystem()).resolves.toBe(false);
   });
 });

@@ -64,7 +64,11 @@ caricato) restano i tasti di Fub.
 
 Un tasto **non parte** mentre si scrive: in un campo di testo, mentre un IME
 compone, e con una lettera, una cifra o un segno quando lo strumento vuole il
-testo. Un tasto con `Ctrl`, `⌘` o `Alt` parte anche allora.
+testo. Mentre lo strumento Testo scrive sul foglio, un tasto con `Ctrl`, `⌘` o
+`Alt` chiude il testo e parte; in un campo di un pannello e con un IME no.
+In un elenco a discesa le lettere e le frecce scelgono la voce, e in un cursore a
+scorrimento le frecce cambiano il valore: lì non scelgono uno strumento e non
+spostano la selezione.
 
 Un tasto con un segno vale anche per la sua **posizione**, quella della
 tastiera americana su cui VectorCraft lo scrive, con o senza `Maiusc`. Prima
@@ -101,7 +105,8 @@ Col motore presente i tasti senza `Ctrl` o `Alt` sono quelli di VectorCraft:
   Selezione diretta);
 - `D` riempimento e contorno predefiniti, `X` scambia il lato attivo,
   `Maiusc+X` scambia i colori, `/` nessun colore, `,` l'ultimo colore, `.`
-  l'ultima sfumatura, `Maiusc+D` la modalità di disegno;
+  l'ultima sfumatura, `Maiusc+D` la modalità di disegno. Un comando a cui si dà
+  un altro tasto in Impostazioni › Scorciatoie lascia la sua lettera;
 - `Esc` e `Invio` vanno prima allo strumento; senza niente da chiudere `Esc`
   toglie la selezione;
 - la lettera di uno strumento lo sceglie (sopra);
@@ -171,7 +176,7 @@ non la carica.
   mentre si scrive, prima di salvare.
 - **Cambiare un tasto** lo salva quando si esce dal campo; un campo vuoto vuol
   dire «nessun tasto». Un tasto che non si sa premere (una lettera senza
-  modificatori, `Maiusc` su un segno) lo dice e non salva niente. «Azzera»
+  modificatori, un modificatore che non esiste) lo dice e non salva niente. «Azzera»
   torna al tasto del motore.
 - **L'insieme di tasti** sceglie fra quelli del motore: «Di serie» e
   «Classico». Con dei tasti cambiati la scelta mostra «Personalizzato», e

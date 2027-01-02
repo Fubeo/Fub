@@ -369,7 +369,8 @@ describe("il ponte", () => {
     bootDocumentWindow(SERIES);
     bridge().onState({ kind: "error" });
     expect(el("document-window-conflict").hidden).toBe(true);
-    expect(el("document-window-state").textContent).toBe('windows.local_error {"reason":""}');
+    // Nemmeno promette un testo che la finestra non ha mai mostrato.
+    expect(el("document-window-state").textContent).toBe("windows.never_shown");
   });
 
   it("se la principale non risponde: sola lettura, lo dice a parole, e non offre scelte che nessuno riceve", () => {

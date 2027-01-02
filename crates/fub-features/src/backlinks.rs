@@ -207,6 +207,14 @@ impl ViewProvider for BacklinksView {
                 .map(|(_, refs)| (refs.len(), build_outgoing_view(refs))),
         );
         let filter_result = filter_query(host);
+        // Un filtro si legge e può essere ancora troppo: il conto si fa unendolo
+        // ai nomi da cercare, e il rifiuto va detto accanto al campo.
+        let mut too_many = false;
+        let mut note = |error: PluginError| {
+            too_many |=
+                matches!(&error, PluginError::BadArgs(why) if *why == Text::key(FILTER_TOO_MANY));
+            error
+        };
         let unlinked = mentions(
             UNLINKED,
             UNLINKED_COUNT,
@@ -225,7 +233,8 @@ impl ViewProvider for BacklinksView {
                     .collect::<BTreeSet<_>>();
                 unlinked_mentions(host, &active, &linked, &filter_result.clone()?)
                     .map(|mentions| (mentions.len(), build_unlinked_view(&mentions)))
-            })(),
+            })()
+            .map_err(&mut note),
         );
         // Le menzioni uscenti sono parole nella prosa del documento aperto: un
         // documento che non è prosa (un .docx, un disegno, un foglio) non ne ha
@@ -250,7 +259,7 @@ impl ViewProvider for BacklinksView {
                     OUTBOUND_UNLINKED_COUNT,
                     Ok((mentions.len(), build_unlinked_view(&mentions))),
                 ),
-                Err(error) => part(OUTBOUND_UNLINKED, OUTBOUND_UNLINKED_COUNT, Err(error)),
+                Err(error) => part(OUTBOUND_UNLINKED, OUTBOUND_UNLINKED_COUNT, Err(note(error))),
             }
         } else {
             section(
@@ -276,6 +285,8 @@ impl ViewProvider for BacklinksView {
         // si è fermato, invece di far fallire le sezioni con una frase generica.
         if let Err(PluginError::BadArgs(reason)) = &filter_result {
             filter_children.push(UiNode::failed(reason.clone(), None));
+        } else if too_many {
+            filter_children.push(UiNode::failed(Text::key(FILTER_TOO_MANY), None));
         }
         let filter_section = UiNode::keyed(
             FILTER_SECTION,
@@ -430,6 +441,11 @@ const MENTIONS_NOTE_TOO_LONG: &str = "mentions_note_too_long";
 const CONVERT_LABEL: &str = "convert_label";
 const FILTER_INVALID: &str = "filter_invalid";
 const FILTER_INVALID_JSON: &str = "filter_invalid_json";
+/// Un filtro oltre i suoi limiti: più lungo di [`FILTER_BYTES`], o con troppe
+/// alternative o condizioni una volta unito ai nomi da cercare.
+const FILTER_TOO_LONG: &str = "filter_too_long";
+const FILTER_TOO_MANY: &str = "filter_too_many";
+const FILTER_BYTES: usize = 16 * 1024;
 const MENTION_CHANGED: &str = "mention_changed";
 const NOTE_CHANGED: &str = "note_changed";
 const OUTGOING_COUNT: &str = "outgoing_count";
@@ -743,10 +759,8 @@ fn filter_query(host: &dyn ReadApi) -> Result<QueryExpr, PluginError> {
     if text.trim().is_empty() {
         return Ok(QueryExpr::all());
     }
-    if text.len() > 16 * 1024 {
-        return Err(PluginError::BadArgs(
-            "unlinked filter exceeds 16 KiB".into(),
-        ));
+    if text.len() > FILTER_BYTES {
+        return Err(PluginError::BadArgs(Text::key(FILTER_TOO_LONG)));
     }
     let text = text.trim();
     // Un filtro salvato quando il campo voleva JSON vale ancora.
@@ -784,17 +798,13 @@ fn combine_queries(left: QueryExpr, right: &QueryExpr) -> Result<QueryExpr, Plug
         right.any.clone()
     };
     if left.len().saturating_mul(right.len()) > 128 {
-        return Err(PluginError::BadArgs(
-            "unlinked filter expands beyond 128 clauses".into(),
-        ));
+        return Err(PluginError::BadArgs(Text::key(FILTER_TOO_MANY)));
     }
     let mut any = Vec::with_capacity(left.len() * right.len());
     for a in left {
         for b in &right {
             if a.all.len() + b.all.len() > 32 {
-                return Err(PluginError::BadArgs(
-                    "unlinked filter clause exceeds 32 leaves".into(),
-                ));
+                return Err(PluginError::BadArgs(Text::key(FILTER_TOO_MANY)));
             }
             let mut all = a.all.clone();
             all.extend(b.all.iter().cloned());

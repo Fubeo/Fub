@@ -735,10 +735,12 @@ export async function recoverDrafts(): Promise<number> {
     // invece di diventare un conflitto (IMP-1801).
     all = await unsavedDrafts(vault);
     drafts = await documentSessions.withoutSuperseded(toRecover(all));
-  } catch {
+  } catch (error) {
     // Un recupero che non parte non deve impedire di aprire il vault: è una
     // rete di sicurezza, e una rete che blocca la porta è peggio di nessuna
-    // rete. Ciò che non si è letto lo dice il rapporto diagnostico.
+    // rete. Ma si dice: la bozza è l'unica copia di quel testo, e chi riapre
+    // la nota e ci scrive sopra la sostituisce con quella nuova.
+    if (vaultVisit() === visit) notify(t("draft.unread", { reason: errorText(error) }), "guasto");
     return 0;
   }
   // Intanto la finestra può aver cambiato vault: queste bozze non sono del suo.
