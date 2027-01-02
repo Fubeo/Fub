@@ -1373,6 +1373,27 @@ describe("gli avvisi dopo una scrittura nel frontmatter (prototipo, `propEditor`
     expect(notices).toEqual([]);
   });
 
+  it("Persone: due persone omonime in cartelle diverse si vedono tutte e due, con la cartella", async () => {
+    const docs = async () => ["Lavoro/Anna Rossi.md", "Amici/Anna Rossi.md", "Amici/Bruno Neri.md"];
+    const { view } = mount("---\npersone: [\"[[Lavoro/Anna Rossi]]\"]\n---\n", { searchPeople: docs });
+    valueOf(view, "persone").click();
+    await settle();
+    const read = () => choices().map((row) => [
+      row.querySelector(".cm-fub-prop-person > span:last-child")!.textContent,
+      row.querySelector("small")?.textContent ?? "",
+    ]);
+    expect(read()).toEqual([["Anna Rossi", "Lavoro"], ["Anna Rossi", "Amici"], ["Bruno Neri", ""]]);
+    choices()[1]!.click();
+    expect(text(view)).toBe("---\npersone: [\"[[Lavoro/Anna Rossi]]\", \"[[Amici/Anna Rossi]]\"]\n---\n");
+  });
+
+  it("Persone: una persona scritta col nome solo è quella trovata, e non si ripete", async () => {
+    const { view } = mount("---\npersone: [\"[[Anna Rossi]]\"]\n---\n", { searchPeople: async () => ["Persone/Anna Rossi.md"] });
+    valueOf(view, "persone").click();
+    await settle();
+    expect(choices()).toHaveLength(1);
+  });
+
   it("Persone: con la cartella delle persone un nome nuovo nasce come nota lì, si lega e lo si dice", async () => {
     const made: [string, unknown][] = [];
     const relations = {

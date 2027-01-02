@@ -774,14 +774,32 @@ function keyLength(line: string): number {
   return line.slice(0, line.indexOf(":")).trimEnd().length;
 }
 
-/// Il frontmatter intero, righe `---` comprese, se `entry` è tutto ciò che ha:
+/// Toglie insieme le voci `keys`: con le ultime se ne va il frontmatter, che
+/// tolte una alla volta resterebbe vuoto. Con `keep` resta: la stessa
+/// scrittura ci mette un'altra voce.
+export function removeProperties(state: EditorState, keys: readonly string[], keep = false): { from: number; to: number; insert: string }[] {
+  const block = propertyBlock(state);
+  if (!block) return [];
+  const gone = keys.map((key) => lastEntry(block.entries, key)).filter((entry) => entry !== undefined).sort((a, b) => a.from - b.from);
+  if (gone.length === 0) return [];
+  const whole = keep ? null : emptiedBlock(state, block, gone);
+  return whole ? [whole] : gone.map((entry) => ({ from: entry.from, to: Math.min(entry.to + 1, state.doc.length), insert: "" }));
+}
+
+/// Il frontmatter intero, righe `---` comprese, se `gone` (in ordine) è tutto ciò che ha:
 /// due `---` rimaste sole non dicono niente. Un commento lo tiene, e lo tiene
 /// un testo che comincia con `---`, che diventerebbe lui il frontmatter.
-function emptiedBlock(state: EditorState, block: PropertyBlock, entry: PropertyEntry): { from: number; to: number; insert: string } | null {
+function emptiedBlock(state: EditorState, block: PropertyBlock, gone: readonly PropertyEntry[]): { from: number; to: number; insert: string } | null {
   const doc = state.doc;
   const opening = doc.lineAt(block.from);
   const closing = doc.line(block.closing);
-  const others = doc.sliceString(opening.to, entry.from) + doc.sliceString(entry.to, closing.from);
+  let others = "";
+  let at = opening.to;
+  for (const entry of gone) {
+    others += doc.sliceString(at, entry.from);
+    at = entry.to;
+  }
+  others += doc.sliceString(at, closing.from);
   if (block.unreadable || others.trim() !== "") return null;
   if (block.closing < doc.lines && doc.line(block.closing + 1).text.trim() === "---") return null;
   const from = doc.sliceString(0, 1) === "\ufeff" ? 1 : block.from;
@@ -801,7 +819,7 @@ function setPropertyText(
   }
   if (entry) {
     if (text === null) {
-      const whole = emptiedBlock(state, block, entry);
+      const whole = emptiedBlock(state, block, [entry]);
       if (whole) return whole;
       const to = entry.to < state.doc.length ? entry.to + 1 : entry.to;
       return { from: entry.from, to, insert: "" };

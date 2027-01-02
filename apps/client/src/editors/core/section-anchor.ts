@@ -31,6 +31,16 @@ export const ID_AT_END = new RegExp(`(?:^|[ \\t])\\^(${ANCHOR_CHAR}+)[ \\t]*$`, 
 /// Una riga che è soltanto un id, dal primo carattere.
 export const LONE_ID_LINE = new RegExp(`^\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
 
+/// Il frontmatter come lo stacca il modello (`split_off_front_matter` di
+/// comrak): `---` precise, dopo un BOM facoltativo, con qualunque cosa in
+/// mezzo. Ciò che ci sta dentro non ha titoli né id.
+const METADATA = /^\uFEFF?---\r?\n[\s\S]*?\n---(?:\r?\n|$)/;
+
+/// Dove finisce il frontmatter del modello, a capo compreso; 0 se non c'è.
+export function metadataEnd(text: string): number {
+  return METADATA.exec(text)?.[0].length ?? 0;
+}
+
 const BLOCK_ID = new RegExp(`^${ANCHOR_CHAR}+$`, "u");
 const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
@@ -91,22 +101,13 @@ function linesOf(text: string): Line[] {
   // Il terminatore finale del file non apre una riga: resta fuori da ogni
   // tratto, e scrivere in fondo alla nota non lo tocca.
   if (out.length > 1 && out[out.length - 1]!.from === text.length) out.pop();
-  return markCode(out);
+  return markCode(out, metadataEnd(text));
 }
 
-function markCode(lines: Line[]): Line[] {
+function markCode(lines: Line[], metadata: number): Line[] {
   const out = [...lines];
   let start = 0;
-  if (out[0]?.text.trimEnd() === "---") {
-    for (let n = 1; n < out.length; n++) {
-      const closing = out[n]!.text.trimEnd();
-      if (closing === "---" || closing === "...") {
-        for (let k = 0; k <= n; k++) out[k] = { ...out[k]!, code: true };
-        start = n + 1;
-        break;
-      }
-    }
-  }
+  for (; start < out.length && out[start]!.from < metadata; start++) out[start] = { ...out[start]!, code: true };
   let fence: string | null = null;
   let opened = 0;
   for (let n = start; n < out.length; n++) {
