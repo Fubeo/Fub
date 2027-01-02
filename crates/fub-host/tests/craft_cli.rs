@@ -523,7 +523,11 @@ fn no_way_without_the_gesture(vault: &Vault, script: &Script, doc: &str, app: &s
             .invoke_job(vault.vault(), CRAFT_ID, RENDER_JOB, payload)
             .unwrap_err();
         assert!(matches!(error, PluginError::Unserved(_)), "{error:?}");
-        assert_eq!(key_of(&error), "render.no_ticket");
+        // L'esito di un job è già una frase, risolta dal runner.
+        assert_eq!(
+            error.message().as_literal(),
+            Some("L'anteprima con l'app parte solo da un gesto in Fub.")
+        );
     }
 
     // Un componente di terzi, con i permessi di comandi e impostazioni.

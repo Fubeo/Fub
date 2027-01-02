@@ -13,8 +13,8 @@ Un file incorporato da solo nel suo paragrafo (`![[Contratto.pdf#page=3]]`,
 stesse specie, la stessa resa, lo stesso modo di scrivere dentro. In testata
 l'icona della specie, il nome del file e la parte mostrata («p. 3»); al
 passaggio, da attiva e al tocco **Apri** (il file nella sua linguetta, alla
-parte) e **A tutta pagina** (la scheda alta quanto la vista; «Torna alla nota»
-la riporta com'era). Mentre il file arriva dice «Apro …», già alta quanto la
+parte) e **A tutta pagina** (alta quanto la vista, anche se la finestra cambia
+misura; «Torna alla nota» la riporta com'era). Mentre il file arriva dice «Apro …», già alta quanto la
 vista che avrà (scritta nell'embed o della specie; una riga resta riga); poi il
 punto di lettura resta fermo ([come le note](editor-transclusion.md)).
 
@@ -46,9 +46,8 @@ la sua barra sotto la testata. L'annulla dentro la scheda attiva è del file
 della scheda; fuori, è della nota. In una nota in sola lettura le schede si
 guardano e si attivano, ma non si scrive; se si blocca, la scheda attiva esce.
 
-Il gruppo **Scheda** del menu del blocco ha **Apri**, **Attiva**, **Mostra
-come**, **Larghezza**, **Affianca** e **Togli dalla nota** (le voci che
-cambiano la nota solo dove si scrive).
+Il menu del blocco, gruppo **Scheda**: **Apri**, **Attiva** (se si mostra lì),
+**Mostra come**, **Larghezza**, **Affianca** e **Togli dalla nota**.
 
 ## Misura, «Mostra come», affiancare
 
@@ -429,7 +428,8 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
   al suo posto, con la parte e il testo dopo la barra; un nome con `#`, `|`,
   `^`, `[` o `]` non si scrive, e Fub lo dice) e **Togli dalla nota**; se
   arriva o se ne va, o se l'indice non risponde, la scheda lo dice da sé.
-- Un formato senza vista dice la specie e il percorso, con **Apri**.
+- Un formato senza vista dice la specie e il percorso, con **Apri**; se la
+  parte di Fub che mostra le schede non si carica, lo dice con **Riprova**.
 - Il file è lo stesso che si apre nella sua linguetta: le modifiche fatte da
   una parte si vedono dall'altra, anche quelle non ancora salvate.
 

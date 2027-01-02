@@ -294,3 +294,48 @@ describe("la nota si blocca e si sblocca con le schede già a schermo", () => {
     expect(buttons()).toEqual([0, 0]);
   });
 });
+
+describe("la testata e il menu dicono ciò che la scheda fa", () => {
+  it("a tutta pagina segue l'altezza della nota finché è a tutta pagina", async () => {
+    const { view, cards } = rig("Prima\n\n![[Conti.xlsx]]\n\nDopo\n");
+    await settle();
+    const watched = new Map<Element, () => void>();
+    vi.stubGlobal("ResizeObserver", class {
+      readonly #on: Element[] = [];
+      readonly #call: () => void;
+      constructor(call: () => void) { this.#call = call; }
+      observe(element: Element): void { this.#on.push(element); watched.set(element, this.#call); }
+      unobserve(): void {}
+      disconnect(): void { for (const element of this.#on) watched.delete(element); }
+    });
+    try {
+      let height = 600;
+      Object.defineProperty(view.scrollDOM, "clientHeight", { configurable: true, get: () => height });
+      const card = cards()[0]!;
+      const button = card.querySelector<HTMLButtonElement>(".live-card-full")!;
+      const shown = (): string => card.style.getPropertyValue("--live-card-full");
+      button.click();
+      expect(shown()).toBe("600px");
+      height = 400;
+      watched.get(view.scrollDOM)!();
+      expect(shown()).toBe("400px");
+      button.click();
+      expect([shown(), card.dataset.cardFull, watched.has(view.scrollDOM)]).toEqual(["", undefined, false]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["![[Conti.xlsx]]", true],
+    ["![[Conti.xlsx|row]]", false],
+    ["![[dati.zip]]", false],
+  ])("il menu del blocco di %s offre «Attiva»: %s", async (embed, offered) => {
+    const { surface, view } = rig(`Prima\n\n${embed}\n\nDopo\n`);
+    await settle();
+    // happy-dom non impagina: il punto del clic destro cade sull'embed.
+    vi.spyOn(view, "posAtCoords").mockReturnValue(8);
+    const items = surface.blockGroup!({ x: 1, y: 1 })!.items;
+    expect(items.some((entry) => typeof entry !== "string" && entry.id === "markdown.card.activate")).toBe(offered);
+  });
+});

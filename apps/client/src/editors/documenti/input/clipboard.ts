@@ -22,6 +22,8 @@ export const PASTE_PICTURE_MAX = 96 * 1024 * 1024;
  * permesso, e nessuno risponde) la fila riparte, e ciò che arriva si incolla dove si è allora.
  */
 export const PASTE_WAIT_MS = 2000;
+/** Quanto «Taglia» aspetta che gli appunti prendano la copia. Oltre la fila riparte, e niente si toglie. */
+export const CUT_WAIT_MS = 2000;
 
 interface CopyResult {
   readonly text: string;
@@ -82,7 +84,7 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     return !s.readonly && s.mode !== "lettura";
   };
 
-  /** Scrive la scelta negli appunti; con `cut` il motore la toglie. */
+  /** Scrive la scelta negli appunti; con `cut` il motore poi la toglie, solo se gli appunti l'hanno presa. */
   const copy = (cut: boolean): void => {
     // Al turno senza niente di scelto non si copia e l'ultima copia resta com'era; altrimenti si azzera qui
     // e si riscrive alla risposta: la fila dei comandi tiene l'ordine fra copie e incolla.
@@ -93,9 +95,8 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     };
     // Gli appunti possono rifiutare con un errore loro: il perché lo dice il motore.
     let said = false;
-    const reply = ctx.doc.cmd(cut ? "edit.cut" : "edit.copy", undefined, { decide }).then(
+    const reply = ctx.doc.cmd("edit.copy", undefined, { decide }).then(
       (outcome) => {
-        if (cut) edited();
         const r = copyResult(outcome.result);
         lastCopies.set(shared, r.text);
         return r;
@@ -114,11 +115,24 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     };
     const failed = (error: unknown): void => {
       if (said) return;
-      console.warn("documenti: la copia non è riuscita", error);
-      notify(inputText("copyFailed"), "guasto");
+      said = true;
+      console.warn(cut ? "documenti: il taglio non è riuscito" : "documenti: la copia non è riuscita", error);
+      notify(inputText(cut ? "cutFailed" : "copyFailed"), "guasto");
+    };
+    /** Con `cut`: prende subito il posto dopo la copia, prima di ciò che si batte intanto, e aspetta gli appunti. */
+    const removeWhen = (taken: Promise<void>): void => {
+      let clock: ReturnType<typeof setTimeout> | undefined;
+      const late = reply.then(() => new Promise<never>((_, reject) => {
+        clock = setTimeout(() => reject(new Error("the clipboard does not answer")), CUT_WAIT_MS);
+      }));
+      const ready = Promise.race([taken, late]).then(() => true, (error: unknown) => (failed(error), false)).finally(() => clearTimeout(clock));
+      void ctx.doc.cmd("edit.cut", undefined, { decide: async () => ((await ready) ? undefined : null) }).then(edited, (error: unknown) => {
+        if (!skipped(error) && !placeLost(error)) failed(error);
+      });
     };
     // Gli appunti si scrivono dentro il gesto (alcuni motori lo negano dopo): con i tipi che il motore
     // riempie quando risponde.
+    let taken: Promise<void>;
     if (clipboardSupports("text/html")) {
       const blob = (pick: (r: CopyResult) => string, type: string): Promise<Blob> => {
         const made = reply.then((r) => new Blob([pick(r)], { type }));
@@ -126,11 +140,13 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
         made.catch(() => {});
         return made;
       };
-      writeClipboardData({
+      taken = writeClipboardData({
         "text/plain": blob((r) => r.text, "text/plain"),
         "text/html": blob((r) => r.html ?? plainHtml(r.text), "text/html"),
-      }).catch(failed).finally(written);
-    } else reply.then((r) => writeClipboardText(r.text)).catch(failed).finally(written);
+      });
+    } else taken = reply.then((r) => writeClipboardText(r.text));
+    if (cut) removeWhen(taken);
+    taken.catch(failed).finally(written);
   };
 
   const pasteFailed = (error: unknown): void => {

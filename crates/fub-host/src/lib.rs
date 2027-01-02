@@ -114,6 +114,7 @@ mod drawing;
 mod engines;
 mod export_folder;
 pub mod format_source;
+mod job_phrases;
 pub mod jobs;
 /// La scheda di un collegamento: titolo e icona di un URL, soltanto su richiesta.
 #[cfg(feature = "http-client")]

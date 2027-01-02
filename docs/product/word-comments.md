@@ -18,7 +18,8 @@ Pagina figlia di [Documenti di Word](word-documents.md).
   filo aperto o quando il cursore sta nel testo commentato. Con la tastiera Tab
   passa da una bolla all'altra nell'ordine del testo.
 - La scheda **Commenti** dell'ispettore li elenca tutti, con autore, data,
-  testo commentato e risposte.
+  testo commentato e risposte. Una risposta data a un'altra risposta, come ne
+  scrivono altri programmi, sta nello stesso filo.
 - L'impostazione **Commenti a margine nei documenti**
   (`editor.rich-comment-margin`, accesa di partenza) toglie le bolle: i
   commenti si leggono allora nella scheda. In Lettura non ci sono mai.

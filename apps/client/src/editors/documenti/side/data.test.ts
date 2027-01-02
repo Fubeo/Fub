@@ -42,6 +42,16 @@ describe("editors/documenti/side/data (Piano 7 T29)", () => {
     expect(threads[0]).toMatchObject({ quote: "parola", end: at(8), at: { page: 0, x: 1, top: 2, height: 3, margin: 70 } });
   });
 
+  it("una risposta a una risposta sta nello stesso filo, e un giro di genitori non nasconde niente", () => {
+    const one = (id: number, parent: number | null) => ({ id, author: "Anna", date: null, resolved: false, parent, text: `n${id}`, anchor: null, end: null, quote: "", at: null });
+    const threads = commentsOf([one(4, 3), one(1, null), one(2, 1), one(3, 2), one(7, 8), one(8, 7), one(9, 9)]);
+    expect(threads.map((thread) => [thread.text, thread.replies.map((reply) => reply.text)])).toEqual([
+      ["n1", ["n4", "n2", "n3"]],
+      ["n7", ["n8"]],
+      ["n9", []],
+    ]);
+  });
+
   it("le proprietà vengono dal file e dai conti dei pannelli", () => {
     const info = readInfo({
       pages: 4,

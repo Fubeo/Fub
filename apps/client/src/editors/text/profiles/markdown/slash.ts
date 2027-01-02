@@ -45,6 +45,7 @@ import { reminderTaskAt, reminderTimeOf, writeReminder, type ReminderTime } from
 import { composingKey } from "../../../../kit/ime";
 import { withLineBreaks } from "../../line-breaks";
 import { commandFor, placedApart } from "./slash-place";
+import { tableAt } from "./menu";
 
 export { CALLOUT_TYPES, CODE_LANGUAGES };
 
@@ -620,14 +621,22 @@ const BLOCK_ACTIONS = new Set([
 
 /// `command` su una riga nuova sotto quella del cursore: la riga perde gli
 /// spazi in coda, e la nuova comincia a colonna 0, fuori da elenchi e citazioni.
+/// Da una tabella si va sotto tutta la tabella, con una riga vuota in mezzo:
+/// attaccata sarebbe una riga sua, e fra due righe la spezzerebbe.
 function onNewLineBelow(command: StateCommand): StateCommand {
   return ({ state, dispatch }) => {
     const line = state.doc.lineAt(state.selection.main.head);
     const tail = /\s*$/.exec(line.text)![0].length;
+    const table = tableAt(state, line.from);
+    const last = table ? state.doc.lineAt(table.to) : line;
+    const close = last.number < state.doc.lines && state.doc.line(last.number + 1).text.trim() !== "";
     const split = state.update({
-      changes: { from: line.to - tail, to: line.to, insert: state.lineBreak },
+      changes: [
+        { from: line.to - tail, to: line.to },
+        { from: last.to, insert: state.lineBreak.repeat(table ? (close ? 3 : 2) : 1) },
+      ],
       // Un a capo vale una posizione, qualunque sia il separatore.
-      selection: EditorSelection.cursor(line.to - tail + 1),
+      selection: EditorSelection.cursor(last.to - tail + (table ? 2 : 1)),
     });
     let next: Transaction | null = null;
     if (!command({ state: split.state, dispatch: (tr) => { next = tr; } })) return false;
@@ -700,7 +709,7 @@ export function runSlashAction(
     view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.complete" });
     return false;
   }
-  const lineStart = view.state.doc.lineAt(from).from;
+  let lineStart = view.state.doc.lineAt(from).from;
   const line = view.state.doc.lineAt(from);
   const left = view.state.doc.sliceString(line.from, from) + view.state.doc.sliceString(to, line.to);
   const fitted = below || slashPlace(view.state, from, to).line === "after-text" ? "below" : commandFor(id, base, left);
@@ -709,10 +718,14 @@ export function runSlashAction(
     return true;
   }
   const under = BLOCK_ACTIONS.has(id) && fitted === "below";
+  const table = under ? tableAt(view.state, lineStart) : null;
+  const tableEnd = table && view.state.doc.lineAt(table.to).number;
   const placed = under ? onNewLineBelow(placedApart(id, base)) : fitted === "below" ? base : fitted;
   const command = id === "markdown.mathblock" && !given ? openingMathBlock(view, placed) : placed;
   const ran = removeThenRun(view, from, to, (target) =>
     markdownActionState(action, target.state).enabled && command(target));
+  // Il blocco è sotto la riga vuota che lo stacca dalla tabella.
+  if (ran && tableEnd !== null) lineStart = view.state.doc.line(tableEnd + 1).from;
   if (ran && told && TOLD_ACTIONS.has(id)) tellSlashDone(told, under);
   if (!ran || given) return ran;
   if (id === "markdown.callout" || id === "markdown.codeblock") {

@@ -114,7 +114,8 @@ L'ispettore ha tre schede per un documento:
 
 - **Revisioni**: **Registra modifiche** segna da lì in poi ciò che si scrive e
   si toglie, con il nome e la data. Le revisioni si accettano o si rifiutano una
-  alla volta o tutte insieme;
+  alla volta o tutte insieme, anche quelle in note, caselle, intestazioni e piè
+  di pagina;
 - **Commenti**: ogni commento ha la sua bolla accanto alla carta e il suo filo
   di risposte ([I commenti nei documenti di Word](word-comments.md));
 - **Proprietà**: titolo, autore, pagine, parole e le altre informazioni del
@@ -136,8 +137,16 @@ battendo non si scrive altrove, e Fub lo dice.
 Un clic prende un oggetto; con Maiusc, o girandogli intorno con Alt e il
 trascinamento, se ne prendono diversi. La cornice lo ridimensiona e lo sposta
 (anche con le frecce); un oggetto in linea col testo si sposta col testo. Il
-menu dà testo intorno, rotazione, ordine e testo alternativo. Un doppio clic su
-un disegno di Fub lo riapre nell'editor dei disegni.
+menu dà testo intorno, rotazione, ordine e testo alternativo. Con più oggetti
+scelti spostamento, testo intorno, rotazione, ordine ed eliminazione valgono per
+tutti e si annullano in un passo; testo alternativo e «Modifica» ne vogliono uno
+solo. In una cella, in una nota, in una casella o
+in un'intestazione un'immagine entra in linea col testo; il testo intorno si
+sceglie solo nel corpo della pagina, celle comprese. Un doppio clic su un
+disegno di Fub lo riapre nell'editor dei disegni.
+
+«Taglia» toglie il testo solo quando è arrivato negli appunti: se il sistema li
+rifiuta, il testo resta dov'è e Fub lo dice.
 
 Di un'immagine il salvataggio tiene anche ciò che Fub non mostra: il nome, i
 blocchi, le distanze dal testo diverse da un lato all'altro, il bordo e la

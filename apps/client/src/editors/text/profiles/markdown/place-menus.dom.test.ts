@@ -338,6 +338,13 @@ describe("C21 e C22 · le schede di un PDF e di un documento", () => {
     item(menu, "markdown.card.copy_link").run!();
     expect(calls.copied).toEqual(["![[Relazione.docx]]"]);
   });
+
+  it("una scheda che adesso non si attiva non offre «Modifica qui»", () => {
+    const { host, root } = withCard("![[Relazione.docx]]\n", "document", "Relazione.docx", null);
+    const menu = elementMenu({ ...host, cardActivates: () => false }, root);
+    expect(labels(menu)).not.toContain("Modifica qui");
+    expect(labels(menu)).toContain("Apri in una linguetta");
+  });
 });
 
 describe("le proprietà", () => {

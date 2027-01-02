@@ -34,6 +34,11 @@ describe("l'àncora di un tratto", () => {
     expect(slice(text, "#Perché no")).toBe("## Perché **no**\n\nCorpo.");
   });
 
+  it("il frontmatter è quello del modello: anche dopo un BOM, e con `---` precise", () => {
+    expect(slice("\ufeff---\n# A\n---\n# A\nvero", "#A")).toBe("# A\nvero");
+    expect(slice("--- \n# A\nvero\n\n---\n", "#A")).toBe("# A\nvero\n\n---");
+  });
+
   it("i titoli setext e i doppioni, col più vicino a `near`", () => {
     const text = "Titolo\n===\n\nUno.\n\nTitolo\n===\n\nDue.\n";
     expect(slice(text, "#Titolo")).toBe("Titolo\n===\n\nUno.");

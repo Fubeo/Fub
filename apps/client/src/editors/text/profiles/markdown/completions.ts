@@ -56,7 +56,7 @@ import { rootLink, writableInWikilink } from "../../../media/vault-link";
 import { headingLinkText, noteTargets, pathWithoutExtension } from "./kinds";
 import type { VaultBlockPort } from "./blocks/vault-blocks";
 import { vimNormal } from "./blocks/selection";
-import { ANCHOR_CHAR, ID_AT_END } from "../../../core/section-anchor";
+import { ANCHOR_CHAR, ID_AT_END, metadataEnd } from "../../../core/section-anchor";
 
 export { headingLinkText };
 
@@ -210,11 +210,7 @@ export function blockIds(markdown: string): BlockOption[] {
   const found: BlockOption[] = [];
   const seen = new Set<string>();
   let fence: string | null = null;
-  let start = 0;
-  if (lines[0] === "---") {
-    const close = lines.findIndex((line, index) => index > 0 && (line === "---" || line === "..."));
-    if (close !== -1) start = close + 1;
-  }
+  const start = markdown.slice(0, metadataEnd(markdown)).split("\n").length - 1;
   let previous = "";
   for (let index = start; index < lines.length; index++) {
     const line = lines[index]!;

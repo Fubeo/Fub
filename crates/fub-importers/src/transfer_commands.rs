@@ -592,7 +592,12 @@ pub fn run_job(
             if incoming {
                 let bytes = host
                     .data_read(&StagingManifest::incoming_path(name))?
-                    .ok_or_else(|| bad_args(format!("the source of `{name}` is gone")))?;
+                    .ok_or_else(|| {
+                        PluginError::BadArgs(strings::named(
+                            strings::ERR_SOURCE_GONE,
+                            source.name.clone(),
+                        ))
+                    })?;
                 source.content = SourceContent::Bytes(bytes);
             }
             let request: ImportRequest = serde_json::from_value(payload["request"].clone())
