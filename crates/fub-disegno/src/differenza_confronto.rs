@@ -23,6 +23,7 @@ impl Lavoro<'_> {
             return self.forma_del_ritaglio(&e, b, a);
         }
         let b = &self.stato(b, a)?;
+        let b = &self.livello_in_gruppo(b, a)?;
         if uguali(b, a) {
             return Ok(());
         }

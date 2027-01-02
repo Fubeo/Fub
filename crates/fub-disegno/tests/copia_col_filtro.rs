@@ -124,7 +124,8 @@ fn la_copia_ha_i_pixel_dell_originale() {
     }
 }
 
-/// Un collegamento si copia solo col suo livello, anche senza filtro.
+/// Un collegamento verso un sito si copia solo col suo livello, anche senza
+/// filtro.
 #[test]
 fn la_copia_del_livello_tiene_i_filtri_di_collegamenti_istanze_e_testi() {
     for a in LETTI.into_iter().chain([NUVOLE]) {

@@ -38,6 +38,17 @@ niente (`Empty`). Nascondi altri e Blocca altri (`layer.hideOthers`,
 calcola e li passa al motore come `ids`; senza scelta né righe la voce è spenta
 col suo perché e il comando rifiuta `Empty`.
 
+Unire e appiattire non cambiano il disegno, anche quando un livello ha un aspetto
+suo: opacità, fusione, isolamento, filtro, maschera, ritaglio, `transform` od
+occhio chiuso. Il motore terrebbe solo gli oggetti; Fub
+(`famiglie/livelli_uniti.rs`) tiene il livello unito come gruppo: nel file è lo
+stesso `<g>`, con lo stesso id, senza `fub:layer`, e i suoi sottolivelli
+diventano gruppi con lui. Se l'aspetto è del livello che prende gli altri, anche
+lui diventa un gruppo, dentro un livello nuovo col suo nome. Un livello senza
+aspetto dà i suoi oggetti da soli. Si rifiutano due casi: un livello con un
+aspetto che sta attorno a uno solo dei livelli uniti (`BadArgs` col perché) e un
+livello che si vede unito a uno nascosto (`Hidden`).
+
 Duplica livello (`layer.duplicate`) copia le righe di `ids`: la copia va subito
 sopra l'originale, come livello del file, col nome «… copia» e i suoi oggetti
 (`differenza_livelli.rs`, `livello_nuovo`). Anche un livello bloccato si copia: la copia
@@ -50,7 +61,10 @@ gruppo bloccato non prende niente e una riga non va dentro se stessa
 (`Unsupported`); in più una riga bloccata non si sposta, la sua copia sì.
 Appiattisci (`layer.flatten`, `id`) porta tutto nel livello della riga data e
 scarta i livelli nascosti; un livello nascosto non prende niente (`Hidden`) e un
-livello bloccato ferma il comando (`Locked`). Seleziona per colore
+livello bloccato ferma il comando (`Locked`). Quando il motore tiene i livelli del
+file dentro un livello suo, perché uno ha un aspetto o qualcosa sta fuori da ogni
+livello, Fub dà gli stessi passi coi livelli del file: toglie i nascosti e unisce
+gli altri. Seleziona per colore
 (`select.color`) vuole `fill`, `stroke` o tutti e due, controllati in italiano
 prima del motore (`BadArgs`). Senza righe questi comandi non partono (`Empty`):
 il motore prenderebbe il suo livello corrente, che non è quello del client.

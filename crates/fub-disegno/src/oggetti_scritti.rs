@@ -8,6 +8,8 @@
 //!   i byte.
 //! - Gli attributi [`PERSI`]: il motore ne disegna l'effetto, come le punte di
 //!   una linea, ma non li tiene.
+//! - Un collegamento: nel motore è un gruppo qualunque, la destinazione sta
+//!   solo nel file.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -105,6 +107,8 @@ struct Oggetto {
     filtri: usize,
     /// Vero se ha un'immagine o un attributo che il motore non tiene.
     altro: bool,
+    /// Vero se è un collegamento o ne ha uno dentro.
+    collegamento: bool,
 }
 
 /// Ciò che un contenitore passa ai figli oltre alla pittura.
@@ -152,6 +156,13 @@ impl ComeScritti {
                 _ => None,
             })
             .collect();
+        let collegamenti: HashSet<&[usize]> = items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Element(e) if e.tag == "a" => Some(e.path.as_slice()),
+                _ => None,
+            })
+            .collect();
         let mut tratti: HashMap<&[usize], Range<usize>> = HashMap::new();
         let mut via: Vec<&[usize]> = coperti.to_vec();
         for s in &scritti {
@@ -172,9 +183,10 @@ impl ComeScritti {
             }
             let filtro = ha_un_filtro(&attr);
             let altro = tag == "image" || ha(&attr, &PUNTE) || ha(&attr, &PERSI);
+            let collegamento = collegamenti.contains(p);
             if p.is_empty()
                 || livelli.contains(p)
-                || !(filtro || altro)
+                || !(filtro || altro || collegamento)
                 || via.iter().any(|v| p.starts_with(v))
             {
                 continue;
@@ -187,6 +199,7 @@ impl ComeScritti {
                 let o = fuori.oggetti.entry(p[..n].to_vec()).or_default();
                 o.filtri += usize::from(filtro);
                 o.altro |= altro;
+                o.collegamento |= collegamento;
             }
         }
         // I più in alto si tengono interi, gli altri sono un loro pezzo.
@@ -240,6 +253,18 @@ impl ComeScritti {
     /// Vero se l'oggetto `percorso` ha un filtro, o lo ha dentro.
     pub(crate) fn ha_un_filtro(&self, percorso: &[usize]) -> bool {
         self.oggetti.get(percorso).is_some_and(|o| o.filtri > 0)
+    }
+
+    /// Vero se l'oggetto `percorso` è qui solo perché è un collegamento o ne ha
+    /// dentro uno: il resto il motore lo tiene.
+    pub(crate) fn solo_un_collegamento(&self, percorso: &[usize]) -> bool {
+        let o = self.oggetti.get(percorso);
+        o.is_some_and(|o| o.collegamento && !o.altro && o.filtri == 0)
+    }
+
+    /// Vero se l'oggetto `percorso` è un collegamento o ne ha dentro uno.
+    pub(crate) fn ha_un_collegamento(&self, percorso: &[usize]) -> bool {
+        self.oggetti.get(percorso).is_some_and(|o| o.collegamento)
     }
 
     /// Vero se la linea `percorso` ha le punte, che il motore tiene come
@@ -353,6 +378,10 @@ fn effetti_in(n: &Node, mappa: &Mappa) -> usize {
 /// Vero se `testo` può avere un oggetto da copiare com'è scritto.
 fn ne_ha(testo: &str) -> bool {
     testo.contains("<image")
+        || testo.match_indices("<a").any(|(i, _)| {
+            let dopo = testo[i + 2..].chars().next();
+            dopo.is_some_and(|c| c.is_ascii_whitespace() || c == '>')
+        })
         || ["filter", PUNTE[0], PERSI[0], PERSI[1]].iter().any(|nome| {
             testo.match_indices(nome).any(|(i, nome)| {
                 let dopo = testo[i + nome.len()..]

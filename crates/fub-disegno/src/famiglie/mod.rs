@@ -49,6 +49,7 @@ pub use livello_corrente::METTONO_NEL_LIVELLO;
 use mappa::leggi;
 pub use mappa::{famiglia_di, riga, righe, Filtro, Fonte, Riga, StatoRiga};
 
+mod livelli_uniti;
 mod livello_corrente;
 mod mappa;
 mod scala;
@@ -1162,7 +1163,14 @@ pub(crate) fn esegui(
                         stato.selection.anchors.insert(*n, set.clone());
                     }
                 })
-                .and_then(|()| sessione.execute(&riga.id, &argomenti));
+                .and_then(
+                    |()| match livelli_uniti::appiattisci(&riga.id, copia, &argomenti) {
+                        Some(passi) => passi.iter().try_fold(Value::Null, |_, (id, argomenti)| {
+                            sessione.execute(id, argomenti)
+                        }),
+                        None => sessione.execute(&riga.id, &argomenti),
+                    },
+                );
             if fatto.is_err() {
                 break;
             }

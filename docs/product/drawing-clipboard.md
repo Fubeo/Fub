@@ -85,6 +85,10 @@ altro programma resta una sola.
   negli appunti.
 - La copia di una linea con le punte o di un oggetto con un filtro non si fa a
   misure diverse dall'originale tenendo gli spessori.
+- Anche un [collegamento](drawing.md#collegamenti), da solo o dentro un gruppo,
+  si copia così, e la copia porta alla stessa nota. La copia di un oggetto
+  scelto dentro un collegamento resta lì dentro. Un collegamento non si incolla
+  in un altro, e uno verso un sito, scelto da solo, non si copia.
 - Un livello si rifiuta se la copia perderebbe qualcosa: un filtro,
   `vector-effect` o `shape-rendering` su un oggetto senza un `id`, o una linea
   con le punte che ne cambia l'ordine con `paint-order`.
