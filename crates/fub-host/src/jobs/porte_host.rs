@@ -158,7 +158,10 @@ impl HostCommands for JobHost {
             &outer_stops,
         )?;
         if let Some(prepared) = read_only {
-            let host = self.for_read(prepared.owner().to_string(), prepared.host_mode(), own);
+            let locale = workspace.read()?.locale();
+            let host = self
+                .for_read(prepared.owner().to_string(), prepared.host_mode(), own)
+                .speaking(locale);
             return run_read_only_command(&workspace, host, prepared);
         }
         let _turn = self.turn(&workspace)?;
@@ -329,6 +332,7 @@ impl HostNetwork for JobHost {
     /// controllo, senza aspettare il tetto globale dell'host.
     fn fetch(&self, request: HttpRequest) -> Result<HttpResponse, PluginError> {
         self.on_wire(None, |guard, stop| guard.fetch_cancelled(request, stop))
+            .map_err(|error| self.own_stop(error))
     }
 
     /// Come [`fetch`](HostNetwork::fetch), fermata anche dalla bandiera del
@@ -341,6 +345,7 @@ impl HostNetwork for JobHost {
         self.on_wire(Some(cancelled), |guard, stop| {
             guard.fetch_cancelled(request, stop)
         })
+        .map_err(|error| self.own_stop(error))
     }
 
     /// Come [`fetch_cancelled`](HostNetwork::fetch_cancelled), con il tetto
@@ -354,10 +359,24 @@ impl HostNetwork for JobHost {
         self.on_wire(Some(cancelled), |guard, stop| {
             guard.fetch_limited(request, stop, max_bytes)
         })
+        .map_err(|error| match error {
+            LimitedFetchError::Failed(error) => LimitedFetchError::Failed(self.own_stop(error)),
+            other => other,
+        })
     }
 }
 
 impl JobHost {
+    /// Un trasferimento fermato dall'annullamento di questo host lo dice con
+    /// la frase di questo host; il filo ha solo un testo per chi programma.
+    /// La bandiera del solo chiamante resta sua, come il suo rifiuto.
+    fn own_stop(&self, error: PluginError) -> PluginError {
+        match (&error, self.stopped()) {
+            (PluginError::Cancelled(_), Err(ours)) => ours,
+            _ => error,
+        }
+    }
+
     /// **Una regola per le tre porte della rete**: la richiesta passa dal
     /// `Guard` di tutti gli altri (il cancello è uno solo, e chi gira dentro
     /// un job non ne attraversa uno più largo), e il trasferimento si ferma
@@ -490,7 +509,7 @@ impl HostServices for JobHost {
                 // Il workspace si riprende solo per le parole, dopo l'export:
                 // l'exporter ha girato fuori dal prestito.
                 if let Ok(ws) = self.workspace.read() {
-                    ws.localize_as(&owner, &mut error);
+                    crate::job_phrases::speak(&ws, &owner, &mut error);
                 }
                 error
             })
@@ -535,7 +554,7 @@ impl HostServices for JobHost {
             // Il workspace si riprende solo per le parole, dopo l'import:
             // l'importer ha girato fuori dal prestito.
             if let Ok(ws) = self.workspace.read() {
-                ws.localize_as(&owner, &mut error);
+                crate::job_phrases::speak(&ws, &owner, &mut error);
             }
             error
         })
