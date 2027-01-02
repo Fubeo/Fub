@@ -31,6 +31,17 @@ describe("Invio che allinea", () => {
     expect(reads(next.tex)).toBe(true);
   });
 
+  it("con due aligned in fila la riga entra in quello del cursore", () => {
+    const one = "\\begin{aligned}\na &= 1\n\\end{aligned}";
+    const two = "\\begin{aligned}\nb &= 2\n\\end{aligned}";
+    const tex = `${one} \\quad ${two}`;
+    const next = alignEnter({ tex, caret: tex.indexOf("= 2") + 3 });
+    expect(next.tex.startsWith(`${one} `)).toBe(true);
+    expect(next.tex).toContain("b &= 2 \\\\\n&= \n");
+    expect(reads(next.tex)).toBe(true);
+    expect(alignEnter({ tex, caret: tex.indexOf("= 1") + 3 }).tex.endsWith(two)).toBe(true);
+  });
+
   it("dopo, ogni Invio aggiunge una riga dove sta il cursore", () => {
     const first = alignEnter({ tex: "x = 1 + 1", caret: 9 });
     const typed = { tex: first.tex.slice(0, first.caret) + "2" + first.tex.slice(first.caret), caret: first.caret + 1 };

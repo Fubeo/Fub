@@ -56,7 +56,8 @@ function isBoard(surface: EditorSurface | null | undefined): surface is EditorSu
   return surface != null && surface.family === "canvas" && surface.profile === "canvas";
 }
 
-/// Quante schede ha il testo `text` di una lavagna; `null` se non si sa (il
+/// Quante schede ha il testo `text` di una lavagna, senza i gruppi, che sono
+/// cornici; `null` se non si sa (il
 /// testo non è una lavagna, o è troppo grande per contarlo qui).
 export function boardCardCount(text: string): number | null {
   if (text.length > COUNT_MAX_BYTES) return null;
@@ -66,7 +67,8 @@ export function boardCardCount(text: string): number | null {
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
     const nodes = (parsed as { nodes?: unknown }).nodes;
     if (nodes === undefined || nodes === null) return 0;
-    return Array.isArray(nodes) ? nodes.length : null;
+    if (!Array.isArray(nodes)) return null;
+    return nodes.filter((node: { type?: unknown } | null) => node?.type !== "group").length;
   } catch {
     return null;
   }
