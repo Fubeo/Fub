@@ -11,7 +11,8 @@ ogni titolo, rientrato per livello) e **Al suo posto** («Un link alla nota»,
 «Niente», «Una trasclusione del blocco», quest'ultima per un blocco solo).
 Le scelte di serie sono in fondo e col link: Invio sposta subito. Il blocco
 è quello del momento del menu: se la nota cambia mentre si sceglie, non si
-sposta niente e lo dice («La nota è cambiata mentre sceglievi»).
+sposta niente e lo dice («La nota è cambiata mentre sceglievi»). I titoli si
+leggono dopo aver salvato il testo in sospeso: c'è anche uno appena scritto.
 
 Lo fa il comando del nucleo `note.block.move`
 (`crates/fub-features/src/commands/move_block.rs`), con i byte del blocco e

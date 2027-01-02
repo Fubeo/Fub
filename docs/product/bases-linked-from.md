@@ -24,7 +24,7 @@ toglie dalle righe.
 ## Come si aggiunge
 
 «Proprietà» offre fra le nascoste una colonna «Collegata da · chiave» per ogni
-chiave dichiarata Relazione nel registro dei tipi; spuntarla la scrive in
+chiave dichiarata Relazione o Persone nel registro dei tipi; spuntarla la scrive in
 `order`, come ogni colonna, e il nome si cambia con `column_labels`. Il file
 può nominare anche una chiave non dichiarata: la colonna conta i link di
 quella chiave scritta. La colonna si ordina e si raggruppa (`sort`, `group`),

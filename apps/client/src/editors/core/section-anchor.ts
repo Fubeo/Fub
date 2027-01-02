@@ -304,6 +304,23 @@ function blockStart(lines: readonly Line[], headings: ReadonlyMap<number, Headin
   return first;
 }
 
+/// L'ultima riga di ciò che sta sotto la voce d'elenco che comincia a `first`,
+/// partendo dalla riga `last` che porta il suo id: le voci figlie, i paragrafi e
+/// il codice rientrati. La resa di `#^id` mostra la voce con loro (`blocks_at`
+/// del kernel), e l'editor deve scrivere ciò che si vedeva. Fuori da una voce
+/// resta `last`.
+function itemEnd(lines: readonly Line[], first: number, last: number): number {
+  if (!listItem(lines[first]!)) return last;
+  const column = itemColumn(lines[first]!);
+  for (let n = last + 1; n < lines.length; n++) {
+    const line = lines[n]!;
+    if (blank(line)) continue;
+    if (indentOf(line.fence === undefined ? line : lines[line.fence]!) < column) break;
+    last = n;
+  }
+  return last;
+}
+
 function blocks(lines: readonly Line[], wanted: string): TextSpan[] {
   const key = resolutionKey(wanted);
   const out: TextSpan[] = [];
@@ -327,7 +344,8 @@ function blocks(lines: readonly Line[], wanted: string): TextSpan[] {
     if (!tail || resolutionKey(tail[1]!) !== key) return;
     // In un titolo sottolineato l'id sta sopra la sottolineatura, che è sua.
     const last = (headings.get(n + 1)?.line ?? n + 1) <= n ? n + 1 : n;
-    out.push({ from: lines[blockStart(lines, headings, last, false)]!.from, to: lines[last]!.to });
+    const first = blockStart(lines, headings, last, false);
+    out.push({ from: lines[first]!.from, to: lines[itemEnd(lines, first, last)]!.to });
   });
   return out;
 }

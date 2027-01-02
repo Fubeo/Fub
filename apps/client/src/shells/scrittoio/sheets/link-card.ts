@@ -96,6 +96,13 @@ function pathPoint(path: string): Pick<LinkRef, "heading" | "block"> {
   return { heading: heading || null, block: block || null };
 }
 
+/// La nota in cui un collegamento è scritto: quella riportata, se sta in una
+/// trasclusione, altrimenti quella del suo riquadro, che può non avere il fuoco.
+export function linkOrigin(el: HTMLElement): string | undefined {
+  const embedded = el.closest<HTMLElement>("[data-links-from]")?.dataset.linksFrom;
+  return embedded ?? activeDoc(el.closest<HTMLElement>("[data-pane]")?.dataset.pane) ?? undefined;
+}
+
 export function mountLinkCards(lifetime: Lifetime): void {
   const panes = byId("panes");
   if (!panes) return;
@@ -109,7 +116,7 @@ export function mountLinkCards(lifetime: Lifetime): void {
     load: async (target, signal) => {
       const link = linkOf(target);
       if (!link) return null;
-      const resolved = await resolvedReference(link.target, activeDoc() ?? undefined);
+      const resolved = await resolvedReference(link.target, linkOrigin(target));
       if (signal.aborted) return null;
       if (!resolved) return missing(link);
       const content = await renderEmbed(resolved.doc, link.heading, link.block).catch((error: unknown) => {

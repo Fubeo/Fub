@@ -446,6 +446,19 @@ describe("il calendario montato come lo monta l'app", () => {
     expect(document.activeElement).toBe(cell("2026-11-15"));
   });
 
+  it("«Oggi» scorre verso oggi: avanti da un mese passato, indietro da uno futuro", () => {
+    const direction = (payload: CalendarPayload): number | undefined => {
+      const onMove = vi.fn();
+      const lifetime = openLifetime();
+      const grid = calendarGrid(payload, { onAction, lifetime, onMove });
+      grid.querySelector<HTMLElement>('[data-cal-nav="0"]')!.click();
+      lifetime.close();
+      return onMove.mock.calls[0]?.[0].dir;
+    };
+    expect(direction(wholeMonth(2025, 12))).toBe(1);
+    expect(direction(wholeMonth(2027, 1))).toBe(-1);
+  });
+
   it("chi stava su oggi ci resta dopo mezzanotte", async () => {
     await show(wholeMonth(2026, 11));
     await show(wholeMonth(2026, 11, "2026-11-16"));

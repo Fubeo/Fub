@@ -390,20 +390,20 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   };
   const openWikilink = (page: string, heading?: string | null, block?: string | null) =>
     opts.onOpenWikilink(page, heading ?? null, block ?? null, docId());
-  /// Come si segue un link da questa superficie: aprire, sbirciare, e la
-  /// regola del clic (`open-link.ts`).
-  const follow: WikilinkFollow = {
+  /// Come si segue un link scritto in `from` (di serie questa nota): aprire, sbirciare, la regola del clic.
+  const followFrom = (from?: string): WikilinkFollow => ({
     openWikilink: (page, heading, block) => openWikilink(page, heading, block),
-    openPath: (path) => opts.onOpenPath(path, docId()),
-    ...(opts.onPeekLink ? { peekLink: (link: PeekLink) => opts.onPeekLink!(link, docId()) } : {}),
+    openPath: (path) => opts.onOpenPath(path, from ?? docId()),
+    ...(opts.onPeekLink ? { peekLink: (link: PeekLink) => opts.onPeekLink!(link, from ?? docId()) } : {}),
     ...(opts.linkClick ? { linkClick: () => opts.linkClick!() } : {}),
-  };
+  });
+  const follow = followFrom();
   /// Il clic su un link della resa (la Lettura, un blocco reso): Alt sbircia,
   /// ogni altro clic è il clic che apre e segue `editor.link-click`.
   const clickWikilink = (page: string, heading?: string, block?: string, gesture?: WikilinkGesture) =>
     followWikilink(follow, page, heading ?? null, block ?? null, gesture ?? "click");
-  const clickPath = (path: string, _from?: string, gesture?: WikilinkGesture) =>
-    followPath(follow, path, gesture ?? "click");
+  const clickPath = (path: string, from?: string, gesture?: WikilinkGesture) =>
+    followPath(followFrom(from), path, gesture ?? "click");
   /// Le schede dei collegamenti, con le schede delle note lette da questo
   /// documento: il nome di un wikilink si risolve dalla nota che lo contiene.
   const cards = opts.linkCards;

@@ -1332,3 +1332,87 @@ fn calendar_payload_counts_lines_late_and_done_tasks() {
     let d_done = find_day(&done_iso);
     assert_eq!(d_done["tasks"], 0, "limite TaskDue: nota con soli fatti");
 }
+
+/// Il calendario del vault con l'indice acceso, e la sua istanza.
+#[cfg(feature = "search")]
+fn open_with_index(vault: &Vault) -> (Workspace, ViewInstance) {
+    let mut ws = vault.open();
+    ws.register_core_feature(fub_features::SEARCH_ID, fub_features::SEARCH_ID)
+        .expect("dichiarato");
+    let dir = ws
+        .plugin_data_dir(fub_features::SEARCH_ID)
+        .expect("spazio dati");
+    let index = fub_features::SearchIndex::open(&dir).expect("indice");
+    ws.register_index_provider(fub_features::SEARCH_ID, Box::new(index))
+        .expect("attivazione dell'indice");
+    ws.reindex().expect("reindex");
+    let view = ViewInstance::new(
+        fub_features::template::CALENDAR_VIEW,
+        "cal",
+        serde_json::Value::Null,
+    );
+    (ws, view)
+}
+
+#[cfg(feature = "search")]
+fn calendar_payload(ws: &Workspace, view: &ViewInstance) -> serde_json::Value {
+    let root = ws.render_view(view).expect("il calendario si disegna");
+    let UiKind::Custom { payload, .. } = root.kind else {
+        panic!("atteso Custom");
+    };
+    payload
+}
+
+/// «In arrivo» sono i compiti più vicini anche quando le note con scadenze
+/// dopo il mese sono più di quante se ne leggono: venticinque note lontane,
+/// prime per nome, non nascondono le tre vicine, e trenta note nello stesso
+/// giorno non nascondono quella del giorno prima.
+#[cfg(feature = "search")]
+#[test]
+fn the_calendar_upcoming_tasks_are_the_nearest_of_many_notes() {
+    let texts = |vault: &Vault| -> Vec<String> {
+        let (ws, view) = open_with_index(vault);
+        calendar_payload(&ws, &view)["upcoming"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|task| task["text"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    let far = Vault::new();
+    for n in 0..25 {
+        far.put(
+            &format!("A{n:02}.md"),
+            &format!("- [ ] Lontano 📅 2999-05-{:02}\n", n + 1),
+        );
+    }
+    far.put("Z1.md", "- [ ] Terzo 📅 2998-03-09\n");
+    far.put("Z2.md", "- [ ] Primo 📅 2998-01-02\n");
+    far.put("Z3.md", "- [ ] Secondo 📅 2998-02-28\n");
+    assert_eq!(texts(&far), ["Primo", "Secondo", "Terzo"]);
+
+    let crowded = Vault::new();
+    for n in 0..30 {
+        crowded.put(&format!("A{n:02}.md"), "- [ ] Insieme 📅 2999-05-02\n");
+    }
+    crowded.put("Z.md", "- [ ] Il giorno prima 📅 2999-05-01\n");
+    assert_eq!(texts(&crowded), ["Il giorno prima", "Insieme", "Insieme"]);
+}
+
+/// Una nota che l'indice conosce e che sul disco non si legge più conta fra
+/// quelle non lette: il mese e i compiti delle altre restano.
+#[cfg(feature = "search")]
+#[test]
+fn a_note_that_cannot_be_read_does_not_hide_the_calendar() {
+    let vault = Vault::new();
+    vault.put("Buona.md", "- [ ] Si legge 📅 2999-05-01\n");
+    vault.put("Rotta.md", "- [ ] Non si legge 📅 2999-05-02\n");
+    let (ws, view) = open_with_index(&vault);
+    assert_eq!(calendar_payload(&ws, &view)["unread"], 0);
+
+    std::fs::write(vault.root.join("Rotta.md"), [0xff_u8, 0xfe, 0x00, 0xd8]).unwrap();
+    let payload = calendar_payload(&ws, &view);
+    assert_eq!(payload["upcoming"][0]["text"], "Si legge");
+    assert_eq!(payload["unread"], 1);
+}

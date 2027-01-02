@@ -15,7 +15,8 @@ l'angolo piegato e una, due o tre righe in base alla lunghezza del file (oltre
 500 e oltre 900 byte). Il giorno corrente porta l'anello con lo spiraglio; il giorno aperto
 nel foglio a fuoco è in grassetto; i giorni con compiti mostrano la casella
 (rossa se in ritardo, ambra se aperta, grigia se tutti i compiti letti sono
-fatti).
+fatti). Se la nota di un giorno non si può creare o aprire, un avviso dice
+perché e il mese resta com'è.
 
 Le settimane cominciano dal primo giorno del locale dell'utente e mostrano il
 numero ISO a sinistra.
@@ -45,8 +46,13 @@ giorno.
 
 ## Limiti
 
-- I compiti provengono dall'indice (`TaskDue`, tetto di 200 note per il mese e
-  20 per «In arrivo»); con l'indice spento il calendario lo dice e mostra
-  comunque le note del giorno.
+- I compiti provengono dall'indice (`TaskDue`, tetto di 200 note per il mese);
+  con l'indice spento il calendario lo dice e mostra comunque le note del
+  giorno.
+- «In arrivo» legge al più 20 note alla volta: se quelle con scadenze dopo il
+  mese sono di più, cerca prima il giorno entro cui ce ne sono abbastanza, così
+  i tre compiti sono sempre i più vicini.
+- Una nota che non si può leggere conta fra le «altre note con compiti» e non
+  nasconde il mese.
 - Una nota che nella griglia ha **solo** compiti già fatti non viene trovata da
   `TaskDue`, che cerca solo note con almeno un compito aperto.

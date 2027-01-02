@@ -949,6 +949,33 @@ fn calendar_toggle_changed_task_refuses_without_writing() {
     );
 }
 
+/// Un giorno che non si apre è un errore dell'azione, che la shell dice con la
+/// sua frase: un nodo di guasto al posto dell'albero toglierebbe il mese.
+#[test]
+fn a_day_that_does_not_open_leaves_the_calendar_in_place() {
+    let mut host = MemoryHost::new().with_instance(CALENDAR_VIEW);
+    let refused = calendar_action(
+        UiAction::new(CALENDAR_OPEN).with_payload(serde_json::json!({ DATE: "2023-11-14" })),
+        &mut host,
+    );
+    assert!(
+        matches!(refused, Err(PluginError::UnknownCommand(_))),
+        "{refused:?}"
+    );
+
+    // Lo stesso per l'elenco dei modelli.
+    let refused = fub_abi::traits::ViewProvider::on_action(
+        &mut TemplateView,
+        &ViewInstance::new(TEMPLATE_VIEW, "modelli", serde_json::Value::Null),
+        UiAction::new(USE).with_payload(serde_json::json!({ TEMPLATE: "Modelli/A.md" })),
+        &mut host,
+    );
+    assert!(
+        matches!(refused, Err(PluginError::UnknownCommand(_))),
+        "{refused:?}"
+    );
+}
+
 /// Una nota che un altro riscrive mentre il comando la legge: la revisione,
 /// chiesta prima del testo, fa rifiutare la scrittura calcolata sul vecchio.
 #[test]

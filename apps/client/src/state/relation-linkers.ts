@@ -9,7 +9,7 @@
 //
 // È la gemella di `fub_features::properties::linked_from`
 // (`crates/fub-features/src/properties/relation.rs`): stessa regola (contano
-// solo le chiavi dichiarate Relazione, una foglia per chiave), letta dal
+// solo le chiavi dichiarate Relazione o Persone, una foglia per chiave), letta dal
 // client perché i dati passano da `query_index` e non da un comando che li
 // restituisce. Cambiare la regola di qua vuol dire cambiarla anche di là, e
 // ognuna ha i suoi test (`relation-linkers.test.ts`, i test di `relation.rs`).
@@ -71,16 +71,16 @@ function byCodePoint(a: string, b: string): number {
   return left.length - right.length;
 }
 
-/// Le chiavi dichiarate Relazione, nell'ordine della `BTreeMap` del core
+/// Le chiavi che legano note, dichiarate Relazione o Persone, nell'ordine della `BTreeMap` del core
 /// (`PropertyTypes::relations`, `crates/fub-abi/src/model/property.rs`).
 export function relationKeys(types: PropertyTypes): string[] {
   const keys: string[] = [];
-  for (const [key, type] of types) if (type === "relation") keys.push(key);
+  for (const [key, type] of types) if (type === "relation" || type === "people") keys.push(key);
   return keys.sort(byCodePoint);
 }
 
 /// Gemella di `fub_features::properties::linked_from`: una foglia per chiave
-/// dichiarata Relazione (al più `MAX_RELATION_KEYS`), tutte insieme. Una che
+/// dichiarata Relazione o Persone (al più `MAX_RELATION_KEYS`), tutte insieme. Una che
 /// fallisce lascia vuoto il suo gruppo: non è un guasto, come in
 /// `backlinks.rs`. L'ordine dei nomi è quello dell'indice; qui non si
 /// riordina.

@@ -13,6 +13,7 @@ import { matchingDocuments, searchExpression } from "../../../../host/query";
 import { errorText } from "../../../../host/errors";
 import { plural, t } from "../../../../i18n/strings";
 import { embedView } from "../../../../ui/embedded-views";
+import { relativeRef } from "../../../../rules/mirrored";
 import type { Lifetime } from "../../../../ui/lifetime";
 import type { Expected } from "../../../../ui/race";
 import { liveStrings } from "./strings";
@@ -51,12 +52,14 @@ async function lookUp(query: string): Promise<Awaited<ReturnType<typeof matching
 
 /// Riempie un blocco con le note trovate, come link che la resa sa già
 /// aprire (`a.internal-path`). Un errore di sintassi o del kernel si dice
-/// nel blocco, non altrove.
+/// nel blocco, non altrove. I percorsi si scrivono da `from`, la nota del
+/// blocco: la resa li risolve dalla sua cartella.
 export async function fillQueryBlock(
   block: HTMLElement,
   query: string,
   expected: Expected,
   life: Lifetime,
+  from = "",
 ): Promise<void> {
   const say = (text: string): void => {
     const line = document.createElement("p");
@@ -89,7 +92,7 @@ export async function fillQueryBlock(
   for (const match of found.items) {
     const link = document.createElement("a");
     link.className = "internal-path";
-    link.dataset.path = match.doc;
+    link.dataset.path = relativeRef(from, match.doc);
     link.href = "#";
     link.textContent = match.doc.replace(/\.md$/i, "");
     const item = document.createElement("li");
