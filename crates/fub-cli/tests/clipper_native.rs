@@ -967,6 +967,13 @@ fn daily(paired: &Paired, title: &str) -> NmRequest {
     request
 }
 
+/// Il quarto d'ora di adesso. La mezzanotte di ogni fuso cade su un suo bordo.
+fn quarter() -> u64 {
+    let now = std::time::SystemTime::now();
+    let since = now.duration_since(std::time::UNIX_EPOCH).unwrap();
+    since.as_secs() / 900
+}
+
 /// Ogni invio del browser è un processo nuovo, che apre il vault e trova
 /// l'elenco delle note ancora da finire: la giornaliera che c'è sul disco è
 /// quella, e nessuna cattura si perde.
@@ -975,6 +982,7 @@ fn daily_captures_from_separate_hosts_all_land_in_the_one_note() {
     for (hosts, there_already) in [(2, false), (2, true), (4, true), (8, false), (8, true)] {
         let paired = Paired::new(Some("Clips"), &[("daily.folder", "Clips")]);
         let mut titles = Vec::new();
+        let start = quarter();
         if there_already {
             // Una dopo l'altra, non insieme.
             for title in ["Prima-0", "Prima-1"] {
@@ -989,7 +997,15 @@ fn daily_captures_from_separate_hosts_all_land_in_the_one_note() {
         );
         titles.extend(together);
         let notes = paired.notes();
-        assert_eq!(notes.len(), 3, "una giornaliera sola: {notes:#?}");
+        // A cavallo della mezzanotte le giornaliere giuste sono due.
+        let dated = |path: &&String| {
+            let name = path.trim_start_matches("Clips/").trim_end_matches(".md");
+            name.len() == 10 && name.bytes().all(|b| b.is_ascii_digit() || b == b'-')
+        };
+        let days = notes.keys().filter(dated).count();
+        let most = if quarter() == start { 1 } else { 2 };
+        assert!((1..=most).contains(&days), "{notes:#?}");
+        assert_eq!(notes.len(), 2 + days, "una giornaliera sola: {notes:#?}");
         let all: String = notes.into_values().collect();
         for title in titles {
             assert_eq!(all.matches(&format!("# {title}\n")).count(), 1, "{all}");
