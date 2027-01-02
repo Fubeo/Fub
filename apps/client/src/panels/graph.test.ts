@@ -357,6 +357,10 @@ describe("panels/graph (Piano 5 T19)", () => {
     }
     expect(click(1)).toEqual({ action: "open", payload: { doc: "Altrove/Tre.md" } });
     expect(click(0)).toEqual({ action: "open", payload: { doc: "Note/Due.md" } });
+    // Una voce che non è un documento ne manda uno solo, anche al secondo cambio.
+    fire("entry_renamed", { from: "Note/Due.md", to: "Note/Quattro.md" });
+    fire("entry_renamed", { from: "Note/Quattro.md", to: "Note/Cinque.md" });
+    expect(click(0)).toEqual({ action: "open", payload: { doc: "Note/Cinque.md" } });
     dispose?.();
   });
 

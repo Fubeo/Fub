@@ -294,8 +294,10 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
     return out;
   };
   const followRename = ({ from, to }: { from: string; to: string }): void => {
-    if (!renamed.has(from)) renamed.set(from, to);
-    else for (const [node, path] of renamed) if (path === from) renamed.set(node, to);
+    // Un nome può cambiare più volte, e lo stesso cambio arriva da due eventi.
+    const moved = [...renamed].find(([, path]) => path === from)?.[0];
+    if (moved !== undefined) renamed.set(moved, to);
+    else if (!renamed.has(from) && ![...renamed.values()].includes(to)) renamed.set(from, to);
     chart?.setOpen(openNodes());
   };
   life.add(onEvent("document_renamed", followRename));
