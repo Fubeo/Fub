@@ -12,6 +12,7 @@ import type { SurfacePanel, SurfacePanels } from "../../core/registry";
 import type { GridEngine } from "../engine";
 import { formulaReferences } from "../../text/profiles/formula";
 import { columnLabel } from "../model";
+import { perche } from "../motivi";
 import { ensureOfficeIcons } from "../../../kit/office-bar/icons";
 import { icon, registerIcon } from "../../../ui/icons";
 import { notify } from "../../../ui/notify";
@@ -257,7 +258,7 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
   /// Elimina un commento; un rifiuto si dice.
   const dropComment = async (cell: string): Promise<void> => {
     const run = await engine.run("review.deleteComment", JSON.stringify({ cell }));
-    if (!run.ok && run.error && !destroyed) notify(t("grid.workbook.command_failed", { error: run.error }));
+    if (!run.ok && run.error && !destroyed) notify(t("grid.workbook.command_failed", { error: perche(run) ?? run.error }));
   };
 
   const draw = async (panel: Mounted): Promise<void> => {

@@ -15,9 +15,14 @@ import { openDialog, type DialogActionKind, type DialogHandle } from "../../../k
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { PdfEngineLoader } from "../../media/pdf-engine";
 import type { GridRun } from "../engine";
+import { motivoKey, perche } from "../motivi";
 import { DIALOGS } from "./catalog";
 import { readResult } from "./result";
 import { t } from "./strings";
+
+/// Perché il comando non è entrato, nella lingua di chi guarda. Una frase che
+/// non si conosce resta com'è.
+const whyNot = (run: Extract<GridRun, { readonly ok: false }>): string | null => (run.error && motivoKey(run.error) ? perche(run) : run.error);
 
 /// I parametri di un comando, che diventano il suo testo JSON.
 export type Params = Readonly<Record<string, unknown>>;
@@ -166,7 +171,7 @@ export function mountGridDialogs(engine: DialogEngine): GridDialogs {
     const give = async (command: string, args: Params, explain?: Explain): Promise<GridRun> => {
       fail(null);
       const run = await engine.run(command, JSON.stringify(args));
-      if (!run.ok) fail(explain ? explain(run) : run.error ?? t("grid.dialog.error.lost"));
+      if (!run.ok) fail(explain ? explain(run) : whyNot(run) ?? t("grid.dialog.error.lost"));
       return run;
     };
     const context: DialogContext = {

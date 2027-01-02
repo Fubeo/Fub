@@ -29,7 +29,7 @@ import type { Lifetime } from "../../ui/lifetime";
 import { readResult } from "./dialogs/result";
 import { t as dialogT } from "./dialogs/strings";
 import type { GridRun } from "./engine";
-import { motivo } from "./motivi";
+import { perche } from "./motivi";
 import { fogliStrings, hasFogliKey, t } from "./palette/strings";
 
 /// Ciò che la finestra chiede al motore della griglia.
@@ -325,7 +325,7 @@ export function openResult(request: ResultRequest): ResultWindow {
     const error = document.createElement("p");
     error.className = "grid-dialog-error";
     error.setAttribute("role", "alert");
-    const reason = motivo(run.error);
+    const reason = perche(run);
     error.textContent = reason ? t("fogli.result.refused", { reason }) : t("fogli.result.failed");
     area.replaceChildren(error);
     show({ copy: false, retry: true });

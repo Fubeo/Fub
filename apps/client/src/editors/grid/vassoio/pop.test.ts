@@ -371,7 +371,7 @@ describe("commento", () => {
     key(area, "Enter");
     key(area, "Enter");
     expect(f.given).toEqual([[id, { cell: "B2", text: "Da rivedere" }]]);
-    answer({ ok: false, error: "Foglio protetto." });
+    answer({ ok: false, error: "Foglio protetto.", refusal: "grid.reference.protected" });
     await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe("Foglio protetto."));
     expect(officePopNow()).toBe(el);
     expect(el.querySelector("textarea")!.value).toBe("Da rivedere");
@@ -393,7 +393,7 @@ describe("commento", () => {
     el.querySelector("textarea")!.value = "Da rivedere";
     key(el.querySelector("textarea")!, "Enter");
     close();
-    answer({ ok: false, error: "Foglio protetto." });
+    answer({ ok: false, error: "Foglio protetto.", refusal: "grid.reference.protected" });
     await vi.waitFor(() => expect(document.body.textContent).toContain("Foglio protetto. Non è entrato: «Da rivedere»."));
   });
 

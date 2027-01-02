@@ -3,6 +3,7 @@
 // comando letto dal motore, il comando dato come lo dà una voce del vassoio.
 import { officePopNow, officePopOff } from "../../../kit/office-bar";
 import { t as shellT } from "../../../i18n/strings";
+import { perche } from "../motivi";
 import { commandUnavailable } from "../palette/commands";
 import type { TrayContext } from "./sezioni";
 
@@ -74,7 +75,8 @@ export function give(ctx: TrayContext, id: string, params: Readonly<Record<strin
  */
 export async function ask(ctx: TrayContext, id: string, params: Readonly<Record<string, unknown>>): Promise<string | null> {
   const run = await ctx.engine.run?.(id, JSON.stringify(params));
-  return run?.ok ? null : run?.error ?? shellT("grid.comment.lost");
+  if (run?.ok) return null;
+  return (run && perche(run)) ?? shellT("grid.comment.lost");
 }
 
 /** Il perché senza il punto finale: la barra lo dice come «Nome: perché.». */

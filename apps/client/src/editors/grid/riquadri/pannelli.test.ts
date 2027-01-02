@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
 
-import type { GridEngine } from "../engine";
+import type { GridEngine, GridRun } from "../engine";
 import { createGridSidePanels, GRID_SIDE_CELL, GRID_SIDE_COMMENTS, GRID_SIDE_PROPERTIES } from "./pannelli";
 
 /// L'osservatore di happy-dom non richiama mai: questo lo comanda la prova.
@@ -39,7 +39,7 @@ function setup(readOnly = false) {
     query: vi.fn(async (id: string): Promise<string | null> =>
       id === "fub.comments" ? comments : id === "fub.cellSide" ? cell("680") : JSON.stringify({ sheets: ["Conti"] })),
     command: vi.fn(() => true),
-    run: vi.fn(async () => ({ ok: true })),
+    run: vi.fn(async (): Promise<GridRun> => ({ ok: true, result: null })),
     sheets: () => [{ id: "s1", name: "Conti" }, { id: "s2", name: "Altro" }],
     hiddenSheets: () => [{ id: "s3", name: "Segreto" }],
     activeSheetId: () => "s1",
@@ -191,16 +191,16 @@ describe("editors/grid/riquadri/pannelli", () => {
     }
   });
 
-  it("un commento che non si elimina dice perché", async () => {
+  it("un commento che non si elimina dice perché, nella lingua di chi guarda", async () => {
     const { engine, mount } = setup();
-    engine.run.mockResolvedValue({ ok: false, error: "il foglio è protetto" } as never);
+    engine.run.mockResolvedValue({ ok: false, error: "there are no comments in this workbook" });
     const { host, seen } = mount(GRID_SIDE_COMMENTS);
     seen.show(true);
     await settle();
     host.querySelector<HTMLElement>(".dx-ca")!.click();
     await settle();
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify.mock.calls[0]![0]).toContain("il foglio è protetto");
+    expect(notify.mock.calls[0]![0]).toContain("In questa cartella non ci sono commenti.");
   });
 
   it("eliminato un commento dal cestino, il fuoco va alla scheda rimasta, e senza schede al foglio", async () => {

@@ -29,7 +29,7 @@ export interface FormulaAidDeps {
 
 export interface FormulaCheck {
   readonly allowCommit: boolean;
-  /// La formula con le parentesi chiuse.
+  /// La formula con le parentesi chiuse e i decimali del file.
   readonly formula: string;
   readonly error: string | null;
 }
@@ -69,6 +69,49 @@ export function closeOpenParens(formula: string): string {
   return depth > 0 ? `${formula}${")".repeat(depth)}` : formula;
 }
 
+/// Un numero con la virgola, intero: non la fine di un riferimento (`A1,5`) né
+/// l'inizio di un intervallo di righe.
+const COMMA_NUMBER = /(?<![\p{L}\p{N}_$.,:!'\\])\d+,\d+(?:[eE][+-]?\d+)?(?![\p{L}\p{N}_.,:])/uy;
+
+/// La formula coi numeri come li vuole il file: dove la lingua scrive i
+/// decimali con la virgola, `=A1*1,22` diventa `=A1*1.22`. Fra gli argomenti di
+/// una funzione e in una matrice la virgola resta: è anche il separatore che la
+/// barra mostra (`=SUM(1,2)`), e non si indovina. `unsure` dice se lì c'è un
+/// numero così.
+export function fileDecimals(formula: string, decimal: "." | ","): { readonly formula: string; readonly unsure: boolean } {
+  if (decimal !== "," || !formula.startsWith("=")) return { formula, unsure: false };
+  /// Le parentesi aperte: vero se dentro la virgola separa.
+  const open: boolean[] = [];
+  let quote: string | null = null;
+  let square = 0;
+  let out = "";
+  let unsure = false;
+  for (let i = 0; i < formula.length; i++) {
+    const ch = formula[i]!;
+    out += ch;
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+    } else if (ch === "[") square += 1;
+    else if (square > 0) {
+      if (ch === "'") out += formula[++i] ?? "";
+      else if (ch === "]") square -= 1;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{") open.push(true);
+    else if (ch === "(") open.push(/[\p{L}\p{N}_.)]\s*$/u.test(formula.slice(0, i)));
+    else if (ch === ")" || ch === "}") open.pop();
+    else {
+      COMMA_NUMBER.lastIndex = i;
+      const number = COMMA_NUMBER.exec(formula)?.[0];
+      if (number === undefined) continue;
+      const separates = open[open.length - 1] ?? false;
+      unsure ||= separates;
+      out = out.slice(0, -1) + (separates ? number : number.replace(",", "."));
+      i += number.length - 1;
+    }
+  }
+  return { formula: out, unsure };
+}
+
 /// Il campo che trema quando la formula non si legge, come il simulatore
 /// (`xlCommit`): 220 ms, fermo col moto ridotto.
 export function shakeField(target: HTMLElement): void {
@@ -81,7 +124,8 @@ export function shakeField(target: HTMLElement): void {
 
 /// Perché la formula non si legge. Il separatore da nominare è quello che la
 /// persona usa: quello che ha scritto, o quello della sua lingua.
-function refusalText(formula: string, decimal: "." | ","): string {
+function refusalText(formula: string, decimal: "." | ",", unsure: boolean): string {
+  if (unsure && formula.includes(";")) return formulaAidText("syntaxErrorDecimal");
   const semicolon = formula.includes(";") || (decimal === "," && !formula.includes(","));
   return formulaAidText(semicolon ? "syntaxErrorSemi" : "syntaxError");
 }
@@ -103,7 +147,7 @@ export function createFormulaAidSession(deps: FormulaAidDeps): FormulaAidSession
       return inFlight;
     },
     async validateOnCommit(raw, cell, decimal) {
-      const formula = closeOpenParens(raw);
+      const { formula, unsure } = fileDecimals(closeOpenParens(raw), decimal);
       const allowed: FormulaCheck = { allowCommit: true, formula, error: null };
       if (!formula.startsWith("=")) return allowed;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -114,7 +158,7 @@ export function createFormulaAidSession(deps: FormulaAidDeps): FormulaAidSession
             timer = setTimeout(() => resolve({ ok: true }), timeoutMs);
           }),
         ]);
-        return result.ok ? allowed : { allowCommit: false, formula, error: refusalText(formula, decimal) };
+        return result.ok ? allowed : { allowCommit: false, formula, error: refusalText(formula, decimal, unsure) };
       } catch {
         return allowed;
       } finally {

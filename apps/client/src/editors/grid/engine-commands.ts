@@ -21,7 +21,11 @@ import { samePosition } from "./engine-geometry";
 import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } from "./engine-host";
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES, type HeldStep } from "./engine-parts";
 import { moves as mayMove } from "./engine-moves";
+import { motivo } from "./motivi";
 import type { GridEngine } from "./engine";
+
+/// Il rifiuto di un comando dato guardando un foglio che intanto è cambiato.
+const MOVED = { kind: "bad_args", message: "grid.sheet.moved" } as const;
 
 /// «Inserisci foglio» senza un nome: il foglio nuovo prende il primo nome
 /// libero nella lingua dell'interfaccia («Foglio2»), come in Excel. Il motore
@@ -101,7 +105,7 @@ export const commandsMethods = {
     if (id === UNDO) return this.undo();
     if (id === REDO) return this.redo();
     if (!state.enabled) {
-      if (state.reason) this._refuse(t("grid.workbook.command_off", { reason: state.reason }));
+      if (state.reason) this._refuse(t("grid.workbook.command_off", { reason: motivo(state.reason) ?? state.reason }));
       return false;
     }
     if (this._triedFirst(() => { if (!this._command(id, params, after)) after?.(false); }, { moves: !this._changes(id), drop: () => after?.(false) })) return true;
@@ -363,7 +367,7 @@ export const commandsMethods = {
     try {
       // Dato guardando un foglio che intanto è cambiato: la sua selezione
       // nominerebbe altre celle.
-      if (!history && this._writes(command.id) && this._layout.stale(command)) throw new Error(t("grid.draft.moved"));
+      if (!history && this._writes(command.id) && this._layout.stale(command)) throw MOVED;
       outcome = await host.gridBytesCommand(state.surface, state.instance, { revision: state.session.revision, command: namedSheet(command, state.session) });
       if (!current()) return false;
       if (viewed && !emptyEdit(outcome.commit.edit)) {
@@ -395,14 +399,15 @@ export const commandsMethods = {
       // Un rifiuto col codice del provider si dice nella lingua di chi
       // guarda, non con la prosa inglese del motore.
       const refusal = gridRefusalOf(error);
-      const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
+      const raw = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
+      const reason = refusal ? raw : motivo(raw) ?? raw;
       if (failed) {
         failed(reason);
         return true;
       }
       if (this._writes(command.id)) this._refusedWrite(reason, null);
       if (done) {
-        done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
+        done(refusal ? { ok: false, error: raw, refusal } : { ok: false, error: raw });
         return true;
       }
       this._refuse(t("grid.workbook.command_failed", { error: reason }));
