@@ -18,8 +18,7 @@ Ogni compito cade in uno di cinque gruppi, nell'ordine in cui compaiono:
 - **Scaduti**: la scadenza è prima del giorno corrente.
 - il gruppo del **giorno corrente** (titolo `today_group` del catalogo): la
   scadenza è il giorno corrente.
-- **Questa settimana**: la scadenza va dal giorno dopo all'ultimo giorno della
-  settimana.
+- **Questa settimana**: la scadenza va dal giorno dopo all'ultimo giorno della settimana.
 - **Più avanti**: la scadenza è dopo la fine di questa settimana.
 - **Senza data**: il compito non ha una scadenza, oppure la data non si legge.
 
@@ -69,8 +68,7 @@ file: l'editor chiede la riga successiva al componente dei compiti (la stessa
 regola di `note.task.toggle`, dal canale dati) e scrive spunta e riga nuova
 insieme, come una battuta. Si salvano con il resto della nota, e un solo
 `Ctrl+Z` le toglie tutte e due. Togliere la spunta non cancella la riga nata.
-Se il componente dei compiti è spento la casella si spunta lo stesso, senza
-riga nuova.
+Se il componente dei compiti è spento la casella si spunta lo stesso, senza riga nuova.
 
 ## Come si spunta
 
@@ -125,9 +123,10 @@ pastiglia mostra la data com'è scritta: il file non cambia. Un compito fatto
 resta grigio. A mezzanotte le pastiglie di una nota aperta si rivestono da sole,
 e un promemoria del giorno prima mostra anche il giorno. Una data che non si
 legge (`2026-02-30`, `📅 domani`) ha la pastiglia tratteggiata in rosso, e
-passandoci sopra dice come si scrive. In Live la pastiglia resta anche sulla riga del cursore: la data si scrive dentro. Una
-pastiglia non si spezza mai: se la data sta a metà di un codice, di un link o di
-un evidenziato, la pastiglia prende l'elemento intero.
+passandoci sopra dice come si scrive. In Live la pastiglia resta anche sulla
+riga del cursore: la data si scrive dentro. Una pastiglia non si spezza mai: se
+la data sta a metà di un codice, di un link o di un evidenziato, la pastiglia
+prende l'elemento intero.
 
 «Scadenza», nel gruppo **Compito** della barra di formato (anche per un compito
 in una citazione o in un riquadro), apre il
@@ -261,8 +260,7 @@ promemoria passati il dialogo non c'è. Si mostra una volta per vault e per
 finestra (`apps/client/src/panels/reminders.ts`).
 
 È un dialogo e non gli avvisi della barra di stato perché è un elenco con due
-azioni per voce, e gli avvisi sono al più tre e le loro azioni spariscono con
-loro.
+azioni per voce, e gli avvisi sono al più tre e le loro azioni spariscono con loro.
 
 L'indice dei promemoria si ricava dalle note e si conserva fra un'apertura e
 l'altra (`crates/fub-features/src/tasks/reminders.rs`): si rileggono solo le
