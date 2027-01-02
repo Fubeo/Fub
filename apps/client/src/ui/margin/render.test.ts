@@ -296,4 +296,40 @@ describe("ui/margin/render (T7)", () => {
     expect(pane.querySelector('.mgroup[data-g="vault"] .mtab.editing')).not.toBeNull();
     handle.teardown();
   });
+
+  it("tolto un riquadro dal suo menu da tastiera, il fuoco passa al vicino e poi al «+»", async () => {
+    vi.spyOn(layoutState, "activeDoc").mockReturnValue("Nota.md");
+    const outline = makePanel("outline", "Struttura");
+    const history = makePanel("history", "Cronologia", "clock");
+    stack.append(outline, history);
+    const handle = buildMargin({ pane, stack, panels: [outline, history], surfacePanels: [], onShown: () => {} });
+    await vi.waitFor(() => expect(outline.hidden).toBe(false));
+    const remove = (panel: HTMLElement): void => {
+      const more = panel.querySelector<HTMLButtonElement>(".box-more")!;
+      more.focus();
+      more.click();
+      [...document.querySelectorAll<HTMLElement>(".context-menu [role^=menuitem]")].pop()!.click();
+      expect(panel.hidden).toBe(true);
+    };
+    remove(outline);
+    expect(document.activeElement).toBe(history.querySelector(".box-grip"));
+    remove(history);
+    expect(document.activeElement).toBe(pane.querySelector('[data-act="box-add"]'));
+    handle.teardown();
+  });
+
+  it("rifatta col titolo di un'altra lingua, la testata di un pannello rimasto lo segue", () => {
+    const comments = makePanel("outline", "Struttura");
+    stack.append(comments);
+    const build = () => buildMargin({ pane, stack, panels: [comments], surfacePanels: [comments], onShown: () => {} });
+    build().teardown();
+    comments.querySelector(".panel-title")!.textContent = "Outline";
+    const handle = build();
+    expect(comments.querySelector(".box-t")?.textContent).toBe("Outline");
+    for (const part of [".box-grip", ".box-more", ".box-size"]) {
+      expect(comments.querySelector(part)?.getAttribute("aria-label")).toContain("Outline");
+    }
+    expect(comments.querySelectorAll(".box-h, .box-size")).toHaveLength(2);
+    handle.teardown();
+  });
 });

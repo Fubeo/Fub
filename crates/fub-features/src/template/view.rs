@@ -267,8 +267,8 @@ pub(super) fn calendar_action(
     host: &mut dyn HostApi,
 ) -> Result<ViewUpdate, PluginError> {
     let step = match action.action.0.as_str() {
-        CALENDAR_PREV => Some(-1),
-        CALENDAR_NEXT => Some(1),
+        CALENDAR_PREV => Some(-crate::calendar_grid::month_step(&action.payload)),
+        CALENDAR_NEXT => Some(crate::calendar_grid::month_step(&action.payload)),
         CALENDAR_TODAY => {
             host.set_view_state(SHOWN, None)?;
             None

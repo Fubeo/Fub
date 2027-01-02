@@ -845,6 +845,29 @@ fn inserted_properties_leave_the_template_mark_behind() {
     );
 }
 
+/// PagSu e PagGiù da un giorno di un altro mese portano a due mesi da quello
+/// mostrato, con un'azione sola.
+#[test]
+fn the_calendar_turns_as_many_months_as_the_payload_says() {
+    let mut host = MemoryHost::new().with_instance(CALENDAR_VIEW);
+    let mut go = |action: &str, payload: serde_json::Value| {
+        let action = UiAction {
+            payload,
+            ..UiAction::new(action)
+        };
+        let ViewUpdate::Replace { root } = calendar_action(action, &mut host).unwrap() else {
+            panic!("un mese nuovo si ridisegna")
+        };
+        weeks(&root).0
+    };
+    let months = |n: i64| serde_json::json!({ "months": n });
+    assert_eq!(go(CALENDAR_NEXT, months(2)), "January 2024");
+    assert_eq!(go(CALENDAR_PREV, months(2)), "November 2023");
+    assert_eq!(go(CALENDAR_NEXT, months(0)), "December 2023");
+    assert_eq!(go(CALENDAR_PREV, months(i64::MIN)), "November 2023");
+    assert_eq!(go(CALENDAR_NEXT, months(i64::MAX)), "November 2024");
+}
+
 #[test]
 fn calendar_grid_november_2026_monday_and_sunday() {
     let host_mon = MemoryHost::new().with_locale(Locale {

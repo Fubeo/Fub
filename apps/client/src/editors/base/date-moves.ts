@@ -85,7 +85,7 @@ export function dateMoves(ports: DateMovePorts): DateMoves {
       const whole = await putBack(back.slice(0, done), prepare);
       notify(!whole ? t("base.timeline.half", { note: name, reason: errorText(failure) })
         : isErrorKind(failure, "conflict") ? t("base.date.undo_conflict", { note: name })
-          : t("commands.undo_failed", { reason: errorText(failure) }), "guasto");
+          : t("commands.undo_failed_doc", { doc: name, reason: errorText(failure) }), "guasto");
     } finally { await ports.finished(); }
   };
 

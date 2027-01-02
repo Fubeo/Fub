@@ -45,15 +45,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     // che le fa coincidere con lo schema senza che nessuno le riconfronti.
     let mut it = StringCatalog::new("it")
         .with(C_GROUP_COMPONENTS, "Componenti")
-        .with("host.mount.add.title", "Collega una cartella esterna")
-        .with("host.mount.add.desc", "Registra una cartella assoluta già scelta dall'utente, col suo percorso reale; la cartella non può essere un symlink.")
-        .with("host.mount.remove.title", "Scollega una cartella esterna")
-        .with("host.mount.remove.desc", "Rimuove soltanto la rotta; lascia intatti i file esterni.")
-        .with("host.mount.list.title", "Elenca cartelle esterne")
-        .with("host.mount.list.desc", "Mostra la tabella delle rotte esterne attive.")
-        .with("host.mount.plan.add", "Collega «{name}» ({target}) nel namespace «{namespace}»")
-        .with("host.mount.plan.remove", "Scollega «{name}»; i file esterni restano dove sono")
-        .with("host.mount.absent", "Nessuna cartella esterna si chiama «{name}».")
         .with("host.param.name", "Nome")
         .with("host.param.absolute_folder", "Cartella assoluta")
         .with("host.param.namespace", "Namespace")
@@ -62,12 +53,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.trash_os.title", "Sposta nel cestino di sistema")
         .with("host.trash_os.desc", "Prova il cestino del sistema; se non c'è usa il cestino interno senza perdere dati.")
         .with("host.trash_os.fallback", "Il sistema non ha un cestino disponibile: {doc} è nel cestino del vault.")
-        .with("host.mount.added", "Cartella esterna «{name}» collegata ({target}).")
-        .with("host.mount.removed", "Cartella esterna «{name}» scollegata; i file esterni restano dove sono.")
-        .with("host.mount.listed.none", "Nessuna cartella esterna collegata.")
-        .with("host.mount.listed", "Cartelle esterne collegate: {routes}.")
-        .with("host.mount.listed.only_faulty", "Nessuna cartella esterna raggiungibile. Con problemi: {faulty}.")
-        .with("host.mount.listed.faulty", "Cartelle esterne collegate: {routes}. Con problemi: {faulty}.")
         .with("host.folder.title", "Nuova cartella")
         .with("host.folder.desc", "Crea una cartella vuota nel vault; un nome occupato è un conflitto.")
         .with("host.folder.plan", "Crea la cartella «{folder}»")
@@ -763,7 +748,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         super::catalog_snapshot::snapshot_it(it),
     ));
     it = super::catalog_documenti::documenti_it(super::catalog_diagnostica::diagnostica_it(
-        super::catalog_lavori::lavori_it(it),
+        super::catalog_cartelle::cartelle_it(super::catalog_lavori::lavori_it(it)),
     ));
     it = super::subgroups::subgroups_it(super::catalog_componenti::componenti_it(
         super::catalog_automation::automation_it(it),
@@ -771,15 +756,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
 
     let mut en = StringCatalog::new("en")
         .with(C_GROUP_COMPONENTS, "Components")
-        .with("host.mount.add.title", "Link an external folder")
-        .with("host.mount.add.desc", "Registers an absolute folder already chosen by the user, under its real path; the folder itself cannot be a symlink.")
-        .with("host.mount.remove.title", "Unlink an external folder")
-        .with("host.mount.remove.desc", "Removes only the route; external files stay untouched.")
-        .with("host.mount.list.title", "List external folders")
-        .with("host.mount.list.desc", "Shows the table of active external routes.")
-        .with("host.mount.plan.add", "Link “{name}” ({target}) in namespace “{namespace}”")
-        .with("host.mount.plan.remove", "Unlink “{name}”; external files stay where they are")
-        .with("host.mount.absent", "No external folder is called “{name}”.")
         .with("host.param.name", "Name")
         .with("host.param.absolute_folder", "Absolute folder")
         .with("host.param.namespace", "Namespace")
@@ -788,12 +764,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.trash_os.title", "Move to the system trash")
         .with("host.trash_os.desc", "Tries the system trash; if there is none, uses the internal trash without losing data.")
         .with("host.trash_os.fallback", "The system trash is not available: {doc} is in the vault trash.")
-        .with("host.mount.added", "External folder “{name}” linked ({target}).")
-        .with("host.mount.removed", "External folder “{name}” unlinked; the external files stay where they are.")
-        .with("host.mount.listed.none", "No external folder is linked.")
-        .with("host.mount.listed", "Linked external folders: {routes}.")
-        .with("host.mount.listed.only_faulty", "No external folder can be reached. With problems: {faulty}.")
-        .with("host.mount.listed.faulty", "Linked external folders: {routes}. With problems: {faulty}.")
         .with("host.folder.title", "New folder")
         .with("host.folder.desc", "Creates an empty folder in the vault; a taken name is a conflict.")
         .with("host.folder.plan", "Create folder “{folder}”")
@@ -1480,7 +1450,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         super::catalog_snapshot::snapshot_en(en),
     ));
     en = super::catalog_documenti::documenti_en(super::catalog_diagnostica::diagnostica_en(
-        super::catalog_lavori::lavori_en(en),
+        super::catalog_cartelle::cartelle_en(super::catalog_lavori::lavori_en(en)),
     ));
     en = super::subgroups::subgroups_en(super::catalog_componenti::componenti_en(
         super::catalog_automation::automation_en(en),

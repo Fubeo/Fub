@@ -624,6 +624,15 @@ describe("consegnare l'esito di un comando", () => {
     expect(host.onEffect).toHaveBeenCalledWith(effect);
   });
 
+  it("un «Annulla» che non riesce dice di quale documento parla", async () => {
+    const undo = { label: "Togli", steps: [{ kind: "command" as const, command: "note.trash", args: { doc: "Schemi/Disegno.svg" } }] };
+    await deliverOutcome({ notify: "Creato", effect: { kind: "done" }, undo, partial: null }, host);
+    const notify = vi.mocked(host.notify);
+    fake.invokeCommand.mockRejectedValueOnce(new Error("il disco è pieno"));
+    await (notify.mock.calls[notify.mock.calls.length - 1]![2] as { run: () => unknown }).run();
+    expect(notify).toHaveBeenLastCalledWith("L'annullamento su «Disegno» non è riuscito: il disco è pieno", "guasto");
+  });
+
   it("un esito a metà si avvisa col tono del guasto", async () => {
     await deliverOutcome(
       { notify: "Creato a metà", effect: { kind: "done" }, undo: null, partial: { done: 1, total: 2 } as never },

@@ -14,6 +14,7 @@ import { parentOf } from "../rules/organizer";
 import { flushPendingSave, renameKeepingBuffer } from "./document-session";
 import { notify } from "../ui/notify";
 import { vaultVisit } from "./store";
+import { undoFailed } from "./undo-failed";
 import { createSubpage, renameFolder, undoLastOperation } from "./vault";
 
 /// Perché un nome non si può usare: le stesse frasi dell'esplora.
@@ -173,7 +174,7 @@ export async function newSubpage(doc: string, name: string): Promise<string | nu
       notify(outcome.notify, "info", undo === null ? undefined : {
         label: t("app.undo"),
         run: () => void undoLastOperation(visit, undo).catch((error: unknown) =>
-          notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
+          notify(undoFailed("trash.undo_failed", undo, error), "guasto")),
       });
     }
   } catch (error) {

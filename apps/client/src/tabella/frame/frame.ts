@@ -714,17 +714,17 @@ export class TableFrame {
 
   /// Tab e Maiusc+Tab: avanti e indietro lungo le righe. Dall'ultima cella
   /// Tab aggiunge una riga, come quando si compila una tabella.
-  #tab(step: 1 | -1): void {
-    if (this.#cycle(step > 0 ? "right" : "left")) return;
+  /// Falso dove la tabella finisce e una riga non si può aggiungere: il tasto
+  /// resta al browser, e il fuoco esce.
+  #tab(step: 1 | -1): boolean {
+    if (this.#cycle(step > 0 ? "right" : "left")) return true;
     const { rows, columns } = this.#host.size();
     const index = this.#focus.row * columns + this.#focus.column + step;
-    if (index >= rows * columns) {
-      if (this.#host.readOnly() || !this.#host.caps().insertRows) return;
-      this.apply({ kind: "insert-rows", at: rows, count: 1 }, one(rows, 0));
-      return;
-    }
-    if (index < 0) return;
-    this.#select({ row: Math.floor(index / columns), column: index % columns }, false);
+    if (index < 0) return !this.#host.readOnly();
+    if (index < rows * columns) this.#select({ row: Math.floor(index / columns), column: index % columns }, false);
+    else if (this.#host.readOnly() || !this.#host.caps().insertRows) return false;
+    else this.apply({ kind: "insert-rows", at: rows, count: 1 }, one(rows, 0));
+    return true;
   }
 
   #selectAll(): void {
@@ -796,7 +796,7 @@ export class TableFrame {
         break;
       }
       case "page": this.#move(intent.direction * 10, 0, intent.extend); break;
-      case "tab": this.#tab(intent.step); break;
+      case "tab": if (this.#tab(intent.step)) break; event.stopPropagation(); return;
       case "enter":
         if (this.#cycle(intent.step > 0 ? "down" : "up")) break;
         if (intent.step > 0) this.#beginEditing(this.active, "edit");

@@ -232,7 +232,8 @@ titoli, elenchi e blocchi sono spenti. Una selezione portata dentro la tabella
 passa alla griglia, sulla sua cella, e nel testo resta il cursore all'inizio
 della tabella: la bolla del testo selezionato non compare sopra la griglia
 mentre si scrive in una cella. In sola lettura la griglia si seleziona
-e si copia, ma non si scrive.
+e si copia, ma non si scrive; Tab dall'ultima cella e Maiusc+Tab dalla prima
+portano il fuoco fuori dalla tabella.
 
 ## Nei documenti
 

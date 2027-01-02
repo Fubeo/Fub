@@ -13,6 +13,7 @@ import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
 import { moveNotes } from "./move-block";
 import { openVaultRoot, vaultVisit } from "./store";
+import { undoFailed } from "./undo-failed";
 import { refreshDocuments, undoLastOperation } from "./vault";
 import type { BlockIdRequest, SyncBlockPort, SyncRequest } from "../editors/text/profiles/markdown/blocks/sync-to";
 
@@ -40,7 +41,7 @@ async function invokeOn(args: Record<string, unknown>, told: boolean): Promise<R
         label: t("app.undo"),
         run: () => {
           void undoLastOperation(visit, undo).catch((error: unknown) => {
-            notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
+            notify(undoFailed("trash.undo_failed", undo, error), "guasto");
           });
         },
       });
