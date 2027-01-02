@@ -75,8 +75,25 @@ export function linkOf(el: HTMLElement): LinkRef | null {
     return { target: { kind: "wiki", value: { page, heading, block } }, heading, block };
   }
   const path = el.dataset.path;
-  if (path) return { target: { kind: "path", value: path }, heading: null, block: null };
+  if (path) return { target: { kind: "path", value: path }, ...pathPoint(path) };
   return null;
+}
+
+/// Il punto che un percorso dice dopo il `#`, letto come fa il kernel: la parte
+/// dopo `^` è un blocco, il resto un titolo, decodificati.
+function pathPoint(path: string): Pick<LinkRef, "heading" | "block"> {
+  const at = path.indexOf("#");
+  const point = (at < 0 ? "" : path.slice(at + 1)).replace(/(?:%[0-9a-f]{2})+/giu, (code) => {
+    try {
+      return decodeURIComponent(code);
+    } catch {
+      return code;
+    }
+  });
+  const caret = point.indexOf("^");
+  const heading = (caret < 0 ? point : point.slice(0, caret)).trim();
+  const block = caret < 0 ? "" : point.slice(caret + 1).trim();
+  return { heading: heading || null, block: block || null };
 }
 
 export function mountLinkCards(lifetime: Lifetime): void {
@@ -95,7 +112,12 @@ export function mountLinkCards(lifetime: Lifetime): void {
       const resolved = await resolvedReference(link.target, activeDoc() ?? undefined);
       if (signal.aborted) return null;
       if (!resolved) return missing(link);
-      const content = await renderEmbed(resolved.doc, link.heading, link.block);
+      const content = await renderEmbed(resolved.doc, link.heading, link.block).catch((error: unknown) => {
+        // Un punto che non c'è (un titolo cambiato, `#page=3`): il clic apre la
+        // nota in cima, e la scheda la mostra intera.
+        if (signal.aborted || (link.heading === null && link.block === null)) throw error;
+        return renderEmbed(resolved.doc);
+      });
       if (signal.aborted) return null;
       return found(resolved.doc, content.html);
     },

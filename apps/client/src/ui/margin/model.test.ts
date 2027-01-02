@@ -179,6 +179,22 @@ describe("margin/model", () => {
     expect(afterVault.vtab).toBe("v2");
   });
 
+  it("un riquadro lasciato fra quelli che si vedono cade lì, anche con uno che manca in mezzo", () => {
+    // Il disegno senza il Completo: fra Design e Cronologia ci sono le Risorse, che non si vedono.
+    const available = new Set(["draw.layers", "draw.design", "draw.history"]);
+    const after = (view: string, to: number) => {
+      const tab = movedBox(defaultLayout(), "s1", view, to, available).tabs.find((t) => t.id === "s1")!;
+      expect(tab.boxes).toHaveLength(4);
+      return shownBoxes(tab, available).map((b) => b.view);
+    };
+    expect(after("draw.layers", 2)).toEqual(["draw.design", "draw.history", "draw.layers"]);
+    expect(after("draw.history", 1)).toEqual(["draw.layers", "draw.history", "draw.design"]);
+    expect(after("draw.history", 0)).toEqual(["draw.history", "draw.layers", "draw.design"]);
+    // Lasciato dov'era, non cambia niente.
+    const base = defaultLayout();
+    expect(movedBox(base, "s1", "draw.history", 2, available)).toBe(base);
+  });
+
   it("adds, renames, re-icons, moves tabs and boxes, and converts inspector.tab", () => {
     const base = defaultLayout();
     const { layout: withNew, id } = withTab(base, "nota", "  Appunti  ", "pin");

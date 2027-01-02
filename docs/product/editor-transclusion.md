@@ -10,9 +10,11 @@
 Un embed di una sezione di un'altra nota (`![[Riunioni#Decisioni]]`) si vede
 in Scrittura come un vassoio col filo d'accento: in testata la provenienza
 («Riunioni › Decisioni») e, al passaggio o col fuoco, **Modifica qui** e
-**Apri**. Il testo resta nella nota d'origine: la trasclusione lo scrive dove
-sta. L'embed di un blocco (`![[Riunioni#^decisioni]]`) è un blocco
-sincronizzato, qui sotto: le regole del salvataggio sono le stesse.
+**Apri**, che va alla nota d'origine col nome che ha adesso, anche se è stata
+rinominata mentre ci si scriveva; se non c'è più lo dice, e non crea una nota.
+Il testo resta nella nota d'origine: la trasclusione lo scrive dove sta.
+L'embed di un blocco (`![[Riunioni#^decisioni]]`) è un blocco sincronizzato,
+qui sotto: le regole del salvataggio sono le stesse.
 
 Finché la nota riportata non arriva, il suo posto tiene l'altezza che aveva
 l'ultima volta che si è vista a quella larghezza, anche in Lettura: il testo

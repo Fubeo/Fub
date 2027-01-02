@@ -534,20 +534,27 @@ export function withoutBox(
   });
 }
 
+/** Porta il riquadro al posto `to` della sua scheda. Con `available` i posti
+ * sono quelli che si vedono: un riquadro la cui view manca resta nella
+ * disposizione, e non conta come un posto. */
 export function movedBox(
   layout: MarginLayout,
   tabId: string,
   viewId: string,
   to: number,
+  available?: ReadonlySet<string>,
 ): MarginLayout {
   return replaceTab(layout, tabId, (tab) => {
-    const from = tab.boxes.findIndex((b) => b.view === viewId);
+    const shown = available ? shownBoxes(tab, available) : tab.boxes;
+    const from = shown.findIndex((b) => b.view === viewId);
     if (from < 0) return null;
-    const boxes = tab.boxes.slice();
-    const [item] = boxes.splice(from, 1);
-    const clamped = Math.max(0, Math.min(boxes.length, to));
-    boxes.splice(clamped, 0, item!);
-    if (boxes.every((b, i) => b === tab.boxes[i])) return null;
+    const item = shown[from]!;
+    const others = shown.filter((b) => b !== item);
+    const clamped = Math.max(0, Math.min(others.length, to));
+    if (clamped === from) return null;
+    const boxes = tab.boxes.filter((b) => b !== item);
+    const at = clamped === 0 ? boxes.indexOf(others[0]!) : boxes.indexOf(others[clamped - 1]!) + 1;
+    boxes.splice(at, 0, item);
     return { ...tab, boxes };
   });
 }

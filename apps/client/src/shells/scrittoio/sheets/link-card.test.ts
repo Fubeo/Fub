@@ -20,8 +20,9 @@ vi.mock("../../../host/query", () => ({
     const key = target.kind === "wiki" ? target.value.page : target.kind === "path" ? target.value : "";
     return world.resolved.get(key) ?? null;
   },
-  renderEmbed: async (doc: string, heading: string | null, block: string | null) => {
+  renderEmbed: async (doc: string, heading: string | null = null, block: string | null = null) => {
     world.embeds.push([doc, heading, block]);
+    if (heading === "Sparita" || heading === "page=3") throw new Error(`manca: ${heading}`);
     return {
       doc_id: doc,
       html: `<p>Dentro ${doc} <a href="x.md">un link</a></p><script>alert(1)</script><pre><code>pub fn contrasto()</code></pre><div class="markdown-table-scroll"><table><tr><td>1</td></tr></table></div>`,
@@ -118,6 +119,33 @@ describe("la scheda", () => {
     // Né i blocchi che scorrono di lato, per la stessa ragione.
     expect(body.querySelector("pre")?.getAttribute("tabindex")).toBe("-1");
     expect(body.querySelector(".markdown-table-scroll")?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("un percorso con «#sezione» mostra la sezione, decodificata", async () => {
+    for (const [path, shown] of [
+      ["Guida.md#Prima%20parte", ["Guida.md", "Prima parte", null]],
+      ["Guida.md#%5Eb1", ["Guida.md", null, "b1"]],
+      ["Guida.md#50%", ["Guida.md", "50%", null]],
+      ["Guida.md", ["Guida.md", null, null]],
+    ] as const) {
+      const link = document.createElement("a");
+      link.className = "internal-path";
+      link.dataset.path = path;
+      expect([linkOf(link)!.heading, linkOf(link)!.block], path).toEqual([shown[1], shown[2]]);
+    }
+    world.resolved.set("Guida.md#Prima%20parte", { doc: "Guida.md" });
+    const link = document.createElement("a");
+    link.className = "internal-path";
+    link.dataset.path = "Guida.md#Prima%20parte";
+    document.getElementById("panes")!.append(link);
+    expect((await hover(link))?.textContent).toContain("Dentro Guida.md");
+    expect(world.embeds).toEqual([["Guida.md", "Prima parte", null]]);
+  });
+
+  it("un punto che non c'è più mostra la nota intera, quella che il clic apre", async () => {
+    world.resolved.set("Guida", { doc: "Guida.md" });
+    expect((await hover(wikilink("Guida", { wikilinkHeading: "Sparita" })))?.textContent).toContain("Dentro Guida.md");
+    expect(world.embeds).toEqual([["Guida.md", "Sparita", null], ["Guida.md", null, null]]);
   });
 
   it("i tre gesti aprono dove dicono", async () => {
