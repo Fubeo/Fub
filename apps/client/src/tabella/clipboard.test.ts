@@ -42,6 +42,34 @@ describe("tabelle HTML", () => {
     expect(clipboardRows("a\tb\n", "<table><tr><td>x</td></tr></table>")).toEqual([["x"]]);
   });
 
+  it("una tabella dentro una cella tiene staccati i suoi testi, e gli stili non sono testo", () => {
+    const html = `<table><tr><td><style>td { color: red }</style><script>var x = 1;</script>
+      <table><tr><td>uno</td><td>due</td></tr><tr><td>tre</td><td>quattro</td></tr></table></td><td>b</td></tr></table>`;
+    expect(htmlTableRows(html)).toEqual([["uno due\ntre quattro", "b"]]);
+  });
+
+  it("più spazi scritti apposta restano, quelli del codice no", () => {
+    expect(htmlTableRows("<table><tr><td>AB<span>&nbsp;&nbsp; </span>12</td><td>a <b> b</b>\n  c</td></tr></table>")).toEqual([
+      ["AB   12", "a b c"],
+    ]);
+  });
+
+  it("una cella unita fino in fondo copre tutte le righe del suo gruppo, e non oltre", () => {
+    const html = `<table><tbody><tr><td rowspan="0">A</td><td>1</td></tr><tr><td>2</td></tr><tr><td>3</td></tr></tbody>
+      <tbody><tr><td>B</td><td>4</td></tr></tbody></table>`;
+    expect(htmlTableRows(html)).toEqual([["A", "1"], ["", "2"], ["", "3"], ["B", "4"]]);
+    const over = `<table><thead><tr><th rowspan="5">A</th><th>1</th></tr></thead><tbody><tr><td>B</td><td>2</td></tr></tbody></table>`;
+    expect(htmlTableRows(over)).toEqual([["A", "1"], ["B", "2"]]);
+  });
+
+  it("con altro testo o un'altra tabella accanto si incolla tutto, dal testo", () => {
+    const one = "<table><tr><td>a</td><td>b</td></tr></table>";
+    expect(clipboardRows("Titolo\na\tb\n", `<p>Titolo</p>${one}`)).toEqual([["Titolo"], ["a", "b"]]);
+    expect(clipboardRows("a\tb\nc\td\n", `${one}<table><tr><td>c</td><td>d</td></tr></table>`)).toEqual([["a", "b"], ["c", "d"]]);
+    expect(clipboardRows("", `<p>Titolo</p>${one}`)).toEqual([["a", "b"]]);
+    expect(clipboardRows("a b", `<style>td { color: red }</style><p>&nbsp;</p>${one}<p></p>`)).toEqual([["a", "b"]]);
+  });
+
   it("l'HTML in uscita non lascia passare marcature", () => {
     expect(clipboardData([[{ input: "", shown: "<b>&" }]]).html).toContain("<td>&lt;b&gt;&amp;</td>");
   });

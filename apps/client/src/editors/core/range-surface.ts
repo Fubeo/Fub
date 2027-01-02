@@ -72,6 +72,8 @@ export interface RangeSurfaceOptions {
   /// del documento (un riquadro usa il suo id).
   readonly id: string;
   readonly anchor: SectionAnchor;
+  /// Il documento ha un nome nuovo: la rinomina non è un evento della sessione.
+  readonly renamed?: () => void;
 }
 
 type StatusListener = (status: RangeStatus) => void;
@@ -183,6 +185,7 @@ export class RangeSurface {
     this.#detach = port.attachSurface({
       id: this.id,
       sync: (update) => this.#received(update),
+      ...(options.renamed ? { renamed: options.renamed } : {}),
       closed: () => this.#stop("closed"),
     });
   }

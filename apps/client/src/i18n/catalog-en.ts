@@ -15,6 +15,7 @@ import { EN_IMPOSTAZIONI } from "./catalog-en-impostazioni";
 import { EN_IMPOSTAZIONI_CAMPI } from "./catalog-en-impostazioni-campi";
 import { EN_IMPOSTAZIONI_PAGINE } from "./catalog-en-impostazioni-pagine";
 import { EN_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-en-impostazioni-anteprima";
+import { EN_CANCELLO_TEMA } from "./catalog-en-cancello-tema";
 import { EN_IMPOSTAZIONI_TEMI } from "./catalog-en-impostazioni-temi";
 import { EN_SCORCIATOIE } from "./catalog-en-scorciatoie";
 import { EN_TIPI } from "./catalog-en-tipi";
@@ -41,6 +42,7 @@ export const EN: Record<Key, string> = {
   ...EN_IMPOSTAZIONI_CAMPI,
   ...EN_IMPOSTAZIONI_PAGINE,
   ...EN_IMPOSTAZIONI_ANTEPRIMA,
+  ...EN_CANCELLO_TEMA,
   ...EN_IMPOSTAZIONI_TEMI,
   ...EN_SCORCIATOIE,
   ...EN_TIPI,

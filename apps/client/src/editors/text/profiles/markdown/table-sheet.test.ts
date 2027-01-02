@@ -179,6 +179,11 @@ describe("detachedTable", () => {
     expect(await detachedTable(port("Conti.xlsx", true), "Conti", "Nota.md", "A1:B2", "it")).toEqual({ failed: expect.stringContaining("non ha più") });
     expect(await detachedTable(port("Conti.xlsx"), "Conti", "Nota.md", "Grafico", "it")).toEqual({ failed: expect.stringContaining("intervallo") });
   });
+
+  it("un indice che non risponde non è un foglio che manca", async () => {
+    const mute: CellValuePort = { ...port("Conti.xlsx"), resolve: async () => { throw new Error("l'indice non risponde"); } };
+    expect(await detachedTable(mute, "Conti", "Nota.md", "A1:B2", "it")).toEqual({ failed: expect.stringContaining("non si leggono adesso") });
+  });
 });
 
 describe("le parentesi del formato contabile", () => {

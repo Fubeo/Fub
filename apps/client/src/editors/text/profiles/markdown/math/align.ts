@@ -50,6 +50,20 @@ function alignedEnd(tex: string, from: number): number {
   return found;
 }
 
+/// L'`aligned` in cui sta il cursore, o il primo che si chiude; `null` se non
+/// ce n'è.
+function alignedAt(tex: string, caret: number): { begin: number; end: number } | null {
+  let first: { begin: number; end: number } | null = null;
+  for (let begin = tex.indexOf(BEGIN); begin >= 0;) {
+    const end = alignedEnd(tex, begin + BEGIN.length);
+    if (end < 0) break;
+    if (caret >= begin + BEGIN.length && caret <= end) return { begin, end };
+    first ??= { begin, end };
+    begin = tex.indexOf(BEGIN, end);
+  }
+  return first;
+}
+
 /// Dove finisce la riga dell'`aligned` che contiene `caret`: il prossimo `\\`
 /// fuori da ogni pezzo, o la fine del corpo senza gli spazi in coda.
 function rowEnd(tex: string, bodyFrom: number, caret: number, bodyTo: number): number {
@@ -72,9 +86,9 @@ function trimEnd(tex: string, from: number, to: number): number {
 /// nuova, il cursore in fondo alla riga nuova, dopo `&= `.
 export function alignEnter(state: MathState): MathState {
   const { tex, caret } = state;
-  const begin = tex.indexOf(BEGIN);
-  const end = begin < 0 ? -1 : alignedEnd(tex, begin + BEGIN.length);
-  if (begin >= 0 && end >= 0) {
+  const found = alignedAt(tex, caret);
+  if (found) {
+    const { begin, end } = found;
     const bodyFrom = begin + BEGIN.length;
     // Nel corpo, fuori da ogni pezzo, la riga si spezza dove sta il cursore;
     // dentro un pezzo (una frazione, una matrice, una parentesi alta) o fuori

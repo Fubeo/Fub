@@ -126,8 +126,9 @@ maniglia da cui è partito (una deriva di lato non basta), compare una
 barra verticale sul bordo del vicino: lasciato lì, il blocco gli va
 **accanto**, in colonne (a sinistra non vale per le voci d'elenco, dove quel
 gesto porta fuori). Al rilascio il blocco cade nel posto con un solo
-passo d'annullamento; Esc, una finestra che perde il fuoco o il testo cambiato
-da fuori (che vince) lo riportano dov'era. Le maniglie
+passo d'annullamento; Esc, una finestra che perde il fuoco, il testo cambiato
+da fuori (che vince) o la nota diventata nel frattempo in sola lettura lo
+riportano dov'era. Le maniglie
 stanno fuori dal testo ma sono pulsanti veri: il «+» e la maniglia del blocco
 del cursore si raggiungono con Tab, e con Vim acceso restano cliccabili.
 

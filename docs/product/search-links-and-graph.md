@@ -82,7 +82,8 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 
 Un recinto ```` ```query ```` in una nota porta una ricerca con la stessa
 sintassi: in Lettura mostra al suo posto le prime 50 note trovate, come link, e
-conta le altre. Il testo del documento resta il recinto.
+conta le altre; mentre il vault indicizza lo dice, e si aggiorna da sé fino a
+indice pronto. Il testo del documento resta il recinto.
 
 «Più contesto» mette sotto ogni occorrenza la sua riga con quella prima e
 quella dopo, lette dal sorgente della nota attorno alla posizione che l'indice
@@ -97,9 +98,9 @@ portano l'icona della nota e si trascinano come lei, ma fuori dall'app non
 portano il file. Così anche un wikilink in Lettura, quando la nota esiste; in
 Live il collegamento è testo e trascinarlo sposta il testo.
 
-`Invio` nella casella apre il primo risultato del testo scritto: se la risposta
-non è ancora arrivata la aspetta, e con una domanda a metà non apre niente;
-senza risultati non apre e non crea niente.
+`Invio` nella casella (e in `Ctrl+F` e «Vai alla nota») apre il primo risultato del
+testo scritto: se la risposta non è ancora arrivata la aspetta; con una domanda a
+metà, o senza risultati mentre aspettava, non apre e non crea niente.
 «Mostra altri» fa la stessa domanda, con le stesse opzioni. Una ricerca salvata
 con l'espressione regolare accesa si salva fra barre (`/modello/`); un tag
 premuto o una ricerca salvata spengono l'opzione, perché sono già scritti nella

@@ -47,6 +47,10 @@ export function addRows(query: string, host: Pick<AddPropertyHost, "types" | "cu
   const wanted = name.toLocaleLowerCase();
   const used = [...host.types.keys()]
     .filter((key) => !host.current(key) && (wanted === "" || key.toLocaleLowerCase().includes(wanted)))
+    // Il nome scritto per intero sta in cima: Invio sceglie la prima voce, e
+    // non dev'essere «data-inizio» per chi ha scritto «data», né può restare
+    // fuori dalle poche che si mostrano.
+    .sort((a, b) => Number(b === name) - Number(a === name))
     .slice(0, SUGGESTIONS)
     .map((key): AddRow => ({ kind: "used", id: `u:${key}`, key, type: host.types.get(key)! }));
   const rows: AddRow[] = used.length > 0 ? [{ kind: "head", id: "h:used", label: liveStrings.t("page.properties.add.used") }, ...used] : [];

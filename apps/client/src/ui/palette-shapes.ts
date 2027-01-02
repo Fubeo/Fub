@@ -201,6 +201,10 @@ function notePicker(
     }, () => undefined);
   };
   input.addEventListener("input", () => {
+    // La proposta scelta con le frecce era del testo di prima: l'Invio dato
+    // prima dell'elenco nuovo manda ciò che si è scritto.
+    active = -1;
+    mark();
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       timer = undefined;

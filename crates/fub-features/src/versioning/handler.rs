@@ -187,8 +187,41 @@ impl VersioningHandler {
         let Some(trashed) = self.trash_entry_of(id, host) else {
             return self.store.tombstone(id, host);
         };
-        self.store.rename(id, &trashed, host)?;
-        self.store.tombstone(&trashed, host)
+        // Anche quando `id` non ha una storia: un ripristino la cercherebbe
+        // sotto il nome della voce, e prenderebbe quella dell'altra nota.
+        // Se il nome non si libera la storia resta al path, ma morta: viva, la
+        // erediterebbe la prossima nota che lo prende.
+        if let Err(error) = self.free_trash_name(&trashed, host) {
+            self.store.tombstone(id, host)?;
+            return Err(error);
+        }
+        self.store.rename(id, &trashed.id, host)?;
+        self.store.tombstone(&trashed.id, host)
+    }
+
+    /// Lascia a `entry` il suo nome, se lo store lo tiene ancora per una nota
+    /// che il cestino non ha più: svuotandolo i nomi tornano liberi, e la
+    /// prossima nota omonima riprende lo stesso. La storia di prima non si
+    /// butta e non si unisce: va sotto il nome che il cestino dà a un omonimo,
+    /// col timbro di quando quella nota è morta.
+    fn free_trash_name(
+        &self,
+        entry: &TrashEntry,
+        host: &mut dyn HostApi,
+    ) -> Result<(), PluginError> {
+        let Some(died) = self.store.deleted_at(&entry.id) else {
+            return Ok(());
+        };
+        let listed: HashSet<DocId> = host.list_trash()?.into_iter().map(|e| e.id).collect();
+        let aside = DocId::new(trash::trashed_id(
+            entry.id.as_str(),
+            &stamp(died),
+            &mut |candidate| {
+                let candidate = DocId::new(candidate);
+                listed.contains(&candidate) || self.store.holds(&candidate)
+            },
+        ));
+        self.store.set_aside(&entry.id, &aside, host)
     }
 
     /// La voce del cestino che ha appena preso `id`, se si riconosce.
@@ -200,16 +233,27 @@ impl VersioningHandler {
     /// c'è una nota più vecchia che veniva dallo stesso path — non deve
     /// attribuire la storia di una nota alla voce di un'altra: per questo la voce
     /// dev'essere recente, e nessuno deve già averla presa.
-    fn trash_entry_of(&self, id: &DocId, host: &dyn HostApi) -> Option<DocId> {
+    ///
+    /// «Già presa» vuol dire presa **per questa voce**: una storia morta prima
+    /// che la voce nascesse è di una nota che il cestino non ha più, e il nome
+    /// è tornato libero. Il cestino conta in secondi, e nello stesso secondo le
+    /// due non si distinguono: vale la prudenza, la voce resta presa.
+    fn trash_entry_of(&self, id: &DocId, host: &dyn HostApi) -> Option<TrashEntry> {
         let now = host.now_unix_millis() / 1_000;
+        let taken = |entry: &TrashEntry| {
+            self.store.holds(&entry.id)
+                && self
+                    .store
+                    .deleted_at(&entry.id)
+                    .is_none_or(|died| died / 1_000 >= entry.deleted_at)
+        };
         host.list_trash()
             .ok()?
             .into_iter()
             .filter(|entry| &entry.original == id)
             .filter(|entry| now.saturating_sub(entry.deleted_at) <= TRASH_RECENT_SECS)
-            .filter(|entry| !self.store.holds(&entry.id))
+            .filter(|entry| !taken(entry))
             .max_by_key(|entry| entry.deleted_at)
-            .map(|entry| entry.id)
     }
 
     /// Riconciliazione dopo un [`Event::Overflow`]: la coda è stata troncata e
@@ -318,4 +362,13 @@ impl EventHandler for VersioningHandler {
         }
         Ok(())
     }
+}
+
+/// Un istante nella forma che il cestino mette nei nomi
+/// ([`trash::is_stamp`]): `2026-07-24T15-30-00`, in UTC.
+fn stamp(millis: u64) -> String {
+    let secs = millis / 1_000;
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    let (hh, mm, ss) = (secs / 3_600 % 24, secs / 60 % 60, secs % 60);
+    format!("{y:04}-{m:02}-{d:02}T{hh:02}-{mm:02}-{ss:02}")
 }

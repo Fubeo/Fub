@@ -904,13 +904,23 @@ pub(super) fn over_the_cap(
     kind: Option<EntryKind>,
     host: &(impl HostQuery + ?Sized),
 ) -> Result<bool, PluginError> {
+    Ok(size_of(id, kind, host)?.is_some_and(|size| size > MAX_VERSION_BYTES))
+}
+
+/// La dimensione di `id` secondo l'anagrafe, senza aprirlo.
+pub(super) fn size_of(
+    id: &DocId,
+    kind: Option<EntryKind>,
+    host: &(impl HostQuery + ?Sized),
+) -> Result<Option<u64>, PluginError> {
     let folder = id
         .as_str()
         .rsplit_once('/')
         .map_or("", |(folder, _)| folder);
     Ok(entries(host, kind, Some(FolderScope::direct(folder)))?
         .iter()
-        .any(|entry| entry.id == *id && entry.size > MAX_VERSION_BYTES))
+        .find(|entry| entry.id == *id)
+        .map(|entry| entry.size))
 }
 
 /// Il tetto, chiesto prima di leggere, per ciò che il kernel non legge da sé.

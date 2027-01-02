@@ -110,6 +110,42 @@ function sayConflict(note: HTMLElement, text: string, own: Lifetime, confirm: ()
   note.append(" ", again);
 }
 
+/// Invio e la ricerca in volo (persone, Relazione). Mentre si scrive le proposte
+/// che si vedono sono del testo di prima: un Invio dato allora legherebbe un'altra
+/// nota. Aspetta la risposta, e `answered` dice a chi cerca che c'era. Una voce
+/// raggiunta con le frecce, o già scelta (`sure`), si sceglie subito.
+/// Va chiamata **prima** di `createList`, che ascolta Invio sullo stesso campo.
+function lateEnter(own: Lifetime, input: HTMLInputElement, sure: () => boolean): { asking(): void; answered(): boolean } {
+  let waiting = false;
+  let pressed = false;
+  let moved = false;
+  own.listen(input, "keydown", (event) => {
+    if (composingKey(event)) return;
+    if (event.key !== "Enter") {
+      pressed = false;
+      if (/^(Arrow(Up|Down)|Page(Up|Down))$/.test(event.key)) moved = true;
+      return;
+    }
+    if (!waiting || moved || sure()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    pressed = input.value.trim() !== "";
+  });
+  return {
+    asking: () => {
+      waiting = true;
+      pressed = false;
+      moved = false;
+    },
+    answered: () => {
+      const was = pressed;
+      waiting = false;
+      pressed = false;
+      return was;
+    },
+  };
+}
+
 /// Apre l'editor del tipo della riga sul valore `value`. `caret`: la lettera su
 /// cui si è cliccato, dove va il cursore; senza, da tastiera, si sceglie tutto.
 export function openEditor(entry: PropertyEntry, kind: RowKind, value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime, caret: number | null = null): void {
@@ -665,6 +701,11 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     return [...mine, ...others, ...add];
   };
 
+  const pick = (option: PersonOption): void => {
+    if (option.add && folder) void create(option.name);
+    else write(option.chosen ? chosen.filter((link) => link !== option.link) : [...chosen, option.link]);
+  };
+  const late = lateEnter(own, input, () => handle.active()?.chosen === true);
   const handle = createList<PersonOption>({
     container: list,
     role: "listbox",
@@ -686,10 +727,7 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
       row.replaceChildren(check, personElement(option.link));
     },
     selected: (option) => option.chosen,
-    onActivate: (option) => {
-      if (option.add && folder) void create(option.name);
-      else write(option.chosen ? chosen.filter((link) => link !== option.link) : [...chosen, option.link]);
-    },
+    onActivate: pick,
     owner: input,
     focus: "activedescendant",
     lifetime: own,
@@ -742,11 +780,18 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     const question = ++asked;
     refresh(true);
     if (!host.searchPeople) return;
-    void host.searchPeople(text).then((names) => {
+    late.asking();
+    const show = (names: string[]): void => {
       if (question !== asked || own.closed) return;
       found = names;
       refresh(true);
-    }, () => {});
+      // Un nome che non si è trovato non si aggiunge alla cieca: la voce nuova
+      // si vede adesso, e la sceglie un altro Invio.
+      const first = late.answered() ? handle.active() : null;
+      if (first && !first.add && !first.chosen) pick(first);
+    };
+    // Una ricerca che non riesce non lascia le persone del testo di prima.
+    void host.searchPeople(text).then(show, () => show([]));
   };
   own.listen(input, "input", () => look(input.value));
   look("");
@@ -861,6 +906,12 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     return [...(notes.length > 0 ? [{ kind: "group", id: "g" } as RelationRow] : []), ...notes, ...create];
   };
 
+  const pick = (row: RelationRow): void => {
+    if (row.kind === "chosen") write(chosen.filter((item) => item !== row.item));
+    else if (row.kind === "found") write([...chosen, row.note.link]);
+    else if (row.kind === "create") void create(row.name);
+  };
+  const late = lateEnter(own, input, () => handle.active()?.kind === "chosen");
   const handle = createList<RelationRow>({
     container: list,
     role: "listbox",
@@ -904,11 +955,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     },
     disabled: (row) => row.kind === "group",
     selected: (row) => row.kind === "chosen",
-    onActivate: (row) => {
-      if (row.kind === "chosen") write(chosen.filter((item) => item !== row.item));
-      else if (row.kind === "found") write([...chosen, row.note.link]);
-      else if (row.kind === "create") void create(row.name);
-    },
+    onActivate: pick,
     owner: input,
     focus: "activedescendant",
     lifetime: own,
@@ -971,11 +1018,16 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     sayBeside(note, null);
     refresh(true);
     if (!port) return;
-    void port.search(text, target).then((notes) => {
+    late.asking();
+    const show = (notes: RelationNote[]): void => {
       if (question !== asked || own.closed) return;
       found = notes;
       refresh(true);
-    }, () => {});
+      // Come per le persone: una nota che non c'è non si crea alla cieca.
+      const first = late.answered() ? handle.active() : null;
+      if (first?.kind === "found") pick(first);
+    };
+    void port.search(text, target).then(show, () => show([]));
   };
   own.listen(input, "input", () => look(input.value));
   look("");

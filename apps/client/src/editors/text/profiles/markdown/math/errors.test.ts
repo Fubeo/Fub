@@ -105,6 +105,17 @@ describe("i messaggi noti di KaTeX", () => {
     });
   }
 
+  it("dopo un commento la graffa che chiude va a capo, fuori dal commento", () => {
+    for (const [tex, after] of [
+      ["x^{2 % due", "x^{2 % due\n}"],
+      ["x^{2 % due\n+ 1", "x^{2 % due\n+ 1}"],
+      ["x^{2 \\% y", "x^{2 \\% y}"],
+    ] as const) {
+      expect(look(tex).diagnosis.fix?.tex, tex).toBe(after);
+      expect(reads(after), after).toBe(true);
+    }
+  });
+
   it("ogni correzione, tranne la ] che apre la strada a un pezzo, dà una formula che si legge", () => {
     for (const [tex, , , , after] of CASES) {
       if (after === null || tex === "\\sqrt[3") continue;

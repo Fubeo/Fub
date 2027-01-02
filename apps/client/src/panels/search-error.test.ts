@@ -23,10 +23,17 @@ vi.mock("../ui/panel-host", () => ({ registerPanel: () => {}, unregisterPanel: (
 vi.mock("./search-tools", () => ({
   mountSearchTools: () => ({ options: () => undefined, invalidate: () => {}, reset: () => {} }),
 }));
+/// Il suggerimento messo su ogni elemento: chi passa sul riassunto legge questo.
+const hints = vi.hoisted(() => new Map<unknown, string>());
+vi.mock("../ui/tooltip", async (original) => ({
+  ...(await original<typeof import("../ui/tooltip")>()),
+  setTooltip: (element: HTMLElement, text: string) => void hints.set(element, text),
+}));
 vi.mock("../host/query", async (original) => ({
   ...(await original<typeof import("../host/query")>()),
   matchingDocuments: async () => {
-    throw failure.error;
+    if (failure.error) throw failure.error;
+    return { items: [], total: 0 };
   },
   vaultStatus: async () => ({ indexing: false }),
   entryTimes: async () => ({}),
@@ -38,6 +45,7 @@ import { mountSearch } from "./search";
 
 const input = () => document.getElementById("search-input") as HTMLInputElement;
 const summary = () => document.getElementById("search-summary")!.textContent;
+const hint = () => hints.get(document.getElementById("search-summary"));
 const results = () => document.getElementById("search-results")!.textContent;
 
 describe("la ricerca che non riesce (IMP-113)", () => {
@@ -76,5 +84,26 @@ describe("la ricerca che non riesce (IMP-113)", () => {
     await searchFor("parola");
     expect(results()).not.toContain("[object Object]");
     expect(results()).toContain("la richiesta non era valida");
+  });
+
+  it("dopo un errore il suggerimento del riassunto non resta quello di prima", async () => {
+    const broken = async (): Promise<void> => {
+      failure.error = { kind: "internal", message: "rotto" };
+      await searchFor("prima");
+      expect(hint()).toContain("si è verificato un problema imprevisto");
+      failure.error = null;
+    };
+    await broken();
+    await searchFor("seconda");
+    expect(summary()).not.toBe("Ricerca non disponibile");
+    expect(hint()).toBe("");
+
+    await broken();
+    await searchFor("tag:");
+    expect(hint()).toBe("");
+
+    await broken();
+    await searchFor("");
+    expect(hint()).toBe("");
   });
 });
