@@ -154,6 +154,23 @@ describe("le finestre dei fogli", () => {
     expect(fieldsHold()).toBe(false);
   });
 
+  it("nella ricerca di una funzione le frecce di una composizione restano al campo", async () => {
+    const state = fake();
+    state.answers["formulas.functions"] = { value: [{ name: "SUM", category: "MathTrig", signature: "SUM(number1, …)", description: "Adds numbers" }] };
+    state.answers["formulas.recentlyUsed"] = { value: [] };
+    const dialogs = mount(state);
+    dialogs.open({ id: "insertFunction", params: "{}" });
+    await settle();
+    await vi.waitFor(() => expect(dialogs.current()?.querySelector('[data-key="search"]')).toBeTruthy());
+    const search = control<HTMLInputElement>(dialogs, "search");
+    search.focus();
+    const freccia = (init: KeyboardEventInit) => search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, ...init }));
+    freccia({ isComposing: true });
+    expect(document.activeElement).toBe(search);
+    freccia({});
+    expect(document.activeElement).not.toBe(search);
+  });
+
   it("rinomina il foglio e si chiude quando il provider prende il comando", async () => {
     const state = fake();
     const dialogs = mount(state);

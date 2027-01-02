@@ -14,6 +14,7 @@ import { openLifetime } from "./lifetime";
 import { t } from "../i18n/strings";
 import { setTooltip } from "./tooltip";
 import { composingKey } from "../kit/ime";
+import { isTab } from "../kit/sign-key";
 
 /** Spezza il contenuto reso in slide sui soli `hr` di primo livello. */
 export function splitRenderedSlides(content: HTMLElement): HTMLElement[] {
@@ -135,7 +136,7 @@ export function mountSlideDeck(
   function onKey(event: KeyboardEvent): void {
     if (closed || composingKey(event)) return;
     const target = event.target;
-    if (event.key !== "Escape" && event.key !== "Tab" && target instanceof HTMLElement &&
+    if (event.key !== "Escape" && !isTab(event) && target instanceof HTMLElement &&
         (target.isContentEditable || target.matches("input,textarea,select"))) return;
     switch (event.key) {
       case "Escape":
@@ -162,7 +163,7 @@ export function mountSlideDeck(
         show(adopted.length - 1);
         break;
     }
-    if (event.key === "Tab") {
+    if (isTab(event)) {
       const focusable = Array.from(deck.querySelectorAll<HTMLElement>(
         'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
       )).filter((item) => !item.closest("[hidden]"));

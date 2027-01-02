@@ -397,3 +397,25 @@ fn a_refused_restore_keeps_the_preview_and_the_previous_undo() {
         Some(serde_json::Value::from(oldest))
     );
 }
+
+/// Un «Annulla» rifiutato (la nota è troppo grande, il disco non scrive) non
+/// ha annullato niente: l'offerta resta, per riprovare. Toglierla prima di
+/// eseguirla faceva sparire il bottone insieme al ripristino da disfare.
+#[test]
+fn a_refused_undo_keeps_its_offer() {
+    let (mut host, oldest) = two_versions();
+    let revision = host.document_revision(&id("a.md")).unwrap().0;
+    let undo = fub_abi::command::Undo::by_command(
+        Text::key("x"),
+        VERSION_RESTORE,
+        serde_json::json!({ DOC: "a.md", TS: oldest }),
+    );
+    let offer = serde_json::json!({
+        "doc": "a.md", "ts": oldest, "revision": revision, "undo": undo,
+    });
+    host.set_view_state("restore_undo", Some(offer.clone()))
+        .unwrap();
+    // Il doppio non ha comandi: l'annullamento risponde con un errore.
+    assert!(on(A_UNDO_RESTORE, oldest, &mut host).is_err());
+    assert_eq!(host.view_state("restore_undo").unwrap(), Some(offer));
+}

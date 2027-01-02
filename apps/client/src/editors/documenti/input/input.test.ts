@@ -17,6 +17,8 @@ describe("i tasti del documento (T24)", () => {
     expect(keyAction(key("Enter"), false, 500)).toEqual({ kind: "cmd", command: "text.newParagraph", edit: true });
     expect(keyAction(key("Enter", { shiftKey: true }), false, 500)).toMatchObject({ command: "text.lineBreak" });
     expect(keyAction(key("Backspace", { ctrlKey: true }), false, 500)).toMatchObject({ command: "text.deleteWordBack", edit: true });
+    // Maiusc+Tab senza nome, come lo passa WebKitGTK.
+    expect(keyAction(key("Unidentified", { code: "Tab", shiftKey: true }), false, 500)).toMatchObject({ command: "text.backTab" });
     expect(keyAction(key("ArrowLeft"), false, 500)).toEqual({ kind: "cmd", command: "caret.left", params: { extend: false }, edit: false });
     expect(keyAction(key("ArrowRight", { shiftKey: true, ctrlKey: true }), false, 500)).toMatchObject({ command: "caret.wordRight", params: { extend: true } });
     expect(keyAction(key("End", { metaKey: true }), false, 500)).toMatchObject({ command: "caret.docEnd" });

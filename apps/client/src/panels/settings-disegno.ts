@@ -87,7 +87,10 @@ function caricaModulo(): Promise<ModuloCompleto> {
 ///
 /// `lascia`: la voce, o tutte, di cui un gesto che non è il testo del suo campo
 /// ha scelto il valore; un testo rifiutato lì finisce.
-type Salva = (cambia: (adesso: TastiUtente) => TastiUtente, lascia?: string) => Promise<void>;
+///
+/// `riuscita`: a valore scritto, prima che la scheda si ridisegni. Un rifiuto lo dice
+/// chi scrive, e qui non arriva.
+type Salva = (cambia: (adesso: TastiUtente) => TastiUtente, lascia?: string, riuscita?: () => void) => Promise<void>;
 
 let coda: { readonly giro: number; ultima: Promise<void> } | null = null;
 
@@ -152,7 +155,7 @@ export async function riempiTastiDisegno(corpo: HTMLElement, entry: SettingEntry
   let voci: readonly VoceIndice[];
   try {
     completo = await caricaModulo();
-    voci = (await completo.indiceDeiComandi()).voci.filter((voce) => "comando" in voce.chiamata);
+    voci = (await completo.indiceDeiComandi()).voci;
   } catch (error) {
     const riga = testo("setting-source setting-error", t("settings.drawing_keys.load_failed", { reason: errorText(error) }));
     riga.setAttribute("role", "alert");
@@ -167,20 +170,23 @@ function disegna(
   dentro: HTMLElement,
   entry: SettingEntry,
   completo: ModuloCompleto,
-  voci: readonly VoceIndice[],
+  tutte: readonly VoceIndice[],
   dip: DipendenzeTastiDisegno,
 ): number {
   const tu = completo.tastiUtente;
   const lettura: LetturaTasti = tu.leggiTasti(entry.value);
   const valore = lettura.valore;
   const scrivibile = lettura.stato === "vuoto" || lettura.stato === "ok";
-  const chiamate = voci.map((voce) => ({ id: voce.id, tasto: voce.tasto }));
-  const regola = completo.risolviTasti(chiamate, valore.tasti, piattaformaTasti());
+  // Le righe sono dei comandi del motore; la regola conta anche le voci del menu col loro
+  // tasto (Righelli, Ctrl+R), come nel disegno aperto.
+  const voci = tutte.filter((voce) => "comando" in voce.chiamata);
+  const regolaCon = (tasti: TastiUtente["tasti"]): RegolaTasti => completo.regolaDelCompleto(tutte, tasti, piattaformaTasti());
+  const regola = regolaCon(valore.tasti);
   const lingua = catalogLanguage(resolvedLanguage()) === "en" ? "en" : "it";
-  const nomeDi = new Map(voci.map((voce) => [voce.id, voce.etichetta[lingua]]));
+  const nomeDi = new Map(tutte.map((voce) => [voce.id, voce.etichetta[lingua]]));
   const noti = new Set(voci.map((voce) => voce.id));
 
-  const salva: Salva = (cambia, lascia) => dip.scrivi(() => inFila(async () => {
+  const salva: Salva = (cambia, lascia, riuscita) => dip.scrivi(() => inFila(async () => {
     const adesso = (await settings()).find((una) => una.spec.key === DRAW_KEYS_SETTING);
     const letto = tu.leggiTasti((adesso ?? entry).value);
     if (letto.stato === "nuovo") throw new Error(t("settings.drawing_keys.newer", { version: letto.versione }));
@@ -188,6 +194,7 @@ function disegna(
     const nuovo = cambia(letto.valore);
     await (tu.tastiVuoti(nuovo) ? api.resetSetting(DRAW_KEYS_SETTING) : api.setSetting(DRAW_KEYS_SETTING, tu.scriviTasti(nuovo)));
     if (lascia !== undefined) settleRows([lascia]);
+    riuscita?.();
   }));
   // Un tasto rifiutato vede se il valore salvato è cambiato da fuori.
   sawValues(voci.map((voce) => [`${DRAW_KEYS_SETTING}:${voce.id}`, valore.tasti[voce.id] ?? null] as const));
@@ -225,7 +232,7 @@ function disegna(
   for (const voce of voci) {
     const cambiato = Object.prototype.hasOwnProperty.call(valore.tasti, voce.id);
     if (cambiato) cambiati++;
-    dentro.append(rigaComando(voce, cambiato, valore, regola, scrivibile, completo, nomeDi, chiamate, salva));
+    dentro.append(rigaComando(voce, cambiato, valore, regola, scrivibile, completo, nomeDi, regolaCon, salva));
   }
   return cambiati;
 }
@@ -381,15 +388,17 @@ export async function importaFile(
     if (!ok) return;
   }
   const count = Object.keys(letto.ok.valore.tasti).length;
-  esito = {
-    testo:
-      letto.ok.ignorati > 0
-        ? t("settings.drawing_keys.imported_skipped", { count, skipped: letto.ok.ignorati })
-        : t("settings.drawing_keys.imported", { count }),
-    errore: false,
-  };
   const { valore: importato } = letto.ok;
-  await salva(() => importato, DRAW_KEYS_SETTING);
+  esito = null;
+  await salva(() => importato, DRAW_KEYS_SETTING, () => {
+    esito = {
+      testo:
+        letto.ok.ignorati > 0
+          ? t("settings.drawing_keys.imported_skipped", { count, skipped: letto.ok.ignorati })
+          : t("settings.drawing_keys.imported", { count }),
+      errore: false,
+    };
+  });
 }
 
 /// «Esporta l'insieme…»: la finestra di salvataggio dell'host.
@@ -414,7 +423,7 @@ function rigaComando(
   scrivibile: boolean,
   completo: ModuloCompleto,
   nomeDi: ReadonlyMap<string, string>,
-  chiamate: ReadonlyArray<{ readonly id: string; readonly tasto: string | null }>,
+  regolaCon: (tasti: TastiUtente["tasti"]) => RegolaTasti,
   salva: Salva,
 ): HTMLElement {
   const tu = completo.tastiUtente;
@@ -492,7 +501,7 @@ function rigaComando(
       problema = diagnosiDi(voce.id, regola, nomeDi);
     } else {
       const nuovo = tu.assegnaTasto(valore, voce.id, proposto === "" ? null : proposto);
-      problema = diagnosiDi(voce.id, completo.risolviTasti(chiamate, nuovo.tasti, piattaformaTasti()), nomeDi);
+      problema = diagnosiDi(voce.id, regolaCon(nuovo.tasti), nomeDi);
     }
     diagnosi.textContent = problema;
     el.toggleAttribute("data-issue", problema !== "");

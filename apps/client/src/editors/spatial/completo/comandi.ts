@@ -241,6 +241,8 @@ export function percorsoPosto(posto: string): string {
 export function tastoMostrato(regola: RegolaTasti | null, id: string): string | undefined {
   const tasto = regola === null ? null : tastoDelComando(regola, id);
   if (tasto === null) return undefined;
+  // Un tasto senza Ctrl, Cmd o Alt (`D`, `/`) vale per il carattere che scrive, non per il suo posto.
+  if (regola?.nudi?.get(id) === tasto) return tasto.startsWith("Shift-") ? displayBinding(tasto) : tasto.toUpperCase();
   const scritta = scrittaTasto(tasto);
   return scritta !== displayBinding(tasto) && ZOOM_DI_CHI_SCRIVE.test(scritta) ? undefined : scritta;
 }

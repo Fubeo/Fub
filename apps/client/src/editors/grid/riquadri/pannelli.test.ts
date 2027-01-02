@@ -191,7 +191,7 @@ describe("editors/grid/riquadri/pannelli", () => {
     }
   });
 
-  it("un commento che il motore non toglie lo dice, col perché tradotto", async () => {
+  it("un commento che non si elimina dice perché, nella lingua di chi guarda", async () => {
     const { engine, mount } = setup();
     engine.run.mockResolvedValue({ ok: false, error: "there are no comments in this workbook" });
     const { host, seen } = mount(GRID_SIDE_COMMENTS);
@@ -199,7 +199,52 @@ describe("editors/grid/riquadri/pannelli", () => {
     await settle();
     host.querySelector<HTMLElement>(".dx-ca")!.click();
     await settle();
-    expect(notify).toHaveBeenCalledWith("In questa cartella non ci sono commenti.", "guasto");
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![0]).toContain("In questa cartella non ci sono commenti.");
+  });
+
+  it("eliminato un commento dal cestino, il fuoco va alla scheda rimasta, e senza schede al foglio", async () => {
+    const { engine, side, mount } = setup();
+    const note = (at: string) => ({ sheet: "s1", cell: at, display: "", author: "Anna", text: at, when: null, replies: [], resolved: false });
+    let left = [note("A1"), note("B4")];
+    engine.query.mockImplementation(async () => JSON.stringify({ comments: left }));
+    const { host, seen } = mount(GRID_SIDE_COMMENTS);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".dx-ca")!.focus();
+    left = [note("B4")];
+    side.refresh();
+    await settle(200);
+    expect(document.activeElement).toBe(host.querySelector(".note-card"));
+    expect(engine.focus).not.toHaveBeenCalled();
+    left = [];
+    side.refresh();
+    await settle(200);
+    expect(engine.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("dal riquadro «Cella» si arriva al commento anche se i commenti erano fuori vista", async () => {
+    const { engine, side, mount } = setup();
+    const note = (at: string) => ({ sheet: "s1", cell: at, display: "", author: "Anna", text: at, when: null, replies: [], resolved: false });
+    engine.query.mockImplementation(async (id) =>
+      id === "fub.comments" ? JSON.stringify({ comments: [note("A1"), note("B4")] }) : cell("680", { comment: { author: "Anna", replies: 0 } }));
+    const side1 = mount(GRID_SIDE_CELL);
+    side1.seen.show(true);
+    const side2 = mount(GRID_SIDE_COMMENTS);
+    side2.seen.show(false);
+    await settle();
+    const open = () => [...side1.host.querySelectorAll<HTMLElement>(".xl-go")].pop()!.click();
+    open();
+    await settle();
+    expect(document.activeElement).toBe(side2.host.querySelector('[aria-current="true"]'));
+    expect(document.activeElement?.textContent).toContain("B4");
+    // Cambiata la cella, i commenti fuori vista sono ancora quelli di prima.
+    engine.selectionRefs = () => ({ active: "A1" });
+    side.refresh();
+    await settle(200);
+    open();
+    await settle();
+    expect(document.activeElement?.textContent).toContain("A1");
   });
 
   it("smontati o distrutti non leggono, non disegnano e non osservano più", async () => {

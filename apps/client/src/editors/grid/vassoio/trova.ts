@@ -6,6 +6,7 @@
 // non a ogni tasto; andare avanti e indietro sposta solo la selezione, perché
 // le celle sono già qui. La finestra di prima resta per chi la chiede dalla
 // tavolozza: ha più scelte (maiuscole, cella intera, tutta la cartella).
+import { composingKey } from "../../../kit/ime";
 import { createOfficeFindRow, type OfficeFindRowHandle, type OfficeFindStatus } from "../../../kit/office-bar";
 import { springValue } from "../../../moto";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -228,6 +229,7 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
       else timer = setTimeout(() => void search(false), FIND_QUIET_MS);
     }, { capture: true });
     own.listen(made.element, "keydown", (event) => {
+      if (composingKey(event)) return;
       const key = event.key.toLowerCase();
       if (key === "escape") {
         event.preventDefault();

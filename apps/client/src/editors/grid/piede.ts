@@ -10,6 +10,7 @@ import { createGlider } from "../../moto/glider";
 import { motionLevel } from "../../moto/level";
 import { SPRINGS } from "../../moto/spring";
 import { declareField } from "../../state/open-fields";
+import { composingKey } from "../../kit/ime";
 import { keepFieldHistory } from "../../ui/field-history";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
@@ -287,14 +288,18 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         if (await asking === false) throw new Error(t("document.held_refused"));
       },
     });
+    /// Chi ha lasciato il nome per un altro campo: il fuoco è suo, non della griglia.
+    let gone: Element | null = null;
     const close = () => {
       over = true;
       undeclare();
       renaming = null;
       editingId = null;
       if (life.closed) return;
+      const there = doc.activeElement === doc.body ? gone : doc.activeElement;
+      const elsewhere = there !== null && there.isConnected && !host.contains(there);
       renderTabs();
-      deps.onDone?.();
+      if (!elsewhere) deps.onDone?.();
     };
     const end = (save: boolean) => {
       if (over || asking) return;
@@ -342,7 +347,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
 
     input.addEventListener("keydown", (ev) => {
       ev.stopPropagation();
-      if (keepFieldHistory(ev)) return;
+      if (composingKey(ev) || keepFieldHistory(ev)) return;
       if (ev.key === "Enter") {
         ev.preventDefault();
         end(true);
@@ -359,7 +364,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       span.style.minWidth = "36px";
       placeThumb(false);
     });
-    input.addEventListener("blur", () => end(true));
+    input.addEventListener("blur", (ev) => {
+      gone = ev.relatedTarget instanceof Element ? ev.relatedTarget : null;
+      end(true);
+    });
     input.addEventListener("click", (ev) => ev.stopPropagation());
     input.addEventListener("dblclick", (ev) => ev.stopPropagation());
   };

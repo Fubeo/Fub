@@ -127,7 +127,14 @@ const KEPT: &str = "kept";
 const KEPT_ONE: &str = "kept.one";
 const EXISTS_AGAIN: &str = "exists_again";
 const RESTORE_FAILED: &str = "restore_failed";
+/// Gli stessi rifiuti col perché nella lingua di chi legge: quello dell'errore
+/// è il solo percorso, o la prosa del kernel.
+const RESTORE_TAKEN: &str = "restore_failed.taken";
+const RESTORE_BAD_NAME: &str = "restore_failed.bad_name";
+const RESTORE_CHANGED: &str = "restore_failed.changed";
+const RESTORE_DISK: &str = "restore_failed.disk";
 const EMPTY_FAILED: &str = "empty_failed";
+const EMPTY_DISK: &str = "empty_failed.disk";
 const GONE: &str = "gone";
 
 /// Le stringhe del cestino. Vedi [`backlinks::catalog`](crate::backlinks::catalog)
@@ -164,7 +171,28 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "«{doc}» esiste di nuovo. Con che nome la ripristino?",
             )
             .with(RESTORE_FAILED, "Non ho ripristinato «{doc}»: {reason}")
+            .with(
+                RESTORE_TAKEN,
+                "Non ho ripristinato «{doc}»: quel nome è già preso. Scegline un altro.",
+            )
+            .with(
+                RESTORE_BAD_NAME,
+                "Non ho ripristinato «{doc}»: quel nome non si può usare. Scegline un altro.",
+            )
+            .with(
+                RESTORE_CHANGED,
+                "Non ho ripristinato «{doc}»: nel frattempo è cambiata. Riprova.",
+            )
+            .with(
+                RESTORE_DISK,
+                "Non ho ripristinato «{doc}»: il file non si è potuto leggere o scrivere.",
+            )
             .with(EMPTY_FAILED, "Non ho svuotato il cestino: {reason}")
+            .with(
+                EMPTY_DISK,
+                "Non ho svuotato tutto il cestino: qualche file non si è potuto togliere dal \
+                 disco.",
+            )
             .with(GONE, "«{doc}» non è più nel cestino."),
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Trash")
@@ -196,7 +224,27 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "«{doc}» exists again. What name should it take?",
             )
             .with(RESTORE_FAILED, "Could not restore «{doc}»: {reason}")
+            .with(
+                RESTORE_TAKEN,
+                "Could not restore «{doc}»: that name is already taken. Choose another one.",
+            )
+            .with(
+                RESTORE_BAD_NAME,
+                "Could not restore «{doc}»: that name cannot be used. Choose another one.",
+            )
+            .with(
+                RESTORE_CHANGED,
+                "Could not restore «{doc}»: it changed in the meantime. Try again.",
+            )
+            .with(
+                RESTORE_DISK,
+                "Could not restore «{doc}»: the file could not be read or written.",
+            )
             .with(EMPTY_FAILED, "Could not empty the trash: {reason}")
+            .with(
+                EMPTY_DISK,
+                "Could not empty the whole trash: some files could not be removed from the disk.",
+            )
             .with(GONE, "«{doc}» is no longer in the trash."),
     ]
 }
@@ -379,13 +427,7 @@ impl ViewProvider for TrashView {
                     Err(and) => self.redraw(
                         instance,
                         host,
-                        Some(Text::message(
-                            RESTORE_FAILED,
-                            vec![
-                                Arg::text("doc", display_name(&DocId::new(&original))),
-                                Arg::text("reason", and.to_string()),
-                            ],
-                        )),
+                        Some(not_restored(&DocId::new(&original), &and)),
                     ),
                 }
             }
@@ -429,17 +471,9 @@ impl ViewProvider for TrashView {
                         self.asking.remove(&instance.instance);
                         Ok(open_restored(outcome, new))
                     }
-                    Err(and) => self.redraw(
-                        instance,
-                        host,
-                        Some(Text::message(
-                            RESTORE_FAILED,
-                            vec![
-                                Arg::text("doc", display_name(&DocId::new(&new))),
-                                Arg::text("reason", and.to_string()),
-                            ],
-                        )),
-                    ),
+                    Err(and) => {
+                        self.redraw(instance, host, Some(not_restored(&DocId::new(&new), &and)))
+                    }
                 }
             }
             // Svuotare è l'unica cosa da cui non si torna indietro (lo dice la
@@ -475,7 +509,14 @@ impl ViewProvider for TrashView {
                 }
                 let outcome = host.run_command(TRASH_EMPTY, serde_json::Value::Null);
                 let warning = outcome.err().map(|and| {
-                    Text::message(EMPTY_FAILED, vec![Arg::text("reason", and.to_string())])
+                    tracing::warn!(target: "fub.trash", "svuotare il cestino: {and}");
+                    match and {
+                        PluginError::Io(_) => Text::key(EMPTY_DISK),
+                        other => Text::message(
+                            EMPTY_FAILED,
+                            vec![Arg::text("reason", other.message().to_string())],
+                        ),
+                    }
                 });
                 self.redraw(instance, host, warning)
             }
@@ -487,6 +528,26 @@ impl ViewProvider for TrashView {
             _ => Ok(ViewUpdate::None),
         }
     }
+}
+
+/// Perché `doc` non è tornata, con una frase per specie: la forma da log
+/// dell'errore («already exists: Nota.md») resta nel registro. Una specie senza
+/// frase sua porta il messaggio di chi ha rifiutato.
+fn not_restored(doc: &DocId, error: &PluginError) -> Text {
+    tracing::warn!(target: "fub.trash", "ripristino di {doc}: {error}");
+    let name = Arg::text("doc", display_name(doc));
+    let key = match error {
+        PluginError::AlreadyExists(_) => RESTORE_TAKEN,
+        PluginError::NotFound(_) => GONE,
+        PluginError::Conflict(_) => RESTORE_CHANGED,
+        PluginError::BadArgs(_) => RESTORE_BAD_NAME,
+        PluginError::Io(_) => RESTORE_DISK,
+        other => {
+            let reason = Arg::text("reason", other.message().to_string());
+            return Text::message(RESTORE_FAILED, vec![name, reason]);
+        }
+    };
+    Text::message(key, vec![name])
 }
 
 fn prints(entries: &[TrashEntry]) -> BTreeSet<Print> {

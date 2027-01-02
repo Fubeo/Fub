@@ -14,6 +14,7 @@ import type { Lifetime } from "../../../ui/lifetime";
 import type { Indice, VoceIndice } from "./indice";
 import { decidiTasto, risolviTasti, tastiPremuti, tastoStrumento, TASTI_DELLA_FINESTRA, type ModificheTasti, type Piattaforma, type RegolaTasti } from "./tasti";
 import { impara } from "./tastiera";
+import { tastoDelControllo } from "../tools/editor/tasti-del-controllo";
 
 export interface OpzioniMontaggioTasti {
   /// La radice dell'editor: i tasti si ascoltano lì. `null` senza editor: la
@@ -71,14 +72,32 @@ function tastiNudi(event: KeyboardEvent): string[] {
 /// `Shift+X`, `/`, `,`, `.`, `Shift+D`), come `single_key_shortcuts` di
 /// VectorCraft, più Canc e Backspace per Cancella (`nudge_and_clear`). La
 /// regola della shell non li accetta, perché un tasto nudo non è una scorciatoia.
-function comandiNudi(voci: Iterable<VoceIndice>): Map<string, string> {
+/// Un comando a cui la persona ha dato un altro tasto, o nessuno, lascia la sua
+/// lettera; Canc resta di Cancella, come in ogni editor.
+function comandiNudi(voci: Iterable<VoceIndice>, modifiche: ModificheTasti): Map<string, string> {
   const nudi = new Map<string, string>();
   for (const voce of voci) {
     if (!("comando" in voce.chiamata)) continue;
-    const tasto = voce.tasto === "Delete" ? "Delete" : tastoStrumento(voce.tasto);
+    const canc = voce.tasto === "Delete";
+    if (!canc && voce.id in modifiche) continue;
+    const tasto = canc ? "Delete" : tastoStrumento(voce.tasto);
     if (tasto !== null && !nudi.has(tasto)) nudi.set(tasto, voce.id);
   }
   return nudi;
+}
+
+/// Le voci che un tasto fa partire: i comandi del motore, gli strumenti col tasto e le
+/// voci del client col tasto (Righelli, Applica ultimo effetto…), che partono come i comandi.
+function vociColTasto(voci: readonly VoceIndice[]): VoceIndice[] {
+  return voci.filter((voce) => "comando" in voce.chiamata || tastoDiStrumento(voce) || ("client" in voce.chiamata && voce.tasto !== null));
+}
+
+/// La regola dei tasti del Completo col motore, la stessa per l'editor e per la sezione
+/// delle Impostazioni: di Fub restano solo i tasti della finestra.
+export function regolaDelCompleto(voci: readonly VoceIndice[], modifiche: ModificheTasti, piattaforma: Piattaforma): RegolaTasti {
+  const colTasto = vociColTasto(voci);
+  const regola = risolviTasti(colTasto.map((voce) => ({ id: voce.id, tasto: voce.tasto })), modifiche, piattaforma, TASTI_DELLA_FINESTRA);
+  return { ...regola, nudi: new Map([...comandiNudi(colTasto, modifiche)].map(([tasto, id]) => [id, tasto])) };
 }
 
 export function montaTasti(opzioni: OpzioniMontaggioTasti): MontaggioTasti {
@@ -93,13 +112,9 @@ export function montaTasti(opzioni: OpzioniMontaggioTasti): MontaggioTasti {
 
   const ricalcola = (): void => {
     if (comandi === null) return;
-    regola = risolviTasti(
-      [...comandi.values()].map((voce) => ({ id: voce.id, tasto: voce.tasto })),
-      opzioni.modifiche(),
-      opzioni.piattaforma,
-      // Il Completo coi comandi del motore: di Fub restano solo i tasti della finestra.
-      TASTI_DELLA_FINESTRA,
-    );
+    const modifiche = opzioni.modifiche();
+    regola = regolaDelCompleto([...comandi.values()], modifiche, opzioni.piattaforma);
+    nudi = comandiNudi(comandi.values(), modifiche);
   };
 
   const chiedi = (): void => {
@@ -108,13 +123,7 @@ export function montaTasti(opzioni: OpzioniMontaggioTasti): MontaggioTasti {
       (indice) => {
         richiesta = null;
         if (chiuso) return;
-        // Le voci del client con un tasto (Righelli, Applica ultimo effetto…) partono come i comandi.
-        comandi = new Map(
-          indice.voci
-            .filter((voce) => "comando" in voce.chiamata || tastoDiStrumento(voce) || ("client" in voce.chiamata && voce.tasto !== null))
-            .map((voce) => [voce.id, voce]),
-        );
-        nudi = comandiNudi(comandi.values());
+        comandi = new Map(vociColTasto(indice.voci).map((voce) => [voce.id, voce]));
         ricalcola();
       },
       () => {
@@ -134,17 +143,20 @@ export function montaTasti(opzioni: OpzioniMontaggioTasti): MontaggioTasti {
       return;
     }
     const stato = opzioni.stato();
+    // La casella che scrive sul foglio si è già tolta davanti a una scorciatoia
+    // (`motore/scrittura.ts`): il tasto non è più di un campo.
+    const inCampo = isWritingField(event.target) && event.target instanceof Node && opzioni.radice?.contains(event.target) === true;
     const decisione = decidiTasto(
       event,
       regola,
       {
-        inCampo: isWritingField(event.target),
+        inCampo,
         vuoleTesto: stato.vuoleTesto,
         componendo: stato.componendo || composingKey(event),
       },
       opzioni.piattaforma,
     );
-    const libero = !stato.vuoleTesto && !stato.componendo && !composingKey(event) && !isWritingField(event.target);
+    const libero = !stato.vuoleTesto && !stato.componendo && !composingKey(event) && !inCampo && !tastoDelControllo(event);
     const comando =
       decisione.tipo === "esegue"
         ? decisione.comando

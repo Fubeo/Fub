@@ -257,12 +257,14 @@ export async function trashNote(id: string, vault = openVaultRoot()): Promise<Un
 }
 
 /// Il cestino scelto è quello del sistema? Lì la nota esce dal vault, e
-/// l'annullamento dell'app non la riporta.
+/// l'annullamento dell'app non la riporta. Se le impostazioni non si leggono
+/// vale «sì»: chi chiama chiede conferma, e una domanda in più costa meno di
+/// una nota uscita dal vault senza averlo chiesto.
 export async function trashesToSystem(): Promise<boolean> {
   try {
     return (await settings()).find((entry) => entry.spec.key === "files.trash")?.value === "system";
   } catch {
-    return false;
+    return true;
   }
 }
 

@@ -57,6 +57,7 @@ import { createPreview, folderOf, type PreviewCard, type PreviewFact } from "./p
 import { activateSetting, forgetSettings, prefetchSettings, settingCard, type SettingRow } from "./settings-mode";
 import { answersAtOnce, listing, prefetchFiles, rereadFiles, selectable, type ActionId, type Listing, type Row } from "./sources";
 import { composingKey } from "../../../kit/ime";
+import { isTab } from "../../../kit/sign-key";
 
 /// Quanto si aspetta dopo l'ultima battuta prima di chiedere a una sorgente
 /// che risponde da lontano (ms).
@@ -1258,7 +1259,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
 
     life.listen(surface, "keydown", (event) => {
       if (composingKey(event)) return;
-      if (event.key === "Tab") {
+      if (isTab(event)) {
         // Tab non esce e non cambia modo: mostra le azioni della riga, o le lascia.
         event.preventDefault();
         if (actionsOf !== null) leaveActions();

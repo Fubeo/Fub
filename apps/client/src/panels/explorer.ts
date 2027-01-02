@@ -563,7 +563,7 @@ export function mountExplorer(lifetime: Lifetime): void {
   // altrove (le appuntate, la striscia degli spazi).
   const panel = {
     id: "shell:explorer",
-    title: "Note",
+    get title() { return t("explorer.notes"); },
     placement: "left_sidebar" as const,
     refresh: refreshOn("index_updated", "batch_ended"),
     render: () => refreshFromKernel(),

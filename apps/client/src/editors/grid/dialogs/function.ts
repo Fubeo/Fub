@@ -5,6 +5,7 @@
 // Il catalogo si legge una volta all'apertura; cercare e cambiare categoria
 // filtrano qui, senza tornare dal provider a ogni lettera.
 import { createList } from "../../../kit";
+import { composingKey } from "../../../kit/ime";
 import { ENGINE_TEXTS, functionLabel, functionTexts, type FunctionTexts } from "../funzioni";
 import type { DialogBuilder } from "./host";
 import { renderFields, type Values } from "./fields";
@@ -156,7 +157,7 @@ const insertFunction: DialogBuilder = async (context) => {
   const search = fields.querySelector<HTMLInputElement>('input[data-key="search"]');
   if (search) {
     context.life.listen(search, "keydown", (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (composingKey(event) || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
       event.preventDefault();
       rows.focus();
     });

@@ -18,6 +18,7 @@ import { displayBinding } from "../../../../../ui/commands";
 import { writeClipboardText } from "../../../../../platform/clipboard";
 import { errorText } from "../../../../../host/errors";
 import { type Lifetime, type Teardown, openLifetime } from "../../../../../ui/lifetime";
+import { shortText } from "../../../../../rules/short-text";
 import { iconEl } from "../../../../../ui/icons";
 import { attachTooltip } from "../../../../../ui/tooltip";
 import { withCode } from "../../../../../ui/notify";
@@ -99,13 +100,12 @@ export const TARGETS: readonly TransformTarget[] = [
 /// Quanto del testo del blocco dice la maniglia.
 const EXCERPT = 40;
 
-/// Il testo con cui il blocco si fa riconoscere: la prima riga non vuota,
-/// accorciata; vuoto per un blocco che non ne ha.
+/// Il testo con cui il blocco si fa riconoscere: la prima riga non vuota, accorciata; può essere vuoto.
 function gripExcerpt(state: EditorState, blocks: readonly Block[], index: number): string {
   const block = blocks[index]!;
   const parts = canTransform(block) ? unwrap(state, blocks, index) : null;
   const raw = (parts?.own.find((line) => line.trim() !== "") ?? (block.kind === "paragraph" ? state.doc.lineAt(block.from).text : "")).trim();
-  return raw.length > EXCERPT ? `${raw.slice(0, EXCERPT - 1)}…` : raw;
+  return shortText(raw, EXCERPT);
 }
 
 /// I gruppi di voci in fila, con una riga fra l'uno e l'altro; un gruppo

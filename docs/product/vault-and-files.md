@@ -145,13 +145,13 @@ Le operazioni principali emettono eventi tipizzati. Rename e cancellazione
 aggiornano identità, indici e sessioni attraverso il kernel e l'host, invece di
 essere semplici chiamate filesystem dalla UI.
 
-
 ## Indice delle pagine
 
 - [Operazioni sul vault](vault-operazioni.md): destinazione delle note,
   explorer, cattura, `fub://`, bozze, cartelle esterne, import/export;
 - [Recupero e versioni](vault-recupero-e-versioni.md): rinomine, cestino,
   versioning, snapshot globale e backup.
+
 ## Limiti
 
 - Fub non sincronizza automaticamente il vault con un servizio remoto;

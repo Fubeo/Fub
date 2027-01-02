@@ -20,6 +20,7 @@
 // trasclusa, un capitolo di un libro (T78) non lo sono, e del loro menu
 // restano soltanto le voci che non scrivono e non portano nella nota.
 
+import { shortText } from "../rules/short-text";
 import { plural, t, type Key } from "../i18n/strings";
 import { byteToCharIndex } from "../rules/offsets";
 import { PAGE_BREAK_LINE, isPageBreak } from "../rules/page-break";
@@ -144,7 +145,7 @@ function describeAll(page: HTMLElement): Described[] {
     const occurrence = seen.get(key) ?? 0;
     seen.set(key, occurrence + 1);
     const text = flat(ownText(element));
-    const preview = text.length > PREVIEW ? `${text.slice(0, PREVIEW - 1)}…` : text;
+    const preview = shortText(text, PREVIEW);
     out.push({ element, id: blockId(element, index), ref: { section, content, occurrence, preview } });
     const level = headingLevel(element);
     if (level > 0) {

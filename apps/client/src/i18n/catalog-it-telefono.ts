@@ -55,6 +55,7 @@ export const IT_TELEFONO = {
 "tabmenu.pinned": "Appuntata",
 "tabmenu.stack": "Pila {stack}",
 "document.attachment_failed": "Deposito dell'allegato non riuscito: {reason}",
+"document.attachment_note_closed": "la nota non è più aperta in questo riquadro. Riaprila e trascina di nuovo il file",
 "document.link_drop_failed": "Il collegamento alla nota non è entrato nel documento: {reason}",
 "document.attachments_refused": "Questi file non sono entrati nel vault: {names}",
 "document.attachments_skipped": "La nota non prende più allegati: questi file non sono entrati nel vault: {names}",
@@ -1088,6 +1089,9 @@ export const IT_TELEFONO = {
   "Il file è cambiato da quando questo testo se n'è discostato: tenendone uno si perde l'altro.",
 "draft.case.incerta":
   "Non si sa da quale versione del file questo testo sia partito: guardali prima di scegliere.",
+// Il recupero non è partito: il testo c'è ancora, ma nessuno lo ha riproposto.
+"draft.unread":
+  "Le bozze non si sono potute leggere, e un testo non salvato potrebbe essere ancora lì: {reason}. Prima di scrivere in una nota che avevi lasciato a metà, chiudi e riapri il vault.",
 // Non «una bozza non è stata scritto» ma **la rete non c'è più**: la prima è
 // una notizia su un file, la seconda è ciò che cambia cosa si può fare adesso.
 "draft.blind":

@@ -57,6 +57,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "tabmenu.pinned": "Pinned",
 "tabmenu.stack": "Stack {stack}",
 "document.attachment_failed": "Attachment deposit failed: {reason}",
+"document.attachment_note_closed": "the note is no longer open in this pane. Open it again and drop the file once more",
 "document.link_drop_failed": "The link to the note did not go into the document: {reason}",
 "document.attachments_refused": "These files did not enter the vault: {names}",
 "document.attachments_skipped": "The note no longer takes attachments, so these files didn't enter the vault: {names}",
@@ -1021,6 +1022,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
   "The file changed after this text diverged from it: keeping one loses the other.",
 "draft.case.incerta":
   "It is not known which version of the file this text started from: look at both before choosing.",
+"draft.unread":
+  "The drafts could not be read, and unsaved text may still be in there: {reason}. Before writing in a note you had left unfinished, close and reopen the vault.",
 "draft.blind":
   "Unsaved text no longer reaches the disk: from now on a crash would lose it. Use «Save now» for whatever you do not want to risk.",
 };

@@ -137,6 +137,32 @@ describe("recoverDrafts", () => {
       state.vaultRoot = "";
     }
   });
+
+  it("se le bozze non si leggono lo dice, e solo nel vault a cui appartengono", async () => {
+    const { recoverDrafts } = await import("./document-controller-save");
+    const { documentSessions } = await import("./document-session");
+    const { unsavedDrafts } = await import("../host/query");
+    const { t } = await import("../i18n/strings");
+    const { enterVaultVisit, leaveVaultVisit, state } = await import("./store");
+    vi.spyOn(documentSessions, "leftSettled").mockResolvedValue(undefined);
+    const said = t("draft.unread", { reason: "disco spento" });
+    try {
+      // Il vault è già cambiato: l'avviso parlerebbe di quello sbagliato.
+      enterVaultVisit("/a");
+      vi.mocked(unsavedDrafts).mockRejectedValueOnce(new Error("disco spento"));
+      const late = recoverDrafts();
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      expect(await late).toBe(0);
+      expect(document.body.textContent).not.toContain(said);
+
+      vi.mocked(unsavedDrafts).mockRejectedValueOnce(new Error("disco spento"));
+      expect(await recoverDrafts()).toBe(0);
+      expect(document.body.textContent).toContain(said);
+    } finally {
+      state.vaultRoot = "";
+    }
+  });
 });
 
 describe("toggleRecorder", () => {
@@ -277,6 +303,32 @@ describe("i file trascinati in una nota", () => {
       expect(written.map((id) => id.split("/").pop())).toContain("uno.png");
       expect(inserted.length).toBeGreaterThan(0);
     } finally {
+      r.disposeAttachments?.();
+      r.editorEl.remove();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it.each(["it-IT", "en-US"])("una nota ferma dice perché il file non entra, in %s", async (language) => {
+    const { t } = await import("../i18n/strings");
+    const { lend, unlend } = await import("./lend");
+    vi.spyOn(navigator, "language", "get").mockReturnValue(language);
+    const { r, said, written, drop, settle } = await pane();
+    try {
+      lend("Home.md", "Fogli");
+      drop([new File(["1"], "uno.png")]);
+      await settle();
+      unlend("Home.md");
+      r.surface = { insertReferences: () => true };
+      drop([new File(["1"], "uno.png")]);
+      await settle();
+      expect(written).toEqual([]);
+      expect(said).toEqual([
+        t("document.attachment_failed", { reason: t("lend.notice", { app: "Fogli" }) }),
+        t("document.attachment_failed", { reason: t("document.attachment_note_closed") }),
+      ]);
+    } finally {
+      unlend("Home.md");
       r.disposeAttachments?.();
       r.editorEl.remove();
       vi.restoreAllMocks();
