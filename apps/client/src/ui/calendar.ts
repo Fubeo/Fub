@@ -165,14 +165,30 @@ function addDays(iso: string, delta: number): string {
   return formatIso(d);
 }
 
-/// Lo stesso numero di giorno a `delta` mesi dal mese mostrato, o l'ultimo che
-/// quel mese ha.
-function sameDayIn(iso: string, shown: CalendarPayload, delta: number): string {
+/// Lo stesso numero di giorno a `delta` mesi da `from` (il mese mostrato, o
+/// quello del giorno stesso), o l'ultimo che quel mese ha.
+function sameDayIn(iso: string, from: { readonly year: number; readonly month: number }, delta: number): string {
   const d = parseIso(iso);
-  const target = new Date(shown.year, shown.month - 1 + delta, 1);
+  const target = new Date(from.year, from.month - 1 + delta, 1);
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(d.getDate(), lastDay));
   return formatIso(target);
+}
+
+/// `iso` spostato di `delta` mesi.
+function addMonths(iso: string, delta: number): string {
+  const d = parseIso(iso);
+  return sameDayIn(iso, { year: d.getFullYear(), month: d.getMonth() + 1 }, delta);
+}
+
+/// L'azione che porta a `away` mesi da quello mostrato. Più di uno solo da un
+/// giorno di un altro mese: lo dice il payload (`month_step` in
+/// `crates/fub-features/src/calendar_grid.rs`), perché due azioni di fila si
+/// perderebbero il ridisegno in mezzo.
+function turnTo(payload: CalendarPayload, away: number): ActionRef {
+  const ref = away > 0 ? payload.next : payload.prev;
+  const months = Math.abs(away);
+  return months > 1 ? { ...ref, payload: { months } } : ref;
 }
 
 /// Quanti mesi dal mese mostrato al giorno `iso`: negativo se viene prima.
@@ -447,8 +463,8 @@ export function calendarGrid(
       case "ArrowRight": nextIso = addDays(current, 1); break;
       case "ArrowUp": nextIso = addDays(current, -7); break;
       case "ArrowDown": nextIso = addDays(current, 7); break;
-      case "PageUp": nextIso = sameDayIn(current, payload, -1); break;
-      case "PageDown": nextIso = sameDayIn(current, payload, 1); break;
+      case "PageUp": nextIso = addMonths(current, -1); break;
+      case "PageDown": nextIso = addMonths(current, 1); break;
       case "Home": nextIso = addDays(current, -offset); break;
       case "End": nextIso = addDays(current, 6 - offset); break;
       default: return;
@@ -466,7 +482,7 @@ export function calendarGrid(
       askedAt = performance.now();
       target.dataset.dayNext = nextIso;
       options.onMove?.({ dir: Math.sign(away), iso: nextIso });
-      onAction(away > 0 ? payload.next : payload.prev, []);
+      onAction(turnTo(payload, away), []);
     } else if (options.onSelect) {
       options.onSelect(nextIso, true);
     } else {

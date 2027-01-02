@@ -62,6 +62,9 @@ let rendering = new Map<string, Promise<CraftPreviewAnswer | null>>();
 /// L'esito di un `craft.render` arrivato mentre la sua richiesta era ancora in
 /// volo: la risposta «in coda», che arriva dopo, è già vecchia.
 let landed = new Map<string, RenderDone>();
+/// Gli errori dei job finiti mentre una richiesta era in volo, per id del job:
+/// la risposta «in coda», che arriva dopo, dice quale job era il suo.
+let broken = new Map<string, unknown>();
 const watchers = new Set<Watcher>();
 /// Le domande partite con il vault di adesso: una risposta di un altro vault
 /// non entra.
@@ -89,7 +92,7 @@ export function readPreviewOutcome(outcome: CommandOutcome): CraftPreview | null
 }
 
 /// Ciò che dice un `job_done` di `craft.render`: l'anteprima nuova, l'errore
-/// (che non nomina il documento), o niente se il risultato non ha nessuna
+/// (che non nomina il documento: lo lega l'id del job), o niente se il risultato non ha nessuna
 /// delle due forme.
 export function readRenderDone(result: unknown): RenderDone | null {
   if (!result || typeof result !== "object") return null;
@@ -225,14 +228,25 @@ async function render(doc: string, size: CraftPreviewSize): Promise<CraftPreview
   return answer;
 }
 
+/// `preview` che non aspetta più nessun job.
+function waited({ job: _job, ...preview }: CraftPreview): CraftPreview {
+  return { ...preview, queued: false };
+}
+
 /// La risposta «in coda» di un render il cui esito è già arrivato: vale
 /// l'esito, perché un altro `job_done` non arriverà. `null` se non è arrivato
 /// niente, o se era di altri byte.
 function afterLanding(preview: CraftPreview): CraftPreviewAnswer | null {
   const key = keyOf(preview.doc, preview.size);
+  if (!preview.queued) return null;
+  if (preview.job !== undefined && broken.has(preview.job)) {
+    return hold(key, waited(preview), broken.get(preview.job));
+  }
   const done = landed.get(key);
-  if (!done || !preview.queued) return null;
-  if ("error" in done) return hold(key, { ...preview, queued: false }, done.error);
+  if (!done) return null;
+  // Di quale documento è l'errore non si sa soltanto se la risposta non dice
+  // il suo job.
+  if ("error" in done) return preview.job === undefined ? hold(key, waited(preview), done.error) : null;
   // Una risposta senza revisione vale per ogni revisione, come in `heard`.
   return preview.revision === null || done.preview.revision === preview.revision ? hold(key, done.preview) : null;
 }
@@ -255,6 +269,7 @@ export function renderPreview(doc: string, size: CraftPreviewSize): Promise<Craf
     if (rendering.get(flight) !== asking) return;
     rendering.delete(flight);
     landed.delete(flight);
+    if (rendering.size === 0) broken.clear();
   });
   rendering.set(flight, asking);
   return asking;
@@ -364,10 +379,6 @@ function namesBeside(xmp: string, id: string): boolean {
   return id.startsWith(`${stem}.`) || id.startsWith(`${stem}-`) || id.startsWith(photo);
 }
 
-/// Il consenso è cambiato: ogni risposta tenuta porta quello vecchio. Si
-/// dimenticano e chi guarda richiede. Restano quelle in coda: il job è
-/// partito, e il suo esito arriva col `job_done` qualunque sia il consenso
-/// adesso; così restano le richieste a `craft_render` in volo.
 /// Il consenso è stato appena scritto da questa shell («No» della domanda):
 /// le risposte tenute non lo dicono ancora. Lo stesso giro del
 /// `setting_changed` che arriverà, e che allora non trova più niente.
@@ -375,6 +386,10 @@ export function forgetConsent(): void {
   reconsent();
 }
 
+/// Il consenso è cambiato: ogni risposta tenuta porta quello vecchio. Si
+/// dimenticano e chi guarda richiede. Restano quelle in coda: il job è
+/// partito, e il suo esito arriva col `job_done` qualunque sia il consenso
+/// adesso; così restano le richieste a `craft_render` in volo.
 function reconsent(): void {
   consents++;
   inFlight = new Map();
@@ -392,6 +407,7 @@ function clear(): void {
   inFlight = new Map();
   rendering = new Map();
   landed = new Map();
+  broken = new Map();
   epochs = new Map();
   if (known.size === 0 && refused.size === 0) return;
   known = new Map();
@@ -447,13 +463,16 @@ function heard(notice: KernelNotice): void {
     announce(done.preview.doc);
     return;
   }
-  // Un errore non dice il documento: vale per ogni anteprima che aspettava,
-  // e per ogni richiesta che non ha ancora la sua risposta «in coda».
-  for (const key of rendering.keys()) landed.set(key, done);
+  // Un errore non dice il documento, ma l'id del job sì: gli altri documenti
+  // in coda continuano ad aspettare il loro. Un'anteprima che non sa il suo
+  // job prende l'errore, perché un'attesa senza fine è peggio.
+  if (rendering.size > 0) broken.set(event.id, done.error);
+  for (const key of rendering.keys()) if (!landed.has(key)) landed.set(key, done);
   const waiting = new Set<string>();
   for (const [key, answer] of known) {
     if (!answer.preview.queued || answer.preview.image) continue;
-    known.set(key, { preview: { ...answer.preview, queued: false }, renderError: done.error });
+    if (answer.preview.job !== undefined && answer.preview.job !== event.id) continue;
+    known.set(key, { preview: waited(answer.preview), renderError: done.error });
     waiting.add(answer.preview.doc);
   }
   for (const doc of waiting) announce(doc);

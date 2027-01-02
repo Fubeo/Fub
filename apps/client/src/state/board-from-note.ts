@@ -12,6 +12,7 @@ import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
 import { openVaultRoot, vaultVisit } from "./store";
+import { undoFailed } from "./undo-failed";
 import { refreshDocuments, undoLastOperation } from "./vault";
 import type { BoardPort, BoardRequest } from "../editors/text/profiles/markdown/blocks/to-board";
 
@@ -52,7 +53,7 @@ export async function carryToBoard(request: BoardRequest, openBeside: (doc: stri
       label: t("app.undo"),
       run: () => {
         void undoLastOperation(visit, undo).catch((error: unknown) => {
-          notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
+          notify(undoFailed("trash.undo_failed", undo, error), "guasto");
         });
       },
     });

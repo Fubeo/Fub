@@ -17,6 +17,7 @@ import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from "@codemirror/l
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { taskChecked } from "../../../../rules/mirrored";
 import { hidesPageBreak } from "../../../../rules/page-break";
+import { dayTurn } from "./day-turn";
 import { dueLook, liveProjection, liveTaskEnd, localDay, projectedDue } from "./task-due";
 import { projectedReminder } from "./task-reminder";
 import { openLifetime } from "../../../../ui/lifetime";
@@ -1884,6 +1885,7 @@ export function livePreview(
     callbacks.linkCard?.note ? noteCardGestures(callbacks) : [],
     callbacks.liveCards ? callbacks.liveCards.extension() : [],
     noteHolds,
+    dayTurn(),
     diagramBlockKeys,
     baseEmbedPointer,
     callbacks.dayPage ? dayPage(callbacks.dayPage) : [],

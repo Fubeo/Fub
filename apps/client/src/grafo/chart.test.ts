@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fitOf, graphBounds, scaleCameraForWidth } from "./camera";
 import { createGrafoChart, type ChartMeter, type GrafoChartEvents, type GraphLayout } from "./chart";
 import { loadConf } from "./config";
+import { attachGraphGestures } from "./gestures";
 import type { GraphPayload } from "./payload";
+import { openLifetime } from "../ui/lifetime";
 
 function makePayload(nodes = ["a.md", "b.md", "c.md"]): GraphPayload {
   return {
@@ -82,6 +84,35 @@ afterEach(() => {
 });
 
 describe("grafo/chart", () => {
+  it("dice la nota a fuoco quando le frecce la cambiano e quando il grafo perde il fuoco, una volta sola", () => {
+    const { events, log } = makeEvents();
+    const chart = createGrafoChart({
+      conf: loadConf({ getItem: () => null, setItem: () => {} }),
+      events,
+      schedule: () => 1,
+      cancel: () => {},
+    });
+    const stage = makeStage();
+    chart.mount(stage);
+    chart.setData(makePayload(["a.md", "b.md"]));
+    const w = chart.state().w;
+    w.x[0] = 0;
+    w.y[0] = 0;
+    w.x[1] = 80;
+    w.y[1] = 0;
+    const life = openLifetime();
+    attachGraphGestures({ stage, chart }, life);
+    const press = (key: string) => stage.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    press("ArrowRight");
+    press("ArrowRight");
+    press("+");
+    expect(log.focus).toEqual(["a.md", "b.md"]);
+    stage.dispatchEvent(new FocusEvent("blur"));
+    expect(log.focus).toEqual(["a.md", "b.md", null]);
+    life.close();
+    chart.unmount();
+  });
+
   it("mount e unmount sono idempotenti e dopo unmount non restano frame né canvas", () => {
     const { events } = makeEvents();
     const pending = new Map<number, FrameRequestCallback>();

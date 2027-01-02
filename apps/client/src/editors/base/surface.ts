@@ -48,6 +48,7 @@ import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
 import { relationKeys } from "../../state/relation-linkers";
+import { undoFailed } from "../../state/undo-failed";
 import { createAddedLanes } from "./added-lanes";
 import { boardLanes, laneAdded, laneLabel, laneRename, MAX_ADDED_LANES, writeLane } from "./kanban-lanes";
 import { laneFields } from "./lane-fields";
@@ -869,7 +870,7 @@ export function mountBaseSurface(
       const outcome = await (undoes ? deps.invokeCommand(COMMANDS.undo, undefined, undefined, undoes) : deps.invokeCommand(COMMANDS.undo));
       if (outcome?.notify) notify(outcome.notify, "info");
     } catch (failure) {
-      notify(t("commands.undo_failed", { reason: errorText(failure) }), "guasto");
+      notify(undoFailed("commands.undo_failed", undoes ? { steps: [...undoes] } : null, failure), "guasto");
     }
   };
   // Ctrl+Z fuori da un campo di testo chiede lo stesso «Annulla» del vault,
@@ -2178,7 +2179,9 @@ export function mountBaseSurface(
     // Anche senza note: il calendario vuoto ha i suoi giorni.
     if (!error && plan) draw();
   };
-  const stopLanguage = onBaseLocale(relabel);
+  const stopLanguage = onBaseLocale(relabel, () => {
+    if (!error && (plan?.viewType === "calendar" || plan?.viewType === "timeline")) draw();
+  });
   relabel();
   groupBy.addEventListener("change", () => {
     const view = plan?.view;
