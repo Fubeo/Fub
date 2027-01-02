@@ -72,6 +72,14 @@ describe("la lettura di «Collegata da»", () => {
     expect(asked[0]!.window).toEqual({ offset: 0, limit: LINKERS_SHOWN });
   });
 
+  it("una chiave Persone conta come una Relazione", async () => {
+    const linkers = vi.fn(async () => page(["Riunione.md"]));
+    const declared = types({ invitati: "people", libri: "relation", titolo: "text" });
+    expect(relationKeys(declared)).toEqual(["invitati", "libri"]);
+    expect(await readRelationLinkers("Persone/Anna.md", types({ invitati: "people" }), { linkers }))
+      .toEqual([{ key: "invitati", docs: ["Riunione.md"], more: 0 }]);
+  });
+
   it("la porta vera manda la foglia `fub:property-link` con solo `targets` e `key`, senza estratti", async () => {
     fake.matching.mockResolvedValueOnce({ kind: "documents", value: page([]) } as never);
     await INDEX_LINKER_PORTS.linkers(DUNE, "libri", { offset: 0, limit: 20 });

@@ -339,7 +339,7 @@ stessa compare, un link rotto no, un payload diverso è `bad_args`. Il costo
 cresce coi link che arrivano ai bersagli, non col vault. È custom e non un
 caso nuovo di `query-predicate` perché da `0.2.0` la WIT non prende casi
 nuovi (ADR 0238), e così la foglia arriva anche ai plugin già compilati.
-«Collegata da» è questa foglia, una domanda per ogni Relazione dichiarata,
+«Collegata da» è questa foglia, una domanda per ogni chiave dichiarata Relazione o Persone,
 sia in `fub_features::properties::linked_from` sia nella riga della testata
 (`state/relation-linkers.ts`). La colonna `linked_from.<chiave>` di una Base
 dà la stessa risposta senza la foglia: `derive` rovescia le note legate che
