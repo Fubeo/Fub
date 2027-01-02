@@ -6,7 +6,7 @@
 //! c'è il suo numero, e il testo delle note sta dopo l'ultimo blocco, ciascuna
 //! con lo stesso numero davanti. Il documento di partenza non si tocca.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use wordcraft_doc::para::{NoteKind, OBJ};
@@ -81,22 +81,31 @@ pub(super) fn print(document: &Document, how: Mark) -> Option<Printed> {
 /// Le note richiamate nel testo, nell'ordine in cui si leggono, con il numero
 /// che dà loro la sezione in cui stanno. La numerazione che riparte a ogni
 /// pagina prosegue: una copia senza pagine avrebbe più note con lo stesso
-/// numero. Un rimando nascosto o cancellato da una revisione non si stampa.
+/// numero. Un rimando nascosto o cancellato da una revisione non si stampa, e
+/// nemmeno la nota di una casella di testo che la pagina non mostra. Il numero
+/// lo prende chi lo prende sulla pagina: il testo nascosto sì, una casella
+/// nascosta dal suo riquadro no.
 fn numbered(document: &Document) -> (Vec<u32>, BTreeMap<u32, Note>) {
     let sections = document.sections();
     let mut order = Vec::new();
     let mut notes = BTreeMap::new();
     let mut last: [Option<(u32, usize)>; 2] = [None, None];
     let mut section = 0;
+    // Le note delle caselle ancorate nel testo nascosto.
+    let mut unseen = BTreeSet::new();
     document.objects_in_reading_order_by_block(&mut |block, paragraph, index| {
         let Some((offset, object)) = paragraph.objects_with_offsets().nth(index) else {
             return true;
         };
         let props = paragraph.props_of_char(offset);
-        if props.del.is_some() {
+        if props.del.is_some() || object.frame().is_some_and(|(_, _, float)| float.hidden) {
             return false;
         }
         let InlineObject::NoteRef { kind, id, custom } = object else {
+            if props.hidden == Some(true) {
+                let boxes = object.text_boxes();
+                unseen.extend(boxes.iter().flat_map(|id| document.notes_in_text_box(*id)));
+            }
             return true;
         };
         if notes.contains_key(id) || !document.parts.contains_key(id) {
@@ -118,7 +127,7 @@ fn numbered(document: &Document) -> (Vec<u32>, BTreeMap<u32, Note>) {
             None => options.num_start,
         };
         *slot = Some((number, section));
-        if props.hidden == Some(true) {
+        if props.hidden == Some(true) || unseen.contains(id) {
             return true;
         }
         let mark = if custom.is_empty() {

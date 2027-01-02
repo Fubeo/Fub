@@ -48,6 +48,7 @@ mod catalog_componenti;
 mod catalog_diagnostica;
 mod catalog_documenti;
 mod catalog_keys;
+mod catalog_lavori;
 mod catalog_legato;
 mod catalog_math;
 mod catalog_publish;

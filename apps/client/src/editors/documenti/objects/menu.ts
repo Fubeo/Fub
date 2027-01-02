@@ -5,6 +5,7 @@ import { MENU_RULE, menuBelow, type SurfaceMenu, type SurfaceMenuItem } from "..
 import type { SurfacePoint } from "../../core/registry";
 import type { Disposer, DxPartContext } from "../context";
 import type { DocObject, DocWrap } from "../engine/protocol";
+import { wrapsHere } from "./choice";
 import { objectsText } from "./strings";
 
 /** Come `POINTER_PRIORITY.objects`: sopra il correttore (20) e il testo (10). */
@@ -56,7 +57,7 @@ export function mountObjectsMenu(ctx: DxPartContext, deps: ObjectsMenuDeps): Dis
     // Un grafico resta dove il file l'ha messo: il motore non lo sposta né lo gira.
     const fixed = objects.some((object) => object.kind === "graphic");
     const wrap = (to: DocWrap): void => {
-      if (to !== "inline" && objects.some((object) => object.pos.story !== "body")) deps.refuse(objectsText("wrapBodyOnly"));
+      if (!wrapsHere(to, objects.map((object) => object.pos))) deps.refuse(objectsText("wrapBodyOnly"));
       else deps.run("arrange.wrap", { wrap: to });
     };
     const groups: SurfaceMenuItem[][] = [

@@ -934,6 +934,52 @@ describe("il vassoio del documento (T27)", () => {
     expect(t.sent).toHaveLength(2);
   });
 
+  it("Inserisci: in una cella l'immagine sta nella riga, e l'avviso non dice di trascinarla", async () => {
+    const t = setup({ tab: "insert" }, { images: { pick: async () => "Foto/barche.png", read: async () => new Blob([new Uint8Array([1])]) } });
+    await loaded(t);
+    const plain = t.doc.cmd.getMockImplementation() as (command: string, params?: unknown, extra?: unknown) => Promise<DocCommandOutcome>;
+    for (const [path, said] of [[[0], "trascinala per spostarla"], [[1, 0, 0, 0], "si sposta col testo"]] as const) {
+      const after = { story: "body", path: [...path], off: 3 };
+      // Come il motore: un comando senza più la sua selezione si salta.
+      t.doc.cmd.mockImplementation(async (command: string, params?: unknown, extra?: unknown) => {
+        const { onlyIf, selection } = (extra ?? {}) as { onlyIf?: Promise<boolean>; selection?: () => unknown };
+        await onlyIf;
+        if (command === "arrange.wrap" && selection?.() === null) throw new DocCommandSkipped(command);
+        return { ...(await plain(command, params, extra)), selection: { anchor: after, focus: after } } as DocCommandOutcome;
+      });
+      notify.mockClear();
+      t.btn("img").click();
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+      expect(notify.mock.calls[0]![0]).toContain(said);
+    }
+  });
+
+  it("Oggetto: fuori dal corpo il testo intorno non si cambia, col motivo del menu del tasto destro", async () => {
+    const t = setup();
+    await loaded(t);
+    const pos = { story: { part: 7 }, path: [0], off: 0 } as unknown as DocPos;
+    const where = vi.spyOn(t.ctx.pane, "selection").mockReturnValue({ anchor: pos, focus: { ...pos, off: 3 } });
+    t.ctx.state.set({ selectedObject: "x", chosen: { kind: "image", wrap: "inline", drawing: false, count: 1 } });
+    await vi.waitFor(() => expect(t.bar.querySelector<HTMLElement>('.of-tab[data-sec="obj"]')?.hidden).toBe(false));
+    t.bar.querySelector<HTMLElement>('.of-tab[data-sec="obj"]')!.click();
+    await vi.waitFor(() => expect(t.btn("ow-square")).not.toBeNull());
+    notify.mockClear();
+    t.btn("ow-square").click();
+    expect(t.sent).toEqual([]);
+    expect(notify.mock.calls).toEqual([["Fuori dal testo della pagina un oggetto sta in linea col testo."]]);
+    // Anche se fuori dal corpo è uno solo degli scelti; tornare nella riga si può sempre.
+    where.mockReturnValue(SEL);
+    const also = vi.spyOn(t.ctx.pane, "also").mockReturnValue([pos]);
+    t.btn("ow-front").click();
+    expect(t.sent).toEqual([]);
+    also.mockReturnValue([]);
+    t.btn("ow-front").click();
+    where.mockReturnValue({ anchor: pos, focus: pos });
+    t.ctx.state.set({ chosen: { kind: "image", wrap: "square", drawing: false, count: 1 } });
+    t.btn("ow-inline").click();
+    expect(t.sent.map(({ params }) => params)).toEqual([{ wrap: "inFrontOfText" }, { wrap: "inline" }]);
+  });
+
   it("Inserisci: il disegno si prende dal vault o si fa nuovo sulla pagina", async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"></svg>';
     const list = async () => Array.from({ length: 10 }, (_, i) => ({ id: `Disegni/d${i}.svg`, name: `d${i}` }));

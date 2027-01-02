@@ -11,7 +11,7 @@
 // presa e di nuovo soltanto se cambia la parte montata da CodeMirror; per
 // fotogramma si scrivono soltanto `transform` e `opacity`; il documento cambia
 // al rilascio, in una transazione.
-import { EditorSelection, type EditorState, type Extension, StateEffect, StateField } from "@codemirror/state";
+import { EditorSelection, type EditorState, type Extension, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { BlockType, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { closeContextMenu, menuKeyFoot, showContextMenu, type MenuItem } from "../../../../../ui/menu";
 import { displayBinding } from "../../../../../ui/commands";
@@ -952,9 +952,11 @@ class HandlesView {
           checked: current === color,
           ...(color ? { swatches: [kind === "text" ? `var(--doc-color-${color})` : `var(--doc-tint-${color})`] } : {}),
           run: act(() => {
-            for (const range of this.colorRanges(key)) {
-              setContentColor(kind, color, range)({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
-            }
+            // Una modifica sola: un Annulla riprende tutti i blocchi.
+            const done: Transaction[] = [];
+            for (const range of this.colorRanges(key)) setContentColor(kind, color, range)({ state: view.state, dispatch: (tr) => done.push(tr) });
+            const gesture = done[done.length - 1]?.annotation(blockGesture);
+            if (gesture) view.dispatch({ changes: done.map((tr) => tr.changes), userEvent: "input.format", scrollIntoView: true, annotations: blockGesture.of(gesture) });
           }),
         })),
       };
@@ -1050,11 +1052,16 @@ class HandlesView {
       this.track();
     });
     life.listen(this.grip, "pointerup", (up) => {
-      if (up.pointerId === drag.pointer) drag.copy = up.ctrlKey || up.metaKey;
+      // Un secondo dito appoggiato sulla presa e alzato non posa il blocco.
+      if (up.pointerId !== drag.pointer) return;
+      drag.copy = up.ctrlKey || up.metaKey;
       this.endDrag(true);
     });
-    life.listen(this.grip, "pointercancel", () => this.endDrag(false));
-    life.listen(this.grip, "lostpointercapture", () => this.endDrag(false));
+    const lost = (event: PointerEvent): void => {
+      if (event.pointerId === drag.pointer) this.endDrag(false);
+    };
+    life.listen(this.grip, "pointercancel", lost);
+    life.listen(this.grip, "lostpointercapture", lost);
     // Una finestra che perde il fuoco interrompe il gesto: il blocco torna.
     life.listen(window, "blur", () => this.endDrag(false));
     life.listen(window, "keydown", (key) => {

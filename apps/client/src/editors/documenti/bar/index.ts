@@ -13,7 +13,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { placeLost, DocWorkerCallError, skipped } from "../engine/client";
-import type { DocCommandState, DocSelection } from "../engine/protocol";
+import type { DocCommandState, DocSelection, DocWrap } from "../engine/protocol";
 import { holdTyping } from "../input/hold";
 import { isCollapsed } from "../input/selection";
 import type { DocShellPorts } from "../ports";
@@ -25,6 +25,8 @@ import { openLinkForm } from "./link";
 import { createMedia } from "./media";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
+import { wrapsHere } from "../objects/choice";
+import { objectsText } from "../objects/strings";
 import { createPainter } from "./painter";
 import type { Band } from "./running-form";
 import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry, type SendExtra } from "./spec";
@@ -86,6 +88,13 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     }
   };
   const send = (command: string, params?: Params, extra?: SendExtra): void => void run(command, params, extra);
+  /** «Testo intorno» della sezione Oggetto: la stessa regola e le stesse parole del menu del tasto destro. */
+  const sendFromBar: BarDeps["send"] = (command, params, extra) => {
+    const chosen = ctx.pane.selection();
+    const inLine = command === "arrange.wrap" && chosen !== null && !wrapsHere(params?.["wrap"] as DocWrap, [chosen.focus, ...ctx.pane.also()]);
+    if (inLine) notify(objectsText("wrapBodyOnly"));
+    else send(command, params, extra);
+  };
   const undo = (step: -1 | 1): void => {
     // Come i tasti: ciò che si legge soltanto non torna nemmeno indietro.
     if (ctx.state.get().readonly) return;
@@ -237,7 +246,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
 
   const deps: BarDeps = {
     read: () => ({ ...source.read(), painter: painter.armed() }),
-    send,
+    send: sendFromBar,
     act: (id) => void actions.run(id),
     undo,
     async styles() {

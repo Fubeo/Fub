@@ -234,7 +234,8 @@ montano (`paneOnly`).
   (`hit` con `story`), e Maiusc e un clic in un'altra mettono il cursore. Ctrl
   e un clic seguono il link che si vede sotto il puntatore, anche in una casella
   ruotata. Gli
-  appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
+  appunti scrivono testo e HTML del motore; «Taglia» copia, e toglie solo se la
+  scrittura è riuscita (entro 2 secondi); un incolla troppo grande (16 MB di
   testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
   Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
   scorrono. Tab rientra nel testo; si esce come da una nota
@@ -297,7 +298,11 @@ montano (`paneOnly`).
   valgono come nel corpo. Una casella troppo stretta per avere un dentro (15 punti) si
   prende con un clic, e il doppio ci scrive. Durante il trascinamento si
   muove solo la cornice: il motore riceve un comando al rilascio
-  (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
+  (`arrange.*`). Con più oggetti scelti il comando vale per tutti in un passo
+  di Annulla: quelli che il motore dà al solo primo (spostare, testo intorno,
+  ordine) li ripete l'adattatore (`run_on_chosen`). Il testo intorno vale solo
+  nel corpo: altrove menu e vassoio lo rifiutano con le stesse parole
+  (`wrapsHere`). Il menu dà testo intorno, rotazione, ordine, testo
   alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un
   doppio clic nell'editor dei disegni (`objects/drawing.ts`,
   `editors/documenti/objects/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di

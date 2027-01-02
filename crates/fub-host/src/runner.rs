@@ -50,6 +50,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use fub_abi::event::{Actor, Event, Origin};
+use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{JobId, JobProgress, JobSpec, TimerSchedule};
 use fub_abi::{Notice, PluginError};
 use fub_kernel::{EventBus, IndexBatchStep, Indexing, JobBell, PendingJob, Workspace};
@@ -71,7 +72,7 @@ use alarms::Alarms;
 use alarms::WALL_RECHECK;
 pub use pool::JobRunner;
 pub use shared::InProgress;
-use shared::Shared;
+use shared::{not_mounted, Shared};
 
 /// Quanti thread, se non lo dice nessuno.
 ///
@@ -201,8 +202,8 @@ const POISONED: &str = "il conto dei job in volo è avvelenato";
 /// Una funzione e non due frasi uguali in due punti: la stessa riga la scrive
 /// chi rifiuta un job intero e chi ne calcola l'esito senza eseguirlo, e sono lo
 /// stesso fatto visto da due altezze.
-fn refusal(job: &PendingJob, why: &str) -> PluginError {
-    PluginError::Cancelled(format!("il job `{}` {why}", job.spec.job).into())
+fn refusal(why: &str) -> PluginError {
+    PluginError::Cancelled(Text::key(why))
 }
 
 /// **Chi è dentro il codice di un bundle adesso, e chi non ci deve più

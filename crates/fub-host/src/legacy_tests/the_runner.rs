@@ -771,3 +771,43 @@ fn who_not_declares_alarms_not_of_it_receives() {
         }
     }
 }
+
+/// **Un lavoro annullato lo dice nella lingua dell'app**, sia quello in volo
+/// sia quello ancora in coda.
+#[test]
+fn a_cancelled_job_says_so_in_the_language_of_the_app() {
+    for (language, in_flight, queued) in [
+        (
+            "it",
+            "L'operazione è stata fermata.",
+            "L'operazione è stata annullata prima di partire.",
+        ),
+        (
+            "en",
+            "The operation was stopped.",
+            "The operation was cancelled before it started.",
+        ),
+    ] {
+        let v = Vault::new();
+        let (steps, regia) = steps();
+        let (host, events) = bench(&v, &steps);
+        host.publish_locale(fub_abi::Locale {
+            language: language.into(),
+            ..fub_abi::Locale::default()
+        });
+
+        let first = ask(&host, "due-volte", serde_json::json!(null));
+        let second = ask(&host, "scrivi", serde_json::json!(null));
+        regia.waits("ha scritto la prima");
+        host.cancel_job(None, first).unwrap();
+        host.cancel_job(None, second).unwrap();
+        regia.via();
+
+        for expected in [in_flight, queued] {
+            let error = outcome(&events).1.expect_err("annullato");
+            assert!(matches!(error, PluginError::Cancelled(_)), "{error:?}");
+            assert_eq!(error.message().as_literal(), Some(expected));
+        }
+        host.close();
+    }
+}

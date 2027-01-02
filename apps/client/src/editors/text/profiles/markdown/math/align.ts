@@ -82,6 +82,18 @@ function trimEnd(tex: string, from: number, to: number): number {
   return end;
 }
 
+/// Il posto per una riga nuova vicino ad `at`, e ciò che la apre. Un commento
+/// (`%`) arriva a fine riga e si prenderebbe il `\\`: la riga nuova va dopo il
+/// commento intero, e comincia andando a capo.
+function newRowAt(tex: string, from: number, at: number): { at: number; row: string } {
+  let end = -1;
+  walk(tex, from, at, (start, token) => {
+    if (token[0] === "%") end = start + token.length;
+    return false;
+  });
+  return end >= at ? { at: end, row: `\n${NEW_ROW.trimStart()}` } : { at, row: NEW_ROW };
+}
+
 /// Invio in una formula a blocco: la formula col suo `aligned` e una riga
 /// nuova, il cursore in fondo alla riga nuova, dopo `&= `.
 export function alignEnter(state: MathState): MathState {
@@ -94,19 +106,20 @@ export function alignEnter(state: MathState): MathState {
     // dentro un pezzo (una frazione, una matrice, una parentesi alta) o fuori
     // dall'`aligned` la riga nuova va dopo quella del cursore, che resta intera.
     const inside = caret >= bodyFrom && caret <= end;
-    const at = inside && walk(tex, bodyFrom, caret, () => false) === 0
+    const split = inside && walk(tex, bodyFrom, caret, () => false) === 0
       ? trimEnd(tex, bodyFrom, caret)
       : rowEnd(tex, bodyFrom, inside ? caret : bodyFrom, end);
+    const { at, row } = newRowAt(tex, bodyFrom, split);
     // Il resto della riga spezzata va dopo `&= `, senza gli spazi di prima.
     let rest = at;
     while (rest < end && (tex[rest] === " " || tex[rest] === "\t")) rest++;
-    const next = tex.slice(0, at) + NEW_ROW + tex.slice(rest);
-    return { tex: next, caret: at + NEW_ROW.length };
+    const next = tex.slice(0, at) + row + tex.slice(rest);
+    return { tex: next, caret: at + row.length };
   }
   const body = tex.trim();
   const equals = firstEquals(body);
   const aligned = equals < 0 ? body : `${body.slice(0, equals)}&${body.slice(equals)}`;
-  const head = `${BEGIN}\n${aligned}${NEW_ROW}`;
+  const head = `${BEGIN}\n${aligned}${newRowAt(aligned, 0, aligned.length).row}`;
   return { tex: `${head}\n${END}`, caret: head.length };
 }
 

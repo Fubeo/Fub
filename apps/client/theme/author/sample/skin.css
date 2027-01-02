@@ -15631,6 +15631,11 @@ textarea.of-in {
   opacity: 0.62;
 }
 
+/* Un commento e le sue risposte tengono gli a capo, come nella bolla; qui e nel foglio. */
+.dx-card:not([data-dx-rev]) p {
+  white-space: pre-wrap;
+}
+
 .dx-card-head {
   display: flex;
   align-items: baseline;

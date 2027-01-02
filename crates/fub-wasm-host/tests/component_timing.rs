@@ -198,9 +198,10 @@ fn a_component_that_not_returns_becomes_stopped_and_the_host_remains_live() {
     // perché non rispondeva e non si distingue da un `unwrap` di là dal confine.
     // `componente::guasto` riconosce quella trap — è l'unica che **non** è del
     // componente, perché è l'host ad averla causata — e la nomina. Il presidio
-    // sta sulla chiave, che il catalogo dice in ciascuna lingua.
+    // sta sulla frase del catalogo: l'errore di un lavoro arriva già nella
+    // lingua dell'app, non come chiave.
     assert!(
-        said.contains("host.wasm.timeout"),
+        said.contains("non ha risposto entro il tempo"),
         "la scadenza arriva al contratto detta com'è, non come `interrupt`: {said}"
     );
 
