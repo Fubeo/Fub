@@ -496,11 +496,11 @@ fn catalog_it() -> StringCatalog {
         )
         .with(
             D_ARCHIVE_RELINK,
-            "Note archiviate in «{folder}»: {count} · Collegamenti nelle proprietà da guardare: {links}",
+            "Note archiviate in «{folder}»: {count} · Collegamenti da guardare: {links}",
         )
         .with(
             D_ARCHIVE_PARTIAL_RELINK,
-            "Note archiviate in «{folder}»: {count} · Non spostate: {failed} · Collegamenti nelle proprietà da guardare: {links}",
+            "Note archiviate in «{folder}»: {count} · Non spostate: {failed} · Collegamenti da guardare: {links}",
         )
         .with(D_SETTINGS_SET, "`{key}` adesso vale {value}")
         .with(D_SETTINGS_RESET, "`{key}` è tornata al valore di prima")
@@ -924,7 +924,7 @@ fn catalog_en() -> StringCatalog {
         .with("vault.archive.folder.title", "Folder")
         .with(
             "vault.archive.folder.desc",
-            "The folder to move them to. If you leave it empty: «Archive».",
+            "The folder to move them to. If you leave it empty: «Archivio».",
         )
         .with("folder.rename.title", "Rename or move folder")
         .with(
@@ -1232,11 +1232,11 @@ fn catalog_en() -> StringCatalog {
         )
         .with(
             D_ARCHIVE_RELINK,
-            "Notes archived in «{folder}»: {count} · Links in properties to check: {links}",
+            "Notes archived in «{folder}»: {count} · Links to check: {links}",
         )
         .with(
             D_ARCHIVE_PARTIAL_RELINK,
-            "Notes archived in «{folder}»: {count} · Not moved: {failed} · Links in properties to check: {links}",
+            "Notes archived in «{folder}»: {count} · Not moved: {failed} · Links to check: {links}",
         )
         .with(D_SETTINGS_SET, "`{key}` is now {value}")
         .with(D_SETTINGS_RESET, "`{key}` is back to what it was before")
