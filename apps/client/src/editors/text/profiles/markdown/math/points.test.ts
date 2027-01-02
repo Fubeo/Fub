@@ -57,6 +57,16 @@ describe("i punti buoni", () => {
     }
   });
 
+  it("non spezzano un'emoji, una lettera larga o un accento a parte, e Backspace li toglie interi", () => {
+    const at = (tex: string) => stopsOf(mapFormula(tex));
+    expect(at("\\text{a😀b}")).toEqual([0, 6, 7, 9, 10, 11]);
+    expect(at("\\text{👩‍🚀}")).toEqual([0, 6, 11, 12]);
+    expect(at("𝑥^𝑛+e\u0301")).toEqual([0, 5, 6, 8]);
+    expect(at("\\vec𝑥+1")).toEqual([0, 6, 7, 8]);
+    expect(backspace({ tex: "a😀", caret: 3 })).toEqual({ kind: "edit", state: { tex: "a", caret: 1 } });
+    expect(deleteForward({ tex: "\\text{😀b}", caret: 6 })).toEqual({ kind: "edit", state: { tex: "\\text{b}", caret: 6 } });
+  });
+
   it("non entrano nel colore, nelle misure, nelle colonne di un array", () => {
     const inside = (tex: string, word: string) => {
       const from = tex.indexOf(word);
