@@ -90,16 +90,17 @@ use fub_abi::command::{
 };
 use fub_abi::edit::Fnv1a;
 use fub_abi::event::{Event, EventKind, EventMask, Notice, Severity};
+use fub_abi::locale::civil_from_days;
 use fub_abi::model::DocId;
-use fub_abi::rules::media;
+use fub_abi::rules::{media, trash};
 use fub_abi::schema::SchemaVersion;
 use fub_abi::session::ContextMask;
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
     CommandProvider, EntryKind, EventHandler, FolderScope, HostApi, HostQuery, IndexQuery,
-    IndexResult, ReadApi, VaultEntry, VaultRead, ViewInstance, ViewInterests, ViewProvider,
-    ViewSpec, ViewSurface,
+    IndexResult, ReadApi, TrashEntry, VaultEntry, VaultRead, ViewInstance, ViewInterests,
+    ViewProvider, ViewSpec, ViewSurface,
 };
 use fub_abi::ui::{ActionRef, Intent, UiAction, UiKind, UiNode, ViewUpdate};
 use fub_abi::PluginError;
@@ -278,8 +279,8 @@ pub use handler::VersioningHandler;
 use persist::fresh_dir;
 use persist::{
     blob, cap_in_mib, entries, history_changed, load_index, load_legacy_unregistered_index,
-    meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, snapshot_name,
-    sweep, unread_over_the_cap, write_index, Batch,
+    meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, size_of,
+    snapshot_name, sweep, unread_over_the_cap, write_index, Batch,
 };
 #[cfg(test)]
 use store::BAND_DAILY;

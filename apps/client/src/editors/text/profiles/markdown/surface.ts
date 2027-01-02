@@ -29,6 +29,7 @@ import { headingAt } from "./heading-at";
 import { selectBlockThenAll, selectBody } from "./blocks/keys";
 import { TRANSFORM_CHORDS } from "./blocks/transform";
 import { openBlockMenu } from "./blocks/menu-from";
+import { addFrom } from "./blocks/add";
 import { BLOCK_GESTURES, runBlockGesture } from "./blocks/cursor-gestures";
 import type { MoveBlockPort } from "./blocks/move-to";
 import { detachedTable, type TableSheetPort } from "./table-sheet";
@@ -88,6 +89,7 @@ import { transclusionPath, Transclusions, type TransclusionDeps } from "./transc
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
 import { aloneEmbedEdit } from "./inline-embed";
 import { codeMenu } from "./code-menu";
+import { sourceTableEntries } from "./source-table-menu";
 import { linkMenu } from "./link-menu";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
@@ -115,7 +117,8 @@ import {
   codeBlockAt,
   linkAt,
   listItemAt,
-  tableRowAt,
+  tableAt,
+  selectionWithin,
   tagAt,
   taskAt,
   formulaAt,
@@ -133,7 +136,7 @@ import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
 import { pngOf } from "../../../core/png";
 import { IMAGE_WIDTHS, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
-import { elementMenu, pointMenu, propertiesMenu, type PlaceMenuHost } from "./place-menus";
+import { elementMenu, pointMenu, propertiesMenu, writtenPropertiesMenu, type PlaceMenuHost } from "./place-menus";
 import { dispatchTaskToggles } from "./task-toggle";
 import { closeMenuOnChange, closeTextMenus } from "./stale-menus";
 import { composingKey } from "../../../../kit/ime";
@@ -1197,6 +1200,9 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   };
   // Il menu del tasto destro si compone subito: il file lo si cerca da qui.
   life.listen(parent, "pointerover", (event) => {
+    const picture = (event.target as Element | null)?.closest?.<HTMLElement>(".cm-fub-image[data-fub-image]");
+    const shown = picture ? renderedImage(picture)?.image : null;
+    if (shown) imageTarget(shown);
     const link = (event.target as Element | null)?.closest?.<HTMLElement>(".cm-fub-link[data-fub-href], a.internal-path[data-path]");
     const route = link ? routeHref(link.dataset.fubHref ?? link.dataset.path ?? "") : null;
     if (route?.kind === "path" && route.path !== "") opts.pageIcons?.targetPath?.(route.path, docId());
@@ -1764,13 +1770,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       chord: "/",
       icon: "plus",
       run: () => void engine.runViewCommand((view) => {
-        const line = view.state.doc.lineAt(Math.min(pos, view.state.doc.length));
-        const blank = line.text.trim() === "";
-        const at = blank ? line.from : line.to;
-        const insert = blank ? "/" : "\n/";
-        view.dispatch({ changes: { from: at, to: blank ? line.to : at, insert: withLineBreaks(view.state, insert) }, selection: { anchor: at + insert.length }, userEvent: "input", scrollIntoView: true });
+        const { changes, cursor } = addFrom(view.state, pos);
+        const typed = { changes: { from: cursor, insert: "/" }, selection: { anchor: cursor + 1 }, sequential: true };
+        view.dispatch(view.state.update({ changes, userEvent: "input", scrollIntoView: true }, typed));
         view.focus();
-        return openSlashAt(view, at + insert.length - 1);
+        return openSlashAt(view, cursor);
       }),
     }];
   };
@@ -1846,8 +1850,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     });
   };
 
-  /// Le voci dell'immagine resa in Live, sotto il puntatore.
-  const imageMenu = (root: HTMLElement): SurfaceMenu | null => {
+  /// Il file dell'immagine: `null` se manca, `undefined` finché non si sa.
+  const imageTarget = (image: ImageSource): string | null | undefined =>
+    image.syntax === "wiki" ? opts.pageIcons?.target?.(image.file, docId()) : opts.pageIcons?.targetPath?.(decodeHref(image.file), docId());
+  const renderedImage = (root: HTMLElement): { from: number; to: number; image: ImageSource; full: number } | null => {
     let found: { from: number; to: number; image: ImageSource; full: number } | null = null;
     engine.runViewCommand((view) => {
       const length = Number(root.dataset.fubImage);
@@ -1857,11 +1863,25 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (image) found = { from, to: from + length, image, full: Math.round(view.contentDOM.clientWidth) };
       return image !== null;
     });
-    if (found === null) return null;
-    const { from, to, image, full } = found as { from: number; to: number; image: ImageSource; full: number };
+    return found;
+  };
+
+  /// Le voci dell'immagine resa in Live, sotto il puntatore.
+  const imageMenu = (root: HTMLElement): SurfaceMenu | null => {
+    const found = renderedImage(root);
+    if (!found) return null;
+    const { from, to, image, full } = found;
     const writable = editable();
     const picture = root.querySelector<HTMLImageElement>("img");
     const file = image.file;
+    const replace: SurfaceMenuItem[] = writable
+      ? [{ id: "markdown.image.replace", label: t("editor_menu.image.replace"), run: () => void engine.runViewCommand((view) => openImageAt(view, from, to)) }]
+      : [];
+    // Un'immagine che manca o del web non ha un file da aprire: le voci del suo link.
+    const away = /^(?:https?:)?\/\//i.test(file) || imageTarget(image) === null;
+    const link = away ? engine.readState((state) => linkAt(state, from + 1)) : null;
+    const menu = link && linkMenuAt(link, null);
+    if (menu) return { ...menu, context: [...menu.context ?? [], MENU_RULE, ...replace] };
     const open = (): void => {
       if (image.syntax === "wiki") void openWikilink(file, null, null);
       else openPathOrSay(decodeHref(file));
@@ -1893,9 +1913,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ...(writable && widthWritable(image)
           ? [{ id: "markdown.image.width", label: t("editor_menu.image.width"), items: [width(IMAGE_WIDTHS.small), width(IMAGE_WIDTHS.medium), width(full), width(null)] }]
           : []),
-        ...(writable
-          ? [{ id: "markdown.image.replace", label: t("editor_menu.image.replace"), run: () => void engine.runViewCommand((view) => openImageAt(view, from, to)) }]
-          : []),
+        ...replace,
         MENU_RULE,
         ...(opts.onShowFile ? [
           { id: "markdown.image.outside", label: t("editor_menu.open_outside"), run: () => show("app") },
@@ -2095,12 +2113,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       id: "markdown.footnote.delete", label: t("editor.footnote.delete"), danger: true, run: () => void engine.runCommand(deleteFootnoteAt(pos)),
     }];
 
+    // Una selezione che esce dal codice o dalla tabella ha il menu della selezione.
+    const within = (place: { from: number; to: number }): boolean => !hasSelection || engine.readState((state) => selectionWithin(state, place));
     if (!hasSelection) {
       const proofed = proofMenu(pos);
       if (proofed) return proofed;
     }
     const code = engine.readState((state) => codeBlockAt(state, pos));
-    if (code) return codeMenu(code, {
+    if (code && within(code)) return codeMenu(code, {
+      ...(hasSelection ? { clipboard: writingClipboard({ cut: writable, copy: true, paste: writable, "paste-plain": writable, "select-all": true }) } : {}),
       docId: docId(),
       writable,
       copy: (text) => copyText(text, t("editor_menu.copied")),
@@ -2110,12 +2131,13 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     });
     const formula = hasSelection ? null : engine.readState((state) => formulaAt(state, pos));
     if (formula) return mathMenu(formula, pos, element);
-    if (mode === "source" && engine.readState((state) => tableRowAt(state, pos))) {
+    const table = mode === "source" ? engine.readState((state) => tableAt(state, pos)) : null;
+    if (table && within(table)) {
       return {
         ...common,
         target: { kind: "table" },
         clipboard: writingClipboard({ cut: writable && hasSelection, copy: hasSelection, paste: writable, "paste-plain": writable, "select-all": true }),
-        context: writable ? tableEntries() : [],
+        context: writable ? sourceTableEntries(actionItem) : [],
       };
     }
     const link = engine.readState((state) => linkAt(state, pos));
@@ -2136,6 +2158,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         note: common.note,
       };
     }
+    const properties = writtenPropertiesMenu(placeHost, pos, writingClipboard({ cut: writable && hasSelection, copy: hasSelection, paste: writable, "paste-plain": writable, "select-all": true }));
+    if (properties) return properties;
     if (hasSelection) {
       const text = selectedSource();
       const words = plainText(text).split(/\s+/).filter(Boolean).length;
@@ -2219,21 +2243,22 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }
     const title = engine.readState((state) => headingAt(state, pos));
     if (title) {
+      const sectionOf = (state: EditorState) => foldable(state, title.from, state.doc.lineAt(title.from).to);
       return {
         ...common,
         target: { kind: "heading", label: t("editor_menu.heading", { level: title.level }), icon: `fmt-h${title.level}`, name: title.name },
         context: [
           anchorItem(t("editor_menu.anchor_heading")),
-          {
+          // Un titolo senza niente sotto non ha una sezione da piegare.
+          ...(engine.readState((state) => sectionOf(state)) ? [{
             id: "markdown.heading.fold",
             label: t("editor_menu.heading.fold"),
             icon: "fmt-details",
             run: () => void engine.runViewCommand((view) => {
-              const line = view.state.doc.lineAt(title.from);
-              const span = foldable(view.state, line.from, line.to);
+              const span = sectionOf(view.state);
               return span !== null && toggleFold(view, span);
             }),
-          },
+          }] : []),
           ...(writable ? [{
             id: "markdown.heading.extract",
             label: t("editor_menu.heading.extract"),
@@ -2273,31 +2298,6 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       ],
     };
   }
-
-  /// La tabella nel sorgente: le stesse parole della griglia della Live.
-  const tableEntries = (): SurfaceMenuEntry[] => [
-    { id: "markdown.table.insert", label: t("table.menu.insert"), items: [
-      actionItem("markdown.table.row.before", t("table.menu.sub.row_above")),
-      actionItem("markdown.table.row.after", t("table.menu.sub.row_below")),
-      MENU_RULE,
-      actionItem("markdown.table.column.before", t("table.menu.sub.column_left")),
-      actionItem("markdown.table.column.after", t("table.menu.sub.column_right")),
-    ] },
-    { id: "markdown.table.move", label: t("table.menu.move"), items: [
-      actionItem("markdown.table.row.up", t("table.menu.sub.row_up")),
-      actionItem("markdown.table.row.down", t("table.menu.sub.row_down")),
-      actionItem("markdown.table.column.left", t("table.menu.sub.column_left")),
-      actionItem("markdown.table.column.right", t("table.menu.sub.column_right")),
-    ] },
-    MENU_RULE,
-    { id: "markdown.table.sort", label: t("table.menu.sort"), items: [
-      actionItem("markdown.table.sort.ascending", t("table.menu.sub.sort_ascending")),
-      actionItem("markdown.table.sort.descending", t("table.menu.sub.sort_descending")),
-    ] },
-    MENU_RULE,
-    actionItem("markdown.table.row.delete", t("table.menu.delete_row"), { danger: true }),
-    actionItem("markdown.table.column.delete", t("table.menu.delete_column"), { danger: true }),
-  ];
 
   /// Il menu della Lettura: tornare a scrivere da quel punto, copiare.
   function readingMenu(at: SurfacePoint | null): SurfaceMenu | null {

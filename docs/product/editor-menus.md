@@ -112,8 +112,7 @@ con chi usa Fub cercavano lì): le
 caselle e le scelte della scrittura stanno insieme e si cambiano senza
 chiudere il menu. La spunta di una casella cambia subito; se la scelta non si
 scrive (il disco non risponde, la nota non si riscrive più), torna com'era e un
-avviso dice perché, così il menu non mostra mai una scelta che non c'è. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
-perché. Le parole sono quelle del lessico dei menu (`i18n/lexicon.ts`): «Togli
+avviso dice perché, così il menu non mostra mai una scelta che non c'è. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice perché. Le parole sono quelle del lessico dei menu (`i18n/lexicon.ts`): «Togli
 il link», «Apri con un'altra app», «Mostra nell'esploratore», «Incolla senza
 formattazione».
 
@@ -132,14 +131,14 @@ In una nota Markdown in scrittura le voci del posto sono:
 
 | Sotto il puntatore | Voci |
 |---|---|
-| Testo | Incolla; Trasforma il blocco ▸, Inserisci un blocco… (`/`); Copia il link a questo punto |
+| Testo | Incolla; Trasforma il blocco ▸, Inserisci un blocco… (`/`, sotto il blocco intero); Copia il link a questo punto |
 | Selezione | la barra degli appunti; Commenta (Ctrl Alt M), Link… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
 | Link alla nota | Apri, Apri a lato, Sbircia (Alt Invio), Anteprima; Copia il link, Modifica il link…, Togli il link |
 | Link a un file (PDF, immagine, foglio, documento, disegno, lavagna, file qualunque) | la testata dice la specie («Link al PDF», «Immagine incorporata») e la prima voce la apre («Apri il PDF», «Apri l'immagine»); poi le voci del link alla nota |
 | Link a una nota che non c'è ancora | testata «Nota che non c'è ancora»; Crea la nota (Alt Invio), Cerca nel vault; Copia il link, Modifica il link…, Togli il link |
 | Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: non c'è niente da aprire, e il clic non crea una nota col nome del file |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Modifica il link…, Togli il link. Un indirizzo scritto da solo non ha un link da togliere |
-| Immagine | Apri nel visore, Copia l'immagine, Copia il link, Larghezza ▸, Sostituisci l'immagine…, Apri con un'altra app, Mostra nell'esploratore |
+| Immagine | Apri nel visore, Copia l'immagine, Copia il link, Larghezza ▸, Sostituisci l'immagine…, Apri con un'altra app, Mostra nell'esploratore. Se il file manca o l'immagine è del web, le voci di quel link e Sostituisci l'immagine… |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
 | Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
 | Commento | Apri la discussione, Risolvi (con l'avviso e «Annulla»), Copia il testo commentato |
@@ -147,10 +146,11 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Valore dal foglio | Apri il foglio su questa cella, Copia il valore, Ferma il valore com'è adesso (diventa testo e non segue più il foglio) |
 | Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
 | Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
-| Titolo (anche sottolineato da `===` o `---`) | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
+| Titolo (anche sottolineato da `===` o `---`) | Copia il link al titolo, Piega la sezione (se sotto c'è qualcosa), Estrai la sezione in una nota, Livello ▸ |
 | Elenco e attività | sull'attività Segna come fatta e Scadenza… (il calendario); Aumenta o Riduci il rientro, solo quando si può; Tipo di elenco ▸ |
-| Blocco di codice | Copia il codice, Linguaggio ▸ (il titolo e le righe segnate restano), «Togli il blocco, tieni il testo» in fondo. In una citazione o in un elenco il codice si copia senza i `>` e i rientri |
-| Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
+| Blocco di codice | Copia il codice, Linguaggio ▸ (il titolo e le righe segnate restano), «Togli il blocco, tieni il testo» in fondo. In una citazione o in un elenco il codice si copia senza i `>` e i rientri. Con del codice scelto c'è la barra degli appunti; una selezione che esce dal blocco ha il menu della selezione |
+| Tabella in Sorgente | Inserisci ▸, Sposta ▸, Ordina ▸, Elimina la riga e Elimina la colonna in fondo; anche senza le barre ai bordi e in una citazione |
+| Righe delle proprietà (lo YAML in cima) | la barra degli appunti; Aggiungi, copia o svuota le proprietà. Titoli, elenchi e gli altri blocchi lì sono spenti, anche nella barra: romperebbero lo YAML |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota, Incolla |
 
 La testata nomina la cosa: la persona, il testo commentato, la data per esteso,

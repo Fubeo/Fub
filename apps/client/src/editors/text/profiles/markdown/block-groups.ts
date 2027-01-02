@@ -24,7 +24,7 @@ import { calloutHead, opensQuoted, type CalloutHead } from "./callout-head";
 import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
 import { codeFenceAt, setLanguage } from "./code-fence";
-import { codeBlockAt, linkAt, tableRowAt, taskAt } from "./menu";
+import { codeBlockAt, linkAt, tableAt, taskAt } from "./menu";
 import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { liveStrings } from "./strings";
 import {
@@ -97,11 +97,8 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
   if (QUOTED.test(line.text) && !taskAt(state, pos)) {
     return calloutAt(state, line.to);
   }
-  if (tableRowAt(state, pos)) {
-    let first = line.number;
-    while (first > 1 && tableRowAt(state, state.doc.line(first - 1).from)) first--;
-    return { kind: "table", start: state.doc.line(first).from };
-  }
+  const table = tableAt(state, pos);
+  if (table) return { kind: "table", start: state.doc.lineAt(table.from).from };
   const trimmed = line.text.trim();
   const image = trimmed === "" ? null : parseImage(trimmed);
   // Un disegno incorporato col wikilink è una scheda (T46), non un'immagine.

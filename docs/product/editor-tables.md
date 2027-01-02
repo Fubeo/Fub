@@ -54,7 +54,9 @@ celle il puntatore resta la freccia.
 - Mod+C, Mod+X e Mod+V usano il TSV dei fogli di calcolo (e una tabella HTML,
   col testo che si legge: gli a capo restano, una formula è `$x^2$`), dove una
   cella su più righe resta una cella; incollare oltre il bordo allarga
-  la tabella, e un valore incollato riempie le celle scelte. Taglia non svuota:
+  la tabella, e un valore incollato riempie le celle scelte. Una tabella dentro
+  una cella diventa il testo di quella cella; se con la tabella c'è altro testo,
+  o le tabelle sono più d'una, si incolla tutto come testo. Taglia non svuota:
   le celle tagliate restano in un tratteggio che gira (fermo col moto ridotto)
   finché non si incolla, e l'incolla le
   sposta in un passo solo; Escape rinuncia, e ogni altra modifica della

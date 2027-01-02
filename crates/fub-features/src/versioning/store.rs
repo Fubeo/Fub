@@ -877,6 +877,27 @@ impl VersionStore {
         to: &DocId,
         host: &mut dyn HostApi,
     ) -> Result<(), PluginError> {
+        self.rename_as(from, to, None, host)
+    }
+
+    /// Sposta la storia di un documento morto sotto un altro id, e morto resta,
+    /// dallo stesso istante: è una storia che lascia libero il suo nome.
+    pub(super) fn set_aside(
+        &self,
+        from: &DocId,
+        to: &DocId,
+        host: &mut dyn HostApi,
+    ) -> Result<(), PluginError> {
+        self.rename_as(from, to, self.deleted_at(from), host)
+    }
+
+    fn rename_as(
+        &self,
+        from: &DocId,
+        to: &DocId,
+        deleted_at: Option<u64>,
+        host: &mut dyn HostApi,
+    ) -> Result<(), PluginError> {
         let mut inner = self.inner.lock().expect("mutex");
         let Some(doc) = inner.docs.get(from.as_str()).cloned() else {
             return Ok(());
@@ -886,7 +907,8 @@ impl VersionStore {
         // due si uniscono in ordine di tempo: buttarne una sarebbe perdere
         // versioni senza dirlo.
         let existing = inner.docs.get(to.as_str()).cloned();
-        let relocation = relocate(&doc, from, existing.as_ref(), to, host)?;
+        let mut relocation = relocate(&doc, from, existing.as_ref(), to, host)?;
+        relocation.doc.deleted_at = deleted_at;
         // Da qui l'indice si muove, e si muove su contenuti già al loro posto.
         // Le due sole chiavi che cambiano. L'ordine dei due `insert` conta se
         // `from` e `to` coincidono — un rename di solo caso su un filesystem
@@ -923,11 +945,13 @@ impl VersionStore {
 
     /// Questo documento risulta cancellato?
     pub fn is_deleted(&self, id: &DocId) -> bool {
+        self.deleted_at(id).is_some()
+    }
+
+    /// Da quando (ms) questo documento risulta cancellato.
+    pub(super) fn deleted_at(&self, id: &DocId) -> Option<u64> {
         let inner = self.inner.lock().expect("mutex");
-        inner
-            .docs
-            .get(id.as_str())
-            .is_some_and(|d| d.deleted_at.is_some())
+        inner.docs.get(id.as_str()).and_then(|d| d.deleted_at)
     }
 
     /// Sposta la testa dell'albero di `id` sulla versione `ts` (T1).

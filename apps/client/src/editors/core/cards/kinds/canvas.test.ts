@@ -103,6 +103,8 @@ describe("boardCardCount", () => {
   it("conta le schede di una lavagna; un testo che non lo è non si conta", () => {
     expect(boardCardCount(BOARD)).toBe(2);
     expect(boardCardCount("")).toBe(0);
+    // Un gruppo è una cornice, non una scheda.
+    expect(boardCardCount('{"nodes":[{"id":"g","type":"group"},{"id":"a","type":"text"}]}')).toBe(1);
     expect(boardCardCount("{}")).toBe(0);
     expect(boardCardCount('{"nodes":[],"edges":[]}')).toBe(0);
     expect(boardCardCount("non è JSON")).toBeNull();

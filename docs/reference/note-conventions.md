@@ -305,7 +305,8 @@ $$
 - Valgono le righe `\newcommand`, `\renewcommand`, `\providecommand`,
   `\DeclareMathOperator` (anche `*`), `\def`, `\gdef`, `\edef`, `\xdef` e
   `\let`, dovunque stiano nella nota; metterle in un blocco `$$` le fa vedere
-  anche lì. Il resto del testo non conta.
+  anche lì. Il resto del testo non conta, e nemmeno una dichiarazione dopo un
+  `%` sulla sua riga.
 - Un nome che KaTeX conosce già (`\R`) si ridefinisce senza `\renewcommand`.
   Gli argomenti facoltativi (`[2][a]`) non si leggono.
 - Una dichiarazione che non si legge, scritta a metà o che chiama sé stessa
