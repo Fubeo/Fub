@@ -10,6 +10,7 @@ import { consegna } from "../../avvio/consegna";
 import { startup as shellStartup } from "../../desktop-shell";
 import { warmFonts } from "../../theme/font-warmup";
 import { themeChoices, whenThemeSettled } from "../../theme/theme";
+import { dropClipboardEchoes } from "../../ui/clipboard-echo";
 import { openLifetime, type Teardown } from "../../ui/lifetime";
 import { warmups } from "../../ui/warmup";
 import { mountShellCommands } from "./commands";
@@ -29,6 +30,8 @@ const lifetime = openLifetime();
 // si avvia, e ciò che disegna una volta sola (il «+» delle proprietà, gli occhi
 // della maniglia) resterebbe senza figura.
 mountFrameIcons(lifetime);
+// Prima di ogni superficie: un tasto di copia vale una copia.
+dropClipboardEchoes(lifetime);
 
 export const startup: Promise<Teardown> = shellStartup.then(async (teardownShell) => {
   mountMotion(lifetime);
