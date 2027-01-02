@@ -45,6 +45,10 @@ Cronologia. Con un testo che non si legge Ctrl Z riporta l'ultima versione
 buona, e Ctrl Shift Z rimette il testo di prima; in sola lettura i due tasti
 non fanno niente.
 
+Copia, Taglia e Incolla vanno a chi ha il fuoco. Col fuoco sul foglio
+riguardano gli oggetti, e il testo della sorgente, nascosta o aperta accanto,
+non cambia anche se lì era rimasta una selezione.
+
 ## Apri come sorgente
 
 «Apri come sorgente», nella palette e nel menu del riquadro, mostra lo stesso

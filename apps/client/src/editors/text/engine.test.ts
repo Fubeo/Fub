@@ -1469,3 +1469,22 @@ describe("la barra trova/sostituisci", () => {
     expect(ed.openFind()).toBe(false);
   });
 });
+
+describe("gli appunti col fuoco altrove", () => {
+  it("l'editor non prende l'incolla di chi ha il fuoco", () => {
+    const { ed, view, parent } = editor();
+    const drawing = document.createElement("button");
+    document.body.append(drawing);
+    drawing.focus();
+    const data = new DataTransfer();
+    data.setData("text/plain", "<svg/>");
+    const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    // Come lo manda il browser, non come lo fa l'app.
+    Object.defineProperty(event, "isTrusted", { value: true });
+    view().contentDOM.dispatchEvent(event);
+    expect(ed.getDoc()).toBe("");
+    ed.destroy();
+    drawing.remove();
+    parent.remove();
+  });
+});
