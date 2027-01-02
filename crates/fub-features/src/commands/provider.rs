@@ -212,7 +212,7 @@ impl CommandProvider for CoreCommands {
         host: &mut dyn HostApi,
     ) -> Result<CommandOutcome, PluginError> {
         let args = Args::new(&args);
-        match command {
+        let outcome = match command {
             SEARCH_OPEN => {
                 let query = args
                     .text("query")
@@ -248,6 +248,7 @@ impl CommandProvider for CoreCommands {
             SETTINGS_EXPORT => settings_export(host),
             SETTINGS_IMPORT => settings_import(args, mode, host),
             other => Err(PluginError::UnknownCommand(other.to_string().into())),
-        }
+        };
+        outcome.map_err(|error| crate::refusal::disk_in_words(error, host))
     }
 }
