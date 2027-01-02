@@ -316,7 +316,7 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
 un Annulla fa tornare il testo scritto. Dopo del testo il blocco nasce sulla
-riga sotto. In una citazione o in una voce vuota il blocco di codice nasce
+riga sotto; in una tabella scritta in Sorgente nasce sotto tutta la tabella, dopo una riga vuota. In una citazione o in una voce vuota il blocco di codice nasce
 dentro; formula e ripiegabile prendono il posto della voce. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
 vuota. Senza menu: `>`», con la scorciatoia in codice come nel prototipo); Data scrive «@»; Formula e Formula in riga aprono il
 campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo

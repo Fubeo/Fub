@@ -559,6 +559,14 @@ describe("blocchi", () => {
     ]);
   });
 
+  it("le proprietà si riconoscono come nel resto dell'editor: BOM, spazi in coda, e un divisore non lo è", () => {
+    const ids = (note: string) => blockIds(note).map((each) => each.id);
+    for (const note of ["\ufeff---\nid: ^finto\n---\nTesto ^uno", "---  \nid: ^finto\n--- \nTesto ^uno", "---\r\nid: ^finto\r\n---\r\nTesto ^uno"]) {
+      expect(ids(note), JSON.stringify(note)).toEqual(["uno"]);
+    }
+    expect(ids("---\nTesto ^uno\n\n---\nAltro ^due")).toEqual(["uno", "due"]);
+  });
+
   it("la sorgente propone gli id della nota nominata e chiude il link", async () => {
     let asked = "";
     const blocksOf = async (page: string) => {

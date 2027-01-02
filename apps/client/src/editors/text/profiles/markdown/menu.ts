@@ -8,6 +8,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { scanTags } from "../../../../rules/mirrored";
 import { listItem, wikilink } from "../../../../rules/syntax";
 import { codeBodyText, codeFenceAt } from "./code-fence";
+import { frontmatterRange } from "./frontmatter-range";
 import { isStrictlyInsideCode } from "./parser";
 import { containerMath, isMathContainer, mathBlock } from "./render-inline";
 import { bareUrlAt, enclosingLink, hrefOf } from "./written-link";
@@ -91,31 +92,30 @@ export function taskAt(state: EditorState, pos: number): { readonly symbol: numb
   return { symbol: line.from + item.boxFrom + 1, checked: item.symbol !== " " };
 }
 
-const LIST_ITEM = /^(\s*)(?:([-*+])|\d+[.)])\s+(\[[^\]\r\n]\]\s)?/;
-
 /// La voce di lista sulla riga di `pos`: di che tipo è e se il rientro si può
-/// cambiare. Si aumenta soltanto sotto una voce che sta almeno allo stesso
-/// livello (la prima voce non ha dove entrare), si riduce da un livello in su.
+/// cambiare. Che sia una voce lo dicono insieme la regola della sintassi
+/// (`listItem`) e l'albero: `* * *` è un divisore, e un `- ` nelle proprietà o
+/// in un codice rientrato è testo. Si aumenta soltanto sotto un'altra voce
+/// (la prima non ha dove entrare), si riduce da un livello in su. Una voce in
+/// una citazione non ha questo menu.
 export function listItemAt(state: EditorState, pos: number): {
   readonly kind: "bullet" | "ordered" | "task";
   readonly indent: boolean;
   readonly dedent: boolean;
 } | null {
   const line = state.doc.lineAt(pos);
-  const match = LIST_ITEM.exec(line.text);
-  if (!match) return null;
-  const depth = match[1]!.replace(/\t/g, "    ").length;
-  let above: RegExpExecArray | null = null;
-  for (let n = line.number - 1; n >= 1; n--) {
-    const text = state.doc.line(n).text;
-    if (text.trim() === "") continue;
-    above = LIST_ITEM.exec(text);
-    break;
-  }
+  const item = listItem(line.text);
+  if (!item || item.kind === "quote" || item.quote !== "") return null;
+  if (line.from < (frontmatterRange(state.doc)?.to ?? 0)) return null;
+  const marker = line.from + item.indent.length;
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(marker, 1);
+  while (node && !(node.name === "ListItem" && node.from === marker)) node = node.parent;
+  if (!node) return null;
+  const above = node.prevSibling ?? node.parent?.prevSibling;
   return {
-    kind: match[3] ? "task" : match[2] ? "bullet" : "ordered",
-    indent: above !== null && above[1]!.replace(/\t/g, "    ").length >= depth,
-    dedent: depth > 0,
+    kind: item.symbol !== null ? "task" : item.kind,
+    indent: above != null && /^(?:ListItem|BulletList|OrderedList)$/.test(above.name),
+    dedent: item.indent !== "",
   };
 }
 

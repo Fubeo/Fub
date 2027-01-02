@@ -175,7 +175,8 @@ cssclasses: [wide, sans]
   Invio dato mentre la ricerca è in volo ne aspetta la risposta, e non aggiunge
   da sé un nome che non si è trovato; così anche nelle Relazioni. Una
   persona trovata si scrive col suo percorso (`[[Persone/Anna Bianchi]]`) e
-  si legge col nome. Con
+  si legge col nome; due persone omonime in cartelle diverse si vedono tutte e
+  due, con la cartella sotto il nome. Con
   la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
   «crea Persone/nome.md»): crea la nota nella cartella, la lega e lo dice
   nell'avviso; se la nota non si crea il riquadro lo dice e il valore non
@@ -231,7 +232,8 @@ cssclasses: [wide, sans]
   «Annulla» tornano dov'era, e il fuoco torna a «Riposiziona». Un'immagine che
   non si trova lascia il segnaposto col suo path. Un'immagine usa lo stesso
   path di un'immagine nel testo. Cambiare o togliere la copertina toglie anche
-  `cover-y:`, che era di quella di prima, in un solo passo d'annullamento.
+  `cover-y:`, che era di quella di prima, in un solo passo d'annullamento; se
+  non restano altre proprietà se ne vanno anche le due `---`.
 - **L'icona** è un'emoji o una delle figure monocrome dell'esplora, scritte
   `icon: fub:book`. Il clic sull'icona, o su «Aggiungi un'icona», apre sotto
   di lei un pannello piccolo con due schede, Figure (la prima) ed Emoji, e

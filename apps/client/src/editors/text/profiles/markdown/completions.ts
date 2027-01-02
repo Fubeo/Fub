@@ -42,6 +42,7 @@ import { errorText } from "../../../../host/errors";
 import { notify } from "../../../../ui/notify";
 import { isTaskLine, mentionDates } from "./dates";
 import { solidIn } from "./format-atoms";
+import { detectFrontmatter } from "./frontmatter-range";
 import { fixedLine } from "./text-parts";
 import { withLineBreaks } from "../../line-breaks";
 import { isStrictlyInsideCode } from "./parser";
@@ -210,11 +211,7 @@ export function blockIds(markdown: string): BlockOption[] {
   const found: BlockOption[] = [];
   const seen = new Set<string>();
   let fence: string | null = null;
-  let start = 0;
-  if (lines[0] === "---") {
-    const close = lines.findIndex((line, index) => index > 0 && (line === "---" || line === "..."));
-    if (close !== -1) start = close + 1;
-  }
+  const start = markdown.slice(0, detectFrontmatter(markdown)?.to ?? 0).split("\n").length - 1;
   let previous = "";
   for (let index = start; index < lines.length; index++) {
     const line = lines[index]!;

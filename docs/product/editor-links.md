@@ -94,7 +94,9 @@ celle delle tabelle e sulle schede (`link-gesture.ts`):
 - Alt col clic sbircia sempre; «Apri» del menu del link apre sempre;
 - anche un indirizzo web, un link a un titolo della nota (`#titolo`) e un
   tag si seguono, sul testo che si scrive, con Ctrl/Cmd col clic; non hanno
-  una sbirciata, e Alt col clic resta del cursore. Il menu di un link a un
+  una sbirciata, e Alt col clic resta del cursore. Un indirizzo scritto da
+  solo tiene le parentesi che apre e chiude (`…/wiki/Roma_(nome)`); quelle
+  della frase restano fuori. Il menu di un link a un
   titolo della nota offre di andarci; un indirizzo senza protocollo
   (`//sito.it`) non si apre, e il menu offre soltanto di copiarlo, cambiarlo o
   toglierlo.

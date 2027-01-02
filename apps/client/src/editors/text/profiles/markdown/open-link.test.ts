@@ -37,6 +37,23 @@ describe("linkAt", () => {
     expect(linkAt(state("nota[^1]\n\n[^1]: testo"), 6)).toBeNull();
   });
 
+  it("un indirizzo nudo tiene le sue parentesi, non quelle della frase", () => {
+    const roma = "https://it.wikipedia.org/wiki/Roma_(nome)";
+    for (const [doc, href] of [
+      [roma, roma],
+      [`(vedi ${roma}).`, roma],
+      [`${roma}, e altro`, roma],
+      [`${roma}#Storia`, `${roma}#Storia`],
+      ["(https://a.it/x)", "https://a.it/x"],
+      ["https://a.it/x(", "https://a.it/x"],
+    ] as const) {
+      const at = doc.indexOf("https") + 9;
+      expect(linkAt(state(doc), at), doc).toEqual({ kind: "url", href });
+    }
+    expect(linkAt(state(roma), roma.length - 2)).toEqual({ kind: "url", href: roma });
+    expect(linkAt(state("(https://a.it)(https://b.it)"), 20)).toEqual({ kind: "url", href: "https://b.it" });
+  });
+
   it("dentro il codice non c'è link da aprire", () => {
     expect(linkAt(state("`[[Nota]]`"), 4)).toBeNull();
     expect(linkAt(state("```\nhttps://a.it\n```"), 8)).toBeNull();

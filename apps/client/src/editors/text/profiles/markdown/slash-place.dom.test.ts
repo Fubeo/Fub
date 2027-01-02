@@ -99,3 +99,19 @@ describe("un blocco dal «/» accanto ad altro testo", () => {
     expect(chosen("prima\n\n/x\n\nsotto", "markdown.quote").after).toBe("prima\n\n> «»\n\nsotto");
   });
 });
+
+describe("un blocco dal «/» in una tabella", () => {
+  const table = "| a | b |\n| - | - |\n| c | d |";
+  it.each([
+    ["nell'ultima riga", "| a | b |\n| - | - |\n| c | d/x |", ""],
+    ["in una riga di mezzo", "| a | b/x |\n| - | - |\n| c | d |", ""],
+    ["con altro testo sotto", "| a | b/x |\n| - | - |\n| c | d |\n\nDopo", "\n\nDopo"],
+  ])("«Testo» e un titolo nascono sotto la tabella, staccati: %s", (_, text, rest) => {
+    expect(chosen(text, "markdown.paragraph")).toEqual({ after: `${table}\n\n«»${rest}`, undone: text });
+    expect(chosen(text, "markdown.heading.1")).toEqual({ after: `${table}\n\n# «»${rest}`, undone: text });
+  });
+
+  it("il codice nasce sotto la tabella intera, pronto per il linguaggio", () => {
+    expect(chosen("| a/x | b |\n| - | - |\n| c | d |", "markdown.codeblock").after).toBe(`${table}\n\n\`\`\`«»\n\n\`\`\``);
+  });
+});
