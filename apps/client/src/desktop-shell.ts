@@ -107,6 +107,7 @@ import { mountPageIcons } from "./state/page-icons";
 import { mountPeople } from "./state/people";
 import { mountExternalEditors } from "./state/external-editors";
 import { mountDates } from "./state/dates";
+import { mountDayWatch } from "./state/day-watch";
 import { mountBlocksPreference } from "./state/editor-blocks";
 import { mountLinkCards } from "./state/link-cards";
 import { mountCraftPreviews } from "./state/craft-previews";
@@ -963,6 +964,7 @@ async function init(): Promise<Teardown> {
   mountPageIcons(pageWindowLifetime);
   mountPeople(pageWindowLifetime);
   mountDates(pageWindowLifetime);
+  mountDayWatch(pageWindowLifetime);
   // `editor.blocks` prima della prima nota: si monta già nello stato giusto.
   mountBlocksPreference(pageWindowLifetime);
   mountLinkCards(pageWindowLifetime);

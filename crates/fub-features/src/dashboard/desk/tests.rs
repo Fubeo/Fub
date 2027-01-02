@@ -280,6 +280,15 @@ fn desk_month_prev_next_today_scrivono_e_azzerano_view_state() {
         fub_abi::traits::ViewStateRead::view_state(&host, DESK_MONTH_KEY).unwrap(),
         Some(json!(base))
     );
+    let two = UiAction {
+        payload: json!({ "months": 2 }),
+        ..UiAction::new(A_MONTH_PREV)
+    };
+    action(&inst, two, &mut host).unwrap();
+    assert_eq!(
+        fub_abi::traits::ViewStateRead::view_state(&host, DESK_MONTH_KEY).unwrap(),
+        Some(json!(base - 2))
+    );
     action(&inst, UiAction::new(A_MONTH_TODAY), &mut host).unwrap();
     assert_eq!(
         fub_abi::traits::ViewStateRead::view_state(&host, DESK_MONTH_KEY).unwrap(),

@@ -26,8 +26,9 @@ Ogni compito cade in uno di cinque gruppi, nell'ordine in cui compaiono:
 Il giorno corrente e la settimana sono quelli di chi guarda: seguono il fuso
 orario e il primo giorno della settimana della macchina, o quelli scelti nelle
 impostazioni del vault. A mezzanotte del
-proprio fuso il giorno cambia: al disegno successivo il compito del giorno
-prima è in «Scaduti», anche se nessun file è cambiato.
+proprio fuso il giorno cambia e le viste aperte si ridisegnano: il compito del
+giorno prima è in «Scaduti», anche se nessun file è cambiato. Se il computer
+dormiva, succede entro un minuto dal risveglio.
 
 La scadenza è la data scritta dopo l'ultimo `📅` del testo del compito, nel
 formato `AAAA-MM-GG`. Il testo del compito è il primo paragrafo della sua voce,

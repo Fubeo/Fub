@@ -102,7 +102,7 @@ export function weekStart(): number {
 
 /// Chiama `run` quando cambiano la lingua o il primo giorno della settimana, le
 /// due cose da cui dipendono scritte e colonne di una Base.
-export function onBaseLocale(run: () => void): () => void {
+export function onBaseLocale(run: () => void, onDay: () => void): () => void {
   let start = weekStart();
   const offLanguage = onLanguage(() => {
     start = weekStart();
@@ -115,9 +115,11 @@ export function onBaseLocale(run: () => void): () => void {
     start = weekStart();
     run();
   });
+  const offToday = on("today", onDay);
   return () => {
     offLanguage();
     offDates();
+    offToday();
   };
 }
 

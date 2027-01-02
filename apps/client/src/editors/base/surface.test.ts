@@ -765,6 +765,24 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
+  it("un «Annulla» che non riesce dice di quale documento parla", async () => {
+    const { host, invokeCommand, deliver, done } = mount({});
+    notified.length = 0;
+    try {
+      await ready(host);
+      const edit = { kind: "edit", value: { doc: "Opere.base", edit: {} } };
+      const write = invokeCommand.getMockImplementation()!;
+      invokeCommand.mockImplementationOnce(async (...call) => ({ ...await write(...call), undo: { label: "Rimetti", steps: [edit] } }) as never);
+      await sortBy(host, "stato");
+      await vi.waitFor(() => expect(notified.map((each) => each.message)).toEqual(["sort scritto"]));
+      deliver();
+      await settled(host);
+      invokeCommand.mockRejectedValueOnce(new Error("il disco è pieno"));
+      await (notified[0]!.action as NoticeAction).run();
+      await vi.waitFor(() => expect(notified[notified.length - 1]!.message).toBe("L'annullamento su «Opere» non è riuscito: il disco è pieno"));
+    } finally { done(); }
+  });
+
   it("Ctrl+Z fuori da un campo chiede l'Annulla del vault; dentro un campo resta al campo; Ctrl+Y e la sola lettura non chiedono nulla", async () => {
     const { host, surface, invokeCommand, done } = mount({});
     try {

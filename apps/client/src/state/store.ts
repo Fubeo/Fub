@@ -92,6 +92,9 @@ export interface Signals {
   /// Cartella, formato delle note del giorno o primo giorno della settimana
   /// sono cambiati: chi mostra quali note lo sono le rilegge da `state/dates.ts`.
   dates: [];
+  /// È passata mezzanotte, qui o nel fuso scelto per il vault: chi segna oggi
+  /// si ridisegna (`state/day-watch.ts`).
+  today: [];
   /// La cartella delle persone (`files.people-folder`) è cambiata: i
   /// wikilink alle persone si ridecorano (`state/people.ts`).
   people: [];
