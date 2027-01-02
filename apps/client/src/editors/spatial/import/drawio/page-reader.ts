@@ -1,6 +1,7 @@
 // Chi legge una pagina di draw.io: dalle celle ai nodi del diagramma, coi
 // gruppi, i livelli, i contenitori, le corsie e le note (vedi `../drawio.ts`).
 
+import { shortText } from "../../../../rules/short-text";
 import { MAX_ELBOW_POINTS, type Anchor, type ConnectorKind } from "../../scene/connectors";
 import type { Bounds, Segment } from "../../scene/geometry";
 import type { Point } from "../../scene/matrix";
@@ -660,7 +661,7 @@ export class PageReader {
   private icon(style: Style, box: Bounds): Node | null {
     const href = imageHref(style.get("image") ?? "");
     if (!href.startsWith("data:image/")) {
-      this.notes.add("image", href.length > 80 ? `${href.slice(0, 79)}…` : href);
+      this.notes.add("image", shortText(href, 80));
       return null;
     }
     const [w, h] = [box.max[0] - box.min[0], box.max[1] - box.min[1]];
@@ -803,7 +804,7 @@ export class PageReader {
         ...(this.shadowed(style, "shadow") ? { shadow: true } : {}),
       });
     } else {
-      this.notes.add("image", href.length > 80 ? `${href.slice(0, 79)}…` : href);
+      this.notes.add("image", shortText(href, 80));
     }
     return [...nodes, ...this.bare(cell, box)];
   }

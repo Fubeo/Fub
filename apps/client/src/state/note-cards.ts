@@ -28,6 +28,7 @@ import type { NoteCard, NoteCardView } from "../editors/text/profiles/markdown/l
 import { resolvedLanguage } from "../i18n/strings";
 import { pageName } from "../rules/mirrored";
 import { plainProperty } from "../rules/property-value";
+import { shortText } from "../rules/short-text";
 import { iconValue } from "./page-icons";
 import type { Lifetime } from "../ui/lifetime";
 import { onEvent } from "./kernel";
@@ -84,7 +85,7 @@ export function noteCardOf(doc: string, match: DocumentMatch | undefined, links 
     doc,
     title: pageName(doc),
     icon: iconValue(property("icon")) ?? "",
-    description: description.length > MAX_DESCRIPTION ? `${description.slice(0, MAX_DESCRIPTION - 1)}…` : description,
+    description: shortText(description, MAX_DESCRIPTION),
     date,
     cover: text(property("cover")),
     links,

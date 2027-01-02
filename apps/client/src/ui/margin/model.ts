@@ -1,6 +1,7 @@
 // Il modello puro del margine (barra destra): schede, gruppi e riquadri.
 // Nessun accesso a DOM, IPC o stato di vista: lo salva e lo legge `render.ts`.
 import { mediaKindOfId } from "../../editors/media/media-types";
+import { cutText } from "../../rules/short-text";
 import { formatKindOf } from "../format-kind";
 
 export type MarginGroup =
@@ -266,7 +267,7 @@ function clampHeight(n: number): number {
 
 function trimName(raw: string | null): string | null {
   if (raw === null) return null;
-  const trimmed = raw.trim().slice(0, TAB_NAME_MAX);
+  const trimmed = cutText(raw.trim(), TAB_NAME_MAX);
   return trimmed.length > 0 ? trimmed : null;
 }
 
