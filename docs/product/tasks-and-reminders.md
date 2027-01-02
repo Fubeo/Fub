@@ -57,7 +57,9 @@ Un compito ricorrente (`🔁 every week`, e le altre forme del plugin Tasks)
 mostra la sua scadenza, come è scritta nella nota. Quando lo si spunta, la riga fatta resta nella
 nota e la successiva nasce sopra di lei, come fa il plugin Tasks, con tutte le
 sue date spostate degli stessi giorni: anche il promemoria (`⏰`), che tiene la
-sua ora. Vale da
+sua ora. I tag possono stare anche dopo la regola (`🔁 every week #casa`).
+L'ancora (`^id`), l'id (`🆔`) e le dipendenze (`⛔`) restano alla riga fatta,
+così i collegamenti a quel compito portano ancora a lui. Vale da
 qualunque punto lo si spunti: la vista dei compiti, un recinto ```` ```tasks ````,
 il dialogo dei promemoria, e nella nota la casella (in Scrittura e in Lettura),
 la voce «Fatto» del menu del compito e `Ctrl+Invio`.
