@@ -46,8 +46,10 @@ Un XMP di LightCraft mostra invece i dati della foto: il voto in stelle
 parole chiave come tag del vault (`New York` diventa `#New-York`, e un clic lo
 cerca; una parola che non può essere un tag, come `1990` o `R&D`, resta
 testo), la foto a cui appartiene e le sue copie modificate, che si aprono con
-un clic. Un dato che l'XMP non dice ha la sua frase, come «Nessun voto». In
-fondo una riga ricorda che questi dati li scrive LightCraft, quando si salva
+un clic. Un dato che l'XMP non dice ha la sua frase, come «Nessun voto»; un
+XMP rotto dice «I dati dell'XMP non si leggono», e la foto e le copie restano.
+La scheda si rilegge anche quando la foto o la copia accanto compare, cambia
+nome o sparisce. In fondo una riga ricorda che questi dati li scrive LightCraft, quando si salva
 con ⌘S o sempre se nelle sue preferenze è accesa la scrittura automatica
 degli XMP: Fub non li cambia.
 
@@ -109,7 +111,8 @@ come la figura di un disegno: l'immagine con il nome del
 file sotto (o il testo del link, `![[logo.vectorcraft|Il logo]]`), e un clic
 apre il file nella sua scheda. Senza anteprima resta un riquadro col nome,
 l'app e i dati del file e la frase «Nessuna anteprima»; un XMP incorporato è
-sempre un riquadro, con il voto, l'etichetta e la scelta che dice. Lo stesso
+sempre un riquadro, con il voto, l'etichetta e la scelta che dice, o che i
+suoi dati non si leggono. Lo stesso
 si vede passando col puntatore su `[[logo.vectorcraft]]`.
 
 Una nota non avvia mai da sola l'app che sa fare l'anteprima, nemmeno con le
