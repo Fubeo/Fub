@@ -1272,7 +1272,7 @@ pub(crate) fn esegui(
     let fa_un_testo = testo::FANNO_UN_TESTO.contains(&riga.id.as_str());
     let scrittore: Option<differenza::Scrittore<'_>> =
         fa_un_testo.then_some(&crate::gesti::strumento::scrivi_testo);
-    let incolla = riga.id.starts_with("edit.paste");
+    let incolla = riga.id.starts_with("edit.paste") || riga.id == "edit.cut";
     let incollati = banco
         .appunti
         .as_ref()

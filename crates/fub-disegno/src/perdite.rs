@@ -9,7 +9,7 @@
 //!   uguale all'export del motore: un filtro, una maschera, un testo su
 //!   tracciato. L'elemento si può soltanto spostare, ruotare o ridimensionare
 //!   (un `set` della sola `transform`): ogni altro cambio è rifiutato
-//!   ([`controlla`]).
+//!   ([`controlla`]). Si taglia, se gli appunti lo tengono com'è scritto.
 //! - **`unsupported`**: il documento intero non si modifica (sola lettura, non
 //!   è un disegno di Fub, il motore non lo apre); la parte si chiama `svg`.
 //!

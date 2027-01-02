@@ -31,15 +31,23 @@ pub(crate) struct Effetti {
     pub transform: Option<String>,
 }
 
+/// Una risorsa del file che se ne va con chi la usa per ultimo.
+#[derive(Clone, Debug)]
+pub(crate) struct Risorsa {
+    /// Vero se è di un oggetto solo, falso se è condivisa.
+    pub privata: bool,
+    /// Come `elem` di un'operazione; `None` se non si sa dire così.
+    pub elem: Option<Value>,
+}
+
 /// Gli effetti dei livelli del file.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct EffettiDeiLivelli {
     /// Per il percorso del livello.
     livelli: HashMap<Vec<usize>, Effetti>,
-    /// Le risorse private che usano, anche attraverso altre, come `elem` di
-    /// un'operazione; `None` per una che un `elem` non sa dire.
-    private: HashMap<String, Option<Value>>,
-    /// Gli oggetti da copiare com'è scritto: usano le stesse risorse private.
+    /// Le risorse private e condivise che usano, anche attraverso altre.
+    risorse: HashMap<String, Risorsa>,
+    /// Gli oggetti da copiare com'è scritto: usano le stesse risorse.
     pub(crate) come_scritti: ComeScritti,
 }
 
@@ -89,16 +97,20 @@ impl EffettiDeiLivelli {
             let Some(&[da, a]) = risorse.get(id.as_str()) else {
                 continue;
             };
-            let privata = attributi(testo, da)
-                .is_some_and(|(_, attr)| valore(&attr, "fub:role") == Some("private"));
-            if !privata || fuori.private.contains_key(&id) {
+            let attr = attributi(testo, da).map(|x| x.1);
+            let privata = match attr.as_deref().and_then(|a| valore(a, "fub:role")) {
+                Some("private") => true,
+                Some("shared") => false,
+                _ => continue,
+            };
+            if fuori.risorse.contains_key(&id) {
                 continue;
             }
             let elem = testo.get(da..a).and_then(in_elem);
             if let Some(elem) = &elem {
                 usate(elem, &mut da_leggere);
             }
-            fuori.private.insert(id, elem);
+            fuori.risorse.insert(id, Risorsa { privata, elem });
         }
         fuori
     }
@@ -108,9 +120,9 @@ impl EffettiDeiLivelli {
         self.livelli.get(percorso)
     }
 
-    /// La risorsa privata `id`: `None` se non è privata, e si condivide.
-    pub(crate) fn privata(&self, id: &str) -> Option<Option<&Value>> {
-        self.private.get(id).map(Option::as_ref)
+    /// La risorsa `id`, se è privata o condivisa.
+    pub(crate) fn risorsa(&self, id: &str) -> Option<&Risorsa> {
+        self.risorse.get(id)
     }
 }
 
@@ -142,7 +154,7 @@ fn rimandi(valore: &str) -> Vec<String> {
 }
 
 /// Gli id delle risorse che gli elementi di `testo` usano.
-fn usate_in(testo: &str, fuori: &mut Vec<String>) {
+pub(crate) fn usate_in(testo: &str, fuori: &mut Vec<String>) {
     for e in scritti_in(testo).into_iter().flatten() {
         for a in attributi(testo, e.tratto.start)
             .into_iter()
@@ -157,7 +169,7 @@ fn usate_in(testo: &str, fuori: &mut Vec<String>) {
 }
 
 /// Gli id delle risorse che gli attributi di `elem` e dei suoi figli usano.
-fn usate(elem: &Value, fuori: &mut Vec<String>) {
+pub(crate) fn usate(elem: &Value, fuori: &mut Vec<String>) {
     for (nome, v) in elem["attrs"].as_object().into_iter().flatten() {
         let v = v.as_str().unwrap_or_default();
         fuori.extend(rimandi(v));

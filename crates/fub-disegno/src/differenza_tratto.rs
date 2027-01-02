@@ -21,6 +21,7 @@
 //!   gruppo che la scena non conosce): del tratto si sa solo la media.
 //! - Chi non ha un tratto, o ha quello del suo genitore, si scrive come sempre.
 
+use super::com_era::{ComEra, ComErano};
 use super::copie::simile;
 use super::*;
 use vectorcraft_doc::AppearanceItem;
@@ -49,10 +50,11 @@ impl Spazio {
     }
 }
 
-/// Gli oggetti presi da Copia o Taglia, e le matrici che il file dava loro:
-/// il motore negli appunti tiene solo i primi.
+/// Gli oggetti presi da Copia o Taglia, le matrici che il file dava loro e
+/// come vi erano scritti: il motore negli appunti tiene solo i primi.
 pub(crate) struct Appunti {
     nodi: Vec<Node>,
+    pub(super) com_erano: ComErano,
     spazi: HashMap<NodeId, Nello>,
 }
 
@@ -101,6 +103,7 @@ impl Appunti {
         nodi.iter().for_each(|n| raccogli(n, copia, &mut spazi));
         Appunti {
             nodi: nodi.to_vec(),
+            com_erano: ComErano::presi(nodi, copia),
             spazi,
         }
     }
@@ -134,6 +137,20 @@ fn ha_un_tratto(n: &Node) -> bool {
 }
 
 impl<'a> Lavoro<'a> {
+    /// Gli appunti da cui nasce `nodo`, nuovo, com'era lì, e com'era scritto
+    /// se si copia così.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn negli_appunti(
+        &self,
+        nodo: &Node,
+    ) -> Option<(&'a Appunti, &'a Node, Option<&'a ComEra<'static>>)> {
+        let appunti = self.appunti?;
+        nodo.name.as_ref()?;
+        let i = appunti.nodi.iter().position(|n| n.name == nodo.name)?;
+        let era = appunti.com_erano.oggetti.get(i)?.as_ref();
+        Some((appunti, &appunti.nodi[i], era))
+    }
+
     /// Lega `nodo`, nuovo, e ciò che ha dentro agli oggetti di prima da cui
     /// nascono.
     pub(super) fn lega_all_originale(&mut self, nodo: &Node) {
@@ -154,13 +171,9 @@ impl<'a> Lavoro<'a> {
         if self.originali.contains_key(&nodo.id) {
             return;
         }
-        let preso = self.appunti.and_then(|appunti| {
-            let mut nodi = appunti.nodi.iter();
-            let nodo = nodi.find(|n| n.name.is_some() && n.name == nodo.name)?;
-            Some(Origine {
-                nodo,
-                appunti: Some(appunti),
-            })
+        let preso = self.negli_appunti(nodo).map(|(appunti, nodo, _)| Origine {
+            nodo,
+            appunti: Some(appunti),
         });
         let prima = preso.or_else(|| {
             let id = self.originale(nodo)?.nodo?;
