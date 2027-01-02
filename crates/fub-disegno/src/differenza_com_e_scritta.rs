@@ -1,5 +1,5 @@
 //! La copia di un oggetto che ha, o ha dentro, qualcosa che il motore non
-//! tiene com'è: un filtro, un'immagine, le punte di una linea
+//! tiene com'è: un filtro, un'immagine, le punte di una linea, un collegamento
 //! (`oggetti_scritti.rs`). È un pezzo del file, non una traduzione di ciò che
 //! il motore ne ha letto.
 //!
@@ -286,6 +286,12 @@ impl<'a> Lavoro<'a> {
                 false => Ok(None),
             };
         };
+        // Ciò che ha solo un collegamento, se non si copia così, passa dalla
+        // ricetta o si rifiuta come gli altri oggetti.
+        let solo_collegamento = percorso.is_some_and(|p| scritti_nel_file.solo_un_collegamento(p));
+        if !con_tratti && solo_collegamento {
+            return Ok(None);
+        }
         if !con_tratti {
             // Metà di una linea tagliata sembra una copia più corta, ma
             // l'originale non c'è più.
@@ -307,6 +313,18 @@ impl<'a> Lavoro<'a> {
         if !t.is_finite() {
             return Err(non_si_legge());
         }
+
+        let un_collegamento = match percorso {
+            Some(p) => scritti_nel_file.ha_un_collegamento(p),
+            None => era.collegamento,
+        };
+        if un_collegamento && self.in_un_collegamento(genitore) {
+            return Err(no("un collegamento non ne contiene un altro"));
+        }
+        let ereditati = match self.ereditati(&scritto[1..dopo_il_nome], era, genitore) {
+            Err(_) if solo_collegamento => return Ok(None),
+            altro => altro?,
+        };
 
         // Gli id, prima di ciò che li nomina.
         let mut nuovi: HashMap<String, String> = HashMap::new();
@@ -345,7 +363,7 @@ impl<'a> Lavoro<'a> {
         };
 
         let mut in_testa = un_attributo("id", &id);
-        for (nome, valore) in self.ereditati(&scritto[1..dopo_il_nome], era, genitore)? {
+        for (nome, valore) in ereditati {
             if crate::apertura::valore(&radice, nome).is_none() {
                 in_testa.push_str(&un_attributo(nome, &valore));
             }
@@ -410,6 +428,19 @@ impl<'a> Lavoro<'a> {
         }
         self.ids.insert(nodo.id, id);
         Ok(Some(raw))
+    }
+
+    /// Vero se `genitore` è un collegamento, o sta in uno.
+    fn in_un_collegamento(&self, genitore: Option<NodeId>) -> bool {
+        let mappa = &self.copia.mappa;
+        let mut corrente = genitore;
+        while let Some(g) = corrente {
+            if let Some(i) = mappa.del_nodo(g) {
+                return mappa.risali(i).any(|e| e.tag == "a");
+            }
+            corrente = self.gruppi_nuovi.get(&g).copied().flatten();
+        }
+        false
     }
 
     /// La pittura che l'originale, un `tag`, ereditava e che nel posto nuovo

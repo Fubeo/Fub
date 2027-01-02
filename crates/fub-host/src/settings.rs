@@ -42,6 +42,7 @@ use fub_features::OfficialFeature;
 
 mod catalog;
 pub use catalog::*;
+mod catalog_automation;
 mod catalog_cartelle;
 mod catalog_chrome;
 mod catalog_componenti;

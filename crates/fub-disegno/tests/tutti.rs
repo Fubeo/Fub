@@ -25,6 +25,8 @@ mod contagocce;
 mod copia_aspetto;
 mod copia_attributi;
 mod copia_col_filtro;
+#[cfg(feature = "completo")]
+mod copia_collegamento;
 mod copia_immagine;
 mod copia_livello_maschera;
 #[cfg(feature = "completo")]
@@ -99,6 +101,8 @@ mod tracciati_punti;
 mod trasparenza_nuova;
 mod trasparenza_tolta;
 mod tratto_avanzato;
+#[cfg(feature = "completo")]
+mod unisci_livelli;
 #[cfg(feature = "completo")]
 mod uso_dei_comandi;
 #[cfg(feature = "completo")]

@@ -292,7 +292,7 @@ impl<'a> Capture<'a> {
         payload: &'a CapturePayloadV1,
         template: Option<&str>,
     ) -> Result<Self, PluginError> {
-        validate_capture_v1(payload).map_err(invalid)?;
+        validate_capture_v1(payload).map_err(|why| refused(host, vault, &why))?;
         let template = template.map(str::trim).filter(|t| !t.is_empty());
         if let Some(template) = template {
             if payload.target.mode != CaptureMode::Create {
@@ -300,7 +300,8 @@ impl<'a> Capture<'a> {
                     "host.capture.template_mode",
                 )));
             }
-            validate_target_path("template", template, false).map_err(invalid)?;
+            validate_target_path("template", template, false)
+                .map_err(|why| refused(host, vault, &why))?;
         }
         let target = match payload.target.mode {
             CaptureMode::Append | CaptureMode::Prepend => Target::Existing {
@@ -360,11 +361,12 @@ impl<'a> Capture<'a> {
             ("template", note.template, false),
         ] {
             if let Some(value) = value {
-                validate_target_path(field, value, is_new).map_err(invalid)?;
+                validate_target_path(field, value, is_new)
+                    .map_err(|why| refused(host, vault, &why))?;
             }
         }
         if let Some(title) = note.title {
-            validate_title(title).map_err(invalid)?;
+            validate_title(title).map_err(|why| refused(host, vault, &why))?;
         }
         let title = note.title.map(str::trim);
         let mut args = new_note_args(note.folder, note.name, title);
@@ -902,6 +904,13 @@ fn trailing_breaks(text: &str) -> usize {
         count += 1;
     }
     count
+}
+
+/// Un campo rifiutato, detto nella lingua di chi guarda: qui si arriva anche
+/// dalla cattura rapida e da «Nuova nota», e chi chiama non passa sempre dalla
+/// risoluzione dei comandi.
+fn refused(host: &Host, vault: Option<&str>, why: &AutomationError) -> PluginError {
+    host.localized_error(vault, why.shown())
 }
 
 /// Un argomento rifiutato dalle regole dell'automazione.

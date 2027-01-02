@@ -141,7 +141,10 @@ volta.
 `uri.pending` descrive ogni collegamento: l'azione, se scrive, il vault chiesto
 con la sua radice e se è quello aperto. Un vault si riconosce dalla radice o da
 un nome unico fra i vault noti. Un collegamento non valido, o con una callback,
-arriva con il motivo e non si esegue.
+arriva con il motivo e non si esegue. Il motivo è nella lingua dell'app: nomina
+il parametro com'è scritto nel collegamento e dice che cosa cambiare. Lo stesso
+vale per una cattura o una nota nuova rifiutate dall'app; la riga di comando
+tiene le sue ragioni tecniche.
 
 - `open` apre la nota al titolo o al blocco chiesti, nel riquadro col fuoco,
   in uno nuovo (`split`) o in una finestra (`window`), che nasce già su quel

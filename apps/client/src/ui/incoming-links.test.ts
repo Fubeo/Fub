@@ -165,6 +165,16 @@ describe("collegamenti fub:// in arrivo", () => {
     expect(fake.invoke).toHaveBeenCalledWith("uri.apply", { uri: capture.raw }, "apply");
   });
 
+  it("l'inizio di una cattura lunga non taglia a metà un'emoji", async () => {
+    const markdown = `${"a".repeat(399)}😀 fine`;
+    pendingSequence(queue([{ raw: "fub://capture?title=A&markdown=a", action: "capture", writes: true, vault: here, title: "A", markdown }]));
+    const p = ports();
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    const [message] = p.confirm.mock.calls[0]!;
+    expect(message).toContain(`${"a".repeat(399)}…`);
+  });
+
   it("le catture si confermano una alla volta: la seconda aspetta la risposta alla prima", async () => {
     const first: IncomingLink = { raw: "fub://capture?title=A&markdown=a", action: "capture", writes: true, vault: here, title: "A", markdown: "a" };
     const second: IncomingLink = { raw: "fub://capture?title=B&markdown=b", action: "capture", writes: true, vault: here, title: "B", markdown: "b" };

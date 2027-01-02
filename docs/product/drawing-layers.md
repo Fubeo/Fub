@@ -237,7 +237,8 @@ ognuno è un passo di annulla.
   ritaglio** fa ritagliare il livello, o il gruppo scelto, dal suo oggetto più
   alto, e **Rilascia** lo annulla; **Raccogli in un nuovo livello** ci porta gli
   oggetti scelti; **Appiattisci** porta tutto il disegno nel livello corrente, e
-  scarta i livelli nascosti.
+  scarta i livelli nascosti. Il disegno resta uguale: un livello con un'opacità,
+  una fusione, un filtro, una maschera o un ritaglio diventa un gruppo che li tiene.
 - **Lo spostamento delle righe** resta quello di questa pagina: il motore non
   ha ancora un comando per spostare, e un livello dentro sé stesso resta
   rifiutato come prima.

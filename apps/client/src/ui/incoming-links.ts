@@ -142,7 +142,8 @@ function asked(link: IncomingLink): string {
 function excerpt(markdown: string | null | undefined): string {
   if (!markdown) return "";
   const text = markdown.trim();
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
+  // Una coppia surrogata tagliata a metà si vedrebbe come un segno rotto.
+  return text.length > 400 ? `${text.slice(0, 400).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
 }
 
 export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {

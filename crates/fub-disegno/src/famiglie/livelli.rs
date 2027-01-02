@@ -20,7 +20,7 @@ use fub_scene::Role;
 use serde_json::Value;
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 
-use super::{nodi_scelti, StatoFamiglia, Tradotto};
+use super::{livelli_uniti, nodi_scelti, StatoFamiglia, Tradotto};
 use crate::apertura::Copia;
 use crate::mappa::nome_di_livello_sbagliato;
 
@@ -129,11 +129,25 @@ impl StatoFamiglia for Stato {
         copia: &Copia,
         dopo: &Document,
     ) -> Result<Option<Tradotto>, PluginError> {
+        if livelli_uniti::UNISCONO.contains(&id) {
+            return livelli_uniti::traduci(copia, dopo);
+        }
         Ok(if id == "layer.collectInNew" {
             nome_della_raccolta(copia, dopo)
         } else {
             None
         })
+    }
+
+    /// Unire in un livello nascosto farebbe sparire ciò che si vede.
+    fn rifiuto_dopo(
+        id: &str,
+        copia: &Copia,
+        dopo: &Document,
+        _scelti_dopo: &[NodeId],
+    ) -> Option<DrawingRefusal> {
+        (id == "layer.merge" && livelli_uniti::nasconde(copia, dopo))
+            .then_some(DrawingRefusal::Hidden)
     }
 
     /// Il confronto del testo senza un testo fra gli oggetti scelti non parte: `empty`, come un comando

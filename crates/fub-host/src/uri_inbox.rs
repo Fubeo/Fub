@@ -43,8 +43,8 @@ use fub_abi::PluginError;
 use serde_json::{json, Value};
 
 use crate::automation::{
-    decode_param, parse_fub_uri, validate_callback, validate_capture_v1, CallbackPolicy,
-    CaptureMode, CapturePayloadV1, CaptureTarget, FubUri,
+    decode_param, parse_fub_uri, validate_callback, validate_capture_v1, AutomationError,
+    CallbackPolicy, CaptureMode, CapturePayloadV1, CaptureTarget, FubUri,
 };
 use crate::Host;
 
@@ -232,8 +232,8 @@ pub(crate) fn invoke(
 
 /// L'URI letto con le regole di tutti, callback comprese: l'app non ne apre
 /// nessuna, quindi una callback è un rifiuto e non una promessa.
-fn parse(raw: &str) -> Result<FubUri, String> {
-    let parsed = parse_fub_uri(raw).map_err(|why| why.to_string())?;
+fn parse(raw: &str) -> Result<FubUri, AutomationError> {
+    let parsed = parse_fub_uri(raw)?;
     if let FubUri::Capture {
         success_callback,
         error_callback,
@@ -242,7 +242,7 @@ fn parse(raw: &str) -> Result<FubUri, String> {
     {
         for callback in [success_callback, error_callback].into_iter().flatten() {
             validate_callback(callback, &CallbackPolicy::deny_all())
-                .map_err(|why| why.to_string())?;
+                .map_err(AutomationError::callback_refused)?;
         }
     }
     Ok(parsed)
@@ -312,7 +312,7 @@ pub fn known_root(host: &Host, asked: &str) -> Option<String> {
 fn describe(host: &Host, raw: &str) -> Value {
     let uri = match parse(raw) {
         Ok(uri) => uri,
-        Err(why) => return json!({ "raw": raw, "error": why }),
+        Err(why) => return json!({ "raw": raw, "error": why.said(host, None) }),
     };
     let current = host.current();
     let vault = vault_of(&uri).map(|asked| {
@@ -384,7 +384,7 @@ fn apply(
     raw: &str,
     mode: InvokeMode,
 ) -> Result<CommandOutcome, PluginError> {
-    let uri = parse(raw).map_err(|why| bad_uri(&why))?;
+    let uri = parse(raw).map_err(|why| bad_uri(&why.said(host, selected)))?;
     let root = match vault_of(&uri) {
         None => None,
         Some(asked) => Some(known_root(host, asked).ok_or_else(|| {
@@ -465,7 +465,7 @@ fn apply(
                     mode: capture_mode.unwrap_or(CaptureMode::Create),
                 },
             };
-            validate_capture_v1(&payload).map_err(|why| bad_uri(&why.to_string()))?;
+            validate_capture_v1(&payload).map_err(|why| bad_uri(&why.said(host, vault)))?;
             let replayed = || PluginError::Conflict(Text::key("host.uri.capture_replayed"));
             let doc = if mode.is_dry_run() {
                 if nonce.as_deref().is_some_and(|nonce| inbox.written(nonce)) {

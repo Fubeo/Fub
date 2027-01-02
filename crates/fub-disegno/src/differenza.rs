@@ -270,6 +270,7 @@ pub(crate) fn differenza_incollando(
         simboli: Default::default(),
         gemelli: HashMap::new(),
         coi_capi: Vec::new(),
+        in_gruppo: HashSet::new(),
     };
     // I campioni per primi: gli id dei campioni nuovi servono a chi li usa.
     let dei_campioni = {
@@ -315,10 +316,9 @@ pub(crate) fn differenza_incollando(
     // Il confronto per primo: dice quali oggetti si riscrivono interi
     // (tolti e rimessi con la loro ricetta), che le altre fasi saltano.
     for l in &dopo.layers {
-        let Some(p) = prima.nodi.get(&l.id) else {
-            continue;
-        };
-        lavoro.confronta(p.nodo, l, &prima)?;
+        // In un livello nuovo ci sono anche oggetti di prima: un livello unito
+        // ad altri che ci sta come gruppo cambia.
+        lavoro.confronta_figli(std::slice::from_ref(l), &prima)?;
     }
     let ident_del_confronto = std::mem::take(&mut lavoro.ident);
     lavoro.tolti(&prima, &poi)?;
@@ -383,6 +383,7 @@ pub(crate) fn differenza_incollando(
         simboli,
         gemelli: _,
         coi_capi: _,
+        in_gruppo,
         tracciati_dei_testi,
         ..
     } = lavoro;
@@ -409,10 +410,14 @@ pub(crate) fn differenza_incollando(
     let mut ops = ident;
     ops.extend(scoperti);
     ops.extend(salvati);
-    ops.extend(remove.into_iter().map(|(_, op)| op));
+    // Un livello tolto che dà i suoi oggetti a un livello nuovo se ne va quando
+    // quello c'è e li ha presi.
+    let (svuotati, remove) = svuotati_dopo(copia, &dentro, remove);
+    ops.extend(remove);
     ops.extend(moves);
     ops.extend(add);
     ops.extend(dentro);
+    ops.extend(svuotati);
     ops.extend(set);
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
@@ -423,7 +428,17 @@ pub(crate) fn differenza_incollando(
         let tolto = op["target"].as_str().filter(|_| op["op"] == "remove");
         tolto.is_some_and(|id| appunti.is_some_and(|a| a.com_erano.tiene(id)))
     };
-    let da_controllare: Vec<Value> = ops.iter().filter(|op| !si_rimette(op)).cloned().collect();
+    // Un livello unito che diventa un gruppo resta com'è scritto: cambia posto
+    // e perde `fub:layer`, e il filtro o la maschera vanno con lui.
+    let com_e_scritto = |op: &Value| {
+        let suo = |chiave: &str| op[chiave].as_str().is_some_and(|id| in_gruppo.contains(id));
+        let solo_il_nome = || op["attrs"] == json!({ "fub:layer": null });
+        (op["op"] == "move" && suo("target")) || (op["op"] == "set" && suo("id") && solo_il_nome())
+    };
+    let da_controllare: Vec<Value> = (ops.iter())
+        .filter(|op| !si_rimette(op) && !com_e_scritto(op))
+        .cloned()
+        .collect();
     crate::perdite::controlla(&copia.perdite, &da_controllare).map_err(Rifiuto::NonMappato)?;
     // Le tavole non sono oggetti del motore: il controllo delle parti non
     // mappate non le guarda.
@@ -567,7 +582,9 @@ fn attributi_dell_istanza(
 }
 
 /// Divide i `move` in quelli che portano fuori un oggetto da un elemento tolto,
-/// che vanno prima dei `remove`, e gli altri. Un `remove` per percorso (un
+/// che vanno prima dei `remove`, e gli altri. Quelli prima dell'ultimo da
+/// salvare restano prima di lui: il suo posto può essere accanto a uno di
+/// loro, che ci dev'essere già arrivato. Un `remove` per percorso (un
 /// elemento senza id) con un oggetto da portare fuori si rifiuta: lo
 /// spostamento di prima cambierebbe il percorso.
 fn salvati_prima(
@@ -593,25 +610,38 @@ fn salvati_prima(
             .map(|e| e.percorso.clone())
             .or_else(|| col_suo_ident(id))
     };
-    let (mut salvati, mut altri) = (Vec::new(), Vec::new());
-    for m in moves {
-        let dentro = m["target"].as_str().and_then(percorso_di).is_some_and(|p| {
+    let esce = |m: &Value| {
+        m["target"].as_str().and_then(percorso_di).is_some_and(|p| {
             remove
                 .iter()
                 .any(|(r, _)| p.len() > r.len() && p.starts_with(r))
-        });
-        if dentro {
-            salvati.push(m);
-        } else {
-            altri.push(m);
-        }
-    }
+        })
+    };
+    let quanti = moves.iter().rposition(esce).map_or(0, |i| i + 1);
+    let mut salvati = moves;
+    let altri = salvati.split_off(quanti);
     if !salvati.is_empty() && remove.iter().any(|(_, op)| !op["target"].is_string()) {
         return Err(no(
             "un oggetto esce da un elemento tolto che non ha id: non si fa in un passo",
         ));
     }
     Ok((salvati, altri))
+}
+
+/// Divide i `remove` in quelli dei livelli, che vanno dopo gli spostamenti
+/// `dentro` un contenitore nuovo, e gli altri. Un `remove` per percorso va
+/// sempre prima.
+fn svuotati_dopo(
+    copia: &Copia,
+    dentro: &[Value],
+    remove: Vec<(Vec<usize>, Value)>,
+) -> (Vec<Value>, Vec<Value>) {
+    let livello = |op: &Value| {
+        let i = op["target"].as_str().and_then(|id| copia.mappa.dell_id(id));
+        i.and_then(|i| copia.mappa.elemento(i))
+            .is_some_and(|e| e.ruolo == fub_scene::Role::Layer)
+    };
+    (remove.into_iter().map(|(_, op)| op)).partition(|op| !dentro.is_empty() && livello(op))
 }
 
 /// Gli `add` delle sfumature private nuove `elems`: nella `fub-defs` del
@@ -755,6 +785,8 @@ struct Lavoro<'a> {
     /// Le copie scritte com'era l'originale che hanno dentro i capi di un
     /// connettore ([`Lavoro::copia_com_e_scritta`]).
     coi_capi: Vec<com_e_scritta::ConICapi>,
+    /// Gli id dei livelli uniti che diventano gruppi ([`Lavoro::livello_in_gruppo`]).
+    in_gruppo: HashSet<String>,
 }
 
 impl Lavoro<'_> {}

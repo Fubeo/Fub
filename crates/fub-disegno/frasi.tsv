@@ -67,6 +67,7 @@ Il nome del livello dev'essere un testo.	The layer name must be text.
 Per unire servono almeno due livelli.	Merging needs at least two layers.
 Per invertire l'ordine servono almeno due righe.	Reversing the order needs at least two rows.
 Per unire servono livelli, non oggetti: scegli dei livelli.	Merging needs layers, not objects: choose some layers.
+Uno di questi livelli sta in un livello con un aspetto suo, come l'opacità o un ritaglio: unendoli il disegno cambierebbe.	One of these layers is inside a layer with its own appearance, such as opacity or a clipping mask: merging them would change the drawing.
 Per invertire l'ordine le righe devono stare nello stesso livello o gruppo.	To reverse the order, the rows must be in the same layer or group.
 Nel disegno non ci sono testi di punto.	There is no point type in the drawing.
 I testi di punto sono nascosti o bloccati: il motore non li sceglie.	The point type is hidden or locked: it can't be selected.

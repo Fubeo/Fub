@@ -1,6 +1,6 @@
 //! Taglia e Incolla nello stesso disegno: ciò che si copia com'è scritto
-//! (un'immagine, le punte di una linea, un filtro) torna uguale anche se
-//! l'originale non c'è più, o è cambiato dopo la copia
+//! (un'immagine, le punte di una linea, un filtro, un collegamento) torna
+//! uguale anche se l'originale non c'è più, o è cambiato dopo la copia
 //! (`src/differenza_com_era.rs`).
 
 #![cfg(feature = "completo")]
@@ -156,6 +156,12 @@ fn casi() -> Vec<(String, Vec<&'static str>)> {
             vec![r##"id="rf2f2f2f2" fub:role="shared""##],
         ),
         (gruppo, vec![PNG, marker, sfoca, r##"url(#rlink1001)"##]),
+        (
+            format!(
+                r##"<a id="{SCELTO}" href="note/una.md"><title>Una nota</title><rect id="oc1c1c1c1" x="20" y="10" width="40" height="40" fill="#56b4e9"/></a>"##
+            ),
+            vec![r#"href="note/una.md""#, "<title>Una nota</title>"],
+        ),
     ]
 }
 
