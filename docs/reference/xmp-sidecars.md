@@ -62,9 +62,9 @@ toglie l'ultima estensione così com'è scritta:
 
 - `IMG_0001.CR3.xmp`: resta un nome con un'estensione, e la foto è
   esattamente `IMG_0001.CR3`;
-- `IMG_0001.xmp`: resta un gambo, e la foto è un file accanto che si chiama
-  `IMG_0001.<ext>`, con un'estensione diversa da `xmp`. Se nessun file
-  accanto si chiama così (`IMG.xmp` da solo), l'XMP non ha una foto.
+- `IMG_0001.xmp`: resta un gambo, e la foto è il primo file accanto, in
+  ordine di id, che si chiama `IMG_0001.<ext>` ed è un'immagine, un RAW o un
+  file di PhotoCraft. Una nota `IMG_0001.md` non lo è, e senza una foto l'XMP resta da solo.
 
 Un nome come `archivio.tar.xmp` indica `archivio.tar`, che non è una foto ma
 si tratta allo stesso modo: chi guarda il vault la cerca, e non la trova

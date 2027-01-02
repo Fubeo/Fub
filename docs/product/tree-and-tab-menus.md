@@ -207,9 +207,10 @@ Zoom (ingrandisci, riduci, ripristina) e adattamento della carta (larghezza e pa
 
 ## Dove si trova
 
-- `apps/client/src/panels/explorer.ts`, `explorer-selection.ts` e
-  `document.ts`: i menu dell'albero, della scelta, delle schede e del
-  riquadro;
+- `apps/client/src/panels/explorer-rows.ts`, `explorer-entries.ts` ed
+  `explorer-selection.ts`: i menu dell'albero e della scelta;
+- `apps/client/src/panels/document-tabs.ts`, `document-head.ts` e
+  `pane-menu.ts`: i menu delle schede e del riquadro;
 - `apps/client/src/ui/commands.ts` (`newEntries`): l'elenco del menu «Nuovo»;
 - `apps/client/src/ui/inspector-tabs.ts`: i gruppi, il contesto e «Altre
   schede» dell'ispettore;
