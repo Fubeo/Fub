@@ -44,7 +44,7 @@ import { onEvent } from "../state/kernel";
 import { nameJob, queuedJob } from "../panels/activity";
 import { state } from "../state/store";
 import { identifier } from "./a11y";
-import { transferNoteLine } from "./transfer-notes";
+import { transferNoteLine, transferNoteText } from "./transfer-notes";
 import { actions, openFrame } from "./dialogs";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { buildPart, partName, planParts, readDirectory, type ZipEntry } from "./zip-parts";
@@ -230,12 +230,15 @@ function option(label: string, value: string): HTMLOptionElement {
   return node;
 }
 
-/// Una riga dell'elenco per un documento.
-function docLine(doc: ImportedDoc): string {
+/// Una riga dell'elenco per un documento. L'esito di uno che non è entrato è
+/// una stringa inglese: se il rapporto dice la stessa cosa della stessa voce, di
+/// lì si prende la frase nella lingua di chi guarda.
+export function docLine(doc: ImportedDoc, log: readonly TransferNote[]): string {
   const outcome = doc.outcome;
+  const said = outcome.kind === "failed" ? log.find((note) => note.entry === doc.entry && note.message === outcome.value) : undefined;
   const what =
     outcome.kind === "failed"
-      ? t("import.outcome.failed", { reason: outcome.value })
+      ? t("import.outcome.failed", { reason: said === undefined ? outcome.value : transferNoteText(said) })
       : t(outcome.kind === "created" ? "import.outcome.created" : outcome.kind === "replaced" ? "import.outcome.replaced" : "import.outcome.skipped");
   return `${doc.doc} — ${what}`;
 }
@@ -542,7 +545,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     plan.hidden = false;
     const count = tally(result.documents);
     const lines = element("ul", "note-import-docs");
-    for (const doc of result.documents.slice(0, LISTED)) lines.append(element("li", `note-import-doc is-${doc.outcome.kind}`, docLine(doc)));
+    for (const doc of result.documents.slice(0, LISTED)) lines.append(element("li", `note-import-doc is-${doc.outcome.kind}`, docLine(doc, result.log)));
     if (result.documents.length > LISTED) lines.append(element("li", "note-import-more", plural(result.documents.length - LISTED, "import.more.one", "import.more")));
     const children: Node[] = [
       element("h3", "note-import-plan-title", heading),

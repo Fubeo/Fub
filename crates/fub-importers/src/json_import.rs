@@ -29,6 +29,7 @@ use crate::common::{
     MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
+use crate::source_errors as errors;
 
 /// Un collegamento Craft che non è nella forma standard, tenuto com'è.
 const CRAFT_LINKS: &str = "transfer.json.craft_links";
@@ -83,17 +84,19 @@ pub(crate) fn convert(
                 .any(|n| n.get("text").and_then(|t| t.as_str()).is_some());
             let keep = notes.iter().any(crate::keep::is_note);
             if bear && keep {
-                return Err(bad_args(
-                    "mixed Bear and Google Keep note shapes: refusing to discard either schema",
-                ));
+                return Err(errors::bad_file(errors::JSON_MIXED, source_name));
             }
             if bear {
                 return Ok(notes.iter().map(|n| bear_note(n, source_name)).collect());
             }
-            return Ok(notes
-                .iter()
-                .map(|n| crate::keep::note(n, source_name, beside))
-                .collect());
+            // Un elenco di un'altra app non è di Keep: letto come tale darebbe
+            // note vuote. Segue la strada di ogni altro JSON, che tiene tutto.
+            if keep || notes.is_empty() {
+                return Ok(notes
+                    .iter()
+                    .map(|n| crate::keep::note(n, source_name, beside))
+                    .collect());
+            }
         }
         if crate::keep::is_note(value) {
             return Ok(vec![crate::keep::note(value, source_name, beside)]);
@@ -255,8 +258,8 @@ impl ImportProvider for JsonImport {
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
         let (text, encoding) = crate::text::read(source, host, false)?;
-        let value: serde_json::Value = serde_json::from_str(&text)
-            .map_err(|e| bad_args(format!("`{}` is not JSON: {e}", source.name)))?;
+        let value: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| errors::json(&source.name, &e))?;
         let notes = convert(&value, &source.name, &|_| None)?;
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);

@@ -24,11 +24,13 @@
 //! PDF si fanno dal tasto destro su una cartella.
 
 use fub_abi::command::CommandOutcome;
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::ExportRequest;
 use fub_abi::PluginError;
 
-use crate::common::bad_args;
+use crate::notes;
+use crate::source_errors as errors;
 
 /// Il vecchio «un PDF per nota».
 pub const TARGET_PDF: &str = "importers.pdf";
@@ -52,26 +54,23 @@ pub(crate) fn forward(
     debug_assert!(is_legacy_target(&request.target));
     let docs = request.selection.resolve(&*host)?;
     let doc = match docs.as_slice() {
-        [] => return Err(bad_args("nothing selected: the PDF would be empty")),
+        [] => return Err(errors::bad(errors::EXPORT_NOTHING_CHOSEN, Vec::new())),
         [doc] => doc,
         _ => {
-            return Err(bad_args(format!(
-                "`{}` now exports one note at a time with `{PDF_EXPORT_NOTE}`: \
-                 {} notes were selected. Call it once per note, or use \
-                 «Esporta in PDF…» on a folder in the app for one PDF of many notes",
-                request.target,
-                docs.len()
-            )))
+            return Err(errors::bad(
+                errors::EXPORT_PDF_ONE,
+                vec![
+                    notes::count("count", docs.len()),
+                    Arg::text("command", PDF_EXPORT_NOTE),
+                ],
+            ))
         }
     };
     match host.run_command(PDF_EXPORT_NOTE, serde_json::json!({ "note": doc.as_str() })) {
-        Err(PluginError::UnknownCommand(_)) => Err(PluginError::Unserved(
-            format!(
-                "`{}` is served by `{PDF_EXPORT_NOTE}`, which this build does not have",
-                request.target
-            )
-            .into(),
-        )),
+        Err(PluginError::UnknownCommand(_)) => Err(PluginError::Unserved(errors::said(
+            errors::EXPORT_PDF_MISSING,
+            Vec::new(),
+        ))),
         other => other,
     }
 }

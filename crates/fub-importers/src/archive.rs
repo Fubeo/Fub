@@ -30,10 +30,11 @@ use fub_abi::transfer::{
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, entry_stem, is_cancelled, join_doc_path, sanitize_component,
-    unserved, MAX_DOCS_PER_IMPORT, MAX_ENTRIES, MAX_SOURCE_BYTES, MAX_TOTAL_UNCOMPRESSED,
+    content_hash_hex, entry_stem, is_cancelled, join_doc_path, sanitize_component,
+    MAX_DOCS_PER_IMPORT, MAX_SOURCE_BYTES,
 };
 use crate::notes;
+use crate::source_errors::{self as errors, bad_file};
 use crate::zip;
 
 fn media_base(media: Option<&str>) -> Option<&str> {
@@ -53,7 +54,7 @@ fn route_entry(
     let ends = |extensions: &[&str]| extensions.iter().any(|e| lower.ends_with(e));
     let mut text = |markup: bool| -> Result<String, PluginError> {
         let (text, encoding) = crate::text::decode(bytes.to_vec(), markup)
-            .ok_or_else(|| bad_args(format!("entry `{name}` is not a text file")))?;
+            .ok_or_else(|| bad_file(errors::NOT_TEXT, name))?;
         report
             .log
             .extend(encoding.map(|note| note.about(label.to_string())));
@@ -149,18 +150,9 @@ impl ArchiveImport {
         entry_prefix: Option<&str>,
     ) -> Result<(), PluginError> {
         if bytes.len() as u64 > MAX_SOURCE_BYTES {
-            return Err(bad_args(format!(
-                "`{archive_name}` is {} bytes (max 64 MiB)",
-                bytes.len()
-            )));
+            return Err(too_big(archive_name));
         }
-        let archive = zip::parse(bytes)?;
-        if archive.entries.len() > MAX_ENTRIES {
-            return Err(bad_args(format!(
-                "`{archive_name}` lists {} entries (max {MAX_ENTRIES})",
-                archive.entries.len()
-            )));
-        }
+        let archive = zip::parse(bytes, archive_name)?;
         let mut total: u64 = 0;
         let mut seen_names: HashSet<String> = HashSet::new();
         // An export of Notion is read as a whole before its entries are
@@ -182,7 +174,7 @@ impl ArchiveImport {
                 }
                 // A failure is kept too: the main pass reports it without
                 // inflating the entry, and counting it, a second time.
-                let extracted = zip::extract_entry(archive.data(), entry, &mut total);
+                let extracted = zip::extract_entry(&archive, entry, &mut total);
                 let over = matches!(extracted, Err(zip::EntryFailure::Archive(_)));
                 early.insert(index, extracted);
                 if over {
@@ -237,7 +229,7 @@ impl ArchiveImport {
             // Una sola volta per voce: il giro principale riusa questi byte.
             let extracted = early
                 .entry(index)
-                .or_insert_with(|| zip::extract_entry(archive.data(), entry, &mut total));
+                .or_insert_with(|| zip::extract_entry(&archive, entry, &mut total));
             over = matches!(extracted, Err(zip::EntryFailure::Archive(_)));
             Some(String::from_utf8_lossy(extracted.as_ref().ok()?).into_owned())
         });
@@ -264,30 +256,13 @@ impl ArchiveImport {
             // name that sanitizes to nothing, is a per-entry failure — the
             // archive stays valid.
             if is_traversal(&entry.name) {
-                report.documents.push(fub_abi::transfer::ImportedDocument {
-                    doc: request.destination("unsafe-entry.md"),
-                    outcome: ImportOutcome::Failed(format!(
-                        "entry `{}` escapes the archive root: skipped",
-                        entry.name
-                    )),
-                    entry: Some(entry_label(archive_name, &entry.name, entry_prefix)),
-                });
-                report.log.push(
-                    notes::warning(
-                        notes::ARCHIVE_ENTRY_ESCAPES,
-                        vec![Arg::text("entry", entry.name.as_str())],
-                    )
-                    .about(entry_label(
-                        archive_name,
-                        &entry.name,
-                        entry_prefix,
-                    )),
-                );
+                let label = entry_label(archive_name, &entry.name, entry_prefix);
+                escaped(&entry.name, label, request, report);
                 continue;
             }
             let extracted = match early.remove(&index) {
                 Some(extracted) => extracted,
-                None => zip::extract_entry(archive.data(), entry, &mut total),
+                None => zip::extract_entry(&archive, entry, &mut total),
             };
             let bytes = match extracted {
                 Ok(b) => b,
@@ -301,30 +276,14 @@ impl ArchiveImport {
                     if is_cancelled(&e) {
                         return Err(e);
                     }
-                    let msg = e.to_string();
-                    report.documents.push(fub_abi::transfer::ImportedDocument {
-                        doc: request.destination("unreadable-entry.md"),
-                        outcome: ImportOutcome::Failed(msg.clone()),
-                        entry: Some(entry_label(archive_name, &entry.name, entry_prefix)),
-                    });
-                    report.log.push(notes::failed(&e).about(entry_label(
-                        archive_name,
-                        &entry.name,
-                        entry_prefix,
-                    )));
                     if abort {
-                        return Err(bad_args(format!(
-                            "`{archive_name}` aborted: archive exceeds safety budget"
-                        )));
+                        return Err(e);
                     }
+                    let label = entry_label(archive_name, &entry.name, entry_prefix);
+                    unreadable(&e, label, request, report);
                     continue;
                 }
             };
-            if total > MAX_TOTAL_UNCOMPRESSED {
-                return Err(bad_args(format!(
-                    "`{archive_name}` exceeds the 256 MiB total budget"
-                )));
-            }
             let label = entry_label(archive_name, &entry.name, entry_prefix);
             let done = match &notion {
                 Some(layout) => self.import_notion_entry(
@@ -353,13 +312,7 @@ impl ArchiveImport {
             };
             if let Err(failure) = done {
                 let e = failure.skippable()?;
-                let msg = e.to_string();
-                report.documents.push(fub_abi::transfer::ImportedDocument {
-                    doc: request.destination("unreadable-entry.md"),
-                    outcome: ImportOutcome::Failed(msg.clone()),
-                    entry: Some(label.clone()),
-                });
-                report.log.push(notes::failed(&e).about(label));
+                unreadable(&e, label, request, report);
             }
         }
         Ok(())
@@ -445,8 +398,7 @@ impl ArchiveImport {
                 // Keep archive naming and collision policy, but use the same
                 // value/provenance representation as a direct CSV import.
                 let forced = (ext == "tsv").then_some(b'\t');
-                let table = crate::csv::parse_table(&text, forced)
-                    .map_err(|e| bad_args(format!("entry `{name}`: {e}")))?;
+                let table = crate::csv::parse_table(&text, name, forced)?;
                 let source_file = format!("{archive_name}:{name}");
                 let mut f = folder.clone();
                 f.push(sanitize_component(&stem).unwrap_or_else(|| "csv".to_string()));
@@ -477,8 +429,8 @@ impl ArchiveImport {
                 Ok(())
             }
             Route::Json(text) => {
-                let value: serde_json::Value = serde_json::from_str(&text)
-                    .map_err(|e| bad_args(format!("entry `{name}` is not JSON: {e}")))?;
+                let value: serde_json::Value =
+                    serde_json::from_str(&text).map_err(|e| errors::json(name, &e))?;
                 let source_file = format!("{archive_name}:{name}");
                 let notes = crate::json_import::convert(&value, &source_file, &|file| {
                     beside(names, name, file)
@@ -566,8 +518,7 @@ impl ArchiveImport {
                 let mut folder = folder.clone();
                 let mut file = format!("{stem}.md");
                 let text = if ext == "note" && root.as_deref() == Some("note") {
-                    let note = crate::tomboy::parse_tomboy(&text)
-                        .map_err(|e| bad_args(format!("entry `{name}`: {e}")))?;
+                    let note = crate::tomboy::parse_tomboy(&text, name)?;
                     folder.extend(note.folder());
                     file = note.file();
                     crate::tomboy::to_markdown(&note, &source_file, label, report)
@@ -589,12 +540,8 @@ impl ArchiveImport {
                 let doc_name = join_doc_path(&folder, &format!("{stem}.{ext}"))
                     .unwrap_or_else(|| format!("{stem}.bin"));
                 if is_text_ext(&ext) {
-                    let text = std::str::from_utf8(bytes).map_err(|e| {
-                        bad_args(format!(
-                            "entry `{name}` is not UTF-8 text (invalid byte at offset {})",
-                            e.valid_up_to()
-                        ))
-                    })?;
+                    let text =
+                        std::str::from_utf8(bytes).map_err(|_| bad_file(errors::NOT_TEXT, name))?;
                     self.write_raw(doc_name, text, label, request, host, report, seen)
                 } else {
                     self.write_binary(doc_name, bytes, label, request, host, report, seen)
@@ -623,8 +570,7 @@ impl ArchiveImport {
         let doc_name = |path: &str| {
             let parts: Vec<String> = path.split('/').map(str::to_string).collect();
             let (file, folder) = parts.split_last().expect("split gives one part");
-            join_doc_path(folder, file)
-                .ok_or_else(|| bad_args(format!("entry `{name}` has no usable name")))
+            join_doc_path(folder, file).ok_or_else(|| bad_file(errors::NAME_UNUSABLE, name))
         };
         if layout.is_database(name) {
             // The CSV stays a file of the vault, byte for byte: the links
@@ -684,8 +630,7 @@ impl ArchiveImport {
         if crate::notion_export::has_extension(name, "md")
             || crate::notion_export::has_extension(name, "markdown")
         {
-            let text = std::str::from_utf8(bytes)
-                .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
+            let text = std::str::from_utf8(bytes).map_err(|_| bad_file(errors::NOT_TEXT, name))?;
             let converted = layout.page(name, text);
             for warning in converted.warnings {
                 report
@@ -812,7 +757,7 @@ impl ArchiveImport {
                 }
                 n += 1;
                 if n > 10_000 {
-                    return Err(bad_args("too many same-named entries in archive").into());
+                    return Err(bad_file(errors::NAMES_ALIKE, &doc_name).into());
                 }
             }
         }
@@ -879,6 +824,41 @@ fn limit_reached(key: &str, label: &str) -> fub_abi::transfer::TransferNote {
     notes::warning(key, vec![notes::count("limit", MAX_DOCS_PER_IMPORT)]).about(label.to_string())
 }
 
+/// L'archivio scelto passa il tetto di un file.
+fn too_big(archive: &str) -> PluginError {
+    errors::bad(
+        errors::FILE_TOO_BIG,
+        vec![errors::file(archive), errors::limit_mib(MAX_SOURCE_BYTES)],
+    )
+}
+
+/// Una voce che uscirebbe dalla cartella di destinazione resta fuori: lo dicono
+/// il suo esito e una riga del rapporto.
+fn escaped(name: &str, label: String, request: &ImportRequest, report: &mut ImportReport) {
+    let note = notes::warning(notes::ARCHIVE_ENTRY_ESCAPES, vec![Arg::text("entry", name)]);
+    report.documents.push(fub_abi::transfer::ImportedDocument {
+        doc: request.destination("unsafe-entry.md"),
+        outcome: ImportOutcome::Failed(note.message.clone()),
+        entry: Some(label.clone()),
+    });
+    report.log.push(note.about(label));
+}
+
+/// Una voce che non si legge resta fuori, come in [`escaped`].
+fn unreadable(
+    error: &PluginError,
+    label: String,
+    request: &ImportRequest,
+    report: &mut ImportReport,
+) {
+    report.documents.push(fub_abi::transfer::ImportedDocument {
+        doc: request.destination("unreadable-entry.md"),
+        outcome: notes::outcome(error),
+        entry: Some(label.clone()),
+    });
+    report.log.push(notes::failed(error).about(label));
+}
+
 impl ArchiveImport {
     fn import_tar_bytes(
         &mut self,
@@ -888,7 +868,7 @@ impl ArchiveImport {
         host: &mut dyn HostApi,
         report: &mut ImportReport,
     ) -> Result<(), PluginError> {
-        let entries = crate::tar::entries(bytes)?;
+        let entries = crate::tar::entries(bytes, archive_name)?;
         let mut seen = HashSet::new();
         let names: Vec<&str> = entries.iter().map(|(name, _)| name.as_str()).collect();
         let twins = crate::keep::html_twins(&names, |name| {
@@ -912,13 +892,7 @@ impl ArchiveImport {
             }
             let label = entry_label(archive_name, name, None);
             if is_traversal(name) {
-                report.documents.push(fub_abi::transfer::ImportedDocument {
-                    doc: request.destination("unsafe-entry.md"),
-                    outcome: ImportOutcome::Failed(format!(
-                        "entry `{name}` escapes the archive root"
-                    )),
-                    entry: Some(label),
-                });
+                escaped(name, label, request, report);
                 continue;
             }
             if let Err(failure) = self.import_entry(
@@ -933,11 +907,7 @@ impl ArchiveImport {
                 &names,
             ) {
                 let e = failure.skippable()?;
-                report.documents.push(fub_abi::transfer::ImportedDocument {
-                    doc: request.destination("unreadable-entry.md"),
-                    outcome: ImportOutcome::Failed(e.to_string()),
-                    entry: Some(label),
-                });
+                unreadable(&e, label, request, report);
             }
         }
         Ok(())
@@ -1031,17 +1001,20 @@ impl ImportProvider for ArchiveImport {
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
         if source.len() > MAX_SOURCE_BYTES {
-            return Err(bad_args("archive exceeds 64 MiB"));
+            return Err(too_big(&source.name));
         }
         let bytes = source.read_all(host)?;
         if source.extension().as_deref() == Some("bear2bk") {
-            let archive = zip::parse(&bytes)?;
+            let archive = zip::parse(&bytes, &source.name)?;
             let has_readable_notes = archive.entries.iter().any(|entry| {
                 let name = entry.name.to_ascii_lowercase();
                 name.ends_with(".json") || name.ends_with(".md") || name.ends_with(".markdown")
             });
             if !has_readable_notes {
-                return Err(unserved("Bear native SQLite backup has no readable JSON/Markdown notes; export from Bear as Markdown or JSON before importing"));
+                return Err(PluginError::Unserved(errors::said(
+                    errors::BEAR_BACKUP,
+                    vec![errors::file(&source.name)],
+                )));
             }
         }
         let mut report = ImportReport::new(request.mode);
@@ -1179,10 +1152,8 @@ mod tests {
             &ImportRequest::apply(),
             &mut host,
         );
-        assert!(direct
-            .unwrap_err()
-            .to_string()
-            .contains("3 cells but header has 2"));
+        let direct = notes::failed(&direct.unwrap_err());
+        assert!(direct.message.contains("3 cells but header has 2"));
         let source = ImportSource::from_bytes("bundle.zip", stored_zip("rows.csv", csv.as_bytes()));
         let report = ArchiveImport
             .import(&source, &ImportRequest::apply(), &mut host)
@@ -1210,7 +1181,7 @@ mod tests {
             .unwrap();
         assert_eq!(preview.documents, applied.documents);
         assert!(
-            matches!(&applied.documents[0].outcome, ImportOutcome::Failed(msg) if msg.contains("view.base") && msg.contains("invalid byte at offset 2"))
+            matches!(&applied.documents[0].outcome, ImportOutcome::Failed(msg) if msg.contains("view.base") && msg.contains("UTF-8"))
         );
         assert!(host.list_documents(None).unwrap().items.is_empty());
     }
@@ -1228,7 +1199,7 @@ mod tests {
             .expect("a CRC failure is one bad entry");
         assert_eq!(report.documents.len(), 1);
         assert!(
-            matches!(&report.documents[0].outcome, ImportOutcome::Failed(msg) if msg.contains("CRC")),
+            matches!(&report.documents[0].outcome, ImportOutcome::Failed(msg) if msg.contains("budget.md") && msg.contains("is damaged inside the archive")),
             "{:?}",
             report.documents[0].outcome
         );
@@ -1264,7 +1235,7 @@ mod tests {
         let error = ArchiveImport
             .import(&opaque, &ImportRequest::apply(), &mut host)
             .unwrap_err();
-        assert!(error.to_string().contains("SQLite"));
+        assert!(notes::failed(&error).message.contains("SQLite"));
         assert_eq!(host.list_documents(None).unwrap().items.len(), 2);
     }
 }

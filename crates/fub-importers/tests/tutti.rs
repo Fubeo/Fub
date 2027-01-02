@@ -6,6 +6,7 @@
 mod bear_e_textbundle;
 mod codifiche;
 mod comandi_in_italiano;
+mod errori_in_due_lingue;
 mod import_senza_perdite;
 mod notion_daily;
 mod notion_export;

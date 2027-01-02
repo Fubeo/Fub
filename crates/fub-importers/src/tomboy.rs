@@ -10,9 +10,10 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, resolve_destination, write_doc};
+use crate::common::{resolve_destination, write_doc};
 use crate::notes;
 use crate::notion::{code_span, escape, guard_lines, longest_run, wikilink};
+use crate::source_errors::{self as errors, bad_file};
 use crate::xml_helper::{self, OpenTag, XmlSink};
 
 /// Gli stili di una nota di Tomboy che il Markdown non ha: resta il testo.
@@ -485,12 +486,12 @@ impl XmlSink for TomboyCollector {
     }
 }
 
-pub(crate) fn parse_tomboy(text: &str) -> Result<TomboyNote, PluginError> {
+pub(crate) fn parse_tomboy(text: &str, name: &str) -> Result<TomboyNote, PluginError> {
     let mut collector = TomboyCollector::default();
-    xml_helper::parse_str(text, &mut collector)?;
+    xml_helper::parse_str(text, name, &mut collector)?;
     let mut note = collector.note;
     if note.title.is_empty() && note.body.trim().is_empty() {
-        return Err(bad_args("`.note` has neither title nor content"));
+        return Err(bad_file(errors::NOTHING_TO_IMPORT, name));
     }
     if note.title.is_empty() {
         note.title = "Untitled".to_string();
@@ -584,7 +585,7 @@ impl ImportProvider for TomboyImport {
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
         let (text, encoding) = crate::text::read(source, host, true)?;
-        let note = parse_tomboy(&text)?;
+        let note = parse_tomboy(&text, &source.name)?;
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);
         let folder = note.folder().unwrap_or_default();

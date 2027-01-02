@@ -17,7 +17,7 @@ vi.mock("../host/query", () => ({ vaultFolders: () => Promise.resolve({ items: [
 const { zip } = await import("../__fixtures__/zip");
 const { forwardNotice } = await import("../state/kernel");
 const { state } = await import("../state/store");
-const { airtableBase, droppedSource, newJobId, notionId, openNoteImport, planOf, queuedJob, savedTokens, sourceJson, tally } = await import("./note-import");
+const { airtableBase, docLine, droppedSource, newJobId, notionId, openNoteImport, planOf, queuedJob, savedTokens, sourceJson, tally } = await import("./note-import");
 const { readDirectory } = await import("./zip-parts");
 
 const settle = async () => {
@@ -110,6 +110,16 @@ describe("le regole della finestra d'import", () => {
     });
     expect(plan.losses).toEqual(["altro"]);
     expect(plan.log).toEqual(log);
+  });
+
+  it("il perché di una voce non entrata si legge in italiano, come nel rapporto", () => {
+    const message = "`note/rotta.md` is not a readable text file: save it as UTF-8 text, then retry";
+    const doc = { doc: "note/rotta.md", outcome: { kind: "failed" as const, value: message }, entry: "note/rotta.md" };
+    const args = [{ name: "name", value: { kind: "text" as const, value: "note/rotta.md" } }];
+    const log = [{ level: "warning" as const, message, entry: "note/rotta.md", text: { key: "transfer.error.not_text", args } }];
+    expect(docLine(doc, log)).toContain("«note/rotta.md» non è un file di testo leggibile");
+    // Una voce di cui il rapporto non dice niente tiene il testo che ha.
+    expect(docLine(doc, [])).toContain(message);
   });
 
   it("un link Notion con data, trattini canonici o due id nel path restituisce l'id giusto", () => {

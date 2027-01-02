@@ -4,8 +4,9 @@
 //! themselves are read by [`crate::bundle`], shared with ZIP archives.
 
 use crate::bundle;
-use crate::common::{bad_args, link_target, MAX_DOCS_PER_IMPORT};
+use crate::common::{link_target, MAX_DOCS_PER_IMPORT};
 use crate::notes;
+use crate::source_errors::{self as errors, bad_file};
 use crate::zip;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
@@ -93,7 +94,7 @@ pub(crate) fn relink(text: &str, to: impl Fn(&str) -> Option<String>) -> String 
 }
 
 fn looks_like_textpack(data: &[u8]) -> bool {
-    zip::parse(data).is_ok_and(|archive| bundle::has_bundle(&archive.entries))
+    zip::parse(data, "").is_ok_and(|archive| bundle::has_bundle(&archive.entries))
 }
 
 #[derive(Default)]
@@ -140,12 +141,9 @@ impl ImportProvider for TextpackImport {
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
         let bytes = source.read_all(host)?;
-        let archive = zip::parse(&bytes)?;
+        let archive = zip::parse(&bytes, &source.name)?;
         if !bundle::has_bundle(&archive.entries) {
-            return Err(bad_args(format!(
-                "`{}`: no folder with info.json and text.* found",
-                source.name
-            )));
+            return Err(bad_file(errors::BUNDLE_MISSING, &source.name));
         }
         let mut report = ImportReport::new(request.mode);
         let mut pack = bundle::Source {

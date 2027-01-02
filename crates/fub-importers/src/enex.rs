@@ -26,10 +26,11 @@ use fub_abi::PluginError;
 use md5::Digest;
 
 use crate::common::{
-    bad_args, base64_decode, content_hash_hex, resolve_destination, sanitize_component,
-    write_asset, write_doc, MAX_ENTRY_BYTES,
+    base64_decode, content_hash_hex, resolve_destination, sanitize_component, write_asset,
+    write_doc, MAX_ENTRY_BYTES,
 };
 use crate::notes;
+use crate::source_errors::{self as errors, bad_file};
 use crate::xml_helper::{self, OpenTag, XmlSink};
 
 /// Una risorsa con una codifica diversa da base64: `{name}` è il suo nome,
@@ -378,7 +379,7 @@ impl XmlSink for Collector {
 /// Parse ENEX text into per-note Markdown. Exported for archive fan-out.
 pub fn parse_enex(text: &str, source_name: &str) -> Result<Vec<EnexNote>, PluginError> {
     let mut col = Collector::new();
-    xml_helper::parse_str(text, &mut col)?;
+    xml_helper::parse_str(text, source_name, &mut col)?;
     let mut out = Vec::with_capacity(col.notes.len());
     for raw in col.notes {
         out.push(convert_note(raw, source_name)?);
@@ -651,7 +652,7 @@ impl ImportProvider for EnexImport {
         let (text, encoding) = crate::text::read(source, host, true)?;
         let notes = parse_enex(&text, &source.name)?;
         if notes.is_empty() {
-            return Err(bad_args(format!("`{}`: no notes found", source.name)));
+            return Err(bad_file(errors::NOTHING_TO_IMPORT, &source.name));
         }
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);

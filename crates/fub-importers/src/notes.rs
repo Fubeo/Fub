@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 
 use fub_abi::locale::Locale;
 use fub_abi::text::{Arg, Message, StringCatalog, Strings, Text};
-use fub_abi::transfer::{NoteLevel, TransferNote};
+use fub_abi::transfer::{ImportOutcome, NoteLevel, TransferNote};
 use fub_abi::PluginError;
 
 /// La lingua di ripiego per una lingua che il catalogo non ha: la stessa del
@@ -153,8 +153,8 @@ const COMMON: &[Phrase] = &[
     ),
     (
         NOTION_DATABASE_FAILED,
-        "Il database di Notion «{name}» resta un file e le sue righe non diventano note: {reason}",
-        "Notion database `{name}` kept as a file, its rows did not become notes: {reason}",
+        "Il database di Notion «{name}» resta un file e le sue righe non diventano note",
+        "Notion database `{name}` kept as a file, its rows did not become notes",
     ),
     (
         NOTION_DATABASE_NOT_TEXT,
@@ -252,6 +252,7 @@ const GROUPS: &[&[Phrase]] = &[
     crate::json_import::PHRASES,
     crate::keep::PHRASES,
     crate::outline::PHRASES,
+    crate::source_errors::PHRASES,
     crate::text::PHRASES,
     crate::tomboy::PHRASES,
     crate::xml_generic::PHRASES,
@@ -326,12 +327,35 @@ pub(crate) fn info(key: &str, args: Vec<Arg>) -> TransferNote {
 /// prefisso inglese della variante che `to_string` aggiungerebbe. Una chiave
 /// che nessuno qui sa risolvere resta la chiave, onesta e cercabile.
 pub(crate) fn reason(error: &PluginError) -> Arg {
-    Arg::text("reason", error.message().to_string())
+    let detail =
+        crate::source_errors::known(error).map_or_else(|| error.message().to_string(), english);
+    Arg::text("reason", detail)
+}
+
+/// Ciò che il rapporto dice di un'operazione fallita: la frase dell'errore
+/// quando ne ha una nel catalogo, che si legge nella lingua di chi guarda,
+/// altrimenti [`FAILED`] con il dettaglio. Una frase non si annida in un'altra:
+/// un argomento è testo già scritto, e resterebbe in una lingua sola.
+pub(crate) fn failure(error: &PluginError) -> Message {
+    match crate::source_errors::known(error) {
+        Some(said) => said.clone(),
+        None => message(FAILED, vec![reason(error)]),
+    }
 }
 
 /// Un'operazione su una voce fallita, come avviso.
 pub(crate) fn failed(error: &PluginError) -> TransferNote {
-    warning(FAILED, vec![reason(error)])
+    note(NoteLevel::Warning, failure(error))
+}
+
+/// L'esito di una voce fallita. Il contratto porta una stringa e non una
+/// chiave: è lo stesso inglese della riga di [`failed`], e da lì il client
+/// ritrova la frase nella lingua di chi guarda.
+pub(crate) fn outcome(error: &PluginError) -> ImportOutcome {
+    ImportOutcome::Failed(match crate::source_errors::known(error) {
+        Some(said) => english(said),
+        None => error.to_string(),
+    })
 }
 
 /// Un numero come argomento: le quantità del rapporto stanno tutte in un

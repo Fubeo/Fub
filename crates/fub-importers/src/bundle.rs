@@ -9,11 +9,12 @@
 
 use crate::archive::{entry_label, is_noise, is_traversal, EntryError};
 use crate::common::{
-    bad_args, content_hash_hex, entry_stem, resolve_binary_destination, resolve_destination,
+    content_hash_hex, entry_stem, resolve_binary_destination, resolve_destination,
     sanitize_component, title_file_stem, write_asset, write_doc, yaml_scalar, MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
 use crate::prose::{self, LineKind};
+use crate::source_errors::{self as errors, bad, bad_file};
 use crate::textpack::{bare_end, relink};
 use crate::zip::{self, EntryFailure, ZipArchive, ZipEntry};
 use fub_abi::rules::tag::tag_from_name;
@@ -238,7 +239,7 @@ impl Source<'_, '_> {
             Some(extracted) => extracted,
             None => {
                 let entry = &self.archive.entries[index];
-                zip::extract_entry(self.archive.data(), entry, self.total)
+                zip::extract_entry(self.archive, entry, self.total)
             }
         };
         extracted.map_err(|failure| match failure {
@@ -345,7 +346,7 @@ fn failed(
     let label = source.label(index);
     report.documents.push(ImportedDocument {
         doc: request.destination("unreadable-entry.md"),
-        outcome: ImportOutcome::Failed(error.to_string()),
+        outcome: notes::outcome(error),
         entry: Some(label.clone()),
     });
     report.log.push(notes::failed(error).about(label));
@@ -386,17 +387,18 @@ fn read_info(source: &mut Source<'_, '_>, index: usize) -> Result<Value, Stop> {
     // Chi non è un TextBundle lascia la voce a chi viene dopo.
     source.early.insert(index, Ok(bytes.clone()));
     let info: Value = serde_json::from_slice(&bytes).map_err(|e| {
-        Stop::Entry(bad_args(format!(
-            "`{}`: info.json is not JSON: {e}",
-            source.name
-        )))
+        // Il file di cui parla è quello dentro l'archivio: è lui da correggere.
+        Stop::Entry(errors::json(source.entry_name(index), &e))
     })?;
     let version = info.get("version").and_then(Value::as_u64).unwrap_or(0);
     if version != 2 && version != 1 {
-        return Err(Stop::Entry(bad_args(format!(
-            "`{}`: unsupported textbundle version {version} (expected 2)",
-            source.name
-        ))));
+        return Err(Stop::Entry(bad(
+            errors::BUNDLE_VERSION,
+            vec![
+                errors::file(source.entry_name(index)),
+                Arg::text("version", version.to_string()),
+            ],
+        )));
     }
     source.early.remove(&index);
     Ok(info)
@@ -440,7 +442,7 @@ fn plan(
     let html = matches!(file.as_str(), "text.html" | "text.htm" | "text.xhtml");
     let (mut markdown, encoding) = crate::text::decode(bytes, html)
         .filter(|(text, _)| !text.contains('\0') && !text.starts_with("{\\rtf"))
-        .ok_or_else(|| bad_args(format!("`{file}` is not a text file")))?;
+        .ok_or_else(|| bad_file(errors::NOT_TEXT, source.entry_name(text)))?;
     let label = if single {
         source.name.to_string()
     } else {

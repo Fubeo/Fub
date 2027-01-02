@@ -17,6 +17,7 @@ use fub_abi::PluginError;
 
 use crate::notes;
 use crate::receipts;
+use crate::source_errors::{self as errors, bad_file};
 
 /// Largest single source accepted without an explicit chunked path.
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
@@ -444,7 +445,7 @@ pub fn write_doc(
                 host.create_document(doc, text).map(|()| None)
             })
         };
-        done?.map_or_else(ImportOutcome::Failed, |()| outcome)
+        done?.map_or_else(|error| notes::outcome(&error), |()| outcome)
     } else {
         outcome
     };
@@ -458,13 +459,13 @@ pub fn write_doc(
 
 /// L'esito di una scrittura: `Err` ferma l'import, `Ok(Err)` è una riga
 /// [`ImportOutcome::Failed`] del rapporto.
-type Written = Result<Result<(), String>, PluginError>;
+type Written = Result<Result<(), PluginError>, PluginError>;
 
 fn failed(error: PluginError) -> Written {
     if is_cancelled(&error) {
         Err(error)
     } else {
-        Ok(Err(error.to_string()))
+        Ok(Err(error))
     }
 }
 
@@ -534,7 +535,7 @@ pub fn write_asset(
                 host.write_document_bytes(doc, bytes, base).map(Some)
             })
         });
-        done?.map_or_else(ImportOutcome::Failed, |()| outcome)
+        done?.map_or_else(|error| notes::outcome(&error), |()| outcome)
     } else {
         outcome
     };
@@ -651,7 +652,7 @@ impl fub_abi::transfer::ImportProvider for TextImport {
         let (text, encoding) = crate::text::read(source, host, false)?;
         let stem = source
             .stem()
-            .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
+            .ok_or_else(|| bad_file(errors::NAME_UNUSABLE, &source.name))?;
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));

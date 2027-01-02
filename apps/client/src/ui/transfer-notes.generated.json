@@ -726,16 +726,16 @@
       "en": "formulas/rollups kept as computed values; relations kept as [[name]] links"
     },
     "transfer.connector.airtable_no_schema": {
-      "it": "Non si è letto com'è fatta la base ({reason}): il titolo di ogni nota viene dal campo «Name» o «Title», se c'è. Con il permesso schema.bases:read sul token viene dal campo principale",
-      "en": "the base structure could not be read ({reason}): each note takes its title from the `Name` or `Title` field, if there is one. With the schema.bases:read permission on the token it comes from the primary field"
+      "it": "Non si è letto com'è fatta la base: il titolo di ogni nota viene dal campo «Name» o «Title», se c'è. Con il permesso schema.bases:read sul token viene dal campo principale",
+      "en": "the base structure could not be read: each note takes its title from the `Name` or `Title` field, if there is one. With the schema.bases:read permission on the token it comes from the primary field"
     },
     "transfer.connector.airtable_records_elsewhere": {
       "it": "{count} collegamenti portano a record che non sono in questo import: resta il loro id",
       "en": "{count} links point to records that are not in this import: their id stays"
     },
     "transfer.connector.airtable_table_failed": {
-      "it": "La tabella «{table}» non è stata letta: {reason}",
-      "en": "table `{table}`: {reason}"
+      "it": "La tabella «{table}» non è stata letta",
+      "en": "table `{table}` could not be read"
     },
     "transfer.connector.attachment_not_placed": {
       "it": "L'allegato «{name}» non è stato messo nel vault ({reason}): la nota tiene il suo URL",
@@ -778,12 +778,12 @@
       "en": "{owner}: rate limited (429), retry {attempt}/{retries} after {wait}s"
     },
     "transfer.connector.relation_cut": {
-      "it": "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci ({reason})",
-      "en": "row `{title}`: only the first entries of the relation `{property}` came in ({reason})"
+      "it": "Riga «{title}»: della relazione «{property}» sono entrate solo le prime voci",
+      "en": "row `{title}`: only the first entries of the relation `{property}` came in"
     },
     "transfer.connector.row_content_failed": {
-      "it": "Riga «{title}»: il contenuto della pagina non è stato letto ({reason}); la nota ha solo le proprietà",
-      "en": "row `{title}`: the page content could not be read ({reason}); the note only has the properties"
+      "it": "Riga «{title}»: il contenuto della pagina non è stato letto; la nota ha solo le proprietà",
+      "en": "row `{title}`: the page content could not be read; the note only has the properties"
     },
     "transfer.connector.row_formula_kept": {
       "it": "Riga «{title}»: la formula «{property}» resta come valore (non tradotta)",
@@ -860,6 +860,270 @@
     "transfer.enex.resource_undecodable": {
       "it": "La risorsa «{name}» non è decodificabile ({reason}): resta solo come riferimento",
       "en": "resource `{name}` undecodable ({reason}): kept as reference only"
+    },
+    "transfer.error.airtable_no_base": {
+      "it": "Scrivi l'id della base di Airtable da importare: comincia con «app» e sta nell'indirizzo della base",
+      "en": "write the id of the Airtable base to import: it starts with `app` and is in the address of the base"
+    },
+    "transfer.error.airtable_no_tables": {
+      "it": "Nessuna tabella di Airtable da importare: scegline almeno una, o controlla che il token possa leggere la base",
+      "en": "no Airtable table to import: choose at least one, or check that the token can read the base"
+    },
+    "transfer.error.api_denied": {
+      "it": "{service} ha rifiutato il token (HTTP {status}) per «{entry}»: controlla che sia valido e che abbia accesso a ciò che vuoi importare",
+      "en": "{service} refused the token (HTTP {status}) for `{entry}`: check that it is valid and that it can reach what you want to import"
+    },
+    "transfer.error.api_empty_variable": {
+      "it": "La variabile d'ambiente «{name}», scelta per il token di {service}, è vuota: scrivici il token, poi riavvia Fub",
+      "en": "the environment variable `{name}`, chosen for the {service} token, is empty: write the token there, then restart Fub"
+    },
+    "transfer.error.api_network": {
+      "it": "Fub non riesce a raggiungere {service} per «{entry}»: controlla la connessione, poi riprova ({detail})",
+      "en": "Fub cannot reach {service} for `{entry}`: check the connection, then retry ({detail})"
+    },
+    "transfer.error.api_no_token": {
+      "it": "Manca il token di {service}: salvalo nella finestra di importazione, poi riprova",
+      "en": "the {service} token is missing: save it in the import window, then retry"
+    },
+    "transfer.error.api_not_found": {
+      "it": "{service} non trova «{entry}» (HTTP {status}): controlla l'indirizzo e che il token possa leggerlo",
+      "en": "{service} cannot find `{entry}` (HTTP {status}): check the address and that the token can read it"
+    },
+    "transfer.error.api_refused": {
+      "it": "{service} ha risposto con un errore (HTTP {status}) per «{entry}»: riprova fra qualche minuto",
+      "en": "{service} answered with an error (HTTP {status}) for `{entry}`: retry in a few minutes"
+    },
+    "transfer.error.api_refused_with": {
+      "it": "{service} ha risposto con un errore (HTTP {status}) per «{entry}»: {detail}",
+      "en": "{service} answered with an error (HTTP {status}) for `{entry}`: {detail}"
+    },
+    "transfer.error.api_unreadable": {
+      "it": "{service} ha risposto per «{entry}» con dati che Fub non legge: riprova fra qualche minuto",
+      "en": "{service} answered for `{entry}` with data Fub cannot read: retry in a few minutes"
+    },
+    "transfer.error.apple_notes": {
+      "it": "Fub non legge l'archivio di Note di Apple («{name}»): dall'app Note esporta le note in Markdown o in PDF, poi aggiungi quei file al vault",
+      "en": "Fub cannot read the Apple Notes store (`{name}`): export the notes from the Notes app as Markdown or PDF, then add those files to the vault"
+    },
+    "transfer.error.archive_damaged": {
+      "it": "«{name}» è rovinato o incompleto: scaricalo o esportalo di nuovo, poi riprova",
+      "en": "`{name}` is damaged or incomplete: download or export it again, then retry"
+    },
+    "transfer.error.archive_suspicious": {
+      "it": "«{name}» è compresso in modo sospetto: aperto diventerebbe enorme. Per sicurezza l'importazione si è fermata",
+      "en": "`{name}` is compressed in a suspicious way: once opened it would be huge. The import stopped to stay safe"
+    },
+    "transfer.error.archive_too_big": {
+      "it": "«{name}», una volta aperto, occupa più di {limit} MiB: dividilo in più archivi",
+      "en": "`{name}` takes more than {limit} MiB once opened: split it into several archives"
+    },
+    "transfer.error.archive_too_many": {
+      "it": "«{name}» contiene troppi file: il limite è {limit}. Dividilo in più archivi",
+      "en": "`{name}` holds too many files (max {limit}): split it into several archives"
+    },
+    "transfer.error.backup_lost": {
+      "it": "La copia di «{doc}» com'era prima dell'importazione manca o è rovinata: Fub non la può riportare indietro da solo",
+      "en": "the copy of `{doc}` as it was before the import is missing or damaged: Fub cannot bring it back by itself"
+    },
+    "transfer.error.backup_too_big": {
+      "it": "Le copie delle note da sostituire passano {limit} MiB: importa meno file alla volta. Nessuna nota è stata toccata",
+      "en": "the copies of the notes to replace exceed {limit} MiB: import fewer files at a time. No note was touched"
+    },
+    "transfer.error.bear_backup": {
+      "it": "«{name}» è una copia di riserva di Bear (SQLite) che Fub non legge: in Bear esporta le note in Markdown, poi importa quelle",
+      "en": "`{name}` is a Bear backup (SQLite) that Fub cannot read: export the notes from Bear as Markdown, then import those"
+    },
+    "transfer.error.bundle_missing": {
+      "it": "In «{name}» non c'è una nota TextBundle (una cartella con info.json e il testo): esportalo di nuovo, poi riprova",
+      "en": "`{name}` holds no TextBundle note (a folder with info.json and the text): export it again, then retry"
+    },
+    "transfer.error.bundle_version": {
+      "it": "«{name}» è un TextBundle di versione {version}, e Fub legge la 2: esportalo di nuovo nella versione 2",
+      "en": "`{name}` is a TextBundle of version {version}, and Fub reads version 2: export it again as version 2"
+    },
+    "transfer.error.csv_header": {
+      "it": "La prima riga di «{name}» è vuota: scrivici i nomi delle colonne, poi riprova",
+      "en": "the first row of `{name}` is empty: write the column names there, then retry"
+    },
+    "transfer.error.csv_quote": {
+      "it": "In «{name}» un testo fra virgolette non si chiude più: correggi le virgolette, poi riprova",
+      "en": "in `{name}` a quoted text never closes: fix the quotes, then retry"
+    },
+    "transfer.error.csv_too_long": {
+      "it": "«{name}» ha più di {limit} righe: dividilo in più file",
+      "en": "`{name}` has more than {limit} rows: split it into several files"
+    },
+    "transfer.error.csv_width": {
+      "it": "In «{name}» la riga {line} ha {cells} celle, ma l'intestazione ne ha {width}: correggi la riga o aggiungi i nomi che mancano, così niente va perso",
+      "en": "in `{name}` the row at line {line} has {cells} cells but header has {width}: fix the row or add the missing names, so that nothing gets lost"
+    },
+    "transfer.error.doc_twice": {
+      "it": "L'importazione scriverebbe due volte «{doc}»: rinomina uno dei due file, poi riprova",
+      "en": "the import would write `{doc}` twice: rename one of the two files, then retry"
+    },
+    "transfer.error.doc_unstable": {
+      "it": "«{doc}» continua a cambiare: chiudi chi la sta scrivendo, poi riprova",
+      "en": "`{doc}` keeps changing: close whatever is writing it, then retry"
+    },
+    "transfer.error.entry_damaged": {
+      "it": "«{name}» è rovinato dentro l'archivio: crea o scarica di nuovo l'archivio, poi riprova",
+      "en": "`{name}` is damaged inside the archive: create or download the archive again, then retry"
+    },
+    "transfer.error.entry_encrypted": {
+      "it": "«{name}» è protetto da password: crea di nuovo l'archivio senza password",
+      "en": "`{name}` is protected by a password: create the archive again without one"
+    },
+    "transfer.error.entry_method": {
+      "it": "«{name}» è compresso in un modo che Fub non legge: crea di nuovo l'archivio come ZIP normale",
+      "en": "`{name}` is compressed in a way Fub cannot read: create the archive again as a plain ZIP"
+    },
+    "transfer.error.entry_too_big": {
+      "it": "«{name}» è troppo grande: dentro un archivio il limite per un file è {limit} MiB",
+      "en": "`{name}` is too large: inside an archive a file can take at most {limit} MiB"
+    },
+    "transfer.error.export_doc_changed": {
+      "it": "«{doc}» è cambiata durante l'esportazione: riprova",
+      "en": "`{doc}` changed during the export: retry"
+    },
+    "transfer.error.export_doc_too_big": {
+      "it": "«{doc}» supera {limit} MiB e non sta in una riga del CSV: toglila dalla scelta, poi riprova",
+      "en": "`{doc}` is larger than {limit} MiB and does not fit a CSV row: leave it out, then retry"
+    },
+    "transfer.error.export_nothing_chosen": {
+      "it": "Non hai scelto nessuna nota da esportare",
+      "en": "you chose no note to export"
+    },
+    "transfer.error.export_nothing_read": {
+      "it": "Nessuna delle note scelte si legge: il file non è stato creato",
+      "en": "none of the chosen notes can be read: the file was not created"
+    },
+    "transfer.error.export_nothing_rendered": {
+      "it": "Nessuna delle note scelte si può convertire in HTML",
+      "en": "none of the chosen notes can be converted to HTML"
+    },
+    "transfer.error.export_nothing_rendered_why": {
+      "it": "Nessuna delle note scelte si può convertire in HTML: {detail}",
+      "en": "none of the chosen notes can be converted to HTML: {detail}"
+    },
+    "transfer.error.export_pdf_missing": {
+      "it": "Questa versione di Fub non sa esportare in PDF",
+      "en": "this version of Fub cannot export to PDF"
+    },
+    "transfer.error.export_pdf_one": {
+      "it": "Il PDF si esporta una nota alla volta, e qui ne hai scelte {count}: per più note usa «Esporta in PDF…» su una cartella, o in uno script chiama `{command}` una nota per volta",
+      "en": "the PDF takes one note at a time, and you chose {count}: for more notes use “Export to PDF…” on a folder, or in a script call `{command}` once per note"
+    },
+    "transfer.error.export_too_many": {
+      "it": "Hai scelto più di {limit} note: esportane meno alla volta",
+      "en": "you chose more than {limit} notes: export fewer at a time"
+    },
+    "transfer.error.file_too_big": {
+      "it": "«{name}» è troppo grande da importare: il limite è {limit} MiB. Dividilo in file più piccoli",
+      "en": "`{name}` is too large to import (max {limit} MiB): split it into smaller files"
+    },
+    "transfer.error.journal_consent": {
+      "it": "«{name}» è un diario personale: Fub lo importa solo col tuo consenso esplicito (opzione «journal_grant»). Il file non è stato toccato",
+      "en": "`{name}` is a personal journal: Fub imports it only with your explicit consent (the `journal_grant` option). The file was not touched"
+    },
+    "transfer.error.journal_damaged": {
+      "it": "Il registro di questa importazione è rovinato o di un'altra versione di Fub: Fub non può continuarla né annullarla, e non tocca altre note",
+      "en": "the record of this import is damaged or from another version of Fub: Fub can neither continue nor undo it, and touches no other note"
+    },
+    "transfer.error.journal_html": {
+      "it": "Il consenso per «{name}» c'è: ora rinomina il file con l'estensione .html e importalo di nuovo",
+      "en": "the consent for `{name}` is given: now rename the file with the .html extension and import it again"
+    },
+    "transfer.error.journal_too_big": {
+      "it": "L'importazione tocca troppi file per poterla annullare: importane meno alla volta",
+      "en": "the import touches too many files to be undone later: import fewer at a time"
+    },
+    "transfer.error.json_malformed": {
+      "it": "«{name}» non è un JSON valido (riga {line}): esportalo di nuovo, poi riprova",
+      "en": "`{name}` is not valid JSON (line {line}): export it again, then retry"
+    },
+    "transfer.error.json_mixed": {
+      "it": "«{name}» mescola note di Bear e di Google Keep: mettile in due file, così nessuna perde qualcosa",
+      "en": "`{name}` mixes Bear and Google Keep notes: put them in two files, so that none loses anything"
+    },
+    "transfer.error.name_unusable": {
+      "it": "Da «{name}» non si ricava un nome valido per una nota: rinomina il file, poi riprova",
+      "en": "`{name}` gives no valid name for a note: rename the file, then retry"
+    },
+    "transfer.error.names_alike": {
+      "it": "Troppi file dell'archivio hanno lo stesso nome di «{name}»: rinominane alcuni, poi riprova",
+      "en": "too many files in the archive have the same name as `{name}`: rename some of them, then retry"
+    },
+    "transfer.error.no_importer": {
+      "it": "Fub non sa importare «{name}»: controlla il tipo di file",
+      "en": "Fub cannot import `{name}`: check the kind of file"
+    },
+    "transfer.error.not_an_archive": {
+      "it": "«{name}» non è un archivio ZIP: controlla di avere scelto il file giusto",
+      "en": "`{name}` is not a ZIP archive: check that you picked the right file"
+    },
+    "transfer.error.not_text": {
+      "it": "«{name}» non è un file di testo leggibile: salvalo come testo UTF-8, poi riprova",
+      "en": "`{name}` is not a readable text file: save it as UTF-8 text, then retry"
+    },
+    "transfer.error.nothing_to_import": {
+      "it": "In «{name}» non c'è niente da importare",
+      "en": "there is nothing to import in `{name}`"
+    },
+    "transfer.error.notion_no_page": {
+      "it": "Scrivi l'indirizzo della pagina o del database di Notion da importare",
+      "en": "write the address of the Notion page or database to import"
+    },
+    "transfer.error.notion_too_many_blocks": {
+      "it": "Una pagina di Notion ha più di {limit} blocchi: dividila in Notion, poi riprova",
+      "en": "a Notion page has more than {limit} blocks: split it in Notion, then retry"
+    },
+    "transfer.error.notion_too_many_pages": {
+      "it": "Dalla pagina di Notion scelta ne scendono più di {limit}: importa una parte alla volta, partendo da una sottopagina",
+      "en": "more than {limit} pages hang from the chosen Notion page: import one part at a time, starting from a subpage"
+    },
+    "transfer.error.onenote": {
+      "it": "Fub non apre «{name}» di OneNote: in OneNote esporta le pagine in Word o in PDF, poi aggiungi quei file al vault",
+      "en": "Fub cannot open `{name}` from OneNote: export the pages from OneNote as Word or PDF, then add those files to the vault"
+    },
+    "transfer.error.page_address": {
+      "it": "Il titolo o l'indirizzo della pagina è troppo lungo per essere salvato nella nota",
+      "en": "the title or the address of the page is too long to be saved in the note"
+    },
+    "transfer.error.page_too_big": {
+      "it": "La pagina è troppo grande da ritagliare: il limite è {limit} MiB. Seleziona solo la parte che ti serve",
+      "en": "the page is too large to clip (max {limit} MiB): select only the part you need"
+    },
+    "transfer.error.preview_damaged": {
+      "it": "L'anteprima di questa importazione è rovinata o di un'altra versione di Fub: scartala e prepara di nuovo l'importazione",
+      "en": "the preview of this import is damaged or from another version of Fub: discard it and prepare the import again"
+    },
+    "transfer.error.preview_too_big": {
+      "it": "Le opzioni di questa importazione sono troppo lunghe da conservare: riducile, poi riprova",
+      "en": "the options of this import are too long to keep: shorten them, then retry"
+    },
+    "transfer.error.source_moved": {
+      "it": "«{name}» è cambiato mentre Fub lo leggeva: aspetta che sia fermo, poi riprova",
+      "en": "`{name}` changed while Fub was reading it: wait until it is still, then retry"
+    },
+    "transfer.error.tar_unsupported": {
+      "it": "«{name}» contiene collegamenti o nomi di file che Fub non legge: estrailo, poi importa uno ZIP dei suoi file",
+      "en": "`{name}` holds links or file names that Fub cannot read: extract it, then import a ZIP of its files"
+    },
+    "transfer.error.xml_entity": {
+      "it": "«{name}» usa alla riga {line} un'abbreviazione (entità XML) definita da sé, che Fub per sicurezza non apre: esportalo senza, poi riprova",
+      "en": "`{name}` uses at line {line} a shorthand of its own (an XML entity), which Fub does not expand to stay safe: export it without, then retry"
+    },
+    "transfer.error.xml_malformed": {
+      "it": "«{name}» è rovinato o scritto male alla riga {line}: esportalo di nuovo, poi riprova",
+      "en": "`{name}` is damaged or badly written at line {line}: export it again, then retry"
+    },
+    "transfer.error.xml_too_big": {
+      "it": "«{name}» contiene troppo testo, più di {limit} MiB: dividilo in più file",
+      "en": "`{name}` holds too much text, more than {limit} MiB: split it into several files"
+    },
+    "transfer.error.xml_too_deep": {
+      "it": "«{name}» ha più di {limit} elementi uno dentro l'altro: Fub non lo importa",
+      "en": "`{name}` nests more than {limit} elements one inside the other: Fub does not import it"
     },
     "transfer.export_html.embed_comments": {
       "it": "«{name}» è incorporata in parte: gli eventuali commenti di quel brano non entrano nel file",
@@ -1010,8 +1274,8 @@
       "en": "Notion database `{name}`: columns read as numbers: {columns}"
     },
     "transfer.notion.database_failed": {
-      "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note: {reason}",
-      "en": "Notion database `{name}` kept as a file, its rows did not become notes: {reason}"
+      "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note",
+      "en": "Notion database `{name}` kept as a file, its rows did not become notes"
     },
     "transfer.notion.database_not_text": {
       "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note: non è testo UTF-8",

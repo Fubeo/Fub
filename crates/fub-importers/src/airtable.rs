@@ -20,7 +20,7 @@ use fub_abi::PluginError;
 use serde_json::{Map, Value};
 
 use crate::common::{
-    bad_args, is_cancelled, resolve_destination, title_file_stem, write_doc, yaml_key, yaml_scalar,
+    is_cancelled, resolve_destination, title_file_stem, write_doc, yaml_key, yaml_scalar,
     yaml_text, MAX_DOCS_PER_IMPORT,
 };
 use crate::connectors::{
@@ -31,12 +31,13 @@ use crate::notes;
 use crate::notion;
 use crate::notion_api_properties::own_key;
 use crate::notion_dates::{api_value, NotionDate};
+use crate::source_errors::{self as errors, bad};
 
 /// Le formule e i rollup di Airtable restano valori calcolati, le relazioni restano link.
 const FORMULAS_KEPT: &str = "transfer.connector.airtable_formulas_kept";
 /// Una tabella Airtable che non si legge: `{table}` è il nome, `{reason}` il perché.
 const TABLE_FAILED: &str = "transfer.connector.airtable_table_failed";
-/// Lo schema della base non si legge: `{reason}` è il perché.
+/// Lo schema della base non si legge; il perché è la riga dopo.
 const NO_SCHEMA: &str = "transfer.connector.airtable_no_schema";
 /// `{count}` collegamenti a record che questo import non ha portato.
 const RECORDS_ELSEWHERE: &str = "transfer.connector.airtable_records_elsewhere";
@@ -50,13 +51,13 @@ pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
     ),
     (
         TABLE_FAILED,
-        "La tabella «{table}» non è stata letta: {reason}",
-        "table `{table}`: {reason}",
+        "La tabella «{table}» non è stata letta",
+        "table `{table}` could not be read",
     ),
     (
         NO_SCHEMA,
-        "Non si è letto com'è fatta la base ({reason}): il titolo di ogni nota viene dal campo «Name» o «Title», se c'è. Con il permesso schema.bases:read sul token viene dal campo principale",
-        "the base structure could not be read ({reason}): each note takes its title from the `Name` or `Title` field, if there is one. With the schema.bases:read permission on the token it comes from the primary field",
+        "Non si è letto com'è fatta la base: il titolo di ogni nota viene dal campo «Name» o «Title», se c'è. Con il permesso schema.bases:read sul token viene dal campo principale",
+        "the base structure could not be read: each note takes its title from the `Name` or `Title` field, if there is one. With the schema.bases:read permission on the token it comes from the primary field",
     ),
     (
         RECORDS_ELSEWHERE,
@@ -105,7 +106,7 @@ impl AirtableApiImport {
             .and_then(|v| v.as_str())
             .filter(|s| !s.is_empty())
             .map(str::to_string)
-            .ok_or_else(|| bad_args("airtable: set `options.base_id`"))?;
+            .ok_or_else(|| bad(errors::AIRTABLE_NO_BASE, Vec::new()))?;
         let tables = request
             .options
             .get("tables")
@@ -195,7 +196,7 @@ impl ImportProvider for AirtableApiImport {
         let mut report = ImportReport::new(request.mode);
         let tables = tables(&token, &base, wanted, source, host, &mut report.log)?;
         if tables.is_empty() {
-            return Err(bad_args("airtable: no tables selected or listed"));
+            return Err(bad(errors::AIRTABLE_NO_TABLES, Vec::new()));
         }
         report
             .log
@@ -225,7 +226,8 @@ fn tables(
         Ok((_, schema)) => schema_tables(&schema),
         Err(e) if wanted.is_empty() || is_cancelled(&e) => return Err(e),
         Err(e) => {
-            log.push(notes::warning(NO_SCHEMA, vec![notes::reason(&e)]).about(source.name.clone()));
+            log.push(notes::warning(NO_SCHEMA, Vec::new()).about(source.name.clone()));
+            log.push(notes::failed(&e).about(source.name.clone()));
             Vec::new()
         }
     };
@@ -275,12 +277,10 @@ fn read_records(
                 Err(e) if is_cancelled(&e) => return Err(e),
                 Err(e) => {
                     log.push(
-                        notes::warning(
-                            TABLE_FAILED,
-                            vec![Arg::text("table", table.name.as_str()), notes::reason(&e)],
-                        )
-                        .about(source.name.clone()),
+                        notes::warning(TABLE_FAILED, vec![Arg::text("table", table.name.as_str())])
+                            .about(source.name.clone()),
                     );
+                    log.push(notes::failed(&e).about(source.name.clone()));
                     break;
                 }
             };
