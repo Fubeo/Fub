@@ -21,7 +21,7 @@
 //!   gruppo che la scena non conosce): del tratto si sa solo la media.
 //! - Chi non ha un tratto, o ha quello del suo genitore, si scrive come sempre.
 
-use super::com_era::{ComEra, ComErano};
+use super::com_era::{ComEra, ComErano, DaCuiNasce, Letto};
 use super::copie::simile;
 use super::*;
 use vectorcraft_doc::AppearanceItem;
@@ -55,6 +55,8 @@ impl Spazio {
 pub(crate) struct Appunti {
     nodi: Vec<Node>,
     pub(super) com_erano: ComErano,
+    /// Ciò che il file diceva di ogni oggetto preso e di quelli che ha dentro.
+    letti: HashMap<NodeId, Letto>,
     spazi: HashMap<NodeId, Nello>,
 }
 
@@ -104,6 +106,7 @@ impl Appunti {
         Appunti {
             nodi: nodi.to_vec(),
             com_erano: ComErano::presi(nodi, copia),
+            letti: Letto::presi(nodi, copia),
             spazi,
         }
     }
@@ -186,6 +189,29 @@ impl<'a> Lavoro<'a> {
         if let Some(prima) = prima {
             lega(prima, nodo, &mut self.originali);
         }
+    }
+
+    /// L'oggetto di cui `nodo`, nuovo, è una copia: quello degli appunti
+    /// com'era lì, se il comando incolla, o quello del file.
+    pub(super) fn da_cui_nasce(&self, nodo: &Node) -> Option<DaCuiNasce<'_>> {
+        if let Some(Origine {
+            nodo: prima,
+            appunti: Some(appunti),
+        }) = self.originali.get(&nodo.id).copied()
+        {
+            let letto = appunti.letti.get(&prima.id)?;
+            return Some(DaCuiNasce {
+                elemento: &letto.elemento,
+                prima,
+                letto: Some(letto),
+            });
+        }
+        let elemento = self.originale(nodo)?;
+        Some(DaCuiNasce {
+            elemento,
+            prima: self.copia.documento.node(elemento.nodo?)?,
+            letto: None,
+        })
     }
 
     /// Dove si scrive `nodo`, nuovo, in un genitore che ha `locale` come

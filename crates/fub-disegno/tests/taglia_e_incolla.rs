@@ -35,7 +35,7 @@ struct Aperto {
 
 impl Aperto {
     fn di(testo: &str) -> Aperto {
-        let ds = common::disegni();
+        let ds = common::disegni_con_inter();
         ds.filtra(Filtro::Tutte);
         let (d, _) = Disegno::apri_con(&ds, testo).expect("si apre");
         let testo = testo.to_string();
@@ -287,4 +287,147 @@ fn un_connettore_tagliato_coi_suoi_oggetti_resta_agganciato() {
         assert!(a.testo.contains(&format!(" id=\"{id}\"")), "{}", a.testo);
     }
     assert!(a.testo.contains(LIVELLO));
+}
+
+/// Le forme del formato, le forme semplici e i testi: ciò che ognuno tiene
+/// scritto. Il motore da solo ne scriverebbe un tracciato, o un testo piano.
+fn forme() -> Vec<(String, Vec<&'static str>)> {
+    let t = "<title>Un titolo</title><desc>Due parole</desc>";
+    let semplici = [
+        (
+            "rect",
+            r##"x="20" y="10" width="40" height="30" rx="5""##,
+            vec!["<rect", r#"rx="5""#],
+        ),
+        (
+            "rect",
+            r##"x="20" y="10" width="40" height="30" transform="matrix(0.8 0.6 -0.6 0.8 0 0)" stroke="#ff0000" stroke-dasharray="6 4""##,
+            vec!["<rect", "transform=", "stroke-dasharray"],
+        ),
+        ("circle", r##"cx="60" cy="50" r="20""##, vec!["<circle"]),
+        (
+            "ellipse",
+            r##"cx="60" cy="50" rx="30" ry="20" opacity="0.5""##,
+            vec!["<ellipse", r#"opacity="0.5""#],
+        ),
+        (
+            "path",
+            r##"fub:shape="star" fub:geom="60 50 20 5 0.382 0 0" d="M60 30 L80 50 L60 70 L40 50 Z""##,
+            vec![r#"fub:shape="star""#, "fub:geom="],
+        ),
+        (
+            "path",
+            r##"fub:shape="arrow" fub:geom="20 10 120 50" d="M20 10 L120 50 M108 51 L120 50 L112 41" stroke="#ff0000" transform="matrix(0.8 0.6 -0.6 0.8 0 0)""##,
+            vec![r#"fub:shape="arrow""#, "fub:geom="],
+        ),
+    ];
+    let mut fuori: Vec<_> = semplici
+        .into_iter()
+        .map(|(tag, a, mut tiene)| {
+            tiene.push("<title>Un titolo</title>");
+            tiene.push("<desc>Due parole</desc>");
+            (
+                format!(r##"<{tag} id="{SCELTO}" {a} fill="#56b4e9">{t}</{tag}>"##),
+                tiene,
+            )
+        })
+        .collect();
+    fuori.push((
+        format!(
+            r##"<text id="{SCELTO}" x="20" y="60" font-family="Inter" font-size="20" fill="#000000"><title>Un titolo</title><tspan x="20" dy="0">Due <tspan fill="#ff0000">parole</tspan></tspan><tspan x="20" dy="24">sotto</tspan></text>"##
+        ),
+        vec![r##"<tspan fill="#ff0000">parole</tspan>"##, "<title>Un titolo</title>"],
+    ));
+    fuori.push((
+        format!(
+            r##"<g id="{SCELTO}"><title>Un titolo</title><rect id="oc1c1c1c1" x="20" y="10" width="40" height="30" fill="#56b4e9"><title>Dentro</title></rect><circle id="oc2c2c2c2" cx="90" cy="30" r="10"/></g>"##
+        ),
+        vec!["<title>Un titolo</title>", "<title>Dentro</title>", "<rect", "<circle"],
+    ));
+    fuori
+}
+
+/// Quante volte `cosa` c'è in `testo` in più che in `prima`.
+fn in_piu(testo: &str, prima: &str, cosa: &str) -> usize {
+    testo.matches(cosa).count() - prima.matches(cosa).count()
+}
+
+#[test]
+fn una_forma_tagliata_e_incollata_resta_una_forma() {
+    for (dentro, tiene) in forme() {
+        let mut a = Aperto::di(&pagina(&dentro));
+        let prima = a.testo.clone();
+        assert_eq!(a.fa("edit.cut", &[SCELTO], json!({})), Ok(()), "{dentro}");
+        let vuoto = a.testo.clone();
+        for volte in 1..=2 {
+            assert_eq!(a.incolla(), Ok(()), "{dentro}");
+            for cosa in &tiene {
+                assert_eq!(in_piu(&a.testo, &vuoto, cosa), volte, "{cosa}: {}", a.testo);
+            }
+            id_unici(&a.testo);
+            if volte == 1 {
+                si_vede_come(&a.testo, &prima);
+            }
+        }
+    }
+}
+
+#[test]
+fn una_forma_cambiata_dopo_la_copia_si_incolla_com_era() {
+    for (dentro, tiene) in forme() {
+        let mut a = Aperto::di(&pagina(&dentro));
+        let prima = a.testo.clone();
+        let copia = a.fa("edit.copy", &[SCELTO], json!({}));
+        assert_eq!(copia, Err(DrawingRefusal::Empty), "{dentro}");
+        let senza_originale = senza(&a.testo, SCELTO);
+        let cambiato = a
+            .testo
+            .replace("width=\"40\"", "width=\"70\"")
+            .replace("r=\"", "r=\"1")
+            .replace("rx=\"30", "rx=\"45")
+            .replace("Un titolo", "Un altro")
+            .replace("20 5 0.382", "30 5 0.382")
+            .replace("L120 50", "L150 90")
+            .replace("parole", "frasi");
+        a.scrivi(cambiato);
+        assert_eq!(a.incolla(), Ok(()), "{dentro}");
+        let sola = senza(&a.testo, SCELTO);
+        for cosa in &tiene {
+            assert_eq!(in_piu(&sola, &senza_originale, cosa), 1, "{cosa}: {sola}");
+        }
+        id_unici(&a.testo);
+        si_vede_come(&sola, &prima);
+    }
+}
+
+/// Duplica segue l'oggetto di adesso, non quello preso con Copia.
+#[test]
+fn duplica_dopo_copia_segue_il_file() {
+    let (dentro, _) = forme().swap_remove(4);
+    let mut a = Aperto::di(&pagina(&dentro));
+    let copia = a.fa("edit.copy", &[SCELTO], json!({}));
+    assert_eq!(copia, Err(DrawingRefusal::Empty));
+    let cambiato = a.testo.replace("20 5 0.382", "30 5 0.382");
+    a.scrivi(cambiato.replace("Un titolo", "Un altro"));
+    assert_eq!(a.fa("edit.duplicate", &[SCELTO], json!({})), Ok(()));
+    assert_eq!(a.testo.matches("30 5 0.382").count(), 2, "{}", a.testo);
+    assert_eq!(a.testo.matches("Un altro").count(), 2, "{}", a.testo);
+}
+
+/// La sfumatura che usava solo lei se ne va con lei: l'incollata non nomina
+/// una risorsa che non c'è.
+#[test]
+fn una_forma_con_la_sua_sfumatura_non_nomina_cio_che_manca() {
+    let sfumatura = r##"<linearGradient id="rf3f3f3f3" fub:role="private"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs>"##;
+    let forma = forme()[4].0.replace("#56b4e9", "url(#rf3f3f3f3)");
+    let mut a = Aperto::di(&pagina(&forma).replacen("</defs>", sfumatura, 1));
+    let prima = a.testo.clone();
+    a.fa("edit.cut", &[SCELTO], json!({})).expect("si taglia");
+    assert!(!a.testo.contains("rf3f3f3f3"), "{}", a.testo);
+    assert_eq!(a.incolla(), Ok(()));
+    for nominata in a.testo.split("url(#").skip(1) {
+        let id = nominata.split(')').next().unwrap();
+        assert!(a.testo.contains(&format!("id=\"{id}\"")), "{}", a.testo);
+    }
+    si_vede_come(&a.testo, &prima);
 }

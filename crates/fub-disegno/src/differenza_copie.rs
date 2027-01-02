@@ -26,6 +26,7 @@
 //! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
 //!   titolo, se il comando lo ha solo spostato.
 
+use super::com_era::{DaCuiNasce, Letto};
 use super::*;
 use crate::espansa::{Pezzo, Riscritti};
 use crate::forma_letta::Misure;
@@ -69,6 +70,13 @@ fn la_dicono_gli_attributi(nodo: &Node, misure: &Misure) -> bool {
         Costrutto::FormaViva => angoli,
         _ => false,
     })
+}
+
+/// Vero se l'elemento `i` o uno attorno passa a un testo ciò che non è pittura
+/// ([`crate::mappa::Pittura::cambia_i_testi`]). La radice vale per tutti.
+pub(super) fn passa_il_carattere(mappa: &Mappa, i: usize) -> bool {
+    let mut sopra = mappa.risali(i);
+    sopra.any(|e| e.tag != "svg" && e.pittura.cambia_i_testi())
 }
 
 /// Un oggetto nuovo copiato da un altro.
@@ -115,7 +123,7 @@ impl Lavoro<'_> {
         let NodeKind::Text(t) = &nodo.kind else {
             return false;
         };
-        if self.originale(nodo).is_none() {
+        if self.da_cui_nasce(nodo).is_none() {
             return false;
         }
         let Some(primo) = t.runs.first() else {
@@ -167,6 +175,9 @@ impl Lavoro<'_> {
     /// I titoli di `nodo` come figli di un `elem`: i suoi, o quelli
     /// dell'oggetto di cui è una copia.
     pub(super) fn titoli_del_nuovo(&self, nodo: &Node, dopo: &Document) -> Vec<Value> {
+        if let Some(letto) = self.da_cui_nasce(nodo).and_then(|d| d.letto) {
+            return riscrittura_intera::in_elem(&letto.titoli);
+        }
         self.elemento(nodo.id)
             .or_else(|| self.copiato(nodo, dopo).map(|(e, _)| e))
             .map(|e| self.titoli_dell_elemento(e))
@@ -223,6 +234,25 @@ impl Lavoro<'_> {
         Ok(fuori)
     }
 
+    /// Vero se gli `attributi` dell'originale bastano alla copia: non ha una
+    /// ricetta, e le risorse che nominano ci sono. Dopo Taglia una sfumatura
+    /// che usava solo lui non c'è più.
+    fn si_ridice(&self, da: &DaCuiNasce<'_>, attributi: &[(String, String)]) -> bool {
+        let mappa = &self.copia.mappa;
+        let con_ricetta = match (da.letto, da.elemento.id_del_file()) {
+            (Some(letto), Some(_)) => letto.con_ricetta,
+            (None, Some(id)) => mappa.ricette.applicata(id),
+            (_, None) => return false,
+        };
+        let mancano = || {
+            let valori = attributi.iter().flat_map(|(_, v)| v.split("url(#").skip(1));
+            valori
+                .filter_map(|v| v.split_once(')'))
+                .any(|(id, _)| !mappa.id_preso(id))
+        };
+        !con_ricetta && (da.letto.is_none() || !mancano())
+    }
+
     /// Il `<path>` di `nodo`, copia di una forma del formato, in un genitore
     /// che ha `locale` come inversa della sua matrice.
     pub(super) fn forma_copiata(
@@ -231,12 +261,12 @@ impl Lavoro<'_> {
         locale: Affine,
         evenodd_genitore: bool,
     ) -> Option<(String, Map<String, Value>)> {
-        let e = self.originale(nodo).filter(|e| !e.scritti.is_empty())?;
-        if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
+        let da = self.da_cui_nasce(nodo)?;
+        let e = da.elemento;
+        if e.scritti.is_empty() || !self.si_ridice(&da, &e.scritti) {
             return None;
         }
-        let prima = self.copia.documento.node(e.nodo?)?;
-        let (m, con_tratti) = copia_mossa(prima, nodo)?;
+        let (m, con_tratti) = copia_mossa(da.prima, nodo)?;
         let nello_spazio = m * e.ctm()?;
         let t = locale * nello_spazio;
         let dal_documento = nello_spazio.inverse();
@@ -299,15 +329,16 @@ impl Lavoro<'_> {
         stirata: bool,
         evenodd_genitore: bool,
     ) -> Option<(String, Map<String, Value>)> {
-        let e = self.originale(nodo)?;
+        let da = self.da_cui_nasce(nodo)?;
+        let e = da.elemento;
         let misure = **e.misure.as_ref()?;
-        if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
+        if !self.si_ridice(&da, &[]) {
             return None;
         }
         if !la_dicono_gli_attributi(nodo, &misure) {
             return None;
         }
-        let (m, _) = copia_mossa(self.copia.documento.node(e.nodo?)?, nodo)?;
+        let (m, _) = copia_mossa(da.prima, nodo)?;
         let nello_spazio = m * e.ctm()?;
         let t = locale * nello_spazio;
         let [a, b, c, d, dx, dy] = t.as_coeffs();
@@ -374,15 +405,15 @@ impl Lavoro<'_> {
         genitore: Option<NodeId>,
         locale: Affine,
     ) -> Option<(String, Map<String, Value>)> {
-        let e = self.originale(nodo)?;
+        let da = self.da_cui_nasce(nodo)?;
+        let e = da.elemento;
         let info = e.testo.as_ref().filter(|i| i.tracciato.is_none())?;
         let dentro = info.dentro.as_ref()?;
-        if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
+        if !self.si_ridice(&da, &info.attributi) {
             return None;
         }
-        let prima = self.copia.documento.node(e.nodo?)?;
         // Uno spessore che non ha seguito la scala qui non si scrive.
-        let (m, true) = copia_mossa(prima, nodo)? else {
+        let (m, true) = copia_mossa(da.prima, nodo)? else {
             return None;
         };
         let nello_spazio = m * e.ctm()?;
@@ -395,12 +426,23 @@ impl Lavoro<'_> {
         let di_prima = e.genitore.and_then(|g| mappa.elemento(g)?.nodo);
         let genitore = genitore.filter(|g| !mappa.e_radice(*g));
         let mut attrs = Map::new();
-        if di_prima != genitore {
-            if self.carattere_dentro(di_prima) || self.carattere_dentro(genitore) {
+        let dove_stava = |letto: &Letto| {
+            let suo = letto.genitore.as_deref().and_then(|id| mappa.dell_id(id));
+            suo.is_some() && suo == genitore.and_then(|g| mappa.del_nodo(g))
+        };
+        if di_prima != genitore || da.letto.is_some() {
+            let carattere = match da.letto {
+                Some(letto) => letto.carattere && !dove_stava(letto),
+                None => self.carattere_dentro(di_prima),
+            };
+            if carattere || self.carattere_dentro(genitore) {
                 return None;
             }
             for (i, voce) in crate::mappa::PITTURE.iter().enumerate() {
-                let ereditava = self.pittura_dentro(di_prima, i);
+                let ereditava = match da.letto {
+                    Some(letto) => letto.pittura.get(i).and_then(|p| p.as_deref()),
+                    None => self.pittura_dentro(di_prima, i),
+                };
                 if ereditava != self.pittura_dentro(genitore, i) {
                     let valore = ereditava.unwrap_or(voce.predefinito);
                     attrs.insert(voce.nome.into(), json!(valore));
@@ -427,8 +469,7 @@ impl Lavoro<'_> {
         let mut corrente = dentro;
         while let Some(id) = corrente {
             if let Some(i) = mappa.del_nodo(id) {
-                let mut sopra = mappa.risali(i);
-                return sopra.any(|e| e.tag != "svg" && e.pittura.cambia_i_testi());
+                return passa_il_carattere(mappa, i);
             }
             corrente = self.gruppi_nuovi.get(&id).copied().flatten();
         }
