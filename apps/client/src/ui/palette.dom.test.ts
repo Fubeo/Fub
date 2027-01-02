@@ -877,6 +877,19 @@ describe("la nota nuova da un modello si sceglie da un elenco (UX-311, UX-414)",
     expect(host.listDocuments).not.toHaveBeenCalled();
   });
 
+  it("Invio subito dopo aver riscritto non rimette la proposta scelta prima", async () => {
+    startCommand(fromTemplate(), { ...host, listFolderNotes: folderNotes() });
+    await settle();
+    const field = picker()!;
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(field.hasAttribute("aria-activedescendant")).toBe(true);
+    field.value = "Altrove/Mio modello.md";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(field.hasAttribute("aria-activedescendant")).toBe(false);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(field.value).toBe("Altrove/Mio modello.md");
+  });
+
   it("scrivere il percorso a mano va ancora", async () => {
     startCommand(fromTemplate(), { ...host, listFolderNotes: folderNotes() });
     await settle();

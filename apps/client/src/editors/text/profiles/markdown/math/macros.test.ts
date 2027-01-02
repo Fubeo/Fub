@@ -40,6 +40,11 @@ describe("le dichiarazioni della nota", () => {
     expect(found[3]!.source).toBe("\\newcommand{\\sgn}{\\operatorname{sgn}}");
   });
 
+  it("una dichiarazione dopo un % è un commento; dopo un \\% no", () => {
+    const found = declarations("% \\newcommand{\\a}{1}\n\\newcommand{\\b}{2} % \\def\\c{3}\n50\\% \\def\\d{4}\n");
+    expect(found.map((item) => item.name)).toEqual(["\\b", "\\d"]);
+  });
+
   it("una dichiarazione a metà si segna rotta, con la sua riga", () => {
     const found = declarations("ok\n\\newcommand{\\a}{\\frac{1}\n");
     expect(found).toEqual([{ source: "", name: "", line: 2 }]);

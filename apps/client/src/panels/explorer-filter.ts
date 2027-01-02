@@ -91,6 +91,10 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
   let cached: Promise<FilterEntry[]> | null = null;
   let shown = WINDOW;
   let covering = false;
+  // L'elenco a schermo è del testo di prima finché la lettura non torna: ciò
+  // che Invio e Giù chiedono intanto aspetta quello nuovo.
+  let drawing = false;
+  let waiting: (() => void) | null = null;
 
   const cover = (on: boolean): void => {
     if (covering === on) return;
@@ -118,13 +122,27 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
     return li;
   };
 
-  const draw = (): Promise<void> =>
-    reads.last(async (expected) => {
+  /// Fa `act` sull'elenco del testo che c'è: subito, o appena è disegnato.
+  const onDrawn = (act: () => void): void => {
+    if (drawing) waiting = act;
+    else act();
+  };
+  const drawn = (): void => {
+    drawing = false;
+    const act = waiting;
+    waiting = null;
+    if (document.activeElement === field.input) act?.();
+  };
+
+  const draw = (): Promise<void> => {
+    drawing = true;
+    return reads.last(async (expected) => {
       const filter = parsePathFilter(field.input.value);
       if (emptyFilter(filter)) {
         list.hidden = true;
         list.replaceChildren();
         cover(false);
+        drawn();
         return;
       }
       cached ??= options.entries();
@@ -144,6 +162,7 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
         list.replaceChildren(li);
         list.hidden = false;
         cover(true);
+        drawn();
         return;
       }
       const hits = filtered(filter, read.entries);
@@ -169,12 +188,15 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
       list.replaceChildren(...items);
       list.hidden = false;
       cover(true);
+      drawn();
     });
+  };
 
   const buttons = (): HTMLButtonElement[] => [...list.querySelectorAll<HTMLButtonElement>("button.search-result")];
 
   lifetime.listen(field.input, "input", () => {
     shown = WINDOW;
+    waiting = null;
     void draw();
   });
   lifetime.listen(field.input, "keydown", (event) => {
@@ -190,12 +212,11 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
       if (toggle !== null) toggle.focus({ preventScroll: true });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      buttons()[0]?.click();
+      onDrawn(() => buttons()[0]?.click());
     } else if (event.key === "ArrowDown") {
-      const first = buttons()[0];
-      if (!first) return;
+      if (!drawing && buttons().length === 0) return;
       event.preventDefault();
-      first.focus();
+      onDrawn(() => buttons()[0]?.focus());
     }
   });
   // Fra i risultati le frecce passano da uno all'altro; dal primo si torna su,
@@ -220,6 +241,8 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
 
   const hide = (): void => {
     reads.cancel();
+    drawing = false;
+    waiting = null;
     field.input.value = "";
     shown = WINDOW;
     cached = null;

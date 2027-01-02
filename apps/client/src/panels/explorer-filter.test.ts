@@ -219,6 +219,41 @@ describe("il campo sopra l'albero", () => {
     expect(rows().map((r) => r.dataset.path)).toEqual(["Bozze/Sintassi vecchia.md"]);
   });
 
+  it("Invio prima dell'elenco nuovo lo aspetta, e non apre una voce del testo di prima", async () => {
+    let release: (value: FilterEntry[]) => void = () => {};
+    let answer: () => Promise<FilterEntry[]> = async () => VAULT;
+    const { filter, type, input, open, rows } = mount(() => answer());
+    const press = (key: string) => input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    filter.show();
+    input.focus();
+    await type("guida");
+    answer = () => new Promise((resolve) => (release = resolve));
+    filter.stale();
+    await type("bozze");
+    press("Enter");
+    expect(open).not.toHaveBeenCalled();
+    release(VAULT);
+    await settle();
+    expect(open).toHaveBeenCalledExactlyOnceWith({ path: "Bozze/Sintassi vecchia.md", kind: "document" });
+
+    // Anche Giù scende nell'elenco nuovo; un testo riscritto annulla l'attesa.
+    filter.stale();
+    await type("guida");
+    press("ArrowDown");
+    expect(document.activeElement).toBe(input);
+    release(VAULT);
+    await settle();
+    expect(document.activeElement).toBe(rows()[0]);
+    input.focus();
+    filter.stale();
+    await type("bozze");
+    press("Enter");
+    await type("schema");
+    release(VAULT);
+    await settle();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("smontato, toglie campo ed elenco e rende l'albero", async () => {
     const { filter, type, tree } = mount(async () => VAULT);
     filter.show();

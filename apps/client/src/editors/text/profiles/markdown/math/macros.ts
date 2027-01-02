@@ -81,10 +81,20 @@ function skipSpaces(text: string, at: number): number {
   return at;
 }
 
+/// Se `at` sta dopo un `%` della sua riga, cioè in un commento di TeX.
+function commented(text: string, at: number): boolean {
+  for (let i = text.lastIndexOf("\n", at - 1) + 1; i < at; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === "%") return true;
+  }
+  return false;
+}
+
 /// Le dichiarazioni della nota, in ordine: `\newcommand`, `\renewcommand`,
 /// `\providecommand`, `\DeclareMathOperator` (che diventa un `\newcommand`
 /// con `\operatorname`), `\def` e i suoi fratelli, `\let`. Una dichiarazione
-/// scritta a metà dà `name` vuoto e la sua riga: la si dice rotta.
+/// scritta a metà dà `name` vuoto e la sua riga: la si dice rotta. Una dopo un
+/// `%` è un commento, e non conta.
 export function declarations(text: string): Declaration[] {
   const found: Declaration[] = [];
   const lineOf = (at: number) => text.slice(0, at).split("\n").length;
@@ -93,7 +103,7 @@ export function declarations(text: string): Declaration[] {
     const start = match.index;
     let slashes = 0;
     for (let at = start - 1; at >= 0 && text[at] === "\\"; at--) slashes++;
-    if (slashes % 2 === 1) continue;
+    if (slashes % 2 === 1 || commented(text, start)) continue;
     const kind = match[1]!;
     let at = start + match[0].length;
     const broken = () => found.push({ source: "", name: "", line: lineOf(start) });

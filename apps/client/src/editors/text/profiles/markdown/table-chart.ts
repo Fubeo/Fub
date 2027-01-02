@@ -73,11 +73,10 @@ export function tableSeries(data: TableData, locale: string): TableSeries | null
   const labels = rows.map(({ row, at }) => (labelColumn !== null && row[labelColumn] !== "" ? row[labelColumn]! : String(at + 1)));
   const series = columns.map((column) => {
     const shown = rows.map(({ at }) => read[at]![column] ?? null);
-    // Una colonna tutta di percentuali si disegna come si legge: «12%» è 12.
-    const percent = shown.every((number) => number === null || number.percent);
+    // Una percentuale si disegna come si legge, anche fra altri numeri: «12%» è 12.
     return {
       name: shownCellText(header[column] ?? ""),
-      values: shown.map((number) => (number === null ? null : round(percent ? number.value * 100 : number.value))),
+      values: shown.map((number) => (number === null ? null : round(number.percent ? number.value * 100 : number.value))),
     };
   });
   return { labels, series };
