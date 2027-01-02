@@ -430,7 +430,6 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "settings.themes.refusal.series": "The id «fub.serie» belongs to the built-in theme: choose another one.",
 "settings.themes.refusal.traversal": "It is a link, or it leads out of the folder: a theme is made only of its own files.",
 "settings.themes.refusal.catalog_state": "It is catalog state that Fub writes, not part of the theme: remove it from the folder.",
-"settings.themes.refusal.malformed": "The theme is not well formed: {detail}",
 "settings.themes.refusal.revoked": "«{name}» was withdrawn from the catalog and Fub does not install it, not even from a folder.",
 "settings.themes.blocked.pointer":
   "«{name}» is already installed, but Fub cannot read whether the catalog has withdrawn it, so it does not replace it: it might be a withdrawn theme. First try reinstalling or updating it from the catalog. If that does not help, you can remove the folder {path} by hand: Fub then also forgets whether the theme was withdrawn.",

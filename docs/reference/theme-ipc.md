@@ -54,7 +54,7 @@ nemmeno il titolo della finestra di scelta:
 |---|---|---|
 | `cancelled` | — | la finestra di scelta è stata chiusa |
 | `ready` | `folder`, `manifest`, `skin`, `assets`, `lights`, `digest` | la cartella passa le porte dell'host; `folder` è il path scelto, da mostrare; `skin` e `assets` (i byte solo dei caratteri e del set di icone) valgono per ogni luce e viaggiano una volta; `lights` ha un `ThemeFolderLight` per luce dichiarata (`light`, `sheet`, `named` per gli altri asset citati da foglio o pelle); `digest` è l'impronta dei byte. La shell fa girare sui fasci lo stesso cancello del catalogo |
-| `refused` | `folder`, `refusal` | la cartella non è un tema installabile; `refusal` (`ThemeFolderRefusal`, col campo `reason`) è uno di `not_a_theme`, `engine {declared}`, `permissions`, `invalid_id {id}`, `series`, `traversal {path}` (relativo alla cartella), `catalog_state {file}` (il puntatore `.fub-current.json` o `.generations`: li scrive solo Fub), `malformed {detail}`. La shell lo dice con le sue parole |
+| `refused` | `folder`, `refusal` | la cartella non è un tema installabile; `refusal` (`ThemeFolderRefusal`, col campo `reason`) è uno di `not_a_theme`, `engine {declared}`, `permissions`, `invalid_id {id}`, `series`, `traversal {path}` (relativo alla cartella), `catalog_state {file}` (il puntatore `.fub-current.json` o `.generations`: li scrive solo Fub), `malformed {detail}`. La shell li dice con le sue parole, tranne `malformed`: `detail` è la frase intera dell'host, già nella lingua dell'app |
 
 Tutti e tre rispondono `permission_denied` a una finestra che non è la shell
 principale, e `internal` se il lavoro fuori dal thread principale si perde.

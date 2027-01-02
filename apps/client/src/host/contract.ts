@@ -405,7 +405,8 @@ export interface ThemePayload {
 /**
  * Perché la cartella scelta non è un tema che Fub installa
  * (`fub_host::theme::ThemeFolderRefusal`), coi campi per dirlo. La shell lo
- * dice con le sue parole; `malformed.detail` è il motivo dell'host così com'è.
+ * dice con le sue parole; `malformed.detail` è la frase intera dell'host,
+ * già nella lingua dell'app.
  */
 export type ThemeFolderRefusal =
   | { reason: "not_a_theme" }

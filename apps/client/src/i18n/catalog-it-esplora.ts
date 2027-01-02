@@ -477,7 +477,6 @@ export const IT_ESPLORA = {
 "settings.themes.refusal.series": "L'id «fub.serie» è del tema di serie: scegline un altro.",
 "settings.themes.refusal.traversal": "È un collegamento, o porta fuori dalla cartella: un tema è fatto solo di file suoi.",
 "settings.themes.refusal.catalog_state": "È lo stato del catalogo che scrive Fub, non parte del tema: toglilo dalla cartella.",
-"settings.themes.refusal.malformed": "Il tema non è ben formato: {detail}",
 "settings.themes.refusal.revoked": "«{name}» è stato ritirato dal catalogo e Fub non lo installa, nemmeno da una cartella.",
 "settings.themes.blocked.pointer":
   "«{name}» è già installato, ma Fub non riesce a leggere se il catalogo lo ha ritirato, quindi non lo sostituisce: potrebbe essere un tema ritirato. Prova prima a reinstallarlo o ad aggiornarlo dal catalogo. Se non basta, puoi togliere a mano la cartella {path}: così però Fub dimentica anche se il tema era stato ritirato.",

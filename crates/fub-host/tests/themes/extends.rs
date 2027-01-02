@@ -28,7 +28,7 @@ pub(super) fn write_extending_theme(
 pub(super) fn malformed_because(error: fub_host::theme::ThemeError, why: &str) {
     match error {
         fub_host::theme::ThemeError::Malformed(message) => assert!(
-            message.contains(why),
+            message.to_string().contains(why),
             "the refusal says why (`{why}`): {message}"
         ),
         other => panic!("not a malformed manifest: {other}"),
@@ -189,7 +189,7 @@ fn extends_accepts_only_the_series_id() {
         );
         let error =
             fub_host::theme::install_theme(&config, &root).expect_err(&format!("{case}: refused"));
-        malformed_because(error, "`extends` must be `fub.serie`");
+        malformed_because(error, "“extends” can only be “fub.serie”");
         assert!(
             !fub_host::config::themes_dir(&config)
                 .join("test.base")
@@ -218,7 +218,7 @@ fn extends_needs_theme_2() {
         &["sheet-light.css", "sheet-dark.css", "skin.css"],
     );
     let error = fub_host::theme::install_theme(&config, &root).expect_err("theme-1 cannot inherit");
-    malformed_because(error, "`extends` needs `theme-2`");
+    malformed_because(error, "“extends” needs the “theme-2” engine");
 }
 
 /// Il catalogo firmato passa dalla stessa porta: una voce che eredita si
@@ -383,7 +383,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             setting(
                 r#"{"name": "bordi", "label": "Bordi", "kind": {"kind": "toggle", "default": true}}"#,
             ),
-            "settings need `theme-2`",
+            "“settings” needs the “theme-2” engine",
         ),
         (
             "theme-2",
@@ -432,7 +432,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             setting(
                 r#"{"name": "raggio", "label": "Raggio", "kind": {"kind": "number", "default": 4, "min": 0, "max": null}}"#,
             ),
-            "needs both `min` and `max`",
+            "needs both “min” and “max”",
         ),
         (
             "theme-2",
@@ -467,7 +467,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
                 r#"{"name": "trama", "label": "Trama", "kind": {"kind": "choice", "default": "fine",
                     "options": [{"value": "fine", "label": {"key": "trama.fine"}}]}}"#,
             ),
-            "without a plain label",
+            "has no label written as plain text",
         ),
         (
             "theme-2",
@@ -484,7 +484,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             setting(
                 r#"{"name": "bordi", "label": "Bordi", "kind": {"kind": "toggle", "default": true}}"#,
             ),
-            "contains `:`",
+            "contains “:”",
         ),
     ];
     for (engine, id, extra, expected) in cases {
@@ -499,7 +499,7 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
             && matches!(&error, fub_host::theme::ThemeError::InvalidId(refused) if refused == id);
         assert!(
             refused_before
-                || matches!(&error, fub_host::theme::ThemeError::Malformed(message) if message.contains(expected)),
+                || matches!(&error, fub_host::theme::ThemeError::Malformed(message) if message.to_string().contains(expected)),
             "`{id}` is refused for its settings ({expected}): {error}"
         );
         assert!(
@@ -520,7 +520,7 @@ fn a_theme_with_a_mismatched_namespace_is_rejected() {
 
     let error = fub_host::theme::install_theme(&config, &root).expect_err("namespace refused");
     assert!(
-        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.contains("asset namespace"))
+        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.to_string().contains("“asset_namespace” must be"))
     );
 }
 
@@ -841,7 +841,7 @@ fn a_fifo_asset_is_rejected_without_reading_or_blocking() {
         "special files must be rejected without blocking"
     );
     assert!(
-        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.contains("regular file"))
+        matches!(error, fub_host::theme::ThemeError::Malformed(message) if message.to_string().contains("regular file"))
     );
 }
 

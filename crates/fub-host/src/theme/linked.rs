@@ -17,6 +17,7 @@
 use super::folder::refusal;
 use super::install::reject_catalog_state;
 use super::*;
+use fub_abi::text::Localize;
 
 /// Che cosa è adesso la cartella collegata.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
@@ -70,6 +71,27 @@ pub enum ThemeFolderLink {
     /// La cartella non si collega, e `link.state` dice perché (non è mai
     /// `ready`): il collegamento di prima, se c'era, resta com'era.
     Refused { link: ThemeLink },
+}
+
+impl Localize for ThemeLink {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        match &mut self.state {
+            ThemeLinkState::Refused { refusal } => refusal.visit_texts(visit),
+            ThemeLinkState::Unreadable { error } => error.visit_texts(visit),
+            _ => {}
+        }
+    }
+}
+
+impl Localize for ThemeFolderLink {
+    fn visit_texts(&mut self, visit: &mut dyn FnMut(&mut Text)) {
+        match self {
+            ThemeFolderLink::Linked { link } | ThemeFolderLink::Refused { link } => {
+                link.visit_texts(visit)
+            }
+            ThemeFolderLink::Cancelled => {}
+        }
+    }
 }
 
 /// Quanti file salvati porta al più un evento: bastano a dire «dopo il

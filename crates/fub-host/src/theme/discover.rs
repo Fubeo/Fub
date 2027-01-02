@@ -152,9 +152,7 @@ fn installed_theme_dir(config_dir: &Utf8Path, id: &str) -> Result<Utf8PathBuf, T
         });
     }
     match read_theme_pointer(&canonical, id)? {
-        Some(pointer) if pointer.revoked => {
-            Err(ThemeError::Malformed(format!("theme `{id}` is revoked")))
-        }
+        Some(pointer) if pointer.revoked => Err(fault("revoked", &[("id", &id)])),
         Some(pointer) => selected_theme_dir(&canonical, id, &pointer),
         None => Ok(canonical),
     }
@@ -192,10 +190,10 @@ pub fn read_theme(
     let dir = installed_theme_dir(config_dir, id)?;
     let theme = ThemeBundle::load(&dir)?;
     if theme.manifest.id != id {
-        return Err(ThemeError::Malformed(format!(
-            "theme folder `{id}` contains manifest `{}`",
-            theme.manifest.id
-        )));
+        return Err(fault(
+            "other_manifest",
+            &[("id", &id), ("found", &theme.manifest.id)],
+        ));
     }
     theme_payload(&dir, theme.manifest, light)
 }
@@ -235,17 +233,16 @@ pub(super) fn light_sheet(
 ) -> Result<Option<String>, ThemeError> {
     let id = manifest.id.as_str();
     if !manifest.lights.contains(&light) {
-        return Err(ThemeError::Malformed(format!(
-            "theme `{id}` does not offer requested light"
-        )));
+        return Err(fault("light_missing", &[("id", &id)]));
     }
     let required = manifest.extends.is_none();
     let sheet_path = sheet_path(dir, light);
     let sheet = read_theme_text(&sheet_path, dir, id, MAX_THEME_CSS_BYTES, required)?;
     if required && sheet.is_none() {
-        return Err(ThemeError::Malformed(format!(
-            "missing sheet `{sheet_path}`"
-        )));
+        return Err(fault(
+            "sheet_missing",
+            &[("file", &sheet_path.file_name().unwrap_or_default())],
+        ));
     }
     Ok(sheet)
 }

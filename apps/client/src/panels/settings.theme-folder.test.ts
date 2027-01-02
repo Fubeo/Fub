@@ -753,12 +753,12 @@ describe("i motivi si dividono in campi, non si riscrivono", () => {
       "L'id «Acme Carta» non si può usare come nome di una cartella.",
     );
     expect(refusalRow({ reason: "series" }).file).toBe("manifest.json");
-    // Il motivo di una forma sbagliata è dell'host: arriva così com'è, dopo la frase della shell.
-    expect(refusalRow({ reason: "malformed", detail: "missing `id`" })).toEqual({
+    // La frase di una forma sbagliata è dell'host, intera e già tradotta: la shell non ci mette altro attorno.
+    expect(refusalRow({ reason: "malformed", detail: "In «manifest.json» manca «id»: aggiungilo." })).toEqual({
       file: null,
       where: null,
       code: "malformed",
-      why: "Il tema non è ben formato: missing `id`",
+      why: "In «manifest.json» manca «id»: aggiungilo.",
     });
   });
 });

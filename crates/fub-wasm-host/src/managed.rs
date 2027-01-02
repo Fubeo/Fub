@@ -1259,6 +1259,12 @@ pub(crate) fn load_error(error: LoadError) -> PluginError {
                 message.lines().next().unwrap_or_default(),
             )],
         )),
+        LoadError::TooLarge(max) => PluginError::BadArgs(Text::message(
+            "host.wasm.source_size",
+            vec![Arg::int("max", max as i64)],
+        )),
+        LoadError::TimedOut => PluginError::BadArgs(Text::key("host.wasm.timeout")),
+        LoadError::Manifest(error) => error,
         LoadError::MemoryBudget(budget) => crate::component::memory_budget(&budget),
         LoadError::TooManyInstances(refused) => crate::component::too_many_instances(&refused),
     }
