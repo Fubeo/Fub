@@ -99,6 +99,7 @@ const SNAPSHOT: &str = "snapshot";
 const E_MISSING: &str = "e_missing";
 const P_BACKUP: &str = "p_backup";
 const P_RESTORE: &str = "p_restore";
+const P_RESTORE_TAKEN: &str = "p_restore_taken";
 const FAILED: &str = "failed";
 const E_SCHEMA: &str = "e_schema";
 const E_DIR: &str = "e_dir";
@@ -166,6 +167,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(E_MISSING, "Nessuno snapshot «{id}».")
             .with(P_BACKUP, "Salvati {n} file in «{id}»")
             .with(P_RESTORE, "Ripristinati {n} file da «{id}»")
+            .with(
+                P_RESTORE_TAKEN,
+                "Ripristinati {n} file da «{id}». Nomi già occupati da qualcosa che Fub \
+                 non mostra, lasciati com'erano: {taken}",
+            )
             .with(FAILED, "Backup: {reason}")
             .with(
                 E_SCHEMA,
@@ -275,6 +281,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(E_MISSING, "No snapshot «{id}».")
             .with(P_BACKUP, "Saved {n} files in «{id}»")
             .with(P_RESTORE, "Restored {n} files from «{id}»")
+            .with(
+                P_RESTORE_TAKEN,
+                "Restored {n} files from «{id}». Names already taken by something Fub \
+                 does not show, left as they were: {taken}",
+            )
             .with(FAILED, "Backup: {reason}")
             .with(
                 E_SCHEMA,
@@ -428,7 +439,12 @@ fn command_then_tree(
     args: serde_json::Value,
 ) -> Result<ViewUpdate, PluginError> {
     let notice = match host.run_command(id, args) {
-        Ok(outcome) => outcome.partial.as_ref().map(skipped_notice),
+        // Con qualche file saltato lo dice il conto dei saltati; se no che cosa
+        // ha fatto il comando, o il clic finirebbe nel silenzio.
+        Ok(outcome) => match &outcome.partial {
+            Some(partial) => Some(skipped_notice(partial)),
+            None => outcome.notify.map(UiNode::text),
+        },
         // La frase dell'errore, non la sua forma da log (`I/O error: …`): i
         // comandi di questo componente la scrivono dal catalogo.
         Err(and) => Some(UiNode::failed(
@@ -658,8 +674,11 @@ fn backup(mode: InvokeMode, host: &mut dyn HostApi) -> Result<CommandOutcome, Pl
     persist(host, &store)?;
     // Le cartelle che il manifest non nomina più si cancellano dopo: un errore
     // lascia file orfani, mai un manifest che nomina uno snapshot sparito.
+    // E non è un backup fallito: la copia nuova c'è già, e il manifest la nomina.
     for old in &stale {
-        remove_snapshot_files(host, old)?;
+        if let Err(and) = remove_snapshot_files(host, old) {
+            tracing::warn!(dir = %old, error = %and, "backup: copia vecchia non tolta");
+        }
     }
     let partial = Partial::of(docs.len(), copied, skipped);
     Ok(CommandOutcome::notify(Text::message(
@@ -896,29 +915,42 @@ fn restore(
     // I byte tornano come sono stati copiati, senza passare dal testo: un
     // allegato o un `.docx` si ripristinano come le note. `None` crea soltanto:
     // un file comparso nel frattempo con quel nome non si sovrascrive.
-    for (done, (doc, bytes)) in from_create.iter().enumerate() {
-        if let Err(mut and) = host.write_document_bytes(doc, bytes, None) {
-            if done > 0 {
-                // Ciò che è già stato creato resta: lo si dice, o il resto del
-                // vault sembrerebbe intatto. La variante dell'errore non
-                // cambia, cambia la prosa.
-                *and.message_mut() = Text::message(
-                    E_PARTIAL,
-                    vec![
-                        Arg::text(ID, &id),
-                        Arg::int("done", done as i64),
-                        Arg::int("total", n),
-                        Arg::text("reason", and.message().to_string()),
-                    ],
-                );
+    //
+    // Un nome occupato che l'anagrafe non conosce (una cartella ora esclusa, un
+    // file che differisce per le maiuscole su un disco che non le distingue)
+    // non è un file mancante: si lascia com'è e si va avanti. Fermarsi lì
+    // teneva fuori per sempre le note dopo di lui, a ogni tentativo.
+    let mut done = 0i64;
+    let mut taken = 0i64;
+    for (doc, bytes) in &from_create {
+        match host.write_document_bytes(doc, bytes, None) {
+            Ok(_) => done += 1,
+            Err(PluginError::AlreadyExists(_)) => taken += 1,
+            Err(mut and) => {
+                if done > 0 {
+                    // Ciò che è già stato creato resta: lo si dice, o il resto
+                    // del vault sembrerebbe intatto. La variante dell'errore
+                    // non cambia, cambia la prosa.
+                    *and.message_mut() = Text::message(
+                        E_PARTIAL,
+                        vec![
+                            Arg::text(ID, &id),
+                            Arg::int("done", done),
+                            Arg::int("total", n),
+                            Arg::text("reason", and.message().to_string()),
+                        ],
+                    );
+                }
+                return Err(and);
             }
-            return Err(and);
         }
     }
-    Ok(CommandOutcome::notify(Text::message(
-        P_RESTORE,
-        vec![Arg::int("n", n), Arg::text(ID, id)],
-    )))
+    let mut said = vec![Arg::int("n", done), Arg::text(ID, id)];
+    if taken > 0 {
+        said.push(Arg::int("taken", taken));
+        return Ok(CommandOutcome::notify(Text::message(P_RESTORE_TAKEN, said)));
+    }
+    Ok(CommandOutcome::notify(Text::message(P_RESTORE, said)))
 }
 
 /// Ogni file del vault, documento o no.

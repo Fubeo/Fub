@@ -478,6 +478,29 @@ fn a_taken_or_blank_name_keeps_the_question_open() {
     assert_eq!(field(&ws.render_view(&instance()).unwrap()), None);
 }
 
+/// Il rifiuto di un nome dice perché con una frase, non con la forma da log
+/// dell'errore («already exists: Uno.md»).
+#[test]
+fn a_refused_name_says_why_in_words() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    ask_the_name(&vault, &mut ws);
+    let why = |ws: &mut Workspace, name: &str| {
+        let ViewUpdate::Replace { root } = answer(ws, name) else {
+            panic!("«{name}» non ripristina")
+        };
+        said(&root)
+    };
+    let taken = why(&mut ws, "Uno.md");
+    assert!(!taken.contains("already exists"), "{taken}");
+    assert!(
+        taken.contains("Non ho ripristinato «Uno»: quel nome è già preso"),
+        "{taken}"
+    );
+    let bad = why(&mut ws, ".nascosta.md");
+    assert!(!bad.contains("invalid"), "{bad}");
+}
+
 /// UX-031: con una voce sola la domanda non dice «1 voci».
 #[test]
 fn emptying_a_single_entry_asks_in_the_singular() {

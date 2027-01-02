@@ -175,7 +175,8 @@ una console sua e scrive in quella del terminale che l'ha lanciata.
 
 Una bozza protegge testo che non è ancora diventato una scrittura riuscita sul
 documento. Le bozze appartengono al vault e non sostituiscono il file
-autorevole.
+autorevole. Se all'apertura la cartella delle bozze non si legge, il vault si apre
+lo stesso e un avviso lo dice: un testo non salvato può essere ancora lì.
 
 Il lifecycle dell'editor deve eseguire flush, eventuale persistenza della bozza
 e teardown nell'ordine previsto quando si chiude l'ultima superficie.
