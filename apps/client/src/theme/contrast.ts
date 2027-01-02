@@ -12,6 +12,8 @@
 // Non c'è nessun `import` verso `vitest` qui dentro apposta: questo modulo lo
 // carica anche il browser.
 
+import { t } from "../i18n/strings";
+
 /// Un numero come lo scrive il CSS: «0.» e «1.2.3» non lo sono, e il browser
 /// butta il colore che li usa.
 const NUMBER = "(\\d+(?:\\.\\d+)?|\\.\\d+)";
@@ -47,14 +49,14 @@ export function channels(color: string): [number, number, number] {
   const rendered = BY_COMMAS.exec(text) ?? BY_SPACES.exec(text);
   if (rendered) {
     if (rendered[4] !== undefined && rendered[4] !== "1" && rendered[4] !== "100%") {
-      throw new Error(`«${color}» ha un'alfa: componilo su un fondo prima di contarlo`);
+      throw new Error(t("theme.gate.contrast.alpha", { color }));
     }
     const read = [Number(rendered[1]), Number(rendered[2]), Number(rendered[3])] as [number, number, number];
     // Il browser ferma a 255 ciò che va oltre.
     return read.map((v) => Math.min(255, v)) as [number, number, number];
   }
 
-  throw new Error(`«${color}» non è un color che questo conto sappia leggere`);
+  throw new Error(t("theme.gate.contrast.color", { color }));
 }
 
 /// La luminanza relativa (WCAG, *relative luminance*).

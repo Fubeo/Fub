@@ -735,6 +735,19 @@ describe("i motivi si dividono in campi, non si riscrivono", () => {
     ]);
   });
 
+  it("i motivi nati in inglese nominano gli stessi file", () => {
+    const files = (reasons: string[]) => diagnosisRows(reasons, "light").map((row) => row.file);
+    expect(files(["skin: selector-hook (12:3): undeclared hook .x", "sheet: role-missing (1:1): missing role --muted"])).toEqual([
+      "skin.css",
+      "sheet-light.css",
+    ]);
+    expect(files(["contrast: --muted on --sheet is 3.10:1", "fonts: 9 declared, at most 8", "manifest: missing id"])).toEqual([
+      "sheet-light.css",
+      "manifest.json",
+      "manifest.json",
+    ]);
+  });
+
   it("il rifiuto tipizzato dell'host: il file che nomina, il motivo per codice, il perché della shell", () => {
     expect(refusalRow({ reason: "traversal", path: "font/fuori.woff2" })).toEqual({
       file: "font/fuori.woff2",
