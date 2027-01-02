@@ -5,7 +5,8 @@
 // fatto per il file system e il titolo vero in `title:`. La testata mostra
 // quello; cambiarlo riscrive `title:` e il file tiene il suo nome. La scheda e
 // l'albero restano sul nome del file, che è ciò che identifica la nota.
-import { lastEntry, plainNotText, type PropertyBlock, type PropertyEntry } from "../properties";
+import { EditorState } from "@codemirror/state";
+import { lastEntry, plainNotText, propertyBlock, type PropertyBlock, type PropertyEntry } from "../properties";
 
 /// La chiave del titolo nel frontmatter, quella di Obsidian, Hugo e Jekyll.
 export const TITLE_KEY = "title";
@@ -29,4 +30,9 @@ export function titleEntry(block: PropertyBlock | null, folder = false): Propert
 /// Il titolo che `title:` dà alla pagina, o `null`: vedi [`titleEntry`].
 export function propertyTitle(block: PropertyBlock | null, folder = false): string | null {
   return titleEntry(block, folder)?.value.trim() ?? null;
+}
+
+/// Il titolo che `title:` dà a un testo senza editor (un'anteprima).
+export function sourceTitle(text: string, folder = false): string | null {
+  return propertyTitle(propertyBlock(EditorState.create({ doc: text })), folder);
 }
