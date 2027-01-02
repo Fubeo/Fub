@@ -152,9 +152,9 @@ stateDiagram-v2
     Cancelled --> [*]
 ```
 
-Il progresso è informativo e può essere compattato. Il risultato finale non
-deve essere ricostruito da una sequenza di eventi che potrebbe essere stata
-limitata da un budget.
+Il progresso è informativo e può essere compattato: il risultato finale non si ricostruisce da una sequenza di eventi che un budget può aver tagliato.
+L'errore con cui un job finisce, in `JobDone` e a chi lo aspetta, è già una frase nella lingua dell'app: il runner risolve le chiavi del proprietario e le proprie (`host.job.*`).
+Il motivo di un arresto lo dice l'host, non il testo del filo di rete.
 
 ## Apertura del vault
 

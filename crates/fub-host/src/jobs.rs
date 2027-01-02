@@ -166,6 +166,11 @@ pub struct JobHost {
     /// non ci finiscono: la loro ricorsione la rifiuta la pila condivisa, che
     /// col turno è di chi la usa.
     chain: Vec<String>,
+    /// La lingua in cui questo host dice di no. Si prende quando l'host nasce
+    /// e non al momento del rifiuto: chi aspetta il turno si accorge
+    /// dell'annullamento tenendo il registro delle attese, e da lì il
+    /// workspace non si può chiedere.
+    locale: Arc<Locale>,
 }
 
 impl JobHost {
@@ -185,7 +190,14 @@ impl JobHost {
             cancelled: Arc::new(AtomicBool::new(false)),
             outer_stops: Vec::new(),
             chain: Vec::new(),
+            locale: Arc::new(Locale::default()),
         }
+    }
+
+    /// La lingua dei rifiuti di questo host e di quelli che ne nascono.
+    pub(crate) fn speaking(mut self, locale: Locale) -> Self {
+        self.locale = Arc::new(locale);
+        self
     }
 
     /// Usa `mode` per le capacità annidate. I job normali restano `Apply`;
@@ -236,6 +248,7 @@ impl JobHost {
             cancelled: Arc::clone(&self.cancelled),
             outer_stops: self.outer_stops.clone(),
             chain: self.chain.clone(),
+            locale: Arc::clone(&self.locale),
         }
     }
 
@@ -274,7 +287,9 @@ impl JobHost {
     }
 
     fn cancelled_error(&self) -> PluginError {
-        PluginError::Cancelled(format!("the job of `{}` has been cancelled", self.plugin).into())
+        let mut error = PluginError::Cancelled(Text::key("host.job.cancelled"));
+        crate::job_phrases::speak_core(&self.locale, &mut error);
+        error
     }
 
     /// Il turno di scrittura per **un job**, cioè per chi sta dentro il codice di
@@ -835,7 +850,12 @@ pub(crate) fn run_detached_rebuild_index(
             let prepared_scan = {
                 let ws = workspace.read()?;
                 ws.prepare_scan_vault().map_err(|error| {
-                    PluginError::Internal(format!("l'indice non si è rifatto: {error}").into())
+                    let mut error = PluginError::Internal(Text::message(
+                        "host.job.index_not_rebuilt",
+                        vec![Arg::text("reason", error.to_string())],
+                    ));
+                    crate::job_phrases::speak_core(&ws.locale(), &mut error);
+                    error
                 })?
             };
             let completed_scan = prepared_scan.invoke();

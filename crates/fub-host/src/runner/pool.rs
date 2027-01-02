@@ -75,9 +75,9 @@ impl JobInvoker {
         payload: serde_json::Value,
     ) -> Result<serde_json::Value, PluginError> {
         if self.shared.bundles.read()?.body(plugin).is_none() {
-            return Err(PluginError::NotFound(
-                format!("plugin not mounted: {plugin}").into(),
-            ));
+            return Err(self
+                .shared
+                .said(plugin, PluginError::NotFound(not_mounted(plugin))));
         }
         let pending = {
             let mut workspace = self.shared.workspace.write()?;
@@ -197,8 +197,12 @@ impl JobRunner {
             ) {
                 Ok(worker) => workers.push(worker),
                 Err(error) => {
-                    let root = PluginError::Io(
-                        format!("impossibile avviare il thread del pool: {error}").into(),
+                    let root = shared.said(
+                        crate::settings::CORE_ID,
+                        PluginError::Io(Text::message(
+                            "host.job.no_threads",
+                            vec![Arg::text("reason", error.to_string())],
+                        )),
                     );
                     // Non è `stop`: nessun worker ha ancora ricevuto il via,
                     // dunque non c'è lavoro da annullare né un'apertura da
@@ -336,7 +340,7 @@ impl JobRunner {
             .into_iter()
             .map(|job| {
                 self.shared
-                    .refuse(job, "non parte: il vault si sta chiudendo")
+                    .refuse(job, "host.job.vault_closing")
                     .unwrap_or_else(|and| and)
             })
             .collect()
