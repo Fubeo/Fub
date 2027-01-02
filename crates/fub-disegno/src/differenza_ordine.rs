@@ -686,8 +686,11 @@ impl Lavoro<'_> {
                 self.gruppi_nuovi.insert(nodo.id, genitore);
                 let pos = self.posto(genitore, &fratelli, i)?;
                 let titoli = match nome {
-                    Some(nome) => vec![json!({ "tag": "title", "attrs": {}, "text": nome })],
-                    None => self.titoli_del_nuovo(nodo, dopo),
+                    // Quello di un gruppo incollato è l'id di prima.
+                    Some(nome) if self.da_cui_nasce(nodo).is_none() => {
+                        vec![json!({ "tag": "title", "attrs": {}, "text": nome })]
+                    }
+                    _ => self.titoli_del_nuovo(nodo, dopo),
                 };
                 let mut attrs = Map::new();
                 attrs.insert("id".into(), json!(id));

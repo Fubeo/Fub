@@ -15,7 +15,7 @@ use std::borrow::Cow;
 use super::*;
 use crate::apertura::{attributi, valore};
 use crate::effetti_dei_livelli::{usate, usate_in, Risorsa};
-use crate::mappa::PITTURE;
+use crate::mappa::{Titolo, PITTURE};
 use crate::oggetti_scritti::{elementi, Stile};
 
 /// L'oggetto, e ciò che il posto in cui stava gli dava.
@@ -141,6 +141,67 @@ impl ComErano {
         let mut qui = self.oggetti.iter().flatten();
         qui.any(|e| e.oggetti.contains(id))
     }
+}
+
+/// Ciò che il file diceva di un oggetto preso, per scriverne la copia quando
+/// l'originale non c'è più o è cambiato.
+pub(super) struct Letto {
+    pub elemento: Elemento,
+    pub titoli: Vec<Titolo>,
+    /// Vero se il file lo teneva con una ricetta.
+    pub con_ricetta: bool,
+    /// L'id di ciò che lo conteneva, se ne aveva uno.
+    pub genitore: Option<String>,
+    /// Vero se il posto in cui stava passava a un testo più della pittura.
+    pub carattere: bool,
+    /// La pittura che ereditava, per voce di [`PITTURE`].
+    pub pittura: Vec<Option<String>>,
+}
+
+impl Letto {
+    /// Quelli di `nodi`, appena copiati da `copia`, e di ciò che hanno dentro.
+    pub(super) fn presi(nodi: &[Node], copia: &Copia) -> HashMap<NodeId, Letto> {
+        fn raccogli(n: &Node, copia: &Copia, letti: &mut HashMap<NodeId, Letto>) {
+            letti.extend(Letto::di(n.id, copia).map(|l| (n.id, l)));
+            for c in n.children().into_iter().flatten() {
+                raccogli(c, copia, letti);
+            }
+        }
+        let mut letti = HashMap::new();
+        nodi.iter().for_each(|n| raccogli(n, copia, &mut letti));
+        letti
+    }
+
+    fn di(nodo: NodeId, copia: &Copia) -> Option<Letto> {
+        let mappa = &copia.mappa;
+        let elemento = mappa.elemento(mappa.del_nodo(nodo)?)?;
+        let con_ricetta = elemento.id_del_file();
+        let genitore = elemento.genitore.and_then(|g| mappa.elemento(g));
+        Some(Letto {
+            titoli: mappa.titoli(&elemento.percorso).to_vec(),
+            con_ricetta: con_ricetta.is_some_and(|id| mappa.ricette.applicata(id)),
+            genitore: genitore.and_then(|g| g.id.clone()),
+            carattere: elemento
+                .genitore
+                .is_some_and(|g| copie::passa_il_carattere(mappa, g)),
+            pittura: (0..PITTURE.len())
+                .map(|i| {
+                    mappa
+                        .pittura_dentro(elemento.genitore, i)
+                        .map(str::to_string)
+                })
+                .collect(),
+            elemento: elemento.clone(),
+        })
+    }
+}
+
+/// L'oggetto da cui nasce una copia.
+pub(super) struct DaCuiNasce<'a> {
+    pub elemento: &'a Elemento,
+    pub prima: &'a Node,
+    /// Se viene dagli appunti, ciò che il file ne diceva allora.
+    pub letto: Option<&'a Letto>,
 }
 
 /// Cosa fa una copia della risorsa `id` che usa.

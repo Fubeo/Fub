@@ -94,8 +94,12 @@ altro programma resta una sola.
 - **Dopo un Taglia**, o se l'originale è cambiato dopo la copia, nello stesso
   disegno si incolla l'oggetto com'era quando è stato copiato: la stessa
   immagine, le stesse punte, lo stesso filtro, con le risorse che usava. Un
-  connettore tagliato con i suoi oggetti resta agganciato a loro. Vale fino
-  alla copia seguente, o finché il disegno resta aperto.
+  rettangolo, un cerchio, una stella, una freccia o un testo con parti diverse
+  restano tali e non diventano tracciati, e ogni oggetto tiene titolo e
+  descrizione; una forma semplice con una sfumatura che usava solo lei si
+  incolla come tracciato. Un connettore tagliato con i suoi oggetti resta
+  agganciato a loro. Vale fino alla copia seguente, o finché il disegno resta
+  aperto.
 - In un altro disegno il filtro è quello che il motore ne ha letto: l'aspetto
   può cambiare un po', con i colori lineari, con una zona stretta o con
   un'ombra su un oggetto semitrasparente.
