@@ -66,6 +66,8 @@ class FakeEditor {
   readOnly = false;
   destroyed = false;
   focused = 0;
+  /// Un testo che la superficie non saprebbe leggere.
+  unreadable: string | null = null;
   /// Un editor guasto, che rifiuta il testo della sessione.
   broken = false;
   /// La cella attiva, come un foglio (T42): `undefined` se la superficie non
@@ -124,6 +126,7 @@ class FakeEditor {
           this.text = typeof update === "string" ? update : update.text;
           this.syncs.push(this.text);
         },
+        reads: (text) => text !== this.unreadable,
         getDoc: () => this.text,
         openText: () => this.trying?.text ?? null,
         commitPending: () => this.trying?.done,
@@ -515,6 +518,23 @@ describe("la porta per scrivere dentro le schede", () => {
     expect(sessions.text("Nota.md")).toBe(">ciao!");
     expect(card.text).toBe(">ciao!");
     expect(card.undo).toEqual(["ciao"]);
+    pane.detach();
+    editor!.destroy();
+  });
+
+  it("una battuta indietro che lascerebbe un testo illeggibile non entra: vince il testo autorevole", async () => {
+    setup();
+    await sessions.read("Nota.md");
+    const editor = await hub.open("Nota.md", document.createElement("div"), options());
+    const card = editors[0]!;
+    const pane = new FakePane(sessions, "Nota.md", "pane-x");
+    pane.type("ciao!");
+    card.text = "ciao";
+    card.unreadable = ">ciao!";
+
+    card.type(">ciao");
+    expect(sessions.text("Nota.md")).toBe("ciao!");
+    expect(card.text).toBe("ciao!");
     pane.detach();
     editor!.destroy();
   });

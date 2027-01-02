@@ -199,6 +199,13 @@ export function selectionSetOf(
 export interface SurfaceBuffer {
   setDoc(text: string): void;
   syncDoc(update: DocumentUpdate | string): void;
+  /**
+   * Whether this surface can read `text` as its document. Asked before a
+   * change made on a stale text is merged into the current one: a merge the
+   * surface cannot read would leave the document broken. Without it any text
+   * is good, as for a note.
+   */
+  reads?(text: string): boolean;
   getDoc(): string;
   /**
    * The whole document with the text this surface still holds back (a board

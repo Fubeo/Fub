@@ -198,6 +198,15 @@ describe("la superficie", () => {
 });
 
 describe("due superfici sullo stesso documento", () => {
+  it("dice se un testo fuso si legge ancora come disegno", () => {
+    const { reads } = mount().surface.buffer!;
+    expect(reads!(SOURCE)).toBe(true);
+    expect(reads!(FOREIGN)).toBe(true);
+    // Lo stesso attributo due volte, e un pezzo rimasto aperto.
+    expect(reads!(SOURCE.replace("<rect ", '<rect fill="red" '))).toBe(false);
+    expect(reads!(SOURCE.replace("</g>", ""))).toBe(false);
+  });
+
   it("si allineano, e ciascuna annulla soltanto i suoi gesti", () => {
     const second = document.createElement("div");
     document.body.append(second);

@@ -242,10 +242,15 @@ export function transformPair(local: TextOperation, remote: TextOperation): [Tex
  * Returns the merged text in the surface's line separator, the rebased
  * operation (preimage: the normalized authoritative text) and the catch-up
  * operation that brings the surface there (preimage: its normalized text).
+ *
+ * Two disjoint changes of a structured text (a drawing, a board) can still
+ * compose into one nobody can read: `reads` says whether the merged text holds,
+ * and a text it refuses gives `null`, like changes that touch.
  */
 export function rebaseStaleChange(
   authoritative: string,
   change: { readonly text: string; readonly operation: TextOperation },
+  reads?: (merged: string) => boolean,
 ): { readonly text: string; readonly operation: TextOperation; readonly catchUp: TextOperation } | null {
   const surface = change.text.replace(/\r\n?/g, "\n");
   const target = authoritative.replace(/\r\n?/g, "\n");
@@ -257,6 +262,7 @@ export function rebaseStaleChange(
   const merged = tryApplyOperation(target, pair[0]);
   const caughtUp = tryApplyOperation(surface, pair[1]);
   if (merged.kind !== "applied" || caughtUp.kind !== "applied" || merged.text !== caughtUp.text) return null;
+  if (reads !== undefined && !reads(merged.text)) return null;
   const crlf = change.text.includes("\r\n") || (!change.text.includes("\n") && authoritative.includes("\r\n"));
   return {
     text: crlf ? merged.text.replace(/\n/g, "\r\n") : merged.text,

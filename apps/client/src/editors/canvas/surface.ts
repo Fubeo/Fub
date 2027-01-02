@@ -17,7 +17,8 @@ import type {
 } from "../core/registry";
 import { CanvasEngine, type CanvasCards, type CanvasChange, type CanvasEngineOptions } from "./engine";
 import type { CardEditing, CardEditorPort } from "../core/cards/contract";
-import { canvasCoreLoaded, canvasCoreReady } from "./wasm/core";
+import { canvasCoreLoaded, canvasCoreReady, openCoreNow } from "./wasm/core";
+import { lostCore } from "./engine-names";
 import { t } from "../../i18n/strings";
 import { errorText } from "../../host/errors";
 import { notify } from "../../ui/notify";
@@ -432,6 +433,16 @@ export function mountCanvasSurface(
         wholeAtRest();
         inspector.changed();
         source.textContent = canvasSourceFallback(text);
+      },
+      // Due modifiche lontane fra loro possono comporre un JSON che non si
+      // legge. Un nucleo che non c'è non sa dirlo, e non rifiuta.
+      reads: (next: string): boolean => {
+        try {
+          openCoreNow(next)?.close();
+          return true;
+        } catch (error) {
+          return lostCore(error);
+        }
       },
       getDoc: (): string => engine?.getDoc() ?? held ?? "",
       pendingText: (): string | null => engine?.pendingText(inspector.typed()) ?? null,
