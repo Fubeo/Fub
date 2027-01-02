@@ -257,7 +257,7 @@ export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Ou
   // L'esito annullato è un esito finale come gli altri: il job si è fermato
   // perché lo si è chiesto, e la riga che sparisce lo dice — non resta appesa.
   const error = (result as { Err?: unknown } | null)?.Err;
-  const ended = error === undefined || asPluginError(error)?.kind === "cancelled";
+  const cancelled = asPluginError(error)?.kind === "cancelled";
   if (error === undefined && QUIET_JOBS.has(notice.event.job)) {
     // «Indice aggiornato: 22 file», come il simulatore (che dice «note»: qui
     // l'indice legge ogni file del vault, non solo le note).
@@ -267,10 +267,12 @@ export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Ou
       : t("activity.index_done.bare");
     return { text, tone: "info", retell: () => text, quiet: true };
   }
-  const retell = ended
+  const retell = error === undefined
     ? (name: string) => t("activity.finished", { job: name })
-    : (name: string) => t("activity.failed", { job: name, reason: describeOutcome(error) });
-  return { text: retell(job), tone: ended ? "info" : "guasto", retell };
+    : cancelled
+      ? (name: string) => t("activity.cancelled", { job: name })
+      : (name: string) => t("activity.failed", { job: name, reason: describeOutcome(error) });
+  return { text: retell(job), tone: error === undefined || cancelled ? "info" : "guasto", retell };
 }
 
 /// L'esito di un lavoro in una riga, e come ridirlo con un altro nome: il

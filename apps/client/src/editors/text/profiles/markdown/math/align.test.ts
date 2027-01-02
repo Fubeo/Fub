@@ -51,6 +51,21 @@ describe("Invio che allinea", () => {
     expect(reads(second.tex)).toBe(true);
   });
 
+  it("un commento resta intero, e non si prende la riga nuova", () => {
+    const first = alignEnter({ tex: "a = b % nota", caret: 12 });
+    expect(first.tex).toBe("\\begin{aligned}\na &= b % nota\n\\\\\n&= \n\\end{aligned}");
+    expect(reads(first.tex)).toBe(true);
+    const tex = "\\begin{aligned}\na &= b % nota\n\\end{aligned}";
+    for (const caret of [tex.indexOf("ta\n"), tex.indexOf("\n\\end")]) {
+      const next = alignEnter({ tex, caret });
+      expect(next.tex).toBe("\\begin{aligned}\na &= b % nota\n\\\\\n&= \n\\end{aligned}");
+      expect(next.tex.slice(0, next.caret).endsWith("&= ")).toBe(true);
+      expect(reads(next.tex)).toBe(true);
+    }
+    // Il `\%` è un segno di percento, non un commento.
+    expect(alignEnter({ tex: "a = 5\\%", caret: 7 }).tex).toContain("5\\% \\\\\n");
+  });
+
   it("dentro un pezzo la riga resta intera: la nuova va dopo", () => {
     const tex = "\\begin{aligned}\nx &= \\frac{1}{2} \\\\\n&= 3\n\\end{aligned}";
     const next = alignEnter({ tex, caret: tex.indexOf("1}") });

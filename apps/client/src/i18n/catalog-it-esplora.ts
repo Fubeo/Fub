@@ -360,6 +360,7 @@ export const IT_ESPLORA = {
 "activity.stop": "Ferma questo lavoro",
 "activity.stop_failed": "Non sono riuscito a fermare il lavoro ({job}): {reason}",
 "activity.finished": "{job}: finito.",
+"activity.cancelled": "{job}: annullato.",
 "activity.failed": "{job}: non riuscito. {reason}",
 "activity.unknown_error": "Errore sconosciuto",
 "activity.job.index": "Apertura del vault",

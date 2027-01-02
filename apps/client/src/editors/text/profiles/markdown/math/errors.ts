@@ -349,7 +349,10 @@ export function diagnose(error: unknown, tex: string): MathDiagnosis {
   if (message.startsWith("Unknown column alignment")) return none({ kind: "alignment" });
   if (message.startsWith("only one infix operator per group")) return none({ kind: "infix" });
 
-  const near = at >= 0 ? tex.slice(Math.max(0, at - 6), at + Math.max(length, 1) + 7).trim() : "";
+  // Il taglio può cadere a metà di un'emoji: il mezzo segno rimasto si toglie.
+  const near = at >= 0
+    ? tex.slice(Math.max(0, at - 6), at + Math.max(length, 1) + 7).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "").trim()
+    : "";
   return none({ kind: "other", near: near || null });
 }
 

@@ -318,6 +318,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "activity.stop": "Stop this job",
 "activity.stop_failed": "I could not stop the job ({job}): {reason}",
 "activity.finished": "{job}: done.",
+"activity.cancelled": "{job}: cancelled.",
 "activity.failed": "{job}: failed. {reason}",
 "activity.unknown_error": "Unknown error",
 "activity.job.index": "Opening the vault",
