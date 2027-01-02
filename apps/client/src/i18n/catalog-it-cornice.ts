@@ -754,6 +754,8 @@ export const IT_CORNICE = {
 "grid.surface.edit.desc": "Si scrive nelle celle, si formatta, si calcola",
 "grid.surface.view": "Visualizzazione",
 "grid.surface.view.desc": "Si guarda, si seleziona, si copia: niente cambia",
+"grid.parts.failed": "Una parte dei comandi del foglio non si è caricata. Nelle celle puoi scrivere lo stesso.",
+"grid.filter.failed": "Il filtro non si è caricato: premi di nuovo il pulsante della colonna.",
 "grid.view.refused": "In Visualizzazione il foglio non si cambia: passa a Modifica dal selettore del pannello.",
 "grid.view.hint": "Si guarda, si seleziona, si copia · Ctrl F cerca",
 "grid.view.banner": "Visualizzazione: il foglio com'è. Si guarda, si seleziona, si copia.",

@@ -735,6 +735,8 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.surface.edit.desc": "Write in cells, format, calculate",
 "grid.surface.view": "View",
 "grid.surface.view.desc": "Look, select, copy: nothing changes",
+"grid.parts.failed": "Some of the sheet commands did not load. You can still write in the cells.",
+"grid.filter.failed": "The filter did not load: press the column button again.",
 "grid.view.refused": "In View the sheet doesn't change: switch to Edit from the pane's mode picker.",
 "grid.view.hint": "Look, select, copy · Ctrl F finds",
 "grid.view.banner": "View: the sheet as it is. Look, select, copy.",
