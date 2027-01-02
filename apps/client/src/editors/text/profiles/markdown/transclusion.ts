@@ -62,6 +62,9 @@ export interface TransclusionDeps {
   held(path: string): boolean;
   /// Perché `held` dice sì, con le parole di un riquadro.
   heldWhy?(path: string): string | null;
+  /// Avvisa quando `held` può essere cambiato (un prestito che comincia o
+  /// finisce, la chiusura che si ferma): le sessioni non ne dicono niente.
+  watchHeld?(changed: () => void): () => void;
   /// Se un riquadro mostra il documento: allora la sua sessione resta.
   shownInPane(path: string): boolean;
   /// Disegna in `box` la scelta del conflitto del documento `path`, quella di
@@ -211,6 +214,8 @@ export class LiveTransclusion {
   #unhold: (() => void) | null = null;
   #editorBox: HTMLElement | null = null;
   #hidden: HTMLElement[] = [];
+  /// Mentre si scrive, la finestra tiene fermo il documento, e l'avviso lo dice.
+  #held = false;
 
   constructor(owner: Transclusions, slot: HTMLElement, embed: TranscludedEmbed, host: TransclusionHost, life: Lifetime, hold: HoldRender) {
     transclusionIcons();
@@ -360,7 +365,9 @@ export class LiveTransclusion {
     this.#phase = "opening";
     // Il blocco sincronizzato si apre senza dirlo: è un blocco della nota.
     if (!this.synced) this.#say(liveStrings.t("transclusion.opening", { doc: transclusionDocName(this.embed.doc) }));
-    if (this.#edit) this.#edit.disabled = true;
+    // Non `disabled`: un bottone spento perde il fuoco, e se non si apre chi usa
+    // la tastiera si ritroverebbe fuori dalla nota. Un altro clic non fa niente.
+    this.#edit?.setAttribute("aria-disabled", "true");
     this.#unhold = this.#hold();
     const path = this.embed.doc;
     const retained = { path, release: deps.sessions.retain(path) };
@@ -463,6 +470,8 @@ export class LiveTransclusion {
     }));
     life.add(range.watchStatus((status) => this.#statusChanged(status)));
     life.add(deps.sessions.subscribe((event) => this.#sessionEvent(event)));
+    this.#held = false;
+    if (deps.watchHeld) life.add(deps.watchHeld(() => this.#applyHeld(deps, writing!)));
     this.#phase = "editing";
     this.slot.classList.add("transclusion-editing");
     this.slot.dataset.transclusionEditing = "";
@@ -477,7 +486,7 @@ export class LiveTransclusion {
     for (const child of this.#hidden) child.hidden = true;
     this.#body.append(box);
     if (this.#edit) {
-      this.#edit.disabled = false;
+      this.#edit.removeAttribute("aria-disabled");
       setButton(this.#edit, "check", liveStrings.t("transclusion.done"));
     }
     this.#owner.started(this);
@@ -513,11 +522,20 @@ export class LiveTransclusion {
     if (!writing || !deps || event.id !== writing.session.id) return;
     this.#follow(deps, writing);
     if (writing.range.readOnly) return;
-    const held = deps.held(writing.session.id);
-    writing.engine.setReadOnly(held);
     this.#drawConflict(deps, writing);
-    if (held) this.#say(this.#readOnlyText(deps, writing.session.id));
-    else if (event.kind === "saved") this.#say(null);
+    this.#applyHeld(deps, writing);
+    if (!this.#held && event.kind === "saved") this.#say(null);
+  }
+
+  /// La sola lettura della finestra, adesso: chi scrive lo vede prima di battere
+  /// una lettera che la sessione rifiuterebbe, e riprende a scrivere quando finisce.
+  #applyHeld(deps: TransclusionDeps, writing: Writing): void {
+    if (this.#writing !== writing || writing.range.readOnly) return;
+    const before = this.#held;
+    this.#held = deps.held(writing.session.id);
+    writing.engine.setReadOnly(this.#held);
+    if (this.#held) this.#say(this.#readOnlyText(deps, writing.session.id));
+    else if (before) this.#say(null);
   }
 
   /// La prenotazione segue la sessione: dopo una rinomina si prende sul nome
@@ -567,7 +585,7 @@ export class LiveTransclusion {
   /// L'apertura non è andata: si lascia ciò che si era preso, e lo si dice.
   #fail(retained: Writing["retained"], text: string | null): false {
     this.#phase = "idle";
-    if (this.#edit) this.#edit.disabled = false;
+    this.#edit?.removeAttribute("aria-disabled");
     retained.release();
     if (!this.#life.closed) this.#say(text);
     void this.#settle(retained.path);

@@ -102,6 +102,45 @@ fn speaks_both(text: &impl serde::Serialize, it: &str, en: &str) {
     }
 }
 
+/// Ogni frase di rifiuto che il codice dei componenti e dei temi nomina c'è in
+/// tutt'e due le lingue: una chiave che manca arriverebbe grezza.
+#[test]
+fn no_refusal_key_is_missing_in_either_language() {
+    fn sources(dir: &std::path::Path, out: &mut String) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, out);
+            } else if path.extension().is_some_and(|kind| kind == "rs") {
+                out.push_str(&std::fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+    let mut code = String::new();
+    for dir in ["src", "../fub-host/src", "../fub-wasm-host/src"] {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        sources(&root.join(dir), &mut code);
+    }
+    let named: std::collections::BTreeSet<&str> = code
+        .split('"')
+        .filter(|text| text.starts_with("host.wasm.") || text.starts_with("host.theme."))
+        .filter(|text| !text.ends_with('.') && !text.contains(['{', '<', ' ']))
+        .collect();
+    assert!(named.len() > 50, "the scan sees the keys: {}", named.len());
+    let catalogs = fub_host::settings::core_catalog_assembled();
+    for language in ["it", "en"] {
+        let missing: Vec<_> = named
+            .iter()
+            .filter(|key| {
+                !catalogs.iter().any(|catalog| {
+                    catalog.locale == language && catalog.entries.contains_key(**key)
+                })
+            })
+            .collect();
+        assert!(missing.is_empty(), "{language}: {missing:?}");
+    }
+}
+
 /// Un archivio dei componenti che non risponde, un'installazione che non c'è e
 /// un catalogo da configurare si dicono nella lingua della persona.
 #[test]
@@ -229,12 +268,6 @@ fn the_theme_refusals_speak_both_languages() {
             "unserved",
             "non conosce («theme-9»)",
             "does not know (“theme-9”)",
-        ),
-        (
-            ThemeError::Malformed("riga 1".into()),
-            "bad_args",
-            "non si può usare: riga 1",
-            "cannot be used: riga 1",
         ),
         (
             ThemeError::Permissions { id: "a.b".into() },

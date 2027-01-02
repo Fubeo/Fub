@@ -37,9 +37,7 @@ fn check_generation(name: &str) -> Result<(), ThemeError> {
     {
         Ok(())
     } else {
-        Err(ThemeError::Malformed(
-            "invalid theme generation pointer".into(),
-        ))
+        Err(fault_logged("pointer", "invalid theme generation pointer"))
     }
 }
 
@@ -57,12 +55,12 @@ pub(super) fn read_theme_pointer(
     file.read_to_end(&mut bytes)
         .map_err(|e| ThemeError::Io(format!("{path}: {e}")))?;
     let pointer: ThemePointer = serde_json::from_slice(&bytes)
-        .map_err(|e| ThemeError::Malformed(format!("{path}: {e}")))?;
+        .map_err(|e| fault_logged("pointer", format!("{path}: {e}")))?;
     if pointer.version != 1 {
-        return Err(ThemeError::Malformed(format!(
-            "unsupported theme pointer version {}",
-            pointer.version
-        )));
+        return Err(fault_logged(
+            "pointer",
+            format!("unsupported theme pointer version {}", pointer.version),
+        ));
     }
     check_generation(&pointer.generation)?;
     if let Some(previous) = &pointer.previous {
@@ -87,7 +85,7 @@ pub(super) fn write_theme_pointer(
             .open(&temp)
             .map_err(|e| ThemeError::Io(format!("{temp}: {e}")))?;
         let bytes =
-            serde_json::to_vec(pointer).map_err(|e| ThemeError::Malformed(e.to_string()))?;
+            serde_json::to_vec(pointer).map_err(|e| fault_logged("pointer", e.to_string()))?;
         file.write_all(&bytes)
             .map_err(|e| ThemeError::Io(format!("{temp}: {e}")))?;
         file.sync_all()
@@ -145,7 +143,7 @@ fn tree_paths(dir: &Utf8Path, paths: &mut Vec<Utf8PathBuf>) -> Result<(), ThemeE
         } else if kind.is_file() {
             paths.push(path);
         } else {
-            return Err(ThemeError::Malformed(format!("{path}: not a regular file")));
+            return Err(fault("file_kind", &[("file", &plain_text(path.as_str()))]));
         }
     }
     Ok(())
@@ -185,9 +183,7 @@ fn tree_digest(root: &Utf8Path, sink: Option<&Utf8Path>) -> Result<String, Theme
             for component in relative.components() {
                 let part = component.as_str();
                 if part.contains('\\') {
-                    return Err(ThemeError::Malformed(format!(
-                        "{path}: ambiguous theme path"
-                    )));
+                    return Err(fault("file_name", &[("file", &plain_text(path.as_str()))]));
                 }
                 components.push(part.to_owned());
             }
@@ -199,12 +195,13 @@ fn tree_digest(root: &Utf8Path, sink: Option<&Utf8Path>) -> Result<String, Theme
     digest.update(b"fub-theme-tree-v1\0");
     for (index, (relative, path)) in named.iter().enumerate() {
         if index > 0 && named[index - 1].0 == *relative {
-            return Err(ThemeError::Malformed(format!(
-                "duplicate theme path {relative}"
-            )));
+            return Err(fault_logged(
+                "copy_changed",
+                format!("duplicate theme path {relative}"),
+            ));
         }
         let mut file = open_regular(path, &canonical, id, MAX_THEME_ASSET_BYTES, true)?
-            .ok_or_else(|| ThemeError::Malformed(format!("{path}: disappeared")))?;
+            .ok_or_else(|| fault_logged("copy_changed", format!("{path}: disappeared")))?;
         let size = file
             .metadata()
             .map_err(|e| ThemeError::Io(format!("{path}: {e}")))?

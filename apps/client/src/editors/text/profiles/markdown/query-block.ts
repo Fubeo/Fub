@@ -14,6 +14,7 @@ import { errorText } from "../../../../host/errors";
 import { plural, t } from "../../../../i18n/strings";
 import { onEvent } from "../../../../state/kernel";
 import { embedView } from "../../../../ui/embedded-views";
+import { relativeRef } from "../../../../rules/mirrored";
 import type { Lifetime } from "../../../../ui/lifetime";
 import { Race, type Expected } from "../../../../ui/race";
 import { liveStrings } from "./strings";
@@ -69,12 +70,13 @@ export async function fillQueryBlock(
   query: string,
   expected: Expected,
   life: Lifetime,
+  from = "",
 ): Promise<void> {
   // L'indice può finire mentre la prima risposta è in volo: si ascolta da prima.
-  const follow = followIndex(block, query, life);
+  const follow = followIndex(block, query, life, from);
   let partial = false;
   try {
-    partial = await expected(drawQueryBlock(block, query, expected, life));
+    partial = await expected(drawQueryBlock(block, query, expected, life, from));
   } finally {
     follow(partial);
   }
@@ -82,12 +84,12 @@ export async function fillQueryBlock(
 
 /// Ascolta l'indice per un blocco, fino a una risposta intera o alla chiusura
 /// della resa. Torna la funzione che dice se la prima risposta era a metà.
-function followIndex(block: HTMLElement, query: string, life: Lifetime): (partial: boolean) => void {
+function followIndex(block: HTMLElement, query: string, life: Lifetime, from: string): (partial: boolean) => void {
   let following = false;
   let heard = false;
   const again = new Race();
   const refill = async (): Promise<void> => {
-    const partial = await again.last((expected) => drawQueryBlock(block, query, expected, life));
+    const partial = await again.last((expected) => drawQueryBlock(block, query, expected, life, from));
     if (partial === false) stop();
   };
   const stops = (["index_updated", "batch_ended"] as const).map((event) => onEvent(event, () => {
@@ -111,12 +113,14 @@ function followIndex(block: HTMLElement, query: string, life: Lifetime): (partia
 
 /// Le note trovate, come link che la resa sa già aprire (`a.internal-path`). Un
 /// errore di sintassi o del kernel si dice nel blocco, non altrove. Torna vero
-/// se la risposta è di un indice ancora a metà.
+/// se la risposta è di un indice ancora a metà. I percorsi si scrivono da
+/// `from`, la nota del blocco: la resa li risolve dalla sua cartella.
 async function drawQueryBlock(
   block: HTMLElement,
   query: string,
   expected: Expected,
   life: Lifetime,
+  from: string,
 ): Promise<boolean> {
   const say = (text: string): void => {
     const line = document.createElement("p");
@@ -153,7 +157,7 @@ async function drawQueryBlock(
   for (const match of found.items) {
     const link = document.createElement("a");
     link.className = "internal-path";
-    link.dataset.path = match.doc;
+    link.dataset.path = relativeRef(from, match.doc);
     link.href = "#";
     link.textContent = match.doc.replace(/\.md$/i, "");
     const item = document.createElement("li");

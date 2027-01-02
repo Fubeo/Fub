@@ -69,6 +69,12 @@ describe("nella nota le formule di un assistente diventano quelle di Fub", () =>
     expect(pastedFormulas("\\(x\\)2")).toBe("$$x$$2");
   });
 
+  it("un dollaro dentro la formula non la chiude prima, e un commento non nasconde la riga dopo", () => {
+    expect(pastedFormulas("sia \\(y \\text{ se $x$}\\) vero")).toBe("sia $$y \\text{ se $x$}$$ vero");
+    expect(pastedFormulas("\\(a % nota\n+ b\\)")).toBe("$a + b$");
+    expect(pastedFormulas("\\(5 \\% di\nb\\)")).toBe("$5 \\% di b$");
+  });
+
   it("dentro una formula della nota entra il TeX nudo; nel codice niente", () => {
     const doc = "Prima $a+$ dopo\n\n```\ncodice\n```\n";
     const state = stateOf(doc);

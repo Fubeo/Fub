@@ -20,13 +20,14 @@ pub(super) fn reject_unread_names(root: &Utf8Path, id: &str) -> Result<(), Theme
     let path = root.join("manifest.json");
     let raw = read_theme_text(&path, root, id, MAX_THEME_MANIFEST_BYTES, true)?
         .expect("required manifest was checked by read_theme_text");
-    let value: serde_json::Value = serde_json::from_str(&raw)
-        .map_err(|error| ThemeError::Malformed(format!("not JSON: {error}")))?;
+    let value: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|error| fault("not_json", &[("error", &error)]))?;
     for field in value.as_object().into_iter().flat_map(|map| map.keys()) {
         if let Some(right) = misspelled(field) {
-            return Err(ThemeError::Malformed(format!(
-                "manifest field `{field}` is not read: did you mean `{right}`?"
-            )));
+            return Err(fault(
+                "field_misspelled",
+                &[("field", &field), ("right", &right)],
+            ));
         }
     }
 
@@ -46,10 +47,7 @@ pub(super) fn reject_unread_names(root: &Utf8Path, id: &str) -> Result<(), Theme
     // L'ordine della cartella è quello del disco: il motivo non deve cambiare.
     strays.sort();
     match strays.first() {
-        Some(name) => Err(ThemeError::Malformed(format!(
-            "`{name}` is not read: the stylesheets of a theme are `sheet-light.css`, \
-             `sheet-dark.css` and `skin.css`"
-        ))),
+        Some(name) => Err(fault("sheet_stray", &[("file", &name)])),
         None => Ok(()),
     }
 }

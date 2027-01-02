@@ -626,7 +626,29 @@ function lockForDocument(doc: string, readOnly: boolean): void {
     if (activeDoc(paneId) !== doc) continue;
     panes.get(paneId)?.surface?.setReadOnly?.(readOnly || closeDraining || lendHeld(doc));
   }
+  heldMayHaveChanged();
+}
+
+const heldWatchers = new Set<() => void>();
+
+/// Chi scrive un documento fuori da un riquadro, come una trasclusione, si
+/// riguarda `heldReadOnly` a ogni avviso. Il disposer smette.
+export function watchHeld(changed: () => void): () => void {
+  heldWatchers.add(changed);
+  return () => {
+    heldWatchers.delete(changed);
+  };
+}
+
+function heldMayHaveChanged(): void {
   cardEditors.refreshReadOnly();
+  for (const changed of [...heldWatchers]) {
+    try {
+      changed();
+    } catch (error) {
+      console.error(error);
+    }
+  }
 }
 
 /// Perché una scheda di `doc` non accetta modifiche: la chiusura in corso,
@@ -664,7 +686,7 @@ export function freezeDocumentSurfaces(frozen: boolean): void {
       failures.push(error);
     }
   }
-  cardEditors.refreshReadOnly();
+  heldMayHaveChanged();
   if (failures.length === 0) return;
   if (frozen) throw failures[0];
   console.error(...failures);

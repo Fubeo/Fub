@@ -592,14 +592,18 @@ impl Ricette {
         self.applicate.contains(id)
     }
 
-    /// La ricetta di `id` per la sua copia `nuovo`, scritta come `corpo`.
-    pub(crate) fn per_la_copia(&self, id: &str, nuovo: &str, corpo: &str) -> Option<String> {
-        let voce = self
-            .voci
-            .iter()
-            .find(|v| v.per == id && v.stato == Stato::Valida)?;
-        let (_, attr) = crate::apertura::attributi(&voce.testo, 0)?;
-        let mut testo = voce.testo.clone();
+    /// La ricetta valida di `id`, com'è scritta.
+    pub(crate) fn valida(&self, id: &str) -> Option<&str> {
+        let mut voci = self.voci.iter();
+        let voce = voci.find(|v| v.per == id && v.stato == Stato::Valida)?;
+        Some(&voce.testo)
+    }
+
+    /// La `ricetta` di un oggetto per la sua copia `nuovo`, scritta come
+    /// `corpo`.
+    pub(crate) fn per_la_copia(ricetta: &str, nuovo: &str, corpo: &str) -> Option<String> {
+        let (_, attr) = crate::apertura::attributi(ricetta, 0)?;
+        let mut testo = ricetta.to_string();
         for a in attr.iter().rev() {
             match a.nome.as_str() {
                 "for" => testo.replace_range(a.valore_da..a.valore_a, nuovo),

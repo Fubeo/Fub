@@ -76,8 +76,8 @@ impl StatoFamiglia for Stato {
     /// oggetto col ritaglio o la maschera scritti su di lui: il motore li tiene
     /// in un gruppo attorno, e negli appunti andrebbe l'oggetto nudo. Duplica,
     /// per lo stesso motivo, è rifiutata dalla differenza. E per un oggetto con
-    /// dentro un filtro che il motore non legge: incollato dove l'originale non
-    /// c'è, lo perderebbe; Duplica lo tiene.
+    /// dentro un filtro che il motore non legge: incollato in un altro
+    /// disegno, lo perderebbe; Duplica lo tiene.
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
         let tratto = |nome: &String| {
             copia

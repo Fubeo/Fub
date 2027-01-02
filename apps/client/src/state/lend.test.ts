@@ -415,6 +415,29 @@ describe("un Word prestato a WordCraft", () => {
     await waitFor("niente lo tiene più fermo", editable);
   });
 
+  it("il prestito e la chiusura, quando cominciano e quando finiscono, avvisano chi scrive fuori da un riquadro", async () => {
+    const host = await start();
+    await open("Lettera.docx");
+    const { freezeDocumentSurfaces, heldReadOnly, watchHeld } = await import("./document-controller-save");
+    const seen: boolean[] = [];
+    const stop = watchHeld(() => seen.push(heldReadOnly("Lettera.docx")));
+    await openWithFromTree("Lettera.docx", "WordCraft");
+    await waitFor("WordCraft apre il file", () => host.atGate("openWith").length === 1);
+    await waitFor("il prestito si dice", () => seen[seen.length - 1] === true);
+    (await import("./lend")).unlend("Lettera.docx");
+    await waitFor("la fine del prestito si dice", () => seen[seen.length - 1] === false);
+
+    freezeDocumentSurfaces(true);
+    expect(seen[seen.length - 1]).toBe(true);
+    freezeDocumentSurfaces(false);
+    expect(seen[seen.length - 1]).toBe(false);
+    const before = seen.length;
+    stop();
+    freezeDocumentSurfaces(true);
+    freezeDocumentSurfaces(false);
+    expect(seen).toHaveLength(before);
+  });
+
   it("in due riquadri: tutti e due in sola lettura con la riga, e il prestito segue la rinomina", async () => {
     const host = await start();
     await open("Lettera.docx");

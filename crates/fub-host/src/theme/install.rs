@@ -34,10 +34,13 @@ fn install_theme_internal(
     }
     if let Some((expected_id, expected_version, _, _)) = checked {
         if theme.manifest.id != expected_id || theme.manifest.version != expected_version {
-            return Err(ThemeError::Malformed(format!(
-                "signed theme identity {}@{} differs from staged {}@{}",
-                expected_id, expected_version, theme.manifest.id, theme.manifest.version,
-            )));
+            return Err(fault_logged(
+                "catalog_mismatch",
+                format!(
+                    "{expected_id}@{expected_version}, found {}@{}",
+                    theme.manifest.id, theme.manifest.version
+                ),
+            ));
         }
     }
     if theme.manifest.id == SERIES_ID {
@@ -68,15 +71,16 @@ fn install_theme_internal(
         // dichiara ciò che ha davvero copiato.
         let published = ThemeBundle::load(&staging)?;
         if published.manifest.id != theme.manifest.id {
-            return Err(ThemeError::Malformed(format!(
-                "manifest id `{}` differs from `{}`",
-                published.manifest.id, theme.manifest.id
-            )));
+            return Err(fault_logged(
+                "copy_changed",
+                "the staged manifest has another id",
+            ));
         }
         if let Some((_, _, expected_digest, provenance)) = checked {
             if copied != expected_digest {
-                return Err(ThemeError::Malformed(
-                    "staged theme digest differs from signed catalog".into(),
+                return Err(fault_logged(
+                    "catalog_mismatch",
+                    "staged theme digest differs from signed catalog",
                 ));
             }
             write_theme_pointer(
@@ -409,8 +413,9 @@ fn provenance_generation(provenance: &serde_json::Value) -> Result<u64, ThemeErr
         .and_then(serde_json::Value::as_str)
         .and_then(|value| value.parse::<u64>().ok())
         .ok_or_else(|| {
-            ThemeError::Malformed(
-                "signed theme provenance requires a decimal-string generation".into(),
+            fault_logged(
+                "pointer",
+                "signed theme provenance requires a decimal-string generation",
             )
         })
 }
@@ -453,8 +458,9 @@ pub fn update_theme(
     let source_root = canonical_theme_root(source, source_id)?;
     let manifest = ThemeBundle::load(&source_root)?.manifest;
     if manifest.id != expected_id || manifest.version != expected_version {
-        return Err(ThemeError::Malformed(
-            "signed theme identity differs from source manifest".into(),
+        return Err(fault_logged(
+            "catalog_mismatch",
+            "signed theme identity differs from source manifest",
         ));
     }
     let root = installed_root(config_dir, expected_id)?;
@@ -465,9 +471,7 @@ pub fn update_theme(
     };
     let current_version = ThemeBundle::load(&current_dir)?.manifest.version;
     if current_version == expected_version {
-        return Err(ThemeError::Malformed(
-            "signed theme update must select a different version".into(),
-        ));
+        return Err(fault("catalog_same", &[]));
     }
     let old = previous_pointer.clone().unwrap_or(ThemePointer {
         version: 1,
@@ -482,8 +486,9 @@ pub fn update_theme(
     if let Some(current) = &old.provenance {
         let current_generation = provenance_generation(current)?;
         if next_generation < current_generation {
-            return Err(ThemeError::Malformed(
-                "catalog generation predates installed theme".into(),
+            return Err(fault_logged(
+                "catalog_older",
+                "catalog generation predates installed theme",
             ));
         }
     }
@@ -492,10 +497,11 @@ pub fn update_theme(
             .revocation_generation
             .as_deref()
             .and_then(|value| value.parse::<u64>().ok())
-            .ok_or_else(|| ThemeError::Malformed("revoked theme has no valid generation".into()))?;
+            .ok_or_else(|| fault_logged("pointer", "revoked theme has no valid generation"))?;
         if next_generation <= revoked_at {
-            return Err(ThemeError::Malformed(
-                "catalog generation does not supersede revocation".into(),
+            return Err(fault_logged(
+                "catalog_older",
+                "catalog generation does not supersede revocation",
             ));
         }
     }
@@ -525,13 +531,15 @@ pub fn update_theme(
         if staged_theme.manifest.id != expected_id
             || staged_theme.manifest.version != expected_version
         {
-            return Err(ThemeError::Malformed(
-                "staged theme identity changed during copy".into(),
+            return Err(fault_logged(
+                "copy_changed",
+                "staged theme identity changed during copy",
             ));
         }
         if copied != expected_digest {
-            return Err(ThemeError::Malformed(
-                "staged theme digest differs from signed catalog".into(),
+            return Err(fault_logged(
+                "catalog_mismatch",
+                "staged theme digest differs from signed catalog",
             ));
         }
         publish_theme_pointer(
@@ -631,8 +639,9 @@ pub fn set_theme_revoked(config_dir: &Utf8Path, id: &str, revoked: bool) -> Resu
         revocation_provenance: None,
     });
     if !revoked && pointer.revocation_generation.is_some() {
-        return Err(ThemeError::Malformed(
-            "signed revocation cannot be cleared without a newer release".into(),
+        return Err(fault_logged(
+            "catalog_older",
+            "signed revocation cannot be cleared without a newer release",
         ));
     }
     pointer.revoked = revoked;
@@ -660,17 +669,18 @@ pub fn set_theme_revoked_with_provenance(
     });
     if let Some(current) = &pointer.provenance {
         if incoming < provenance_generation(current)? {
-            return Err(ThemeError::Malformed(
-                "revocation predates installed theme".into(),
+            return Err(fault_logged(
+                "catalog_older",
+                "revocation predates installed theme",
             ));
         }
     }
     if let Some(previous) = &pointer.revocation_generation {
         let previous = previous
             .parse::<u64>()
-            .map_err(|_| ThemeError::Malformed("invalid revocation generation".into()))?;
+            .map_err(|_| fault_logged("pointer", "invalid revocation generation"))?;
         if incoming < previous {
-            return Err(ThemeError::Malformed("older revocation generation".into()));
+            return Err(fault_logged("catalog_older", "older revocation generation"));
         }
     }
     pointer.revoked = true;
@@ -713,10 +723,10 @@ pub fn uninstall_theme(config_dir: &Utf8Path, id: &str) -> Result<(), ThemeError
         });
     }
     if !metadata.is_dir() {
-        return Err(ThemeError::Malformed(format!(
-            "theme root `{}` is not a directory",
-            themes_dir.join(id)
-        )));
+        return Err(fault(
+            "not_folder",
+            &[("path", &plain_text(themes_dir.join(id).as_str()))],
+        ));
     }
 
     // Keep the path fence for diagnostics and for callers that inspect the

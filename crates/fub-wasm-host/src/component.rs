@@ -208,6 +208,9 @@ pub enum LoadError {
     /// Il file del componente non è leggibile.
     #[error("il componente non si legge: {0}")]
     Read(#[from] std::io::Error),
+    /// Il file supera il tetto di un'installazione, in MiB.
+    #[error("il componente supera il limite di {0} MiB")]
+    TooLarge(u64),
     /// I byte non descrivono un componente valido o Wasmtime non riesce a
     /// compilarlo/linkarlo.
     #[error("il componente non si compila: {0}")]
@@ -230,6 +233,12 @@ pub enum LoadError {
     /// contratto dell'host.
     #[error("il componente non si istanzia: {0}")]
     Instantiation(String),
+    /// Il componente non ha risposto in tempo mentre nasceva o dava il manifest.
+    #[error("il componente non ha risposto entro il tempo concesso")]
+    TimedOut,
+    /// Il manifest non si traduce nel contratto dell'host.
+    #[error("il manifest del componente non si legge: {0}")]
+    Manifest(fub_abi::PluginError),
     /// L'istanza non nasce perché la memoria lineare di tutte le istanze del
     /// processo è finita (`PROCESS_MEMORY_CEILING`).
     #[error("il componente non si istanzia: {0}")]
@@ -252,14 +261,14 @@ impl LoadError {
 }
 
 /// L'errore di un'istanziazione: tipizzato quando la memoria del processo è
-/// finita, in parole quando il componente non ha risposto in tempo, il testo
-/// di wasmtime altrimenti.
+/// finita o il componente non ha risposto in tempo, il testo di wasmtime
+/// altrimenti.
 fn instantiation_error(error: wasmtime::Error) -> LoadError {
     if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
         return LoadError::MemoryBudget(*budget);
     }
-    if error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
-        return LoadError::Instantiation(crash_text(&error));
+    if timed_out(&error) {
+        return LoadError::TimedOut;
     }
     LoadError::Instantiation(format!("{error:#}"))
 }
@@ -267,7 +276,7 @@ fn instantiation_error(error: wasmtime::Error) -> LoadError {
 /// I byte di un `.wasm`, al massimo [`SOURCE_LIMIT`](crate::installed::SOURCE_LIMIT):
 /// lo stesso tetto di un'installazione, anche per un file messo a mano nella
 /// cartella dei componenti. Oltre, l'errore arriva senza averlo letto tutto.
-fn read_component(path: &Utf8Path) -> std::io::Result<Vec<u8>> {
+fn read_component(path: &Utf8Path) -> Result<Vec<u8>, LoadError> {
     use std::io::Read;
     let limit = crate::installed::SOURCE_LIMIT;
     let mut bytes = Vec::new();
@@ -275,10 +284,7 @@ fn read_component(path: &Utf8Path) -> std::io::Result<Vec<u8>> {
         .take(limit + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            format!("supera il limite di {} MiB", limit / (1024 * 1024)),
-        ));
+        return Err(LoadError::TooLarge(limit / (1024 * 1024)));
     }
     Ok(bytes)
 }
@@ -1176,8 +1182,7 @@ impl WasmBundle {
                 .plugin
                 .call_manifest(&mut instance.store)
                 .map_err(instantiation_error)?;
-            tr::from_manifest(manifest)
-                .map_err(|error| LoadError::Instantiation(format!("manifest: {error}")))?
+            tr::from_manifest(manifest).map_err(LoadError::Manifest)?
         };
         Ok(Self {
             component,

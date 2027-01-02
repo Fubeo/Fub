@@ -83,16 +83,19 @@ fn a_theme_with_fonts_installs_and_carries_their_files() {
 #[test]
 fn a_font_file_must_be_a_woff2_asset_of_the_theme() {
     for (file, why) in [
-        ("https://example.com/carta.woff2", "is not a theme asset"),
+        (
+            "https://example.com/carta.woff2",
+            "is not right as a font file",
+        ),
         (
             "theme://test.file/fonts/carta.woff2",
-            "is not a theme asset",
+            "is not right as a font file",
         ),
-        ("fonts/../manifest.woff2", "is not a theme asset"),
-        ("fonts/sotto/carta.woff2", "is not a theme asset"),
-        ("carta.woff2", "is not a theme asset"),
-        ("fonts/carta.ttf", "is not a theme asset"),
-        ("fonts/mancante.woff2", "is not among the theme assets"),
+        ("fonts/../manifest.woff2", "is not right as a font file"),
+        ("fonts/sotto/carta.woff2", "is not right as a font file"),
+        ("carta.woff2", "is not right as a font file"),
+        ("fonts/carta.ttf", "is not right as a font file"),
+        ("fonts/mancante.woff2", "is not in the theme folder"),
     ] {
         let (_config_dir, config) = folders();
         let (_dir, root) = folders();
@@ -122,7 +125,7 @@ fn a_renamed_ttf_is_refused_by_its_signature() {
         &[("fonts/carta.woff2", ttf)],
     );
     let error = fub_host::theme::install_theme(&config, &root).expect_err("not WOFF2");
-    malformed_because(error, "does not start with `wOF2`");
+    malformed_because(error, "is not a WOFF2 font");
 
     // Anche un file più corto della firma.
     let (_short_dir, short) = folders();
@@ -133,7 +136,7 @@ fn a_renamed_ttf_is_refused_by_its_signature() {
         &[("fonts/carta.woff2", b"wO".to_vec())],
     );
     let error = fub_host::theme::install_theme(&config, &short).expect_err("too short");
-    malformed_because(error, "does not start with `wOF2`");
+    malformed_because(error, "is not a WOFF2 font");
 }
 
 /// La famiglia: il nome di una di serie (in qualunque maiuscolo), una parola
@@ -142,17 +145,17 @@ fn a_renamed_ttf_is_refused_by_its_signature() {
 fn a_font_family_must_be_its_own_and_well_formed() {
     let too_long = "A".repeat(65);
     for (family, why) in [
-        ("Newsreader Variable", "is a series family"),
-        ("inter variable", "is a series family"),
-        ("IBM Plex Mono", "is a series family"),
+        ("Newsreader Variable", "is one of Fub's own fonts"),
+        ("inter variable", "is one of Fub's own fonts"),
+        ("IBM Plex Mono", "is one of Fub's own fonts"),
         ("serif", "is a CSS keyword"),
         ("Inherit", "is a CSS keyword"),
-        ("Carta\\\"; src: url(x)", "must be 1 to 64 characters"),
-        ("Carta_Serif", "must be 1 to 64 characters"),
-        (" Carta", "must be 1 to 64 characters"),
-        ("Carta  Serif", "must be 1 to 64 characters"),
-        ("", "must be 1 to 64 characters"),
-        (too_long.as_str(), "must be 1 to 64 characters"),
+        ("Carta\\\"; src: url(x)", "use 1 to 64 characters"),
+        ("Carta_Serif", "use 1 to 64 characters"),
+        (" Carta", "use 1 to 64 characters"),
+        ("Carta  Serif", "use 1 to 64 characters"),
+        ("", "use 1 to 64 characters"),
+        (too_long.as_str(), "use 1 to 64 characters"),
     ] {
         let (_config_dir, config) = folders();
         let (_dir, root) = folders();
@@ -187,11 +190,11 @@ fn weight_style_and_duplicates_are_checked() {
     for (entries, why) in [
         (
             vec![font("Carta", "fonts/carta.woff2", 99, "normal")],
-            "not between 100 and 900",
+            "must be between 100 and 900",
         ),
         (
             vec![font("Carta", "fonts/carta.woff2", 901, "normal")],
-            "not between 100 and 900",
+            "must be between 100 and 900",
         ),
         (
             vec![font("Carta", "fonts/carta.woff2", 400, "oblique")],
@@ -254,7 +257,7 @@ fn at_most_eight_fonts() {
     let (_nine_dir, nine) = folders();
     write_font_theme(&nine, "test.nove", &font_list(&entries), &files);
     let error = fub_host::theme::install_theme(&config, &nine).expect_err("the ninth is refused");
-    malformed_because(error, "9 fonts declared, at most 8");
+    malformed_because(error, "declares 9 fonts: at most 8");
 }
 
 /// 2 MiB l'uno: un byte di più è rifiutato.
@@ -279,7 +282,7 @@ fn a_font_file_weighs_at_most_two_mib() {
         &[("fonts/carta.woff2", woff2(limit + 1))],
     );
     let error = fub_host::theme::install_theme(&config, &big).expect_err("2 MiB + 1 is refused");
-    malformed_because(error, "exceeds 2097152 bytes");
+    malformed_because(error, "exceeds 2 MiB");
 }
 
 /// 6 MiB in tutto: esatti reggono, 6 MiB e un byte no. Un file nominato da due
@@ -324,7 +327,7 @@ fn the_fonts_weigh_at_most_six_mib_together() {
         ],
     );
     let error = fub_host::theme::install_theme(&config, &big).expect_err("6 MiB + 4 is refused");
-    malformed_because(error, "exceed 6291456 bytes together");
+    malformed_because(error, "exceed 6 MiB together");
 
     // Un byte solo sopra il tetto.
     let (_byte_dir, byte) = folders();
@@ -340,7 +343,7 @@ fn the_fonts_weigh_at_most_six_mib_together() {
         ],
     );
     let error = fub_host::theme::install_theme(&config, &byte).expect_err("6 MiB + 1 is refused");
-    malformed_because(error, "exceed 6291456 bytes together");
+    malformed_because(error, "exceed 6 MiB together");
 }
 
 /// `theme-1` è congelato e non impara i caratteri.
@@ -360,5 +363,5 @@ fn fonts_need_theme_2() {
     std::fs::create_dir_all(root.join("fonts")).unwrap();
     std::fs::write(root.join("fonts/carta.woff2"), woff2(16)).unwrap();
     let error = fub_host::theme::install_theme(&config, &root).expect_err("theme-1 has no fonts");
-    malformed_because(error, "fonts need `theme-2`");
+    malformed_because(error, "“fonts” needs the “theme-2” engine");
 }

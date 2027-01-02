@@ -29,7 +29,7 @@ vi.mock("../../../host/query", () => ({
     };
   },
 }));
-vi.mock("../../../state/layout", () => ({ activeDoc: () => "Corrente.md" }));
+vi.mock("../../../state/layout", () => ({ activeDoc: (pane?: string) => pane === "secondo" ? "Altrove/Vicina.md" : "Corrente.md" }));
 vi.mock("../../../state/leave-pane", () => ({ leavesFor: () => true }));
 vi.mock("../../../state/store", () => ({ state: { activeSpace: "Diario" } }));
 vi.mock("../../../state/vault", () => ({
@@ -118,6 +118,25 @@ describe("la scheda", () => {
     // Né i blocchi che scorrono di lato, per la stessa ragione.
     expect(body.querySelector("pre")?.getAttribute("tabindex")).toBe("-1");
     expect(body.querySelector(".markdown-table-scroll")?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("un percorso si risolve dalla nota che lo contiene: il riquadro senza fuoco, o la nota riportata", async () => {
+    const link = (into: HTMLElement): HTMLElement => {
+      const a = document.createElement("a");
+      a.className = "internal-path";
+      a.dataset.path = "Spese.md";
+      into.append(a);
+      return a;
+    };
+    const pane = document.createElement("div");
+    pane.dataset.pane = "secondo";
+    const embed = document.createElement("div");
+    embed.dataset.linksFrom = "Riunioni/Verbale.md";
+    pane.append(embed);
+    document.getElementById("panes")!.append(pane);
+    await hover(link(pane));
+    await hover(link(embed));
+    expect(world.asked.map((each) => each.from)).toEqual(["Altrove/Vicina.md", "Riunioni/Verbale.md"]);
   });
 
   it("i tre gesti aprono dove dicono", async () => {

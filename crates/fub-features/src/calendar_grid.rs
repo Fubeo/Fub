@@ -14,7 +14,7 @@ use fub_abi::traits::{
 use fub_abi::ui::ActionRef;
 use fub_abi::DocId;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Il namespace del nodo `Custom` del calendario della cornice.
 pub(crate) const CALENDAR_NS: &str = "fub:calendar";
@@ -22,6 +22,8 @@ pub(crate) const CALENDAR_NS: &str = "fub:calendar";
 pub(crate) const CALENDAR_TASK_NOTES: u32 = 200;
 /// Tetto di note lette per i compiti «In arrivo» dopo la griglia.
 pub(crate) const CALENDAR_UPCOMING_NOTES: u32 = 20;
+/// Quanti compiti aperti mostra «In arrivo».
+const UPCOMING_TASKS: usize = 3;
 
 /// Gli id delle azioni che il payload porta già pronte per chi disegna il mese.
 pub(crate) struct GridActions<'a> {
@@ -131,23 +133,31 @@ fn daily_entries_map(host: &dyn ReadApi, folder: &str) -> HashMap<String, VaultE
     map
 }
 
-type RevisionedTasks = Vec<(DueTask, Option<String>)>;
+/// I compiti letti in un intervallo di giorni.
+#[derive(Default)]
+struct RangeTasks {
+    tasks: Vec<(DueTask, Option<String>)>,
+    /// Le note oltre il tetto, che nessuno ha aperto.
+    beyond: usize,
+    /// Le note che l'indice nomina e che non si sono potute leggere.
+    unreadable: Vec<DocId>,
+}
 
-fn read_tasks_in_range(
+/// Le note con un compito aperto che scade fra `min` e `max` compresi: le
+/// prime `limit`, e quante sono in tutto.
+fn notes_due(
     host: &dyn ReadApi,
     min: i64,
     max: Option<i64>,
     limit: u32,
-) -> Result<(RevisionedTasks, usize), PluginError> {
+) -> Result<(Vec<DocId>, usize), PluginError> {
+    let bound = |day: i64| DueBound {
+        date: iso_day(day),
+        inclusive: true,
+    };
     let matching = QueryExpr::of(QueryPredicate::TaskDue {
-        min: Some(DueBound {
-            date: iso_day(min),
-            inclusive: true,
-        }),
-        max: max.map(|d| DueBound {
-            date: iso_day(d),
-            inclusive: true,
-        }),
+        min: Some(bound(min)),
+        max: max.map(bound),
     });
     let page = match host.query_index(IndexQuery::Documents {
         matching,
@@ -159,24 +169,92 @@ fn read_tasks_in_range(
         IndexResult::Documents(p) => p,
         _ => return Ok((Vec::new(), 0)),
     };
-    let unread = (page.total as usize).saturating_sub(page.items.len());
+    let total = page.total as usize;
+    Ok((page.items.into_iter().map(|hit| hit.doc).collect(), total))
+}
+
+/// I compiti di `docs` che scadono fra `min` e `max`. Una nota che non si legge
+/// si conta e non ferma le altre.
+fn read_tasks(
+    host: &dyn ReadApi,
+    docs: Vec<DocId>,
+    min: i64,
+    max: Option<i64>,
+    out: &mut RangeTasks,
+) {
     let hi = max.unwrap_or(i64::MAX);
-    let mut out = Vec::new();
-    for hit in page.items {
-        let doc = hit.doc;
+    for doc in docs {
         // La revisione prima del modello: è lei a dire alla spunta se la nota è
         // ancora quella da cui viene la posizione.
         let rev = host.document_revision(&doc).ok().map(|r| r.0);
-        let model = match host.read_model(&doc) {
-            Ok(m) => m,
-            Err(PluginError::NotFound(_)) => continue,
-            Err(e) => return Err(e),
-        };
-        for task in due_between(&model, &doc, min, hi) {
-            out.push((task, rev.clone()));
+        match host.read_model(&doc) {
+            Ok(model) => out.tasks.extend(
+                due_between(&model, &doc, min, hi)
+                    .into_iter()
+                    .map(|task| (task, rev.clone())),
+            ),
+            Err(PluginError::NotFound(_)) => {}
+            Err(_) => out.unreadable.push(doc),
         }
     }
-    Ok((out, unread))
+}
+
+fn read_tasks_in_range(
+    host: &dyn ReadApi,
+    min: i64,
+    max: Option<i64>,
+    limit: u32,
+) -> Result<RangeTasks, PluginError> {
+    let (docs, total) = notes_due(host, min, max, limit)?;
+    let mut out = RangeTasks {
+        beyond: total.saturating_sub(docs.len()),
+        ..RangeTasks::default()
+    };
+    read_tasks(host, docs, min, max, &mut out);
+    Ok(out)
+}
+
+/// I compiti da `from` in poi fra cui stanno i primi [`UPCOMING_TASKS`] aperti.
+///
+/// L'indice dà le note in ordine di nome, non di scadenza: se sono più del
+/// tetto, le prime non sono le più vicine. Allora si cerca il primo giorno
+/// entro cui stanno abbastanza note (ognuna ha almeno un compito aperto) e si
+/// leggono quelle dei giorni prima, che sono meno di [`UPCOMING_TASKS`], e poi
+/// quelle del giorno.
+fn read_upcoming(host: &dyn ReadApi, from: i64) -> Result<RangeTasks, PluginError> {
+    let (docs, total) = notes_due(host, from, None, CALENDAR_UPCOMING_NOTES)?;
+    let mut out = RangeTasks::default();
+    if total <= docs.len() {
+        read_tasks(host, docs, from, None, &mut out);
+        return Ok(out);
+    }
+    let enough =
+        |day: i64| Ok::<_, PluginError>(notes_due(host, from, Some(day), 1)?.1 >= UPCOMING_TASKS);
+    // L'ultimo giorno che una data ISO di quattro cifre sa scrivere.
+    let last = days_from_civil(9999, 12, 31);
+    // `below` non basta mai, `day` basta: finestre doppie, poi a metà.
+    let (mut below, mut width) = (from - 1, 7);
+    let mut day = (from + width).min(last);
+    while day < last && !enough(day)? {
+        below = day;
+        width *= 2;
+        day = (from + width).min(last);
+    }
+    while day - below > 1 {
+        let half = below + (day - below) / 2;
+        if enough(half)? {
+            day = half;
+        } else {
+            below = half;
+        }
+    }
+    if day > from {
+        let (before, _) = notes_due(host, from, Some(day - 1), CALENDAR_UPCOMING_NOTES)?;
+        read_tasks(host, before, from, Some(day - 1), &mut out);
+    }
+    let (same_day, _) = notes_due(host, day, Some(day), CALENDAR_UPCOMING_NOTES)?;
+    read_tasks(host, same_day, day, Some(day), &mut out);
+    Ok(out)
 }
 
 fn to_grid_task(task: DueTask, revision: Option<String>, toggle_action: &str) -> GridTask {
@@ -222,16 +300,18 @@ pub(crate) fn month_grid(
     let extension = crate::formats::new_note_extension(host)?;
     let entries = daily_entries_map(host, &folder);
 
-    let (raw_tasks, unread, tasks_unserved) =
+    let (month_tasks, tasks_unserved) =
         match read_tasks_in_range(host, grid_start, Some(grid_end), CALENDAR_TASK_NOTES) {
-            Ok((list, u)) => (list, u, false),
-            Err(PluginError::Unserved(_)) => (Vec::new(), 0, true),
+            Ok(read) => (read, false),
+            Err(PluginError::Unserved(_)) => (RangeTasks::default(), true),
             Err(e) => return Err(e),
         };
+    let beyond = month_tasks.beyond;
+    let mut unreadable: HashSet<DocId> = month_tasks.unreadable.into_iter().collect();
 
     let mut per_day: HashMap<i64, (usize, usize)> = HashMap::new();
-    let mut tasks: Vec<GridTask> = Vec::with_capacity(raw_tasks.len());
-    for (task, rev) in raw_tasks {
+    let mut tasks: Vec<GridTask> = Vec::with_capacity(month_tasks.tasks.len());
+    for (task, rev) in month_tasks.tasks {
         let counts = per_day.entry(task.day).or_insert((0, 0));
         counts.0 += 1;
         if !task.done {
@@ -244,15 +324,17 @@ pub(crate) fn month_grid(
     let upcoming = if tasks_unserved {
         Vec::new()
     } else {
-        match read_tasks_in_range(host, grid_end + 1, None, CALENDAR_UPCOMING_NOTES) {
-            Ok((list, _)) => {
-                let mut open_next: Vec<GridTask> = list
+        match read_upcoming(host, grid_end + 1) {
+            Ok(read) => {
+                unreadable.extend(read.unreadable);
+                let mut open_next: Vec<GridTask> = read
+                    .tasks
                     .into_iter()
                     .filter(|(t, _)| !t.done)
                     .map(|(t, rev)| to_grid_task(t, rev, actions.toggle))
                     .collect();
                 open_next.sort_by(|a, b| a.day.cmp(&b.day).then_with(|| a.doc.cmp(&b.doc)));
-                open_next.truncate(3);
+                open_next.truncate(UPCOMING_TASKS);
                 open_next
             }
             Err(PluginError::Unserved(_)) => Vec::new(),
@@ -312,7 +394,7 @@ pub(crate) fn month_grid(
         weeks,
         tasks,
         upcoming,
-        unread,
+        unread: beyond + unreadable.len(),
         tasks_unserved,
         prev: ActionRef::with(actions.prev, Value::Null),
         next: ActionRef::with(actions.next, Value::Null),

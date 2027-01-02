@@ -95,6 +95,8 @@ use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, 
 
 #[path = "differenza_com_e_scritta.rs"]
 mod com_e_scritta;
+#[path = "differenza_com_era.rs"]
+mod com_era;
 #[path = "differenza_confronto.rs"]
 mod confronto;
 #[path = "differenza_copie.rs"]
@@ -226,7 +228,8 @@ pub(crate) fn differenza(
     differenza_incollando(copia, dopo, scrittore, unita, punti, None)
 }
 
-/// [`differenza`] di un comando che incolla `appunti`.
+/// [`differenza`] di un comando che incolla `appunti`, o che li ha presi e
+/// toglie gli originali.
 pub(crate) fn differenza_incollando(
     copia: &Copia,
     dopo: &Document,
@@ -414,7 +417,14 @@ pub(crate) fn differenza_incollando(
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
     }
-    crate::perdite::controlla(&copia.perdite, &ops).map_err(Rifiuto::NonMappato)?;
+    // Ciò che va negli appunti com'è scritto si taglia anche se il motore lo
+    // approssima: Incolla lo rimette uguale.
+    let si_rimette = |op: &Value| {
+        let tolto = op["target"].as_str().filter(|_| op["op"] == "remove");
+        tolto.is_some_and(|id| appunti.is_some_and(|a| a.com_erano.tiene(id)))
+    };
+    let da_controllare: Vec<Value> = ops.iter().filter(|op| !si_rimette(op)).cloned().collect();
+    crate::perdite::controlla(&copia.perdite, &da_controllare).map_err(Rifiuto::NonMappato)?;
     // Le tavole non sono oggetti del motore: il controllo delle parti non
     // mappate non le guarda.
     ops.extend(delle_tavole);

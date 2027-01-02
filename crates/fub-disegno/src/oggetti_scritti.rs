@@ -107,6 +107,22 @@ struct Oggetto {
     altro: bool,
 }
 
+/// Ciò che un contenitore passa ai figli oltre alla pittura.
+#[derive(Clone, Debug)]
+pub(crate) struct Stile {
+    id: Option<String>,
+    attributi: String,
+}
+
+impl Stile {
+    /// Vero se i figli di `self` e quelli di `altro` prendono lo stesso: due
+    /// contenitori diversi no, perché un foglio li può distinguere dall'id.
+    pub(crate) fn uguale(&self, altro: &Stile) -> bool {
+        let stesso_id = self.id == altro.id || self.id.is_none() || altro.id.is_none();
+        stesso_id && self.attributi == altro.attributi
+    }
+}
+
 /// Gli oggetti di un disegno da copiare com'è scritto, senza i livelli, le
 /// risorse e i corpi espansi, che si rifanno dalla ricetta.
 #[derive(Clone, Debug, Default)]
@@ -118,7 +134,7 @@ pub(crate) struct ComeScritti {
     oggetti: HashMap<Vec<usize>, Oggetto>,
     /// I contenitori che passano ai figli più della pittura: il carattere,
     /// una classe, uno `style`.
-    stili: HashSet<Vec<usize>>,
+    stili: HashMap<Vec<usize>, Stile>,
 }
 
 impl ComeScritti {
@@ -149,7 +165,10 @@ impl ComeScritti {
                 via.push(p);
             }
             if matches!(tag, "g" | "a") && passa_uno_stile(attr.clone()) {
-                fuori.stili.insert(p.to_vec());
+                let id = valore(&attr, "id").map(str::to_string);
+                let passano = attr.iter().filter(|a| passa_uno_stile(vec![(*a).clone()]));
+                let attributi = passano.map(|a| &testo[a.da..a.a]).collect();
+                fuori.stili.insert(p.to_vec(), Stile { id, attributi });
             }
             let filtro = ha_un_filtro(&attr);
             let altro = tag == "image" || ha(&attr, &PUNTE) || ha(&attr, &PERSI);
@@ -210,13 +229,12 @@ impl ComeScritti {
         self.testo.get(self.oggetti.get(percorso)?.tratto.clone())
     }
 
-    /// Il contenitore più vicino, da `percorso` in su, che passa ai figli uno
-    /// stile o il carattere.
-    pub(crate) fn stile_da(&self, percorso: &[usize]) -> Option<&[usize]> {
+    /// Gli stili che i contenitori attorno, da fuori fino a `percorso`, passano
+    /// ai figli.
+    pub(crate) fn stili_da(&self, percorso: &[usize]) -> Vec<Stile> {
         (1..=percorso.len())
-            .rev()
-            .find_map(|n| self.stili.get(&percorso[..n]))
-            .map(Vec::as_slice)
+            .filter_map(|n| self.stili.get(&percorso[..n]).cloned())
+            .collect()
     }
 
     /// Vero se l'oggetto `percorso` ha un filtro, o lo ha dentro.

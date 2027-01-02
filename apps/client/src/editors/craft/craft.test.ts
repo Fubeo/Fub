@@ -295,7 +295,9 @@ describe("la scheda di un XMP", () => {
   });
 
   it("con ogni campo assente dice che cosa manca, e le copie non hanno una riga", async () => {
-    const { parent } = await xmp(null);
+    // Un XMP che si legge e non dice niente: il bundle dà i campi vuoti, non
+    // `null`, che è l'XMP rotto del caso dopo.
+    const { parent } = await xmp({ rating: null, label: null, flag: null, keywords: [] });
     await until(() => parent.querySelector(".craft-xmp") !== null);
     expect([...parent.querySelectorAll(".craft-xmp-absent")].map((each) => each.textContent)).toEqual([
       "Nessun voto",
@@ -306,6 +308,15 @@ describe("la scheda di un XMP", () => {
     ]);
     expect(parent.querySelector(".craft-xmp-edits")).toBeNull();
     expect(parent.querySelector(".craft-xmp-note")).not.toBeNull();
+  });
+
+  it("un XMP rotto dice che i dati non si leggono, non che mancano, e la foto resta un link", async () => {
+    const { parent, opened } = await xmp(null, "Foto/IMG_0001.CR3");
+    await until(() => parent.querySelector(".craft-xmp") !== null);
+    expect([...parent.querySelectorAll(".craft-xmp-absent")].map((each) => each.textContent)).toEqual(["I dati dell'XMP non si leggono"]);
+    expect(parent.querySelector(".craft-xmp")!.textContent).not.toContain("Nessun voto");
+    parent.querySelector<HTMLButtonElement>(".craft-xmp-link")!.click();
+    expect(opened).toEqual(["Foto/IMG_0001.CR3"]);
   });
 
   it("-1 è «Scartata», un'etichetta che LightCraft non scrive resta senza colore", async () => {
