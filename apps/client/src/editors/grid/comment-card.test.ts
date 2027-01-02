@@ -8,7 +8,7 @@ import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { t } from "../../i18n/strings";
 import { attachCommentCards } from "./comment-card";
 
-type Run = { readonly ok: boolean; readonly error?: string | null };
+type Run = { readonly ok: boolean; readonly error?: string | null; readonly refusal?: string };
 
 let life: Lifetime;
 let asked: [string, Record<string, unknown>][];
@@ -68,7 +68,7 @@ describe("la risposta nella scheda del commento", () => {
     // In viaggio non si aggiunge niente che poi si perderebbe.
     expect(field.readOnly).toBe(true);
     await away();
-    answer({ ok: false, error: "Foglio protetto." });
+    answer({ ok: false, error: "Foglio protetto.", refusal: "grid.reference.protected" });
     await vi.waitFor(() => expect(document.querySelector(".grid-comment-error")?.textContent).toBe("Foglio protetto."));
     expect([field.isConnected, field.readOnly, field.value, asked.length]).toEqual([true, false, "una risposta", 1]);
     press(field, "Enter");
@@ -84,8 +84,8 @@ describe("la risposta nella scheda del commento", () => {
     press(field, "Enter");
     close(field);
     expect(field.isConnected).toBe(false);
-    answer({ ok: false, error: "Foglio protetto." });
-    await vi.waitFor(() => expect(document.body.textContent).toContain(`Foglio protetto. ${t("grid.workbook.refused_text", { text: "una risposta" })}`));
+    answer({ ok: false, error: "the clipboard is empty" });
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`Gli appunti sono vuoti. ${t("grid.workbook.refused_text", { text: "una risposta" })}`));
   });
 
   it("gli altri gesti aspettano che il testo sia mandato o lasciato", async () => {

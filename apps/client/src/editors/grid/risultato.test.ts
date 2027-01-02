@@ -99,6 +99,15 @@ describe("la finestra del risultato", () => {
     expect(button("Riprova")).toBeNull();
   });
 
+  it("un rifiuto col codice porta già la sua frase, e si dice com'è", async () => {
+    const engine = fakeEngine();
+    open(engine);
+    engine.answer({ ok: false, error: "Nessuna cella di questo tipo.", refusal: "grid.special.no_cells" });
+    await flush();
+    const said = openResultWindow()!.querySelector(".grid-dialog-error")!.textContent;
+    expect(said).toBe(fogliStrings.t("fogli.result.refused", { reason: "Nessuna cella di questo tipo." }));
+  });
+
   it("un elenco di oggetti è una tabella con le sue colonne, e i riferimenti portano alla cella", async () => {
     const engine = fakeEngine();
     open(engine, "formulas.errorChecking");

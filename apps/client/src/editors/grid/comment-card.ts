@@ -22,6 +22,7 @@ import { composingKey } from "../../kit/ime";
 import { heldIn, keepTyped } from "../../kit/typed";
 import { notify } from "../../ui/notify";
 import { joinNotices } from "./engine-parts";
+import { perche } from "./motivi";
 
 /// Il selettore delle celle che hanno una scheda.
 export const COMMENT_CELL = ".grid-cell[data-comment]";
@@ -37,7 +38,7 @@ export interface CommentCardHost {
   /// Se il catalogo serve il comando `id` acceso, e la griglia accetta comandi.
   serves(id: string): boolean;
   /// Dà il comando e dice come è andato, come per le finestre.
-  run(id: string, params: Record<string, unknown>): Promise<{ readonly ok: boolean; readonly error?: string | null }>;
+  run(id: string, params: Record<string, unknown>): Promise<{ readonly ok: boolean; readonly error?: string | null; readonly refusal?: unknown }>;
   /// Seleziona la cella e apre la finestra della sua nota o del suo commento.
   edit(cell: HTMLElement): void;
 }
@@ -113,7 +114,7 @@ export function attachCommentCards(host: CommentCardHost): HoverCardHandle {
           if (!gone) close();
           return;
         }
-        const reason = run.error ?? t("grid.comment.lost");
+        const reason = perche(run) ?? t("grid.comment.lost");
         if (gone) {
           tellRefusedComment(reason, params.text);
           return;

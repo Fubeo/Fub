@@ -12,11 +12,12 @@ import type { SurfacePanel, SurfacePanels } from "../../core/registry";
 import type { GridEngine } from "../engine";
 import { formulaReferences } from "../../text/profiles/formula";
 import { columnLabel } from "../model";
+import { perche } from "../motivi";
 import { ensureOfficeIcons } from "../../../kit/office-bar/icons";
 import { icon, registerIcon } from "../../../ui/icons";
 import { notify } from "../../../ui/notify";
 import { relativeTime } from "../../../ui/when";
-import { resolvedLanguage } from "../../../i18n/strings";
+import { resolvedLanguage, t } from "../../../i18n/strings";
 import { renderCellPanel, type CellSideData, type CellTraceLink, type CellValueKind } from "./cella";
 import { renderCommentsPanel, type GridCommentItem } from "./commenti";
 import { renderPropertiesPanel } from "./proprieta";
@@ -256,7 +257,10 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
         activeCell: engine.selectionRefs().active,
         readOnly: !canDelete,
         onSelect: (item) => go(null, item.cell),
-        onDelete: (item) => void engine.run("review.deleteComment", JSON.stringify({ cell: item.cell })),
+        onDelete: (item) => void engine.run("review.deleteComment", JSON.stringify({ cell: item.cell })).then((run) => {
+          // Il commento resta nell'elenco: si dice perché.
+          if (!run.ok && !destroyed) notify(perche(run) ?? t("grid.comment.lost"), "guasto");
+        }),
       });
     } else {
       const json = parse(await engine.query("fub.bookFacts"));

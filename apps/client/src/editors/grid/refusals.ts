@@ -26,6 +26,8 @@ export const GRID_REFUSALS = [
   "grid.sheet.name_apostrophe",
   "grid.sheet.name_reserved",
   "grid.sheet.name_taken",
+  // Lo dice la griglia, prima di dare il comando (`_giveNow`).
+  "grid.sheet.moved",
 ] as const;
 
 export type GridRefusal = (typeof GRID_REFUSALS)[number];
@@ -94,5 +96,7 @@ export function gridRefusalText(code: GridRefusal, params: string): string {
       return t("grid.refusal.name_reserved");
     case "grid.sheet.name_taken":
       return t("grid.refusal.name_taken", { name: text("name") });
+    case "grid.sheet.moved":
+      return t("grid.draft.moved");
   }
 }

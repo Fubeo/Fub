@@ -12,6 +12,7 @@ import { objectKey, WORKBOOK_SCALE } from "./workbook";
 import { gestureRect, indexAt, type AxisLayout, type ObjectGesture, type ObjectRect } from "./engine-geometry";
 import { sameObjectPlace } from "./engine-host";
 import { MOVABLE, HANDLES, DRAG_SLOP, SUMMARY_OBJECTS, zoneOf, Drawing } from "./engine-parts";
+import { perche } from "./motivi";
 import type { GridEngine } from "./engine";
 
 export const objectsMethods = {
@@ -311,7 +312,7 @@ export const objectsMethods = {
     void this.run("object.move", JSON.stringify(params)).then((run) => {
       if ((run.ok && !still) || this._placed !== placed) return;
       this._placed = null;
-      if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+      if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: perche(run) ?? run.error }));
       this._render();
     });
   },

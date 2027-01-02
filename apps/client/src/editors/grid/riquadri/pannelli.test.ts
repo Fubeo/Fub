@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
 
-import type { GridEngine } from "../engine";
+import type { GridEngine, GridRun } from "../engine";
 import { createGridSidePanels, GRID_SIDE_CELL, GRID_SIDE_COMMENTS, GRID_SIDE_PROPERTIES } from "./pannelli";
 
 /// L'osservatore di happy-dom non richiama mai: questo lo comanda la prova.
@@ -39,7 +39,7 @@ function setup(readOnly = false) {
     query: vi.fn(async (id: string): Promise<string | null> =>
       id === "fub.comments" ? comments : id === "fub.cellSide" ? cell("680") : JSON.stringify({ sheets: ["Conti"] })),
     command: vi.fn(() => true),
-    run: vi.fn(async () => {}),
+    run: vi.fn(async (): Promise<GridRun> => ({ ok: true, result: null })),
     sheets: () => [{ id: "s1", name: "Conti" }, { id: "s2", name: "Altro" }],
     hiddenSheets: () => [{ id: "s3", name: "Segreto" }],
     activeSheetId: () => "s1",
@@ -189,6 +189,17 @@ describe("editors/grid/riquadri/pannelli", () => {
         expect(engine.run).toHaveBeenCalledWith("review.deleteComment", JSON.stringify({ cell: "B4" }));
       }
     }
+  });
+
+  it("un commento che il motore non toglie lo dice, col perché tradotto", async () => {
+    const { engine, mount } = setup();
+    engine.run.mockResolvedValue({ ok: false, error: "there are no comments in this workbook" });
+    const { host, seen } = mount(GRID_SIDE_COMMENTS);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".dx-ca")!.click();
+    await settle();
+    expect(notify).toHaveBeenCalledWith("In questa cartella non ci sono commenti.", "guasto");
   });
 
   it("smontati o distrutti non leggono, non disegnano e non osservano più", async () => {

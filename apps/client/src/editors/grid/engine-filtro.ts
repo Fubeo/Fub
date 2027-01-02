@@ -13,6 +13,7 @@ import { catalog, t } from "../../i18n/strings";
 import { colIndexToLetters, createFilterStateStore, lettersToColIndex, type FilterColumnDetail, type FilterStateResponse, type FilterStateStore } from "./filtro";
 import { FILTER_STATE, parseJson } from "./engine-parts";
 import type { GridPosition } from "./model";
+import { perche } from "./motivi";
 import type { GridEngine } from "./engine";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -280,7 +281,7 @@ export const filtroMethods = {
       // Preso, si aspettano le righe rilette (`_filterRead`): solo allora si sa
       // se la cella attiva è fra quelle nascoste.
       if (!run.ok) this._filterRead(params);
-      if (!run.ok && run.error && !this._destroyed) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+      if (!run.ok && run.error && !this._destroyed) this._refuse(t("grid.workbook.command_failed", { error: perche(run) ?? run.error }));
     });
   },
 
