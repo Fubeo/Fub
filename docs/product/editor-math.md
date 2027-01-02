@@ -370,7 +370,7 @@ Le macro di tutte le formule del vault stanno in una nota normale,
 Si leggono la prima volta che serve KaTeX e di nuovo quando la nota cambia o
 si apre un altro vault; valgono come premessa di ogni formula, in lettura e
 mentre si scrive. Fub non scrive mai la nota. Una formula che dichiara da sé
-un nome della premessa usa il suo. Una macro che non si legge o che chiama sé stessa senza fine si
+un nome della premessa usa il suo, e con `\renewcommand` può ridirlo. Una macro che non si legge o che chiama sé stessa senza fine si
 salta e un avviso lo dice, una volta per testo, con la riga; le altre restano.
 Una nota che non c'è non dice niente; una che non si legge si ignora e lo si
 dice. Il codice sta in `math/macros.ts`, caricato a parte.

@@ -62,7 +62,12 @@ function groupEnd(text: string, at: number): number {
   for (let index = at; index < text.length; index++) {
     const ch = text[index];
     if (ch === "\\") index++;
-    else if (ch === "{") level++;
+    else if (ch === "%") {
+      // Un commento arriva a fine riga, e le sue graffe non contano.
+      const end = text.indexOf("\n", index);
+      if (end < 0) return -1;
+      index = end;
+    } else if (ch === "{") level++;
     else if (ch === "}" && --level === 0) return index + 1;
   }
   return -1;
@@ -181,7 +186,9 @@ export function declarations(text: string): Declaration[] {
       broken();
       continue;
     }
-    found.push({ source: text.slice(start, end), name: name.name, line: lineOf(start) });
+    // KaTeX non legge la forma con l'asterisco, che per una formula è la stessa.
+    const body = text.slice(start + match[0].length + (star ? 1 : 0), end);
+    found.push({ source: `\\${kind}${body}`, name: name.name, line: lineOf(start) });
     DECLARATION.lastIndex = end;
   }
   return found;
@@ -233,9 +240,11 @@ export function compileMacros(library: typeof katex, text: string): CompiledMacr
       restore();
       // Un `\newcommand` di un nome che KaTeX ha già (`\R`): nella nota delle
       // macro vale come `\renewcommand`, come in un documento LaTeX dove quel
-      // nome non c'è.
-      const again = /attempting to redefine/.test(errorText(error)) && /^\\newcommand/.test(declaration.source)
-        ? declaration.source.replace(/^\\newcommand/, "\\renewcommand") : null;
+      // nome non c'è. Al contrario, un `\renewcommand` di un nome che LaTeX ha
+      // e KaTeX no vale come `\newcommand`.
+      const said = errorText(error);
+      const again = /attempting to redefine/.test(said) ? declaration.source.replace(/^\\newcommand/, "\\renewcommand")
+        : /does not yet exist/.test(said) ? declaration.source.replace(/^\\renewcommand/, "\\newcommand") : null;
       try {
         if (again === null) throw error;
         run(again);

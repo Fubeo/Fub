@@ -40,17 +40,16 @@ export function onPreamble(listener: () => void): Teardown {
   return () => preambleListeners.delete(listener);
 }
 
-const DEFINES = /\\(?:(?:re|provide)?newcommand\*?\s*\{?\s*|[gex]?def\s*|let\s*)(\\[A-Za-z]+|\\.)/g;
+const DEFINES = /\\newcommand\s*\{?\s*(\\[A-Za-z]+|\\.)/g;
 
 /// Le macro per una formula: una copia della premessa, perché un `\\gdef`
 /// della formula non la cambi per le altre, senza i nomi che la formula
-/// stessa dichiara (KaTeX rifiuta un `\\newcommand` di un nome che c'è già).
+/// stessa dichiara nuovi (KaTeX rifiuta un `\\newcommand` di un nome che c'è
+/// già). Gli altri restano: un `\\renewcommand` vuole che il nome ci sia.
 function macrosFor(tex: string | undefined): NonNullable<KatexOptions["macros"]> | null {
   if (preamble === null) return null;
   const copy: NonNullable<KatexOptions["macros"]> = { ...preamble };
-  if (tex !== undefined && /\\(?:newcommand|renewcommand|providecommand|[gex]?def|let)/.test(tex)) {
-    for (const match of tex.matchAll(DEFINES)) delete copy[match[1]!];
-  }
+  for (const match of tex?.matchAll(DEFINES) ?? []) delete copy[match[1]!];
   return copy;
 }
 
@@ -124,7 +123,7 @@ export function mountMathBlocks(container: HTMLElement): Teardown {
         : phase === "loading" ? t("math.loading") : t("math.formula"));
       setTooltip(element, failed);
     };
-    const fail = (why: () => string) => {
+    const refuse = (why: () => string) => {
       if (life.closed) return;
       phase = "error";
       reason = why;
@@ -135,25 +134,34 @@ export function mountMathBlocks(container: HTMLElement): Teardown {
     life.add(onLanguage(labels));
     labels();
     if (source.length > MAX_SOURCE_LENGTH) {
-      fail(() => t("math.too_large", { limit: MAX_SOURCE_LENGTH }));
+      refuse(() => t("math.too_large", { limit: MAX_SOURCE_LENGTH }));
       continue;
     }
-    const render = () => void loadKatex().then((library) => {
-      if (life.closed) return;
-      const display = element.classList.contains("math-block");
-      const staging = document.createElement(display ? "div" : "span");
-      library.render(source, staging, readOptions(display, source));
-      if (life.closed) return;
-      element.replaceChildren(...staging.childNodes);
-      phase = "ready";
-      labels();
-      container.dispatchEvent(new Event("markdown-resize", { bubbles: true }));
-    }).catch((error: unknown) => mathErrors.load().then(({ diagnose, explain, problemSentence }) => {
-      // `diagnose` legge l'errore una volta sola; `explain` scrive la frase nella
-      // lingua di adesso, ogni volta che `labels` la chiede.
-      const diagnosis = diagnose(error, source);
-      fail(() => problemSentence(explain(diagnosis)));
-    }, (missing: unknown) => fail(() => t("app.part_failed", { reason: errorText(missing) }))));
+    // Ogni resa ha il suo turno: l'errore di una vecchia, che aspetta le sue
+    // parole, non copre la formula che le macro arrivate dopo hanno sistemato.
+    let turn = 0;
+    const render = () => {
+      const mine = ++turn;
+      const fail = (why: () => string) => {
+        if (mine === turn) refuse(why);
+      };
+      void loadKatex().then((library) => {
+        if (life.closed || mine !== turn) return;
+        const display = element.classList.contains("math-block");
+        const staging = document.createElement(display ? "div" : "span");
+        library.render(source, staging, readOptions(display, source));
+        if (life.closed) return;
+        element.replaceChildren(...staging.childNodes);
+        phase = "ready";
+        labels();
+        container.dispatchEvent(new Event("markdown-resize", { bubbles: true }));
+      }).catch((error: unknown) => mathErrors.load().then(({ diagnose, explain, problemSentence }) => {
+        // `diagnose` legge l'errore una volta sola; `explain` scrive la frase nella
+        // lingua di adesso, ogni volta che `labels` la chiede.
+        const diagnosis = diagnose(error, source);
+        fail(() => problemSentence(explain(diagnosis)));
+      }, (missing: unknown) => fail(() => t("app.part_failed", { reason: errorText(missing) }))));
+    };
     render();
     // Le macro del vault sono cambiate: la formula si rifà con le nuove.
     life.add(onPreamble(render));
