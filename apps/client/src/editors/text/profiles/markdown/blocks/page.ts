@@ -208,13 +208,16 @@ function restoreEntry(view: EditorView, key: string, text: string, at: number): 
 /// Rinomina la chiave nella nota, valore e posto restano: `null` se è
 /// andata (o non c'era niente da fare), se no il perché no.
 function renamePropertyInNote(view: EditorView, key: string, name: string): string | null {
-  if (view.state.readOnly) return null;
   const next = name.trim();
+  if (next === key) return null;
+  if (next === "") return liveStrings.t("page.properties.rename.empty");
+  const refused = liveStrings.t("page.properties.refused", { key });
   const block = propertyBlock(view.state);
-  if (!block || block.unreadable || next === "" || next === key) return null;
+  if (view.state.readOnly || !block || block.unreadable) return refused;
   if (lastEntry(block.entries, next)) return liveStrings.t("page.properties.rename.taken", { key: next });
   const change = renamePropertyKey(view.state, key, next);
-  if (change) view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
+  if (!change) return refused;
+  view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
   return null;
 }
 
@@ -440,7 +443,10 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
         view.state.facet(blocksOptions).notify?.(problem, "guasto");
         return;
       }
-      if (view.state.readOnly) return;
+      if (view.state.readOnly) {
+        view.state.facet(blocksOptions).notify?.(liveStrings.t("page.subpage.unlinked", { name }), "guasto");
+        return;
+      }
       const at = subpageLink(view.state, name);
       view.dispatch({ changes: { from: at.from, insert: at.insert }, selection: EditorSelection.cursor(at.cursor), userEvent: "input", scrollIntoView: true });
       view.focus();

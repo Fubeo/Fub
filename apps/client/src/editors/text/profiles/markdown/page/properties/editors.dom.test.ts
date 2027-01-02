@@ -454,6 +454,15 @@ describe("elenco ed etichette", () => {
     expect(text(view)).toBe("---\ntemi: [storia, musica]\n---\nTesto");
   });
 
+  it("una voce scritta due volte nel campo si aggiunge una volta sola", () => {
+    const { view } = mount("---\ntags: [casa]\n---\nTesto");
+    valueOf(view, "tags").click();
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    input.value = "musica, #musica, casa";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ntags: [casa, musica]\n---\nTesto");
+  });
+
   it("i tag della riga chiusa si leggono come nel loro elenco", () => {
     const { view } = mount('---\ntags: ["##lavoro", "# casa"]\n---\n');
     expect([...valueOf(view, "tags").children].map((chip) => chip.textContent)).toEqual(["#lavoro", "#casa"]);

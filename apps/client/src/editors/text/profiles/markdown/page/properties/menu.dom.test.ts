@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { history, undo } from "@codemirror/commands";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { markdownGrammar } from "../../grammar";
 import { livePreview } from "../../livepreview";
@@ -94,6 +94,23 @@ describe("il menu della proprietà", () => {
     press(field, "Enter");
     expect(text(view)).toBe(NOTE.replace("luogo: Torino", "città: Torino"));
     undo(view);
+    expect(text(view)).toBe(NOTE);
+  });
+
+  it("Rinomina dice perché non scrive: il nome vuoto, e la nota diventata in sola lettura", () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    press(item("Rinomina"), "Enter");
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-prop-rename input")!;
+    const said = () => document.querySelector(".cm-fub-prop-rename .cm-fub-prop-note")!.textContent;
+    field.value = "  ";
+    press(field, "Enter");
+    expect(said()).toContain("Scrivi un nome");
+    view.dispatch({ effects: StateEffect.appendConfig.of(Prec.highest(EditorState.readOnly.of(true))) });
+    field.value = "città";
+    press(field, "Enter");
+    expect(said()).toContain("sola lettura");
+    expect(field.value).toBe("città");
     expect(text(view)).toBe(NOTE);
   });
 

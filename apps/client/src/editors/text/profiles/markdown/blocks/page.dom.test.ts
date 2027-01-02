@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { history, undo } from "@codemirror/commands";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
@@ -437,6 +437,19 @@ describe("la testata della pagina", () => {
     await settle();
     expect(view.state.doc.toString()).toBe("Testo");
     expect(notify).toHaveBeenCalledWith("C'è già", "guasto");
+  });
+
+  it("se la nota diventa di sola lettura mentre la sottopagina nasce, dice che manca il link", async () => {
+    const notify = vi.fn();
+    const readOnly = StateEffect.appendConfig.of(Prec.highest(EditorState.readOnly.of(true)));
+    const view: EditorView = mount("Testo", { subpage: async () => { view.dispatch({ effects: readOnly }); return null; }, notify, folderPage: () => true });
+    [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-tool")].find((button) => button.textContent === "Nuova sottopagina")!.click();
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-page-popover input")!;
+    field.value = "Tappe";
+    key(field, "Enter");
+    await settle();
+    expect(view.state.doc.toString()).toBe("Testo");
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("La sottopagina «Tappe» c'è"), "guasto");
   });
 
   it("una sottopagina che l'host rifiuta con un errore tipizzato dice che cosa e la specie, mai «[object Object]»", async () => {
