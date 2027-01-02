@@ -8,7 +8,7 @@
 // Le voci del prototipo senza un gesto vero non ci sono (lo dice la tabella
 // dei gesti, `docs/misure/gesti-editor/formule-lanciatore-menu-pagina.md`).
 import type { EditorState } from "@codemirror/state";
-import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../../core/editor-menu";
+import { MENU_RULE, type SurfaceMenu, type SurfaceMenuClipboard, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../../core/editor-menu";
 import { resolvedLanguage, t } from "../../../../i18n/strings";
 import { markdownBlockGroup, type BlockGroupHost } from "./block-groups";
 import { cellValueRef, type CellRef, type CellValues } from "./cell-value";
@@ -16,8 +16,9 @@ import type { Discussion } from "./comments/model";
 import type { LiveCard, LiveCards } from "./live-cards";
 import { pdfPassage } from "./media";
 import { addProperty, clearProperties } from "./properties";
+import { touchesHeader } from "./commands";
 import { frontmatterRange } from "./render";
-import { linkAt, type MarkdownLinkAt } from "./menu";
+import { linkAt, selectionWithin, type MarkdownLinkAt } from "./menu";
 import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { dueTaskAt, writeDue } from "./task-due-write";
 import { fileText } from "../../line-breaks";
@@ -279,6 +280,17 @@ function cardMenu(host: PlaceMenuHost, card: LiveCard): SurfaceMenu | null {
     ],
     note,
   };
+}
+
+/// Le righe delle proprietà scritte (Sorgente, o lo YAML aperto): il menu delle
+/// proprietà con gli appunti. Le voci dei blocchi riscriverebbero lo YAML.
+export function writtenPropertiesMenu(host: PlaceMenuHost, pos: number, clipboard: SurfaceMenuClipboard): SurfaceMenu | null {
+  const here = host.read((state) => {
+    const range = frontmatterRange(state.doc);
+    const end = range ? state.doc.lineAt(range.to - 1).to : -1;
+    return pos <= end && touchesHeader(state) && selectionWithin(state, { from: 0, to: end });
+  });
+  return here ? { ...propertiesMenu(host), clipboard, commands: host.editable(), note: { kind: "note", id: host.docId() } } : null;
 }
 
 /// Le proprietà rese: aggiungere, copiare, svuotare.
