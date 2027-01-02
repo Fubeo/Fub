@@ -84,7 +84,7 @@ import { leavesFor } from "./leave-pane";
 import { createNote, handToSystem, loadCommandSpecs, openVaultRoot } from "./vault";
 import { lendHeld, renameLend } from "./lend";
 import { EXPORT_COMMAND } from "../ui/shell-ids.generated";
-import { trashWithConfirm } from "../panels/trash";
+import { trashOrThrow } from "../panels/trash";
 import { nameJob } from "../panels/activity";
 import { notify } from "../ui/notify";
 import { applyIntent } from "../ui/intents";
@@ -471,7 +471,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     // è detto di no, o un gesto già in corso.
     onTrashPath: async (path) => {
       try {
-        await trashWithConfirm(path);
+        await trashOrThrow(path);
       } catch (error) {
         throw new Error(errorText(error));
       }

@@ -6,12 +6,13 @@ import type { GraphState } from "../grafo/state";
 
 const hoisted = vi.hoisted(() => ({
   failLazy: false,
+  language: "it",
   lastEvents: null as GrafoChartEvents | null,
   lastLayout: undefined as GrafoChartOptions["layout"],
   lastChart: null as ReturnType<typeof makeFakeChart> | null,
   openBesideMock: vi.fn(),
   openWikilinkMock: vi.fn().mockResolvedValue(undefined),
-  indexListeners: new Set<{ name: string; fn: () => void }>(),
+  indexListeners: new Set<{ name: string; fn: (event: unknown) => void }>(),
   notifyMock: vi.fn(() => ({ withdraw: vi.fn(), rewrite: vi.fn() })),
 }));
 
@@ -124,11 +125,16 @@ vi.mock("../state/document-controller", () => ({
 }));
 
 vi.mock("../state/kernel", () => ({
-  onEvent: (name: string, fn: () => void) => {
+  onEvent: (name: string, fn: (event: unknown) => void) => {
     const entry = { name, fn };
     hoisted.indexListeners.add(entry);
     return () => hoisted.indexListeners.delete(entry);
   },
+}));
+
+vi.mock("../host/query", async (original) => ({
+  ...(await original<typeof import("../host/query")>()),
+  settings: async () => [{ spec: { key: "locale.language" }, value: hoisted.language }],
 }));
 
 vi.mock("../ui/notify", () => ({
@@ -143,13 +149,17 @@ vi.mock("./graph-commands", () => ({
   mountGraphCommands: vi.fn(),
 }));
 
-import { t } from "../i18n/strings";
+import { mountStrings, t } from "../i18n/strings";
 import { currentHints, resetHintSources } from "../editors/core/hints";
 import { customRenderer, NO_RENDER_CONTEXT } from "../ui/custom";
-import { state } from "../state/store";
+import { emit, state } from "../state/store";
 import { Lifetime } from "../ui/lifetime";
 import { activeGraphChart, GRAPH_NS, mountGraph } from "./graph";
 import { graphPanes, setGraphMode } from "./graph-pane";
+
+function fire(name: string, event: Record<string, string> = {}): void {
+  for (const entry of [...hoisted.indexListeners]) if (entry.name === name) entry.fn({ kind: name, ...event });
+}
 
 async function tick(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -166,6 +176,7 @@ describe("panels/graph (Piano 5 T19)", () => {
     hoisted.openWikilinkMock.mockReset().mockResolvedValue(undefined);
     hoisted.notifyMock.mockClear();
     hoisted.indexListeners.clear();
+    state.vaultRoot = "/vault";
     resetHintSources();
     mountLife = new Lifetime();
     mountGraph(mountLife);
@@ -173,6 +184,7 @@ describe("panels/graph (Piano 5 T19)", () => {
 
   afterEach(() => {
     mountLife.close();
+    state.vaultRoot = "";
     document.body.replaceChildren();
     vi.restoreAllMocks();
   });
@@ -219,9 +231,6 @@ describe("panels/graph (Piano 5 T19)", () => {
     // Un lotto (tanti file creati fuori da Fub) dà solo `batch_ended`, non
     // `index_updated`: anche lui mostra il bottone aggiorna.
     const refresh = host.querySelector<HTMLElement>('[data-g="refresh"]')!;
-    const fire = (name: string) => {
-      for (const entry of hoisted.indexListeners) if (entry.name === name) entry.fn();
-    };
     expect(refresh.hidden).toBe(true);
     fire("batch_ended");
     expect(refresh.hidden).toBe(false);
@@ -291,6 +300,91 @@ describe("panels/graph (Piano 5 T19)", () => {
     expect(hostEmpty.querySelector<HTMLElement>(".graph-state")?.hidden).toBe(false);
     expect(hostEmpty.querySelector(".graph-state p")?.textContent).toContain("Nessuna nota");
     disposeEmpty?.();
+  });
+
+  it("il grafo locale segue la sua nota rinominata, aperto o chiuso", async () => {
+    const renderer = customRenderer(GRAPH_NS, {})!;
+    const local = (seed: string) => ({ nodes: [seed], edges: [], local: { seed, depth: 1, direction: "both" } });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onAction = vi.fn();
+    const dispose = renderer(host, local("Note/Seme.md"), onAction, NO_RENDER_CONTEXT);
+    await tick();
+    fire("document_renamed", { from: "Note/Seme.md", to: "Note/Seme due.md" });
+    // L'indice non ha ancora finito: la domanda parte quando lo dice lui.
+    expect(onAction).not.toHaveBeenCalled();
+    fire("index_updated");
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith({ action: "seed", payload: { doc: "Note/Seme due.md" } }, []);
+    dispose?.();
+
+    // Rinominata ancora col grafo chiuso: il seme salvato è quello di prima.
+    fire("document_renamed", { from: "Note/Seme due.md", to: "Altrove/Seme.md" });
+    const again = vi.fn();
+    const disposeAgain = renderer(host, local("Note/Seme due.md"), again, NO_RENDER_CONTEXT);
+    await tick();
+    expect(again).toHaveBeenCalledWith({ action: "seed", payload: { doc: "Altrove/Seme.md" } }, []);
+    disposeAgain?.();
+
+    // In un altro vault lo stesso percorso è un'altra nota.
+    state.vaultRoot = "/altro";
+    emit("vault", "/altro");
+    const other = vi.fn();
+    const disposeOther = renderer(host, local("Note/Seme due.md"), other, NO_RENDER_CONTEXT);
+    await tick();
+    expect(other).not.toHaveBeenCalled();
+    disposeOther?.();
+  });
+
+  it("«Attorno a» segue la nota rinominata, e dimentica quella eliminata o di un altro vault", async () => {
+    const renderer = customRenderer(GRAPH_NS, {})!;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onAction = vi.fn();
+    emit("active-doc", "Note/Prima.md");
+    const dispose = renderer(host, { nodes: ["Note/Prima.md"], edges: [] }, onAction, NO_RENDER_CONTEXT);
+    await tick();
+    const scope = () => host.querySelector(".gbar")!.textContent;
+    expect(scope()).toContain(t("grafo.bar.around", { note: "Prima" }));
+    fire("document_renamed", { from: "Note/Prima.md", to: "Note/Seconda.md" });
+    expect(scope()).toContain(t("grafo.bar.around", { note: "Seconda" }));
+    fire("document_removed", { id: "Note/Seconda.md" });
+    expect(scope()).toContain(t("grafo.local.none"));
+
+    emit("active-doc", "Note/Prima.md");
+    expect(scope()).toContain(t("grafo.bar.around", { note: "Prima" }));
+    // La finestra ritrovata dice la sua nota prima del segnale del vault.
+    state.vaultRoot = "/altro";
+    emit("vault", "/altro");
+    expect(scope()).toContain(t("grafo.local.none"));
+    emit("active-doc", "Sua.md");
+    emit("vault", "/altro");
+    expect(scope()).toContain(t("grafo.bar.around", { note: "Sua" }));
+    dispose?.();
+  });
+
+  it("cambiando lingua anche l'errore e «Riprova» si traducono", async () => {
+    hoisted.failLazy = true;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispose = customRenderer(GRAPH_NS, {})!(host, { nodes: ["Note/A.md"], edges: [] }, vi.fn(), NO_RENDER_CONTEXT);
+    const speak = async (language: string) => {
+      hoisted.language = language;
+      fire("setting_changed", { key: "locale.language" });
+      await tick();
+    };
+    const stop = mountStrings(() => {});
+    await tick();
+    try {
+      await speak("en");
+      expect(host.querySelector(".graph-state p")?.textContent).toBe(t("grafo.state.error"));
+      expect(host.querySelector(".graph-state button")?.textContent).toBe(t("grafo.state.retry"));
+      expect(host.querySelector(".graph-state button")?.textContent).not.toBe("Riprova");
+    } finally {
+      await speak("it");
+      stop();
+      dispose?.();
+    }
   });
 
   it("una nota sola fuori dalla pagina si dice al singolare", async () => {

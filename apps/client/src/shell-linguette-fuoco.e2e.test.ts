@@ -394,7 +394,7 @@ describe("chiudere linguette e superfici", () => {
     // Dynamic imports are required because `start` resets the shell module graph
     // for every isolated fake host.
     const { documentSessions } = await import("./state/document-session");
-    const { trashWithConfirm } = await import("./panels/trash");
+    const { trashOrThrow } = await import("./panels/trash");
     const view = editorViews()[0];
     if (!view) throw new Error("l'editor non è montato");
     view.dispatch({
@@ -408,7 +408,7 @@ describe("chiudere linguette e superfici", () => {
     const unlock = host.throttle("invokeCommand");
     const repair = host.fault("invokeCommand", "cancellazione rifiutata");
 
-    const deleting = trashWithConfirm("Benvenuto.md");
+    const deleting = trashOrThrow("Benvenuto.md");
     await waitFor("la nota si ferma mentre si cancella", () => view.state.readOnly);
     // Le ultime parole sono già sul disco, anche se la cancellazione non passa.
     expect(host.files()["Benvenuto.md"]).toBe(before);

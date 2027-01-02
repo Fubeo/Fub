@@ -505,3 +505,29 @@ fn local_graph_actions_and_cap_150() {
         .unwrap();
     assert_eq!(bad, ViewUpdate::None);
 }
+
+/// Il seme scelto è stato eliminato o rinominato: il grafo locale è vuoto, non
+/// una nota sola che non esiste più, e le altre note non entrano al suo posto.
+#[test]
+fn a_seed_that_is_gone_gives_an_empty_local_graph() {
+    let mut host = MemoryHost::new()
+        .with_instance("uno")
+        .with_document("a.md", "#tag [[manca]]");
+    host.set_view_state(SEED_STATE, Some(json!("vecchia.md")))
+        .unwrap();
+    let tree = GraphView
+        .render_view(&ViewInstance::only(GRAPH_VIEW), &host)
+        .unwrap();
+    let (_, payload) = custom(&tree);
+    assert_eq!(names(payload, NODES), Vec::<String>::new());
+    assert!(payload[EDGES].as_array().unwrap().is_empty());
+    // La scelta resta detta: la barra sa attorno a che cosa si era.
+    assert_eq!(payload[LOCAL][SEED], "vecchia.md");
+
+    host.set_view_state(SEED_STATE, Some(json!("a.md")))
+        .unwrap();
+    let tree = GraphView
+        .render_view(&ViewInstance::only(GRAPH_VIEW), &host)
+        .unwrap();
+    assert!(names(custom(&tree).1, NODES).contains(&r#""a.md""#.to_string()));
+}

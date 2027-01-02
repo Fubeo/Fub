@@ -56,7 +56,20 @@ async function saveFirst(ids: readonly string[]): Promise<string[]> {
 /// sistema porta la nota fuori dal vault, e lì la domanda resta. La sessione
 /// sospende i ritardi durante la domanda e invalida il documento prima del
 /// comando distruttivo.
+///
+/// Un guasto si dice qui, col nome della nota: chi chiama è un menu o un tasto,
+/// e il motivo da solo non diceva quale nota era rimasta.
 export async function trashWithConfirm(id: string): Promise<void> {
+  try {
+    await trashOrThrow(id);
+  } catch (error) {
+    notify(errorText(error), "guasto");
+  }
+}
+
+/// Lo stesso gesto per chi i guasti li dice al suo posto (la lavagna): l'errore
+/// porta già il nome della nota.
+export async function trashOrThrow(id: string): Promise<void> {
   const visit = vaultVisit();
   const vault = openVaultRoot();
   // A second gesture for the same open document must not create a second
@@ -98,6 +111,10 @@ export async function trashWithConfirm(id: string): Promise<void> {
   let undo: Undo | null = null;
   const outcome = await documentSessions.delete(id, async (currentId) => {
     undo = await trashNote(currentId, vault);
+  }).catch((error: unknown) => {
+    // La nota è rimasta dov'era: torna scrivibile.
+    documentSessions.cancelDeletion(id);
+    throw new Error(t("trash.failed", { doc: pageName(id), reason: errorText(error) }));
   });
   if (outcome.kind !== "deleted") return;
   // La sessione ha già invalidato buffer, ritardi e bozza; qui restano soltanto

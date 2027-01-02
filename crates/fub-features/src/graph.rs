@@ -478,11 +478,26 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
     let selection = LocalSelection::of(host)?;
     let filter = filter_of(host)?;
     let group_by = group_of(host)?;
+    let entries = match host.query_index(IndexQuery::Entries {
+        of_kind: None,
+        within: None,
+        page: None,
+    })? {
+        IndexResult::Entries(page) => page.items,
+        other => {
+            return Err(PluginError::Internal(
+                format!("entries query: off-topic response: {}", other.kind_name()).into(),
+            ))
+        }
+    };
     let (nodes, edges) = match selection.seed.clone() {
         // La vista locale: i vicini del seme fino a `depth` nel `direction`
         // chiesto — una domanda sola al canale dati, non una per nota. Il seme
         // che non c'è più dà un grafo vuoto col ripiego, non un errore: una
         // nota rinominata via da sotto non spegne il pannello.
+        Some(seed) if !entries.iter().any(|entry| entry.id.as_str() == seed) => {
+            (Vec::new(), Vec::new())
+        }
         Some(seed) => local_graph(host, &seed, selection.depth, selection.direction)?,
         None => (
             documents(host)?,
@@ -534,18 +549,6 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
         .iter()
         .map(String::as_str)
         .collect::<std::collections::BTreeSet<_>>();
-    let entries = match host.query_index(IndexQuery::Entries {
-        of_kind: None,
-        within: None,
-        page: None,
-    })? {
-        IndexResult::Entries(page) => page.items,
-        other => {
-            return Err(PluginError::Internal(
-                format!("entries query: off-topic response: {}", other.kind_name()).into(),
-            ))
-        }
-    };
     let modified = entries
         .into_iter()
         .filter(|entry| visible.contains(entry.id.as_str()))

@@ -339,6 +339,7 @@ export const IT_ESPLORA = {
 "trash.move": "Sposta nel cestino",
 "trash.moved": "«{doc}» è nel cestino.",
 "trash.moved_many": "{n} note sono nel cestino.",
+"trash.failed": "Non riesco a mettere «{doc}» nel cestino: {reason}",
 "trash.failed_many": "Non sono riuscito a cestinare {n} note: {docs}.",
 "trash.confirm_delete_many": "Spostare {n} note nel cestino?",
 "trash.delete_title_many": "Elimina note",
