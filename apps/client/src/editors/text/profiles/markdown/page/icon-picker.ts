@@ -206,7 +206,10 @@ export function openIconPicker(
       first = found[0]?.char ?? null;
       grid.replaceChildren(...found.map(({ char, name }) => choice(char, char, name)));
       if (found.length === 0) grid.append(empty(liveStrings.t("page.icon.none")));
-    }, () => {});
+    }, () => {
+      if (question !== asked || own.closed || tab !== "emoji") return;
+      grid.replaceChildren(empty(liveStrings.t("page.icon.unavailable")));
+    });
   };
 
   const draw = (): void => {

@@ -522,10 +522,11 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
 
 // ——— elenchi ed etichette ———
 
-/// Le voci scritte nel campo: divise alle virgole, senza `#` davanti a
-/// un'etichetta.
+/// Le voci scritte nel campo: divise alle virgole, ognuna una volta sola,
+/// senza `#` davanti a un'etichetta.
 function typedItems(text: string, tags: boolean): string[] {
-  return text.split(",").map((part) => part.trim()).map((part) => tags ? part.replace(/^#+/, "").trim() : part).filter(Boolean);
+  const items = text.split(",").map((part) => part.trim()).map((part) => tags ? part.replace(/^#+/, "").trim() : part);
+  return [...new Set(items)].filter(Boolean);
 }
 
 /// Elenco ed Etichette: le voci come pastiglie, ognuna col suo «×», e un

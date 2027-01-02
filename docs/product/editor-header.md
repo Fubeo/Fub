@@ -202,7 +202,7 @@ cssclasses: [wide, sans]
   ci sta.
 - **Il menu della proprietà** si apre dal nome (o col menu contestuale, o
   Shift+F10, sul valore) e dice nome e tipo: «Rinomina» cambia la chiave in
-  questa nota (un nome già preso lo dice); «Tipo» dichiara il tipo nel
+  questa nota (un nome vuoto o già preso lo dice); «Tipo» dichiara il tipo nel
   registro del vault, per tutte le note, col comando `property.type.set`;
   «Metti in evidenza» porta la voce fra le prime quattro, «Togli
   dall'evidenza» in fondo al frontmatter (con quattro voci o meno sono tutte
