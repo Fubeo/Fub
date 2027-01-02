@@ -50,6 +50,16 @@ describe("l'àncora di un tratto", () => {
     expect(slice(text, "#^zz")).toBeNull();
   });
 
+  it("l'id di una voce prende anche ciò che le sta sotto, come la resa", () => {
+    const text = "- prima\n- voce ^v\n  - figlia\n    - nipote\n\n  Un paragrafo suo.\n\n  ```\n  codice\n  ```\n- dopo\n\nFine.\n";
+    expect(slice(text, "#^v")).toBe("- voce ^v\n  - figlia\n    - nipote\n\n  Un paragrafo suo.\n\n  ```\n  codice\n  ```");
+    expect(slice("- voce\n  seguito ^v\n  - figlia\n- dopo\n", "#^v")).toBe("- voce\n  seguito ^v\n  - figlia");
+    expect(slice("10. voce ^v\n    - figlia\n\nFine.\n", "#^v")).toBe("10. voce ^v\n    - figlia");
+    // Una figlia prende sé stessa, e un paragrafo della voce solo lui.
+    expect(slice("- voce\n  - figlia ^f\n    - nipote\n  - altra\n", "#^f")).toBe("  - figlia ^f\n    - nipote");
+    expect(slice("- voce\n\n  suo ^p\n\n  altro\n", "#^p")).toBe("  suo ^p");
+  });
+
   it("due titoli setext attaccati restano due, ognuno con la sua sottolineatura", () => {
     const text = "Uno\n===\nDue\n---\nCorpo ^c\n";
     expect(slice(text, "#Uno")).toBe("Uno\n===\nDue\n---\nCorpo ^c");

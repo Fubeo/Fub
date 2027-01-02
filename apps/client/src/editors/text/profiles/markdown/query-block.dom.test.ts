@@ -386,6 +386,17 @@ describe("il recinto ```query```", () => {
     });
   }
 
+  it("le note trovate si scrivono dalla cartella della nota che ha il blocco", async () => {
+    const search = vi.mocked(matchingDocuments);
+    search.mockReset();
+    search.mockResolvedValueOnce(found(["Diario/Ieri.md", "Spese/Sconto 50%.md"]));
+    const block = document.createElement("div");
+    await new Race().last((expected) => fillQueryBlock(block, "nota", expected, openLifetime(), "Diario/Oggi.md"));
+    const links = [...block.querySelectorAll<HTMLElement>("a.internal-path")];
+    expect(links.map((link) => link.dataset.path)).toEqual(["Ieri.md", "../Spese/Sconto%2050%25.md"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Diario/Ieri", "Spese/Sconto 50%"]);
+  });
+
   it("un errore vero del giro corrente si dice nel blocco", async () => {
     const search = vi.mocked(matchingDocuments);
     search.mockReset();

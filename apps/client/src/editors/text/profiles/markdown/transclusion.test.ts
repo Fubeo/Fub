@@ -279,6 +279,48 @@ describe("la trasclusione viva", () => {
     expect(slot.querySelector(".transclusion-notice")?.textContent).toBe("La nota è prestata a un'altra app.");
   });
 
+  it("la sola lettura che comincia e finisce mentre si scrive si vede subito, senza battere niente", async () => {
+    const sessions = new DocumentSessionCollection(fakeApi());
+    let held = false;
+    const watchers = new Set<() => void>();
+    const { slot, live } = transclude(depsOf(sessions, {
+      held: () => held,
+      heldWhy: () => "La nota è prestata a un'altra app.",
+      watchHeld: (changed) => {
+        watchers.add(changed);
+        return () => watchers.delete(changed);
+      },
+    }));
+    expect(await live.edit()).toBe(true);
+    const view = viewOf(slot.querySelector(".transclusion-editor")!);
+    const notice = slot.querySelector<HTMLElement>(".transclusion-notice")!;
+    const turn = (on: boolean) => {
+      held = on;
+      for (const changed of watchers) changed();
+    };
+    turn(true);
+    expect(view.state.readOnly).toBe(true);
+    expect(notice.textContent).toBe("La nota è prestata a un'altra app.");
+    turn(false);
+    expect(view.state.readOnly).toBe(false);
+    expect(notice.hidden).toBe(true);
+    await live.leave();
+    expect(watchers.size).toBe(0);
+  });
+
+  it("se non si apre, il fuoco resta su «Modifica qui»", async () => {
+    const { slot, live } = transclude(depsOf(new DocumentSessionCollection(fakeApi()), { held: () => true }));
+    const button = slot.querySelector<HTMLButtonElement>(".transclusion-edit")!;
+    button.focus();
+    const opening = live.edit();
+    // Un bottone spento perderebbe il fuoco nel browser.
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(await opening).toBe(false);
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
+
   it("la nota che riporta sé stessa non si scrive da qui, e lo dice", () => {
     const { slot, live } = transclude(depsOf(new DocumentSessionCollection(fakeApi())), {}, { hostDoc: ORIGIN });
     expect(live.editable).toBe(false);
