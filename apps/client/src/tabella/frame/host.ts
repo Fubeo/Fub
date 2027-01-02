@@ -11,6 +11,9 @@ export interface TableFrameHost {
   caps(): TableCaps;
   /// Il testo di una cella, com'è scritto: quello che si modifica e si copia.
   cellText(row: number, column: number): string;
+  /// Il testo di una cella per i conti, senza i segni del formato attorno
+  /// («**20**» conta 20). Senza, vale `cellText`.
+  countedText?(row: number, column: number): string;
   /// Mette in `into` la resa di una cella; senza, il testo nudo.
   renderCell?(row: number, column: number, into: HTMLElement): void;
   /// Monta ciò che la resa delle celle chiede; ridà lo smontaggio.

@@ -107,6 +107,12 @@ describe("le letture degli editor", () => {
     expect(numberDigits("5.")).toBe("5");
     expect(numberDigits("2.e3")).toBe("2e3");
     expect(numberDigits("1e999")).toBeNull();
+    // In inglese la virgola davanti a tre cifre separa le migliaia.
+    expect(numberDigits("1,234", "en")).toBe("1234");
+    expect(numberDigits("-1,234,567", "en")).toBe("-1234567");
+    expect(numberDigits("1,5", "en")).toBe("1.5");
+    expect(numberDigits("0,125", "en")).toBe("0.125");
+    expect(numberDigits("1,234", "it")).toBe("1.234");
   });
 
   it("una data del calendario, un link, le iniziali", () => {

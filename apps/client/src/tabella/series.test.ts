@@ -32,6 +32,12 @@ describe("il riempimento di serie", () => {
     expect(fillSeries(["Voce 08"], 3)).toEqual(["Voce 09", "Voce 10", "Voce 11"]);
   });
 
+  it("un codice di sole cifre tiene i suoi zeri davanti", () => {
+    expect(fillSeries(["001", "002"], 2)).toEqual(["003", "004"]);
+    expect(fillSeries(["009"], 2)).toEqual(["010", "011"]);
+    expect(fillSeries(["0,5"], 1)).toEqual(["1,5"]);
+  });
+
   it("il resto si ripete in ciclo", () => {
     expect(fillSeries(["sì", "no"], 3)).toEqual(["sì", "no", "sì"]);
     expect(fillSeries([], 3)).toEqual([]);

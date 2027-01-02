@@ -162,8 +162,8 @@ export async function newSubpage(doc: string, name: string): Promise<string | nu
   const visit = vaultVisit();
   const typed = name.trim();
   const fault = nameFault(typed, "new");
-  if (typed === "" || typed.includes("/") || fault !== null) {
-    return t("explorer.bad_name", { name: typed, reason: t(NAME_FAULT[fault ?? "empty"]) });
+  if (fault !== null || typed.includes("/")) {
+    return t("explorer.bad_name", { name: typed, reason: t(fault ? NAME_FAULT[fault] : "name_fault.slash") });
   }
   const pending = await flushPendingSave();
   if (pending.length > 0) return t("document.unsaved_blocks", { doc: pending.join(", ") });

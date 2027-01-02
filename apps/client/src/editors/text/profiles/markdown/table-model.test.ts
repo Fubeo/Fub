@@ -298,15 +298,20 @@ describe("righe e colonne", () => {
 
   it("l'ordinamento legge i numeri come numeri e tiene l'intestazione", () => {
     const numbers: TableData = { rows: [["n"], ["10"], ["9"], ["1"]], aligns: [null] };
-    expect(sortRows(numbers, 0, 1).rows).toEqual([["n"], ["1"], ["9"], ["10"]]);
-    expect(sortRows(numbers, 0, -1).rows).toEqual([["n"], ["10"], ["9"], ["1"]]);
+    expect(sortRows(numbers, 0, 1, "it").rows).toEqual([["n"], ["1"], ["9"], ["10"]]);
+    expect(sortRows(numbers, 0, -1, "it").rows).toEqual([["n"], ["10"], ["9"], ["1"]]);
     const column = (values: string[]): TableData => ({ rows: [["n"], ...values.map((value) => [value])], aligns: [null] });
-    const sorted = (values: string[], direction: 1 | -1 = 1) => sortRows(column(values), 0, direction).rows.slice(1).map((row) => row[0]);
+    const sorted = (values: string[], direction: 1 | -1 = 1, language = "it") => sortRows(column(values), 0, direction, language).rows.slice(1).map((row) => row[0]);
     expect(sorted(["1.2", "1.11", "2"])).toEqual(["1.11", "1.2", "2"]);
     expect(sorted(["-1", "-10", "-2"])).toEqual(["-10", "-2", "-1"]);
     expect(sorted(["1,2", "1,11", "2"])).toEqual(["1,11", "1,2", "2"]);
     expect(sorted(["b", "", "3", "a10", "a9", "-0.5"])).toEqual(["-0.5", "3", "a9", "a10", "b", ""]);
     expect(sorted(["b", "", "3", "a10", "a9", "-0.5"], -1)).toEqual(["b", "a10", "a9", "3", "-0.5", ""]);
+    // «1.234» è milleduecentotrentaquattro all'italiana, uno e poco all'inglese.
+    expect(sorted(["1.234", "5"], 1, "it")).toEqual(["5", "1.234"]);
+    expect(sorted(["1.234", "5"], 1, "en")).toEqual(["1.234", "5"]);
+    // L'enfasi attorno al numero non lo cambia; il barrato resta un testo.
+    expect(sorted(["10", "**9**", "", "~~a~~", "`2`"])).toEqual(["`2`", "**9**", "10", "~~a~~", ""]);
   });
 });
 

@@ -17,7 +17,7 @@ import { displayBinding, keyboardPlatform, matchesBinding } from "../../../../ui
 import { fieldHistoryStep, runFieldHistory } from "../../../../ui/field-history";
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
 import { notify } from "../../../../ui/notify";
-import { t, type Key } from "../../../../i18n/strings";
+import { resolvedLanguage, t, type Key } from "../../../../i18n/strings";
 import { TABLE_SHEET_ACTION } from "./cursor-actions";
 import { liveStrings } from "./strings";
 import { TABLE_CHORDS } from "./table-chords";
@@ -37,20 +37,20 @@ import {
   deleteRows,
   insertColumns,
   insertRows,
-  isWrapped,
   moveColumns,
   moveRows,
   pasteMatrix,
   rangesWrapped,
   setAlign,
+  shownCellText,
   sortRows,
   tableWidth,
   toggleWrap,
-  unwrap,
   type GridPosition,
   type GridRange,
   type TableData,
 } from "./table-model";
+export { shownCellText } from "./table-model";
 import { escapeLinkLabel, linkDestination } from "./link-syntax";
 
 /// Ciò che la griglia chiede all'editor che la ospita.
@@ -78,7 +78,8 @@ export interface TableGridHost {
   /// Un clic con Mod su un link o un tag dentro una cella: `true` se l'ha seguito.
   activate(event: MouseEvent): boolean;
   /// La lingua che la nota dichiara (`lang:` nel frontmatter), o `null`: la
-  /// serie della maniglia e la somma la usano al posto di quella di Fub.
+  /// serie della maniglia, la somma e l'ordinamento la usano al posto di quella
+  /// di Fub.
   language?(): string | null;
   /// Il fuoco è entrato nella griglia.
   focused(): void;
@@ -149,38 +150,14 @@ const CAPS: TableCaps = {
 
 const UNAVAILABLE: EditorActionState = { enabled: false, active: null };
 
-/// Le enfasi che una cella può avere attorno a tutto il suo testo: la cella
-/// mostra ciò che sta dentro. Il barrato (`~~`) non c'è: è un'altra regola.
-const SHOWN_WRAPS = ["**", "__", "==", "*", "_", "`"] as const;
-
-/// Il testo che una cella mostra, per chi legge i valori (la somma della
-/// banda): senza gli spazi attorno e senza le enfasi che lo avvolgono tutto,
-/// così «**1.200**» vale «1.200». Un testo tutto barrato («~~100~~») è un
-/// valore cancellato, che i conti non devono vedere: vale una cella vuota.
-/// «Avvolge tutto» è la regola di [`isWrapped`]: `**A** e **B**` sono due
-/// tratti, e restano com'è scritto.
-export function shownCellText(text: string): string {
-  let shown = text.trim();
-  for (let changed = true; changed;) {
-    changed = false;
-    if (isWrapped(shown, "~~", "~~")) return "";
-    for (const mark of SHOWN_WRAPS) {
-      if (isWrapped(shown, mark, mark)) {
-        shown = unwrap(shown, mark, mark).trim();
-        changed = true;
-      }
-    }
-  }
-  return shown;
-}
-
 const toCell = (position: GridPosition) => ({ row: position.row, column: position.col });
 const toPosition = (cell: { readonly row: number; readonly column: number }): GridPosition => ({ row: cell.row, col: cell.column });
 const toGridRange = (range: Range): GridRange => ({ top: range.r0, left: range.c0, bottom: range.r1, right: range.c1 });
 
 /// La tabella dopo un `TableEdit`, col modello del Markdown; la stessa se il
-/// formato non lo sa fare.
-export function applyTableEdit(data: TableData, edit: TableEdit): TableData {
+/// formato non lo sa fare. `language` è quella della nota, o di Fub:
+/// l'ordinamento ci legge i numeri.
+export function applyTableEdit(data: TableData, edit: TableEdit, language: string): TableData {
   switch (edit.kind) {
     case "set":
       return edit.blocks.reduce((next, block) => pasteMatrix(next, { row: block.row, col: block.column }, block.rows), data);
@@ -191,7 +168,7 @@ export function applyTableEdit(data: TableData, edit: TableEdit): TableData {
     case "insert-columns": return insertColumns(data, edit.at, edit.count);
     case "delete-columns": return deleteColumns(data, edit.from, edit.to);
     case "move-columns": return moveColumns(data, edit.from, edit.to, edit.by);
-    case "sort": return sortRows(data, edit.column, edit.direction);
+    case "sort": return sortRows(data, edit.column, edit.direction, language);
     case "align": return setAlign(data, edit.from, edit.to, edit.align);
     case "merge":
     case "split":
@@ -320,6 +297,7 @@ export class TableGrid implements TableGridActions {
       size: () => ({ rows: this.#data.rows.length, columns: tableWidth(this.#data) }),
       caps: () => CAPS,
       cellText: (row, column) => this.#data.rows[row]?.[column] ?? "",
+      countedText: (row, column) => shownCellText(this.#data.rows[row]?.[column] ?? ""),
       renderCell: (row, column, into) => {
         const html = host.cellHtml(row, column);
         if (html === null) into.textContent = this.#data.rows[row]?.[column] ?? "";
@@ -360,7 +338,12 @@ export class TableGrid implements TableGridActions {
           clipboard: menu.clipboard,
         });
       },
-      writeClipboard: (data) => writeClipboardText(data.text),
+      // Gli appunti che non rispondono si dicono qui; la cornice, col rifiuto,
+      // non segna il taglio.
+      writeClipboard: (data) => writeClipboardText(data.text).catch((error: unknown) => {
+        notify(t("editor_menu.copy_failed"), "guasto");
+        throw error;
+      }),
       notice: (text) => notify(text, "info"),
       language: () => host.language?.() ?? null,
       focused: () => host.focused(),
@@ -542,10 +525,15 @@ export class TableGrid implements TableGridActions {
     }).catch(() => notify(t("editor_menu.paste_failed"), "guasto"));
   }
 
+  /// La lingua in cui si leggono i valori: quella della nota, o di Fub.
+  #language(): string {
+    return this.#host.language?.() || resolvedLanguage();
+  }
+
   // ── Scrittura ──────────────────────────────────────────────────────────────
 
   #apply(edit: TableEdit, select: TableTarget): boolean {
-    const next = applyTableEdit(this.#data, edit);
+    const next = applyTableEdit(this.#data, edit, this.#language());
     if (next === this.#data) return false;
     return this.#host.write(next, { anchor: toPosition(select.anchor), focus: toPosition(select.focus) });
   }
@@ -555,7 +543,7 @@ export class TableGrid implements TableGridActions {
   /// selezione resta sulla cella. La griglia si aggiorna sul posto senza
   /// toccare il campo aperto (IMP-6100).
   #draft(edit: TableEdit): boolean {
-    const next = applyTableEdit(this.#data, edit);
+    const next = applyTableEdit(this.#data, edit, this.#language());
     if (next === this.#data || !this.#host.draft) return next === this.#data;
     const { anchor, focus } = this.#frame.selection;
     return this.#host.draft(next, { anchor: toPosition(anchor), focus: toPosition(focus) });

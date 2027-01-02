@@ -26,7 +26,9 @@ import { keyboardPlatform, matchesPlacedDigit } from "../../../../ui/commands";
 import { fileText, withLineBreaks } from "../../line-breaks";
 import { smartLists } from "../../smart-lists";
 import { addProperty, moveProperty } from "./properties";
-import { frontmatterRange } from "./render";
+import { declaredLanguage, frontmatterRange } from "./render";
+import { cellOrder } from "./table-model";
+import { resolvedLanguage } from "../../../../i18n/strings";
 import { moveToColumn } from "./callout";
 import { toggleFormat } from "./format-toggle";
 import { EDIT_FORMULA_CHORD, editFormulaCommand } from "./math-open";
@@ -794,13 +796,11 @@ function tableCommand(action: TableAction): StateCommand {
       }
       case "sortRows": {
         const col = cols[0] ?? 0;
-        const body = lines.slice(2).map((line, index) => ({ line, index }));
-        body.sort((a, b) =>
-          action.direction * tableCells(a.line).cells[col]!.trim().localeCompare(
-            tableCells(b.line).cells[col]!.trim(), undefined, { numeric: true },
-          ) || a.index - b.index
-        );
-        lines.splice(2, body.length, ...body.map(({ line }) => line));
+        const body = lines.slice(2);
+        const language = declaredLanguage(state.doc) ?? resolvedLanguage();
+        // Lo stesso ordine della griglia: in Sorgente non cambia.
+        const order = cellOrder(body.map((line) => tableCells(line).cells[col]!), action.direction, language);
+        lines.splice(2, body.length, ...order.map((index) => body[index]!));
         break;
       }
       case "sortColumns": {

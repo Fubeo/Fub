@@ -264,6 +264,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.import_skipped": "Items not imported: {count} · {list}",
 "explorer.bad_name": "“{name}” cannot be used: {reason}",
 "name_fault.empty": "the name is missing",
+"name_fault.slash": "only one name goes here, without “/”",
 "name_fault.traversal": "“.” and “..” are not names",
 "name_fault.machine": "“.fub” and “.trash” are how the vault is made, not what it holds",
 "name_fault.control": "it contains a control character",
