@@ -1806,6 +1806,8 @@ class HandlesView {
     const drag = this.drag;
     if (!drag) return false;
     this.drag = null;
+    // Diventata sola lettura a gesto cominciato: il blocco torna a casa.
+    if (this.view.state.readOnly) commit = false;
     const hold = drag.hold;
     // Il cartellino: sul bersaglio è il bersaglio a dire dove va il blocco;
     // altrimenti torna nel testo, piccolo com'è, e da lì vola a casa.

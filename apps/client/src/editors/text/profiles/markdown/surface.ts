@@ -84,7 +84,7 @@ import { MENU_RULE, menuBelow, type SlashMenuHost, type SlashTransform, type Sur
 
 export { cursorIsLiteral };
 import { createMarkdownProfile } from "./profile";
-import { Transclusions, type TransclusionDeps } from "./transclusion";
+import { transclusionPath, Transclusions, type TransclusionDeps } from "./transclusion";
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
 import { aloneEmbedEdit } from "./inline-embed";
 import { codeMenu } from "./code-menu";
@@ -550,7 +550,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     deps: opts.transclusion ?? null,
     hostDoc: docId,
     editable: () => editable(),
-    open: (page, heading, block) => void openWikilink(page, heading, block),
+    open: (_page, heading, block, doc) => openPathOrSay(transclusionPath(doc, heading, block)),
     theme: () => currentTheme,
     extensions: (doc) => createMarkdownProfile({
       nextOccurrence: nextTaskOccurrence,

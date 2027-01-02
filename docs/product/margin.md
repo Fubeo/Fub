@@ -164,7 +164,8 @@ la scheda d'arrivo e «Mostra» la apre. La regola sta in
   del file a fuoco. Le view che la superficie copre (`covers`) non si vedono
   finché resta a fuoco: la scheda tiene il loro posto.
 - Un riquadro la cui view manca (componente spento, Risorse del disegno senza
-  il Completo) non si mostra, ma resta nella disposizione.
+  il Completo) non si mostra, ma resta nella disposizione. Chi riordina, il
+  menu e le guide contano soltanto i riquadri che si vedono.
 - Una scheda di serie nuova è una riga di `DEFAULT_TABS` in
   `apps/client/src/ui/margin/model.ts`: chi ha già una disposizione salvata la
   riceve solo se il suo gruppo non aveva schede.

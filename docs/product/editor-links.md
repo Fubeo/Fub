@@ -105,7 +105,9 @@ In Lettura il puntatore che sosta su un link apre la scheda della nota
 (`shells/scrittoio/sheets/link-card.ts`). In Scrittura, come nel prototipo,
 la scheda si apre solo con Ctrl (Cmd sul Mac) tenuto sopra il link, o premuto
 quando il puntatore ci sta già sopra: sul testo che si scrive una scheda a
-ogni passaggio starebbe in mezzo. Esc la chiude.
+ogni passaggio starebbe in mezzo. Esc la chiude. Un link a una sezione o a un
+blocco, wikilink o Markdown con `#Sezione` nel percorso, mostra quel tratto;
+se il tratto non c'è, la scheda mostra la nota intera.
 
 Il menu del tasto destro su un link a una nota ha l'ordine del prototipo:
 Apri, Apri a lato, Sbircia, poi Copia il link e Togli il link; Anteprima e
