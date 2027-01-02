@@ -91,6 +91,15 @@ describe("un blocco dal «/» accanto ad altro testo", () => {
     expect(chosen("> prima\n/x\nsotto", "markdown.quote").after).toBe("> prima\n\n> «»\n\nsotto");
   });
 
+  it("il cursore resta dove si scriveva, dopo i segni e il rientro della riga", () => {
+    expect(chosen("1. a\n2. /x\n3. c", "markdown.quote").after).toBe("1. a\n> 2. «»\n\n3. c");
+    expect(chosen("- a\n  /x\n- b", "markdown.quote").after).toBe("- a\n>   «»\n\n- b");
+  });
+
+  it("il riquadro propone il suo tipo anche staccato dalla citazione sopra", () => {
+    expect(chosen("> cita\n/x", "markdown.callout").after).toBe("> cita\n\n> [!note«»]\n> ");
+  });
+
   it("il testo sotto non entra nel ripiegabile", () => {
     expect(chosen("/x\nsotto", "markdown.details").after).toMatch(/<\/details>\n\nsotto$/);
   });

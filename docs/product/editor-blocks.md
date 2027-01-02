@@ -215,6 +215,8 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   `---`.
 - Alt+↑/↓ sulle righe del testo (fuori dalle proprietà) non portano una riga
   del corpo dentro il frontmatter, né le sue righe `---` fuori.
+- «Divisore» scrive `---`; scrive `***`, che è la stessa linea, dove un `---`
+  farebbe coppia con un altro e cambierebbe il testo in mezzo in proprietà.
 - Invio dentro un paragrafo ne apre uno nuovo, come in Notion: mette una riga
   vuota e porta lì il testo dopo il cursore, così ogni paragrafo è un blocco
   suo, ed Esc e Backspace toccano soltanto quello. Maiusc+Invio va a capo

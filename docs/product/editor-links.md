@@ -109,7 +109,11 @@ ogni passaggio starebbe in mezzo. Esc la chiude.
 
 Il menu del tasto destro su un link a una nota ha l'ordine del prototipo:
 Apri, Apri a lato, Sbircia, poi Copia il link e Togli il link; Anteprima e
-«Modifica il link…» sono in più.
+«Modifica il link…» sono in più. «Togli il link» lascia il testo che si
+leggeva: il nome dato al link, o la nota col titolo o il blocco
+(`[[Nota#Titolo]]` diventa `Nota#Titolo`). Su una nota che non c'è ancora
+«Cerca nel vault» cerca il nome intero, anche con un punto dentro
+(«Rapporto 1.5»).
 
 In Scrittura un wikilink a una nota che non c'è ancora ha il filo a tratti,
 nello stesso inchiostro; al passaggio la scheda del collegamento dice «Questa

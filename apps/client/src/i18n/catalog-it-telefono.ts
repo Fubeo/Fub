@@ -60,6 +60,7 @@ export const IT_TELEFONO = {
 "document.attachments_skipped": "La nota non prende più allegati: questi file non sono entrati nel vault: {names}",
 "document.attachments_unlinked": "La nota non è più aperta: questi file sono rimasti senza collegamento: {names}",
 "document.anchor_none": "Qui non c'è un titolo o un paragrafo a cui collegarsi.",
+"document.anchor_none_reading": "Qui non c'è un titolo, né un paragrafo che abbia già un id. Un id nuovo si scrive solo in Scrittura.",
 "document.anchor_copied": "Link copiato: {link}",
 "document.viewer_unavailable": "Visualizzatore isolato non disponibile: {reason}",
 "viewer.bar": "Visore web",

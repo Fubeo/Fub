@@ -150,7 +150,8 @@ cssclasses: [wide, sans]
   del valore, col cursore sulla lettera cliccata (da tastiera è scelto tutto):
   Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
   fuoco sul valore, senza scegliere blocchi del testo; un
-  numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
+  numero si accetta anche all'italiana (`12,5`), va nel file con tutte le cifre
+  scritte, anche quando è lungo come un codice, e ciò che non è un numero non
   si scrive. La casella si spunta col clic. La data apre un riquadro con il
   campo «a parole», le scelte rapide (il giorno stesso, l'indomani, fra una
   settimana, il venerdì), il mese (dal primo giorno della settimana scelto nelle

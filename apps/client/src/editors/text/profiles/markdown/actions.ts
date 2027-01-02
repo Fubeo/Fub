@@ -34,6 +34,7 @@ import {
   type CursorElement,
 } from "./cursor-elements";
 import { pairElementsAt } from "./empty-pair";
+import { frontmatterRange } from "./frontmatter-range";
 import { addProperty, canMoveProperty, moveProperty } from "./properties";
 import { colorApplies, colorPieces, colorsAt, CONTENT_COLORS, setContentColor } from "./color";
 import {
@@ -684,8 +685,23 @@ function insertBlock(
   return true;
 }
 
-const insertRule: StateCommand = ({ state, dispatch }) =>
-  insertBlock(state, dispatch, ["---"], (start) => ({ anchor: start + "---\n".length }));
+/// Un `---` sulla prima riga apre le proprietà, e il `---` dopo le chiude: il
+/// testo in mezzo diventerebbe YAML. Quando il divisore farebbe quella coppia
+/// si scrive `***`, che è la stessa linea.
+const insertRule: StateCommand = ({ state, dispatch }) => {
+  const rule = pairsWithRule(state) ? "***" : "---";
+  return insertBlock(state, dispatch, [rule], (start) => ({ anchor: start + "---\n".length }));
+};
+
+function pairsWithRule(state: EditorState): boolean {
+  const { doc } = state;
+  if (frontmatterRange(doc)) return false;
+  const first = doc.line(1).text.replace(/^\uFEFF/, "").trim();
+  if (first === "---") return true;
+  if (first !== "" || doc.lineAt(state.selection.main.to).number > 1) return false;
+  for (let n = 2; n <= doc.lines; n++) if (/^\s*(?:---|\.\.\.)\s*$/.test(doc.line(n).text)) return true;
+  return false;
+}
 
 /// L'indice dei titoli (K4, H9): un recinto ```toc``` vuoto, che la resa
 /// riempie; il cursore va sotto, dove l'indice si legge già reso.

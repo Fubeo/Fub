@@ -96,7 +96,7 @@ function writeProperty(view: EditorView, key: string, value: PropertyWrite | nul
   if (block?.unreadable) return;
   const entry = block ? lastEntry(block.entries, key) : undefined;
   if (entry) {
-    const shown = value === null ? null : Array.isArray(value) ? value.join(", ") : typeof value === "object" ? ("date" in value ? value.date : null) : String(value);
+    const shown = value === null ? null : Array.isArray(value) ? value.join(", ") : typeof value === "object" ? ("date" in value ? value.date : "number" in value ? value.number : null) : String(value);
     const same = shown !== null && entry.value === shown;
     if (same) return;
     if (!entry.simple) {

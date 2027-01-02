@@ -86,7 +86,7 @@ function keptApart(command: StateCommand): StateCommand {
     const gaps: ChangeSpec[] = [];
     if (before) gaps.push({ from: line.from, insert: lineBreak });
     if (after) gaps.push({ from: line.to, insert: lineBreak });
-    return runAfter(target, gaps, line.from + (before ? 1 : 0), command);
+    return runAfter(target, gaps, selection.main.head + (before ? 1 : 0), command);
   };
 }
 

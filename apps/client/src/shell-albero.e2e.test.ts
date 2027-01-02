@@ -480,6 +480,25 @@ describe("copia il link a questo punto", () => {
   });
 });
 
+describe("«Copia il link a questo punto» in Lettura", () => {
+  it("su un paragrafo senza id dice che l'id si scrive in Scrittura, non che il paragrafo non c'è", async () => {
+    // Una nota di questa prova sola: il salvataggio di quella prima, che mette
+    // un id in «Benvenuto», può arrivare qui.
+    await start({ "Lettura.md": "Un paragrafo senza id.\n" });
+    row("Lettura").click();
+    await waitFor("la nota si apre", () => textToVideo().includes("paragrafo senza id"));
+    const { setMode } = await import("./panels/document");
+    await setMode("reading");
+    const { focusedSurface } = await import("./state/document-controller-modes");
+    await waitFor("la Lettura", () => focusedSurface()?.editorActions?.editable() === false);
+    const registry = await import("./ui/commands");
+    await registry.allCommands().find((entry) => entry.id === "shell.doc.copy_anchor_link")!.run!();
+    const { recentNotices } = await import("./ui/notify");
+    await waitFor("l'avviso", () => recentNotices().length > 0);
+    expect(recentNotices().map((notice) => notice.text)).toEqual(["Qui non c'è un titolo, né un paragrafo che abbia già un id. Un id nuovo si scrive solo in Scrittura."]);
+  });
+});
+
 describe("i link copiati portano alla nota anche coi segni nei nomi", () => {
   /// Apre `name`, col cursore sul titolo in cima, e copia il link lì.
   async function copiedFrom(files: Record<string, string>, name: string, style?: string): Promise<string> {

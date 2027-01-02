@@ -75,11 +75,11 @@ export function cancelContextTimer(): void {
 
 /// La superficie del riquadro col fuoco (o della sua sbirciata) che sa dire
 /// il punto sotto il cursore, col documento che mostra.
-export function focusedAnchorSurface(): { doc: string; anchorHere: () => SurfaceAnchor | null } | null {
+export function focusedAnchorSurface(): { doc: string; anchorHere: () => SurfaceAnchor | null; editable: () => boolean } | null {
   const target = commandTarget();
   if (!target?.surface.anchorHere) return null;
   const surface = target.surface;
-  return { doc: target.doc, anchorHere: () => surface.anchorHere?.() ?? null };
+  return { doc: target.doc, anchorHere: () => surface.anchorHere?.() ?? null, editable: () => surface.editorActions?.editable() ?? true };
 }
 
 /// I comandi che la superficie del riquadro col fuoco aggiunge alla palette
@@ -134,7 +134,8 @@ export async function copyAnchorLink(): Promise<void> {
   if (!focused) return;
   const anchor = focused.anchorHere();
   if (!anchor) {
-    notify(t("document.anchor_none"), "info");
+    // In Lettura un paragrafo senza id c'è, ma non può riceverne uno.
+    notify(t(focused.editable() ? "document.anchor_none" : "document.anchor_none_reading"), "info");
     return;
   }
   const preference = await linkPreference();

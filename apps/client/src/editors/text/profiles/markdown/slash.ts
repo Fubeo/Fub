@@ -717,8 +717,11 @@ export function runSlashAction(
   if (!ran || given) return ran;
   if (id === "markdown.callout" || id === "markdown.codeblock") {
     // Il tipo e il linguaggio stanno sulla prima riga del blocco, che comincia
-    // dove cominciava la riga del «/», o sulla riga dopo se è nato sotto.
-    const head = under ? view.state.doc.line(view.state.doc.lineAt(lineStart).number + 1) : view.state.doc.lineAt(lineStart);
+    // dove cominciava la riga del «/», o sulla riga dopo se è nato sotto; una
+    // riga vuota può staccarlo da una citazione sopra (`slash-place.ts`).
+    const { doc } = view.state;
+    let head = doc.line(doc.lineAt(lineStart).number + (under ? 1 : 0));
+    while (head.text.trim() === "" && head.number < doc.lines) head = doc.line(head.number + 1);
     const at = id === "markdown.callout"
       ? (() => {
           const open = head.text.indexOf("[!");

@@ -12,7 +12,7 @@ import { t } from "../../../../i18n/strings";
 import type { PeekLink } from "./link-gesture";
 import { isAllowedLink } from "../../../../ui/sanitize";
 import { decodeHref, routeHref } from "./link-syntax";
-import { LINK_TARGET_ICON, linkTargetKind, linkTargetWords } from "./link-target";
+import { LINK_TARGET_ICON, linkTargetKind, linkTargetWords, namesNote } from "./link-target";
 import type { MarkdownLinkAt } from "./menu";
 import { followAnchor } from "./open-link";
 
@@ -50,11 +50,11 @@ export interface LinkMenuHost {
 }
 
 /// Il nome da cercare nel vault per un destinatario che manca: l'ultimo
-/// segmento, senza estensione.
+/// segmento, senza l'estensione di un file. Un punto nel nome di una nota non
+/// ne comincia una: «Rapporto 1.5» si cerca intero.
 function searchName(page: string): string {
   const base = page.replace(/#.*$/, "").split("/").pop() ?? page;
-  const point = base.lastIndexOf(".");
-  return point > 0 ? base.slice(0, point) : base;
+  return namesNote(base) ? base.replace(/(?<=.)\.(?:md|markdown)$/i, "") : base.replace(/(?<=.)\.[^.]*$/, "");
 }
 
 function searchItem(page: string): SurfaceMenuItem {

@@ -686,9 +686,12 @@ const CONTROL_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\t": "
 /// perché YAML la legga come data; ogni altro testo che YAML leggerebbe come
 /// un altro tipo (un numero, un sì/no, `null`, una data) va fra virgolette.
 ///
+/// `{ number }` è un numero già scritto in cifre, che va nudo così com'è: uno
+/// lungo non passa per un `number`, che ne cambierebbe le ultime.
+///
 /// `{ without }` è l'elenco che c'è senza la voce a quel posto fra quelle che
 /// si vedono: due voci possono leggersi uguali (`'1'` e `1`).
-export type PropertyWrite = string | number | boolean | readonly string[] | { readonly date: string } | { readonly without: number };
+export type PropertyWrite = string | number | boolean | readonly string[] | { readonly date: string } | { readonly number: string } | { readonly without: number };
 
 const ISO_STAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/;
 
@@ -721,6 +724,7 @@ export function setProperty(state: EditorState, key: string, value: PropertyWrit
     : typeof value === "boolean" ? `${name}: ${value}`
     : typeof value === "string" ? (value === "" ? `${name}:` : `${name}: ${scalar(value)}`)
     : "without" in value ? listWithout(name, entry, value.without)
+    : "number" in value ? `${name}: ${value.number}`
     : "date" in value ? (value.date === "" ? `${name}:` : `${name}: ${ISO_STAMP.test(value.date) ? value.date : scalar(value.date)}`)
     : listText(name, entry, value);
   return setPropertyText(state, block, entry, text);

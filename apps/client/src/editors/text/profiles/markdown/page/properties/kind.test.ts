@@ -1,7 +1,7 @@
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import { propertyBlock, type PropertyEntry } from "../../properties";
-import { emptyWriteFor, freeColor, initials, linkName, MENU_TYPES, optionOf, parseNumber, parsePropertyTypes, rowKind, sameTypes, targetOf, typeIcon, validDate, type OptionColor, type PropertyTypes } from "./kind";
+import { emptyWriteFor, freeColor, initials, linkName, MENU_TYPES, numberDigits, optionOf, parseNumber, parsePropertyTypes, rowKind, sameTypes, targetOf, typeIcon, validDate, type OptionColor, type PropertyTypes } from "./kind";
 
 // Il tipo di una riga della testata (T8): il registro vince, se no il valore.
 
@@ -96,6 +96,17 @@ describe("le letture degli editor", () => {
     expect(parseNumber("1.5")).toBe(1.5);
     expect(parseNumber("tanti")).toBeNull();
     expect(parseNumber("")).toBeNull();
+  });
+
+  it("nel file vanno le cifre scritte, non quelle che un `number` tiene", () => {
+    expect(numberDigits("12345678901234567890")).toBe("12345678901234567890");
+    expect(numberDigits("1.234.567,80")).toBe("1234567.80");
+    expect(numberDigits("-0,10")).toBe("-0.10");
+    expect(numberDigits("+007")).toBe("7");
+    expect(numberDigits(",5")).toBe("0.5");
+    expect(numberDigits("5.")).toBe("5");
+    expect(numberDigits("2.e3")).toBe("2e3");
+    expect(numberDigits("1e999")).toBeNull();
   });
 
   it("una data del calendario, un link, le iniziali", () => {
