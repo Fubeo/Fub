@@ -378,6 +378,8 @@ export const IT_LAVAGNA = {
   "canvas.add_group": "Aggiungi gruppo",
   "canvas.duplicate": "Duplica la selezione",
   "canvas.clipboard.future": "Queste schede vengono da una versione di Fub più nuova: aggiorna Fub per incollarle.",
+  "canvas.clipboard.cut_kept": "Copiato, ma non tolto: la lavagna è cambiata nel frattempo. Ripeti «Taglia».",
+  "canvas.parts.unread": "Le sezioni di questa nota non si sono potute leggere. Riprova.",
   "canvas.clipboard.refused": "Queste schede non si possono incollare in questa lavagna.",
   "canvas.delete": "Elimina la selezione",
   "canvas.bring_front": "Porta davanti",

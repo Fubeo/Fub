@@ -268,7 +268,10 @@ export const clipboardMethods = {
     this._lastPaste = null;
     void write.then(
       () => {
-        if (cut && !this._destroyed && this._source === source) this._cutSelection(clipboard);
+        if (!cut || this._destroyed) return;
+        // Cambiata la lavagna mentre si copiava, non si toglie niente: si dice.
+        if (this._source === source) this._cutSelection(clipboard);
+        else this._showNotice(t("canvas.clipboard.cut_kept"));
       },
       () => {
         if (!this._destroyed) this._showNotice(t("editor_menu.copy_failed"));

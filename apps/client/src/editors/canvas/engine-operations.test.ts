@@ -376,6 +376,28 @@ describe("le correzioni di T23: la GUI scrive come prima", () => {
     engine.destroy();
   });
 
+  it("Taglia con la lavagna cambiata mentre si copiava: non toglie niente, e lo dice", async () => {
+    let written = (): void => {};
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const pending = (): Promise<void> => new Promise((resolve) => { written = resolve; });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: pending, write: pending } });
+    try {
+      const { engine, host } = mounted(SOURCE, { seed: () => 1n });
+      pick(host, "f");
+      cut(host);
+      pick(host, "b");
+      engine.contextMenu(null)!.clipboard!.run("cut");
+      expect(engine.undo()).toBe(true);
+      written();
+      await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.clipboard.cut_kept")));
+      expect(engine.getDoc()).toBe(SOURCE);
+      engine.destroy();
+    } finally {
+      if (before) Object.defineProperty(navigator, "clipboard", before);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   // I gesti di T24 che T23 ha fatto passare dalle operazioni: i testi attesi
   // sono quelli che la tela scriveva prima di T23 (origin/piano/lavagna-in-codice),
   // con l'id della scheda nata che ora viene dal seme.

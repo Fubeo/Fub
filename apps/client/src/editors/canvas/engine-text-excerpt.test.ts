@@ -274,6 +274,22 @@ describe("la scheda-estratto (T75)", () => {
     engine.destroy();
   });
 
+  it("«Parti…» col sommario che non si legge lo dice, e si può riprovare", async () => {
+    const outline = vi.fn<() => Promise<{ level: number; text: string }[]>>()
+      .mockRejectedValueOnce(new Error("indice fermo"))
+      .mockResolvedValue([{ level: 1, text: "Scopo" }, { level: 1, text: "Calcoli" }]);
+    const { engine, host } = board({ parts: { outline } });
+    menuOn(engine, cardEl(host, "x"));
+    const command = engine.commands().find((one) => one.id === "canvas.parts")!;
+    command.run();
+    await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.parts.unread")));
+    // Non vale «senza sezioni»: il comando resta acceso.
+    expect(command.disabled()).toBeNull();
+    command.run();
+    await vi.waitFor(() => expect(document.querySelector(".canvas-parts-picker")).not.toBeNull());
+    engine.destroy();
+  });
+
   it("l'avviso della sezione persa ha i gesti della tela: «Scegli di nuovo…» riapre il selettore, «Mostra tutta la nota» è un commit", async () => {
     const outline = vi.fn(async () => [{ level: 1, text: "Scopo" }, { level: 1, text: "Calcoli" }]);
     const { engine, contexts, changes } = board({ parts: { outline } });

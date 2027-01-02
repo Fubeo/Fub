@@ -125,7 +125,8 @@ dalla shell. `vault` (default) usa il cestino interno. `system` usa il comando
 sposta la nota nel cestino interno; l'esito del comando segnala il ripiego con
 un messaggio, lo stesso dalla shell e dalla palette. Col cestino
 del vault la cancellazione non chiede conferma e offre «Annulla» nell'avviso;
-col cestino di sistema, da cui Fub non può ripristinare, chiede conferma.
+col cestino di sistema, da cui Fub non può ripristinare, chiede conferma; la
+chiede anche se le impostazioni non si leggono.
 Svuotare il cestino interno resta un comando irreversibile separato.
 
 Svuotare cancella soltanto le voci di cui Fub ha registrato l'arrivo. Una voce
