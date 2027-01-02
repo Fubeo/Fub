@@ -329,6 +329,30 @@ impl Lavoro<'_> {
         Ok(Some(c))
     }
 
+    /// Un livello unito a un altro che diventa un gruppo col suo aspetto
+    /// (`famiglie/livelli_uniti.rs`): lo stesso `<g>` senza `fub:layer`.
+    /// Rende `b` come gruppo, così si scrive soltanto il resto che cambia.
+    pub(super) fn livello_in_gruppo(
+        &mut self,
+        b: &Arc<Node>,
+        a: &Arc<Node>,
+    ) -> Result<Arc<Node>, Rifiuto> {
+        let (NodeKind::Layer { children, clip, .. }, NodeKind::Group { .. }) = (&b.kind, &a.kind)
+        else {
+            return Ok(b.clone());
+        };
+        let id = self.bersaglio(a.id)?;
+        self.set
+            .push(json!({ "op": "set", "id": id, "attrs": { "fub:layer": null } }));
+        self.in_gruppo.insert(id);
+        let mut gruppo = (**b).clone();
+        gruppo.kind = NodeKind::Group {
+            children: children.clone(),
+            clip: *clip,
+        };
+        Ok(Arc::new(gruppo))
+    }
+
     /// Un livello nuovo del motore in cima al documento: un `<g>` figlio della
     /// radice ([`Lavoro::attributi_del_livello`]), al suo posto fra i livelli.
     /// I suoi oggetti e sottolivelli vengono dopo, ciascuno col suo `add`.

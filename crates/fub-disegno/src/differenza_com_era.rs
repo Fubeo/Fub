@@ -36,6 +36,8 @@ pub(super) struct ComEra<'a> {
     /// La ricetta di ogni oggetto dentro che ne ha una; `None` per quella che
     /// non si sa copiare.
     pub ricette: HashMap<String, Option<String>>,
+    /// Vero se è un collegamento o ne ha uno dentro.
+    pub collegamento: bool,
 }
 
 impl<'a> ComEra<'a> {
@@ -63,6 +65,7 @@ impl<'a> ComEra<'a> {
             stili: scritti_nel_file.stili_da(sopra),
             oggetti: HashSet::new(),
             ricette: HashMap::new(),
+            collegamento: scritti_nel_file.ha_un_collegamento(percorso),
         };
         for e in elementi(scritto).into_iter().flatten() {
             let attr = attributi(scritto, e.tratto.start).map(|x| x.1);
@@ -96,6 +99,7 @@ impl<'a> ComEra<'a> {
             stili: self.stili,
             oggetti: self.oggetti,
             ricette: self.ricette,
+            collegamento: self.collegamento,
         }
     }
 }
