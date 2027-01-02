@@ -259,6 +259,32 @@ describe("la cornice della Tabella", () => {
     expect(edits).toHaveLength(1);
   });
 
+  it("con più intervalli scelti la maniglia non riempie, e lo dice", () => {
+    const { frame, grid, cell, edits, notices } = mount([["Voce", "Costo"], ["Pane", "3"], ["Latte", "2"], ["Burro", "9"]]);
+    frame.focus({ row: 1, column: 0 });
+    cell(1, 1).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, ctrlKey: true }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(frame.ranges).toHaveLength(2);
+    framePointer(grid, { kind: "fill", to: { row: 3, column: 1 } });
+    expect(edits).toEqual([]);
+    expect(notices).toHaveLength(1);
+    expect(frame.ranges).toHaveLength(2);
+    expect(grid.querySelector(".is-fill")).toBeNull();
+  });
+
+  it("copia le celle come si leggono: una formula una volta sola, gli a capo e le immagini", () => {
+    const { frame, cell, copied } = mount([["Formula", "Testo", "Foto"], ["$x^2$", "uno<br>due", "![Il molo](a.png)"]]);
+    // Come le lascia la resa: KaTeX scrive la formula due volte.
+    cell(1, 0).innerHTML = '<div><span class="math-inline" data-tex="x^2"><math>x2x^2</math><span aria-hidden="true">x2</span></span></div>';
+    cell(1, 1).innerHTML = "<div>uno<br>due</div>";
+    cell(1, 2).innerHTML = '<div><img alt="Il molo"></div>';
+    frame.focus({ row: 1, column: 0 });
+    key(" ", { shiftKey: true });
+    frame.menu().find((entry) => entry.id === "table.copy")!.run();
+    expect(copied[0]!.html).toContain("<td>$x^2$</td><td>uno<br>due</td><td>Il molo</td>");
+    expect(copied[0]!.text).toBe("$x^2$\tuno<br>due\t![Il molo](a.png)\n");
+  });
+
   it("incolla un valore su tutta la selezione, e un blocco dall'angolo in alto a sinistra", () => {
     const { frame, grid, rows } = mount([["a", "b"], ["c", "d"], ["e", "f"]]);
     frame.focus({ row: 1, column: 0 });

@@ -13,8 +13,8 @@ import type { Range } from "./navigation";
 /// testo mostrato.
 export const OWN_TABLE = "data-fub-table";
 
-/// Che cosa scrivere negli appunti: `input` va nel TSV, `shown` nella
-/// tabella HTML.
+/// Che cosa scrivere negli appunti: `input` va nel TSV, `shown`, il testo che
+/// si legge, nella tabella HTML.
 export interface ClipboardCell {
   readonly input: string;
   readonly shown: string;
